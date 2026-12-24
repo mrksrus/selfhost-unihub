@@ -8,8 +8,24 @@ final class StubServer {
         let body: String
         /// Answered "Not found" when the request carries a cookie: a download ticket is fetched without one.
         var refusesCookies = false
-        /// Seconds before the answer is sent: a file that is still coming.
-        var delay: TimeInterval = 0
+    }
+
+    /// Paths whose answer waits until the test lets it through: the page's next step follows what the test has
+    /// seen, not a clock that a slow simulator outruns.
+    final class Gate {
+        private let lock = NSLock()
+        private var held: Set<String>
+
+        init(_ held: Set<String>) { self.held = held }
+
+        func hold(_ path: String) { lock.lock(); held.insert(path); lock.unlock() }
+        func open(_ path: String) { lock.lock(); held.remove(path); lock.unlock() }
+
+        fileprivate func isHeld(_ path: String) -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return held.contains(path)
+        }
     }
 
     /// The next request for the page at / gets a proxy's bare 502 page, as while the server restarts.
@@ -17,10 +33,12 @@ final class StubServer {
 
     private let listener: NWListener
     let port: UInt16
+    let gate: Gate
 
     var origin: String { "http://localhost:\(port)" }
 
-    init(_ pages: [String: Page]) throws {
+    init(_ pages: [String: Page], held: Set<String> = []) throws {
+        let gate = Gate(held)
         let queue = DispatchQueue(label: "stub-server")
         let parameters = NWParameters.tcp
         parameters.requiredInterfaceType = .loopback
@@ -34,7 +52,7 @@ final class StubServer {
         }
         listener.newConnectionHandler = { connection in
             connection.start(queue: queue)
-            StubServer.answer(connection, pages: pages, received: Data())
+            StubServer.answer(connection, pages: pages, gate: gate, received: Data())
         }
         listener.start(queue: queue)
         _ = ready.wait(timeout: .now() + 10)
@@ -44,18 +62,19 @@ final class StubServer {
         }
         self.listener = listener
         self.port = port
+        self.gate = gate
     }
 
     func stop() {
         listener.cancel()
     }
 
-    private static func answer(_ connection: NWConnection, pages: [String: Page], received: Data) {
+    private static func answer(_ connection: NWConnection, pages: [String: Page], gate: Gate, received: Data) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
             var request = received
             if let data { request.append(data) }
             guard let end = request.range(of: Data("\r\n\r\n".utf8)) else {
-                if isComplete || error != nil { connection.cancel() } else { StubServer.answer(connection, pages: pages, received: request) }
+                if isComplete || error != nil { connection.cancel() } else { StubServer.answer(connection, pages: pages, gate: gate, received: request) }
                 return
             }
             let head = String(decoding: request[request.startIndex..<end.lowerBound], as: UTF8.self)
@@ -70,9 +89,11 @@ final class StubServer {
             let response = "HTTP/1.1 \(status)\r\nContent-Type: \(badGateway ? "text/html" : page?.type ?? "text/plain")\r\n"
                 + "Content-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
             let reply = Data(response.utf8) + body
-            DispatchQueue.global().asyncAfter(deadline: .now() + (page?.delay ?? 0)) {
+            func send() {
+                if gate.isHeld(path) { DispatchQueue.global().asyncAfter(deadline: .now() + 0.2, execute: send); return }
                 connection.send(content: reply, completion: .contentProcessed { _ in connection.cancel() })
             }
+            send()
         }
     }
 }
@@ -81,14 +102,19 @@ extension StubServer {
     static let ticket = "/api/files/tickets/" + String(repeating: "t", count: 43)
     static let slowTicket = "/api/files/tickets/" + String(repeating: "s", count: 43)
 
-    /// A 0.44 server whose page drives the native parts: lock, files, notifications.
+    /// Held until the test opens it: the page releases the lock's cover only after that.
+    static let release = "/release"
+
+    /// A 0.44 server whose page drives the native parts: lock, files, notifications. The cover's release and the
+    /// slow file are held until the test opens them.
     static func native() throws -> StubServer {
         try StubServer([
             "/api/version": Page(type: "application/json", body: #"{"app":"unihub","server":"0.44.0","protocol":1,"features":[],"android":null,"ios":{"minApp":"0.44.0"}}"#),
             "/": Page(type: "text/html; charset=utf-8", body: nativePage),
             ticket: Page(type: "text/plain", body: "A made-up file behind a ticket.", refusesCookies: true),
-            slowTicket: Page(type: "text/plain", body: "A made-up file that comes slowly.", delay: 30),
-        ])
+            slowTicket: Page(type: "text/plain", body: "A made-up file that comes slowly."),
+            release: Page(type: "text/plain", body: "release"),
+        ], held: [release, slowTicket])
     }
 
     // Each button asks the app and writes its answer into a line the test reads.
@@ -106,8 +132,8 @@ extension StubServer {
       function ask(message, id) {
         return new Promise(function (done) { message.id = id || 'q' + (++next); waiting[message.id] = done; ios.postMessage(JSON.stringify(message)); });
       }
-      // The page's lock screen would show now; it releases the cover after a moment the test can see.
-      function release() { setTimeout(function () { ask({ type: 'appLock', action: 'release', unlocked: false }); }, 4000); }
+      // The page's lock screen would show now; it releases the cover once the test has seen it.
+      function release() { fetch('\(release)', { cache: 'no-store' }).then(function () { ask({ type: 'appLock', action: 'release', unlocked: false }); }); }
       ios.addEventListener('message', function (event) {
         var reply = JSON.parse(event.data), done = waiting[reply.id];
         if (done) { delete waiting[reply.id]; done(reply); }

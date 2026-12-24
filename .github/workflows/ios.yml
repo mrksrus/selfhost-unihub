@@ -72,13 +72,15 @@ jobs:
           name: ipa
           path: dist/
           if-no-files-found: error
+      # Also when green: the pictures the UI tests keep, and the timing of every step.
       - name: Keep the test results
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-test-results
           path: ${{ runner.temp }}/tests.xcresult
           if-no-files-found: ignore
+          retention-days: 7
 
   # The oldest iOS the app supports that a runner has.
   ios-26:
@@ -103,13 +105,15 @@ jobs:
       - name: Failed tests
         if: failure()
         run: *failed-tests
+      # Also when green: the pictures the UI tests keep, and the timing of every step.
       - name: Keep the test results
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-26-test-results
           path: ${{ runner.temp }}/tests.xcresult
           if-no-files-found: ignore
+          retention-days: 7
 
   # Publishes what a branch push already tested; builds nothing.
   publish-ipa:
