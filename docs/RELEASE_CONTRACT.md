@@ -467,8 +467,10 @@ builds or publishes the server image ([iPhone app](IOS.md#building)).
 
 A release with the iPhone app needs:
 
-- `ios` and `ios-26` green on the release pull request's head, and a green
-  push run of `ios` for a commit with the same tree as the tag (the version
+- `ios` and `ios-26` green on the release pull request's head, and a push run
+  that is green as a whole (`ios` and `ios-26`) for a commit with the same
+  tree as the tag. The push trigger names only `feat/0.44.0-ios` and
+  `ios/**`, so a later version branch must be added to it (the version
   branch's last push, when nothing reached `main` after it). Without one,
   `publish-ipa` fails and publishes nothing.
 - The release build settings: `UNIHUB_PRE_RELEASE = NO` and

@@ -44,10 +44,9 @@ keep working.
   unsaved backup key) it asks first whether to leave.
 - **A Mail attachment** asked for in the Android or iPhone app whose download
   arrives after the lock fell due, with Mail or the whole app locked, is no
-  longer handed over: "UniHub is locked. Unlock it and try again."
+  longer handed over.
 - **Android app:** a file for Open with or Share that is ready only after the
-  lock fell due no longer opens over the lock, and a file that finishes while
-  the app is in the background no longer postpones the lock.
+  lock fell due no longer opens over the lock.
 - **Shared address books:** "On my phones" now says it applies to the UniHub
   apps; on Android the books stay read-only.
 

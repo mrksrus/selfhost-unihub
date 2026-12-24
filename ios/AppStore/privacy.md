@@ -9,7 +9,9 @@ time needs.
 
 **Answer: "No, we do not collect data from this app."**
 
-- The app sends data only to the UniHub server the person connects it to.
+- The app sends data only to the UniHub server the person connects it to,
+  apart from what the person chooses to load: **Load remote images** in a
+  mail fetches those images from the sender's servers, as in any mail app.
   That server is run by the person or their organisation, not by the
   developer of the app; the developer has no access to it and receives
   nothing from the app.

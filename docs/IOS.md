@@ -72,7 +72,9 @@ looks different, the wording on it wins.
 ### 1. Download the file and check it
 
 1. Open the [releases page](https://github.com/mrksrus/selfhost-unihub/releases),
-   open the newest "UniHub for iPhone" entry (or the newest release) and
+   open the "UniHub for iPhone" entry of your UniHub version (tag
+   `ios-v<version>`, for example `ios-v0.44.0`; test builds end in `-b1`,
+   `-b2` …) and
    download `UniHub.ipa` (or `UniHub-full.ipa`) and `SHA256SUMS` into one
    folder.
 2. Check that the file arrived unchanged. The line for your file in
@@ -174,7 +176,7 @@ on once per iPhone; the switch appears only after such an app is installed.
 2. Turn **Developer Mode** on. iOS warns that it lowers the iPhone's
    security; tap **Restart**.
 3. After the restart, unlock the iPhone. iOS asks once more whether to turn
-   on Developer Mode: tap **Turn On** and enter the passcode.
+   on Developer Mode: tap **Enable** and enter the passcode.
 
 ### 7. Trust the developer
 
@@ -260,8 +262,8 @@ or TestFlight app needs none of this.
 | `LOCKDOWN_E_INVALID_HOST_ID` | The iPhone does not trust this computer (any more). Unplug, unlock the iPhone, plug in and tap **Trust**. To be asked again: Settings → General → Transfer or Reset iPhone → Reset → Reset Location & Privacy. |
 | `NP_E_CONN_FAILED`, `AFC_E_MUX_ERROR` (Windows) | The Microsoft Store iTunes is installed: replace it with the web version. |
 | "This device has reached the maximum number of installed apps using a free developer profile" | Three apps installed with free Apple IDs are on the iPhone. Delete one you do not need (not UniHub, if you want to keep its data). |
-| "Your maximum App ID limit has been reached. You may create up to 10 App IDs every 7 days." | Wait until older App IDs expire (at most 7 days), or install with another Apple ID. Avoid changing the bundle ID: each new one uses an App ID. |
-| The bundle ID is not available | Turn on Change bundle ID and enter one of your own ([step 5](#5-choose-the-options)). Keep it for every later install. |
+| "Your maximum App ID limit has been reached. You may create up to 10 App IDs every 7 days." | Wait until older App IDs expire (at most 7 days). Another Apple ID or a new bundle ID installs a second, empty UniHub next to the first (or fails), so keep both the same as the first time ([Installing a newer build](#installing-a-newer-build)). |
+| The bundle ID is not available | Turn on Change bundle ID and enter one of your own ([step 5](#5-choose-the-options)). Keep it for every later install: a new bundle ID is a new, empty app. |
 | "The identity used to sign the executable is no longer valid" or "A valid provisioning profile for this executable was not found" | The install ran out, or the clock of the computer or the iPhone is wrong. Set both to the right time and refresh. |
 | "Developer Mode Required" when opening UniHub | Turn on [Developer Mode](#6-turn-on-developer-mode). |
 | "Untrusted Developer" | [Trust the developer](#7-trust-the-developer). |
@@ -409,8 +411,7 @@ screen, and asks the iPhone ([App lock](APP_LOCK.md) has the person's view).
   does not promise it.
 - **Files over the lock.** A file asked for before the lock fell due is not
   shown after it: with Mail or the whole app locked, an attachment whose
-  download arrives late is refused with "UniHub is locked. Unlock it and try
-  again."
+  download arrives late is refused, and the app says why.
 - **Notifications** show what the page sent; the lock hides nothing of them
   ([App lock](APP_LOCK.md#while-unihub-is-locked)). While the whole app is
   locked, the page sends no chat notification ([Notifications](#notifications)).
@@ -441,8 +442,9 @@ ends. Uploads use iOS's picker: Photos, the camera and Files.
 
 The app can keep the person's UniHub contacts in the iPhone's own contacts,
 so Phone, Messages and other apps find them. It syncs **both ways**, with one
-rule above all others: **nothing that happens on the iPhone deletes anything
-in UniHub.**
+rule above all others: **nothing that happens on the iPhone deletes a contact
+or a photo in UniHub.** A change to a card, including removing one of its
+numbers or addresses, does reach UniHub.
 
 - **Turning it on.** In UniHub, Settings → Offline reading → **Contacts on
   this iPhone** → **Turn on…**. The question says where the contacts go, that
@@ -484,9 +486,10 @@ in UniHub.**
   shows why and how to fix it.
 - **Turning it off** stops the sync and leaves the cards. **Remove UniHub's
   contacts from this iPhone** deletes the marked cards on the iPhone only
-  (and so from the iCloud account); nothing is deleted in UniHub. Signing
-  out, another person signing in, a change of server and the rule that
-  forbids phone contacts also remove them from the iPhone. After the app is
+  (and so from the iCloud account); nothing is deleted in UniHub. Every end
+  of the session also removes them from the iPhone: signing out, a session
+  that expired or was signed out from another device, another person signing
+  in, a change of server, and the rule that forbids phone contacts. After the app is
   deleted the cards stay, and UniHub can no longer remove them: remove them
   in UniHub first, or delete them by hand in the Contacts app.
 

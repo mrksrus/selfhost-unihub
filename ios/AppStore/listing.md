@@ -11,7 +11,7 @@ UniHub
 
 ## Subtitle [30]
 
-Your own server, on your iPhone
+Your own server on your iPhone
 
 ## Promotional text [170]
 
@@ -34,8 +34,8 @@ What you get:
   and saved to Files.
 - Calendars and tasks, your own and those shared with your groups.
 - Your UniHub contacts in the iPhone's own contacts, so Phone and Messages
-  know who is calling. Edits on the iPhone reach UniHub; nothing you delete
-  on the iPhone is deleted in UniHub.
+  know who is calling. Edits on the iPhone reach UniHub; a contact you
+  delete on the iPhone is not deleted in UniHub.
 - Team chat and calls with your colleagues, end-to-end encrypted on the
   devices.
 - Recordings.
