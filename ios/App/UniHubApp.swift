@@ -50,5 +50,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidEnterBackground(_ scene: UIScene) {
         controller?.enteredBackground()
         Storage.excludeFromBackup()
+        controller?.left()
     }
 }

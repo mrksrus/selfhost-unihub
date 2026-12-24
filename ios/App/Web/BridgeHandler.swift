@@ -48,6 +48,8 @@ final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
             return await LocalNotifications.shared.answer(message.string("action"), server: controller.server)
         case "notify":
             return ["ok": await LocalNotifications.shared.show(message, server: controller.server)]
+        case "contacts":
+            return await controller.contacts?.answer(message.string("action"))
         default:
             break
         }

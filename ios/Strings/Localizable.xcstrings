@@ -81,6 +81,16 @@
         }
       }
     },
+    "Contacts on phones are turned off for you on this server. UniHub's contacts were removed from this iPhone; they stay in UniHub.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contacts on phones are turned off for you on this server. UniHub's contacts were removed from this iPhone; they stay in UniHub."
+          }
+        }
+      }
+    },
     "Device check": {
       "localizations": {
         "en": {
@@ -121,12 +131,32 @@
         }
       }
     },
+    "Sign in to UniHub first.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to UniHub first."
+          }
+        }
+      }
+    },
     "Stay with %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Stay with %@"
+          }
+        }
+      }
+    },
+    "The UniHub group is gone from this iPhone's contacts. Turn contacts off and on again to make it again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The UniHub group is gone from this iPhone's contacts. Turn contacts off and on again to make it again."
           }
         }
       }
@@ -141,12 +171,52 @@
         }
       }
     },
+    "The contacts account UniHub used is no longer on this iPhone. Turn contacts off and on again to use the current default account.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The contacts account UniHub used is no longer on this iPhone. Turn contacts off and on again to use the current default account."
+          }
+        }
+      }
+    },
+    "The default contacts account on this iPhone has no groups, so UniHub cannot keep its contacts there. Choose another default account in Settings, Apps, Contacts, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The default contacts account on this iPhone has no groups, so UniHub cannot keep its contacts there. Choose another default account in Settings, Apps, Contacts, then try again."
+          }
+        }
+      }
+    },
+    "The last sync did not finish. It runs again when you open or leave UniHub.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last sync did not finish. It runs again when you open or leave UniHub."
+          }
+        }
+      }
+    },
     "This address is not a UniHub server.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "This address is not a UniHub server."
+          }
+        }
+      }
+    },
+    "This server does not offer contacts for the iPhone app.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server does not offer contacts for the iPhone app."
           }
         }
       }
@@ -201,6 +271,16 @@
         }
       }
     },
+    "UniHub can see only some of your contacts, so it does not sync them. Allow full access in Settings, Apps, UniHub, Contacts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UniHub can see only some of your contacts, so it does not sync them. Allow full access in Settings, Apps, UniHub, Contacts."
+          }
+        }
+      }
+    },
     "UniHub cannot do this on an iPhone.": {
       "localizations": {
         "en": {
@@ -251,12 +331,32 @@
         }
       }
     },
+    "UniHub did not understand the page. Update UniHub.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UniHub did not understand the page. Update UniHub."
+          }
+        }
+      }
+    },
     "UniHub is hidden while the screen is recorded or shown on another screen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "UniHub is hidden while the screen is recorded or shown on another screen."
+          }
+        }
+      }
+    },
+    "UniHub may not use contacts on this iPhone. Allow it in Settings, Apps, UniHub, Contacts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UniHub may not use contacts on this iPhone. Allow it in Settings, Apps, UniHub, Contacts."
           }
         }
       }

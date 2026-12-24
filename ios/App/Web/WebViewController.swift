@@ -7,6 +7,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private let appMode: Bool
     private let scope: SessionScope
     var onChangeServer: () -> Void = {}
+    /// Answers the page's `contacts` messages; nil outside app mode.
+    var contacts: ContactsSync?
     /// Every address the page shows, also those it reaches without loading (signing out, signing in).
     var onPageShown: (URL?) -> Void = { _ in }
     /// The origin of the page that committed last in the main frame.

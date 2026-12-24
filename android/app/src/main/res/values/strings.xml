@@ -29,6 +29,7 @@
     <string name="files_no_app">No app can open this file</string>
     <string name="files_failed">Could not get the file. Try again.</string>
     <string name="files_too_large">This file is too large for the app</string>
+    <string name="files_locked">UniHub locked before the file was ready. Unlock and open it again.</string>
     <string name="files_refused">The app cannot fetch this file</string>
     <plurals name="files_not_added_title">
         <item quantity="one">%1$d file was not added</item>
