@@ -1,9 +1,8 @@
-import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { apiRequire, people, signInPassword, stack } from '../support/env.ts';
-import { ok, pageApi, signIn } from '../support/api.ts';
+import { authenticatorCode, ok, pageApi, signIn } from '../support/api.ts';
 import { onlyOn } from '../support/ui.ts';
 import { createGroup, dialogPassword, effectiveOf, personByEmail, seededId, setRules, sweep } from './organisation-helpers.ts';
 
@@ -12,17 +11,6 @@ import { createGroup, dialogPassword, effectiveOf, personByEmail, seededId, setR
 // can only set it up or sign out, and is led through the set-up; then
 // everything works again. The rule is a group's, so the other seeded people
 // are not asked for anything meanwhile.
-
-/** The 6-digit code an authenticator app shows for this setup key now (RFC 6238: SHA-1, 30 seconds). */
-function authenticatorCode(key: string) {
-  const bits = [...key.replace(/=+$/, '')].map((letter) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(letter).toString(2).padStart(5, '0')).join('');
-  const secret = Buffer.from(bits.match(/.{8}/g)!.map((byte) => parseInt(byte, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
-  const digest = createHmac('sha1', secret).update(counter).digest();
-  const at = digest[19] & 15;
-  return String((digest.readUInt32BE(at) & 0x7fffffff) % 1_000_000).padStart(6, '0');
-}
 
 // The one thing this test writes past the app: its clock. Seven days cannot
 // be waited for, so the start of blair's 7 days is moved back.
