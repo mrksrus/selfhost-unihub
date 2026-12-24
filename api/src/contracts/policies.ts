@@ -119,7 +119,7 @@ export interface PolicyValues {
   /**
    * Mail and outside invitations an AI connection sends (installation only):
    * drafts only (a person sends them), with UniHub's notice (the default), or
-   * without it (saved only with an explicit justification).
+   * without it.
    */
   'ai.outgoing': 'drafts' | 'notice' | 'unmarked';
 }

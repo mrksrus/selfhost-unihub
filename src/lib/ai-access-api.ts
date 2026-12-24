@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import { can } from '@/lib/permissions';
+import { useModules } from '@/hooks/use-modules';
 import type { EffectivePolicies } from '@/lib/policies-api';
 import type { AiLevel } from '../../api/src/contracts/policies';
 
@@ -100,15 +101,18 @@ export async function fetchMcpAddress(signal?: AbortSignal): Promise<string | nu
   return resource;
 }
 
-/** Whether the person can connect anything: AI access on, and a module or the administration tools open to them. */
-export function aiAccessOffered(policies: EffectivePolicies, user: Parameters<typeof can>[0]) {
+/**
+ * Whether the person can connect anything, as the Connect page's server check decides it: AI access on, and a module
+ * that is on for them and open to AI, or the administration tools.
+ */
+export function aiAccessOffered(policies: EffectivePolicies, user: Parameters<typeof can>[0], isEnabled: (module: AiModule) => boolean) {
   if (policies['ai.access'].value !== 'on') return false;
-  return AI_MODULES.some(module => policies[`ai.${module}`].value !== 'off') || (policies['ai.admin'].value === 'on' && can(user, 'server.settings'));
+  return AI_MODULES.some(module => isEnabled(module) && policies[`ai.${module}`].value !== 'off') || (policies['ai.admin'].value === 'on' && can(user, 'server.settings'));
 }
 
 /** Whether Settings › AI access is listed: while the person can connect, or still has a connection to revoke. */
 export function useAiAccessShown(policies: EffectivePolicies, user: Parameters<typeof can>[0]) {
-  const offered = aiAccessOffered(policies, user);
+  const offered = aiAccessOffered(policies, user, useModules().isEnabled);
   const kept = useQuery({ queryKey: aiConnectionsQueryKey, queryFn: ({ signal }) => fetchAiConnections(signal), enabled: !!user && !offered }).data?.connections.length;
   return offered || !!kept;
 }

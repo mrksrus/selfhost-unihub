@@ -286,6 +286,14 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   const expiring = (await exchange(codeOf(await approve(casey, ids.stranger, verifier, { levels: { calendar: 'read' } })))).body.access_token;
   await pool.execute('UPDATE ai_connections SET expires_at = UTC_TIMESTAMP() - INTERVAL 1 SECOND WHERE user_id = ? AND revoked_at IS NULL', [ids.stranger]);
   assert.equal((await mcp(expiring, 'tools/list')).status, 401);
+  // Change finds no expired or revoked connection, and an administration connection has no levels to change.
+  const [[expired]] = await pool.query<RowDataPacket[]>('SELECT id FROM ai_connections WHERE user_id = ? AND revoked_at IS NULL', [ids.stranger]);
+  assert.equal((await casey.request('PUT', `/api/ai/connections/${expired.id}`, { levels: { calendar: 'off' } })).status, 404, 'expired');
+  assert.equal((await blair.request('PUT', `/api/ai/connections/${freshRow.id}`, { levels: { calendar: 'off' } })).status, 404, 'revoked');
+  const adminKind = crypto.randomUUID();
+  await pool.execute(`INSERT INTO ai_connections (id, user_id, client_id, kind, levels, redirect_uri, expires_at)
+    VALUES (?, ?, ?, 'admin', '', 'https://agent.example.test/cb', UTC_TIMESTAMP() + INTERVAL 1 DAY)`, [adminKind, ids.member, clientId]);
+  assert.equal((await blair.request('PUT', `/api/ai/connections/${adminKind}`, { levels: { calendar: 'read' } })).status, 400, 'administration');
 
   // Revoked wherever sessions end: 2FA off, a password change, deactivation; admin connections with the admin role.
   const seeded = async (userId: string, kind = 'personal') => {
@@ -557,6 +565,8 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.equal((await query("SELECT COUNT(*) AS n FROM calendar_calendars WHERE name IN ('Refused', 'Taken')"))[0].n, 0);
   const [changed] = await query("SELECT source, details FROM activity_log WHERE module = 'calendar' AND action = 'changed' AND item_id = ?", [list.id]);
   assert.deepEqual([changed.source, (typeof changed.details === 'string' ? JSON.parse(changed.details) : changed.details).connection], ['ai', mine.id]);
+  assert.equal((await blair.request('PUT', `/api/calendar/calendars/${list.id}`, { is_visible: false, is_primary: false })).status, 200);
+  assert.equal((await query("SELECT COUNT(*) AS n FROM activity_log WHERE module = 'calendar' AND action = 'changed' AND item_id = ?", [list.id]))[0].n, 1, 'hiding a calendar is no change');
 
   // What is sent: UniHub's notice heads both parts; a person sending the AI's draft adds none.
   const notice = 'An AI assistant sent this message on behalf of Blair Member.';

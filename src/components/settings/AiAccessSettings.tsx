@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Bot, Check, Copy, Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
+import { useModules } from '@/hooks/use-modules';
 import { usePolicies, usePolicy } from '@/hooks/use-policies';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useToast } from '@/hooks/use-toast';
@@ -133,7 +134,7 @@ export default function AiAccessSettings() {
   const [copied, setCopied] = useState<boolean | null>(null);
   const limit = usePolicy('ai.connections_per_person').value;
   // With a connection left but nothing to connect any more, the page is only for revoking.
-  const offered = aiAccessOffered(usePolicies().policies, user);
+  const offered = aiAccessOffered(usePolicies().policies, user, useModules().isEnabled);
   const query = useQuery({ queryKey: aiConnectionsQueryKey, queryFn: ({ signal }) => fetchAiConnections(signal) });
   const address = useQuery({ queryKey: mcpAddressQueryKey, queryFn: ({ signal }) => fetchMcpAddress(signal), staleTime: 5 * 60 * 1000, enabled: offered });
   // The row as the list has it now, so the dialog shows what was saved; gone from the list, the dialog goes too.
