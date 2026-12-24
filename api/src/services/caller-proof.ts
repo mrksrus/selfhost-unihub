@@ -68,6 +68,7 @@ async function assertCaller(connection: SqlExecutor, proof: CallerProof | null =
     const [live] = await connection.execute<RowDataPacket[]>(`SELECT 1 FROM ai_connections WHERE id = ? AND user_id = ? AND revoked_at IS NULL
       AND expires_at > UTC_TIMESTAMP() LOCK IN SHARE MODE`, [proof.connectionId, proof.userId]);
     if (!user || !Number(user.is_active) || !Number(user.two_factor_enabled) || !live.length) {
+      // i18n-skip: only an AI client's call reaches it, and the model reads it
       throw unauthorized('AI_CONNECTION_ENDED', 'This AI connection has ended; nothing was changed.');
     }
   } else if (!user || !Number(user.is_active) || !await lockLiveSession(proof.userId, proof.token, connection)) {

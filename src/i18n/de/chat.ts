@@ -191,7 +191,6 @@ export default {
   'Only the people in this chat can read what is written here.': 'Nur die Personen in diesem Chat können lesen, was hier geschrieben wird.',
   'Only you and {name} can read what you write here.': 'Nur du und {name} könnt lesen, was ihr hier schreibt.',
   'Only your own messages can be edited.': 'Nur deine eigenen Nachrichten lassen sich bearbeiten.',
-  'Open UniHub': 'UniHub öffnen',
   'Open a colleague in the company directory and choose Message. Only the two of you can read what you write.': 'Öffne jemanden im Firmenverzeichnis und wähle Nachricht. Nur ihr beide könnt lesen, was ihr schreibt.',
   'Open chat': 'Chat öffnen',
   'Open the picture {name}': 'Bild {name} öffnen',

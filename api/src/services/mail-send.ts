@@ -148,7 +148,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
     const outgoing = await ai.aiOutgoing(account.user_id);
     if (outgoing?.mode === 'drafts') throw ai.draftsOnly();
     if (outgoing?.mode === 'notice') {
-      const notice = ai.aiNotice(outgoing.name);
+      const notice = ai.aiNotice(outgoing.name, outgoing.lang);
       if (isHtml) {
         body = `<p>${notice.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>\n${body}`;
         if (text) text = `${notice}\n\n${text}`;

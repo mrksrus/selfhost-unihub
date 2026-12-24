@@ -237,7 +237,7 @@ async function admitAi(req: RouteRequest, res: ServerResponse): Promise<{ userId
   setRequestOrigin({ userId: caller?.userId ?? null, ip, deviceId: null, userAgent: agent, source: 'ai', connectionId: caller?.connectionId ?? null });
   if (!caller) {
     res.writeHead(401, { 'Content-Type': 'application/json', 'WWW-Authenticate': await bearerChallenge(!!req.headers.authorization) });
-    res.end(JSON.stringify({ error: 'An AI access token is required', status: 401 }));
+    res.end(JSON.stringify({ error: 'An AI access token is required', status: 401 })); // i18n-skip: an AI client reads it, not a person
     return null;
   }
   req.aiCaller = caller;

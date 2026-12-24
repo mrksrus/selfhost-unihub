@@ -225,10 +225,10 @@ export interface ServerScan { texts: Text[]; needsMsg: Place[] }
 // Server sentences: refusal helpers, `error:` fields, clientError fallbacks, msg``, s() and tr().
 export function scanServer(file: string, source: string): ServerScan {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const scan: ServerScan = { texts: [], needsMsg: [] };
+  const scan: ServerScan = { texts: [], needsMsg: [] }, skips = skipLines(source);
   // words: false takes any literal; 'only' also leaves a template that is no sentence (a code built from a value).
   const sink = (expr: ts.Expression | undefined, words: boolean | 'only' = true): void => {
-    if (!expr) return;
+    if (!expr || skips.has(lineOf(sf, expr))) return;
     if (ts.isParenthesizedExpression(expr)) return sink(expr.expression, words);
     if (ts.isConditionalExpression(expr)) { sink(expr.whenTrue, words); return sink(expr.whenFalse, words); }
     if (ts.isBinaryExpression(expr) && [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(expr.operatorToken.kind)) return sink(expr.right, words);
@@ -244,7 +244,7 @@ export function scanServer(file: string, source: string): ServerScan {
       else if (ts.isCallExpression(node) && name === 's') sink(args[0], false);
       else if (ts.isCallExpression(node) && name === 'tr') sink(args[1], false);
     } else if (ts.isPropertyAssignment(node) && propName(node.name) === 'error') sink(node.initializer);
-    else if (ts.isTaggedTemplateExpression(node) && ts.isIdentifier(node.tag) && node.tag.text === 'msg') {
+    else if (ts.isTaggedTemplateExpression(node) && ts.isIdentifier(node.tag) && node.tag.text === 'msg' && !skips.has(lineOf(sf, node))) {
       const t = node.template;
       const key = ts.isNoSubstitutionTemplateLiteral(t) ? t.text : t.head.text + t.templateSpans.map((span, i) => `{${i}}${span.literal.text}`).join('');
       scan.texts.push({ key, english: key, form: 't', file, line: lineOf(sf, node) });

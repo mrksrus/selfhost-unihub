@@ -31,7 +31,7 @@ export async function inviteGuests(userId: string, input: Record<string, unknown
   const ai = require('./ai-access') as typeof import('./ai-access');
   const outgoing = await ai.aiOutgoing(userId);
   if (outgoing?.mode === 'drafts') throw ai.draftsOnly();
-  const title = outgoing?.mode === 'notice' ? `${ai.aiInvitationPrefix(outgoing.name)} ${input.title.trim()}` : input.title.trim();
+  const title = outgoing?.mode === 'notice' ? `${ai.aiInvitationPrefix(outgoing.name, outgoing.lang)} ${input.title.trim()}` : input.title.trim();
   const description = String(input.description ?? ''), location = String(input.location ?? '');
   const reminders: number[] = Array.isArray(input.reminders) ? input.reminders : [];
   if (reminders.length > 3 || reminders.some(m => !Number.isInteger(m) || m < 0 || m > 40320)) throw invalid();

@@ -245,29 +245,29 @@ export function PersonAiConnections({ person }: { person: Person }) {
     onSuccess: (_answer, { userId, id }) => {
       void client.invalidateQueries({ queryKey: personAiConnectionsQueryKey(userId) });
       setRevoking(current => (current?.userId === userId && current.connection.id === id ? null : current));
-      toast({ title: 'Connection revoked' });
+      toast({ title: t('Connection revoked') });
     },
     onError: (error: Error, { userId }) => {
       void client.invalidateQueries({ queryKey: personAiConnectionsQueryKey(userId) });
-      toast({ title: 'Could not revoke the connection', description: error.message, variant: 'destructive' });
+      toast({ title: t('Could not revoke the connection'), description: error.message, variant: 'destructive' });
     },
   });
   if (!on && !query.data?.length) return null;
   return (
-    <SettingsSection title="AI connections" description={`The AI apps ${name} let into their UniHub. Revoking one deletes nothing: the app loses its access at once, and ${name} can connect it again.`}>
-      {query.isLoading ? <SettingsBlock><LoadingState compact label="Loading the connections…" /></SettingsBlock>
-        : query.error ? <SettingsBlock><ErrorState title="Could not load the connections" error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>
-        : !query.data?.length ? <SettingsBlock><p className="text-sm text-muted-foreground">{name} has connected no AI app.</p></SettingsBlock>
+    <SettingsSection title={t('AI connections')} description={t('The AI apps {name} let into their UniHub. Revoking one deletes nothing: the app loses its access at once, and {name} can connect it again.', { name })}>
+      {query.isLoading ? <SettingsBlock><LoadingState compact label={t('Loading the connections…')} /></SettingsBlock>
+        : query.error ? <SettingsBlock><ErrorState title={t('Could not load the connections')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>
+        : !query.data?.length ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('{name} has connected no AI app.', { name })}</p></SettingsBlock>
         : query.data.map(connection => (
           <SettingsRow key={connection.id} label={connectionLabel(connection)} description={connectionFacts(connection)}>
-            {manage && <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" aria-label={`Revoke ${connection.client_name}`}
-              onClick={() => setRevoking({ userId: person.id, connection })}>Revoke</Button>}
+            {manage && <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" aria-label={t('Revoke {client_name}', { client_name: connection.client_name })}
+              onClick={() => setRevoking({ userId: person.id, connection })}>{t('Revoke')}</Button>}
           </SettingsRow>
         ))}
       <PasswordConfirmDialog open={!!revoking && revoking.userId === person.id} onClose={() => setRevoking(null)} target={personTarget(person)}
-        title={`Revoke ${revoking?.connection.client_name ?? 'this connection'}?`}
-        description="It loses its access at once. Nothing is deleted, and what it changed stays. The person can connect it again."
-        actionLabel="Revoke" destructive pending={revoke.isPending}
+        title={revoking?.connection.client_name ? t('Revoke {name}?', { name: revoking.connection.client_name }) : t('Revoke this connection?')}
+        description={t('It loses its access at once. Nothing is deleted, and what it changed stays. The person can connect it again.')}
+        actionLabel={t('Revoke')} destructive pending={revoke.isPending}
         onConfirm={password => { if (revoking?.userId === person.id) revoke.mutate({ userId: revoking.userId, id: revoking.connection.id, password }); }} />
     </SettingsSection>
   );

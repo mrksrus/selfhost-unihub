@@ -142,19 +142,19 @@ const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
     ],
   },
   {
-    title: 'AI access',
-    description: 'Whether people may connect AI apps to their UniHub (over MCP), and the most such a connection may do. A person chooses less for a connection, never more. Chat is never reachable. AI access needs the Activity log on.',
+    title: t('AI access'),
+    description: t('Whether people may connect AI apps to their UniHub (over MCP), and the most such a connection may do. A person chooses less for a connection, never more. Chat is never reachable. AI access needs the Activity log on.'),
     rows: [
-      { key: 'ai.access', label: 'AI access', description: 'On, people connect an AI app with their password and two-factor authentication.', everyoneOnly: true },
-      { key: 'ai.level', label: 'Most a connection may do', description: 'In every module; the four rows below can lower it for one module, never raise it. Read and write also lets a connection create, change, move and bin items, share calendars and task lists and give tasks to people.' },
-      { key: 'ai.mail', label: 'Mail for AI', description: '' },
-      { key: 'ai.contacts', label: 'Contacts for AI', description: '' },
-      { key: 'ai.calendar', label: 'Calendar and ToDo for AI', description: '' },
-      { key: 'ai.recordings', label: 'Recordings for AI', description: 'This includes audio. People may discuss private matters such as their health.' },
-      { key: 'ai.outgoing', label: 'May AI assistants send mail and invitations?', description: 'This rule covers all email and invitations to guests outside UniHub. Assistants still need write access. When you check and send a draft in UniHub, you are the sender. UniHub adds no notice, even if AI wrote it. If you ask the assistant to send it, the rule below applies.', everyoneOnly: true },
-      { key: 'ai.admin', label: 'Administrator AI access', description: 'Lets administrators connect an AI app to the administration tools: people, groups, devices, security events and logs. Such a connection reaches nobody\'s mail, contacts, calendars or recordings.', everyoneOnly: true },
-      { key: 'ai.connection_max_days', label: 'Longest connection', description: 'People choose up to this when they connect; then the connection ends by itself.', everyoneOnly: true },
-      { key: 'ai.connections_per_person', label: 'Connections per person', description: '', everyoneOnly: true },
+      { key: 'ai.access', label: t('AI access'), description: t('On, people connect an AI app with their password and two-factor authentication.'), everyoneOnly: true },
+      { key: 'ai.level', label: t('Most a connection may do'), description: t('In every module; the four rows below can lower it for one module, never raise it. Read and write also lets a connection create, change, move and bin items, share calendars and task lists and give tasks to people.') },
+      { key: 'ai.mail', label: t('Mail for AI'), description: '' },
+      { key: 'ai.contacts', label: t('Contacts for AI'), description: '' },
+      { key: 'ai.calendar', label: t('Calendar and ToDo for AI'), description: '' },
+      { key: 'ai.recordings', label: t('Recordings for AI'), description: t('This includes audio. People may discuss private matters such as their health.') },
+      { key: 'ai.outgoing', label: t('May AI assistants send mail and invitations?'), description: t('This rule covers all email and invitations to guests outside UniHub. Assistants still need write access. When you check and send a draft in UniHub, you are the sender. UniHub adds no notice, even if AI wrote it. If you ask the assistant to send it, the rule below applies.'), everyoneOnly: true },
+      { key: 'ai.admin', label: t('Administrator AI access'), description: t('Lets administrators connect an AI app to the administration tools: people, groups, devices, security events and logs. Such a connection reaches nobody\'s mail, contacts, calendars or recordings.'), everyoneOnly: true },
+      { key: 'ai.connection_max_days', label: t('Longest connection'), description: t('People choose up to this when they connect; then the connection ends by itself.'), everyoneOnly: true },
+      { key: 'ai.connections_per_person', label: t('Connections per person'), description: '', everyoneOnly: true },
     ],
   },
 ];
@@ -169,8 +169,8 @@ const VALUE_LABELS: Record<string, string> = {
   sync: t('Sync'), required: t('Required for new accounts'), always: t('Always'), available: t('Available'),
   '30': days(30), '90': days(90), forever: t('Until restored'),
 };
-const ON_OFF = { on: 'On', off: 'Off' };
-const AI_LEVEL_LABELS = { read_write: 'Read and write', read: 'Read', off: 'Off' };
+const ON_OFF = { on: t('On'), off: t('Off') };
+const AI_LEVEL_LABELS = { read_write: t('Read and write'), read: t('Read'), off: t('Off') };
 /** Labels a value has only under one key. */
 const VALUE_LABELS_BY_KEY: Partial<Record<RowKey, Record<string, string>>> = {
   'app_lock.max_background': { none: t('No limit'), '900': minutes(15), '300': minutes(5), '60': minutes(1), '0': t('Every time it opens') },
@@ -434,9 +434,9 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
                   )}
                   {row.key === RETENTION_KEY && <RetentionPending pending={waits.data} saved={shortened} onUndo={() => setUndoing(true)} onApplied={() => setShortened(null)} />}
                   {row.key === 'ai.access' && value === 'on' && policies['logs.activity']?.value === 'off' && (
-                    <span className="block text-warning">The Activity log is off. Turn it on under <Link to="/admin/logs" className={cn(ROW_LINK, 'underline underline-offset-2')}>Admin › Logs</Link>.</span>
+                    <span className="block text-warning">{rich('The Activity log is off. Turn it on under <a>Admin › Logs</a>.', { a: text => <Link to="/admin/logs" className={cn(ROW_LINK, 'underline underline-offset-2')}>{text}</Link> })}</span>
                   )}
-                  {row.key === 'ai.access' && !pending && mcpAddress && <span className="block [overflow-wrap:anywhere]">AI apps reach UniHub at <span className="font-mono text-xs">{mcpAddress}</span>.</span>}
+                  {row.key === 'ai.access' && !pending && mcpAddress && <span className="block [overflow-wrap:anywhere]">{rich('AI apps reach UniHub at <code>{address}</code>.', { code: text => <span className="font-mono text-xs">{text}</span> }, { address: mcpAddress })}</span>}
                 </> : undefined}>
                 {row.key === 'app_lock.required'
                   ? <AppLockRequiredControl id={id} value={Array.isArray(value) ? value as AppLockArea[] : []} floor={group && Array.isArray(policy.default) ? policy.default as AppLockArea[] : []} onChange={next => change(row.key, next)} disabled={!!lock} />
@@ -472,9 +472,9 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
         className="max-h-[90dvh] overflow-y-auto" actionLabel={t('Save changes')} destructive={shorter !== undefined} pending={save.isPending}
         confirmDisabled={(shorter !== undefined && (!deletes.isSuccess || !retentionWordTyped(typed))) || (turnsAiOn && !chosenOrigin)}
         onConfirm={password => save.mutate({ password, set: draft, shortens: shorter === undefined ? null : { earlier: retention?.value, days: shorter, at: Date.now() } })}>
-        {listsRules && <ul aria-label="Changed rules" className="list-disc space-y-1 rounded-field bg-muted py-2 pl-8 pr-3 text-sm">{changed.map(key => <li key={key}>{labelOf(key)}</li>)}</ul>}
+        {listsRules && <ul aria-label={t('Changed rules')} className="list-disc space-y-1 rounded-field bg-muted py-2 pl-8 pr-3 text-sm">{changed.map(key => <li key={key}>{labelOf(key)}</li>)}</ul>}
         {shorter !== undefined && <RetentionWarning days={shorter} preview={deletes} typed={typed} onTyped={setTyped} />}
-        {turnsAiOn && <p className="rounded-field bg-muted px-3 py-2 text-sm [overflow-wrap:anywhere]">{chosenOrigin ? `AI apps will reach UniHub at ${chosenOrigin}/api/mcp.` : 'Choose the address AI apps reach UniHub at, under AI access, before you save.'}</p>}
+        {turnsAiOn && <p className="rounded-field bg-muted px-3 py-2 text-sm [overflow-wrap:anywhere]">{chosenOrigin ? t('AI apps will reach UniHub at {chosenOrigin}/api/mcp.', { chosenOrigin }) : t('Choose the address AI apps reach UniHub at, under AI access, before you save.')}</p>}
         {requiresTwoFactor && preview.data && <TwoFactorPreview without={preview.data.without} inGrace={preview.data.in_grace} />}
       </PasswordConfirmDialog>
       <PasswordConfirmDialog open={undoing} onClose={() => setUndoing(false)} title={t('Undo the shorter time?')}
