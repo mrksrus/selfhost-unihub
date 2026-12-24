@@ -15,15 +15,24 @@ final class StubServer {
     final class Gate {
         private let lock = NSLock()
         private var held: Set<String>
+        private var asked: [String: Date] = [:]
 
         init(_ held: Set<String>) { self.held = held }
 
         func hold(_ path: String) { lock.lock(); held.insert(path); lock.unlock() }
         func open(_ path: String) { lock.lock(); held.remove(path); lock.unlock() }
 
+        /// Since when the first request for a held path has waited.
+        func waiting(_ path: String) -> Date? {
+            lock.lock()
+            defer { lock.unlock() }
+            return asked[path]
+        }
+
         fileprivate func isHeld(_ path: String) -> Bool {
             lock.lock()
             defer { lock.unlock() }
+            if held.contains(path), asked[path] == nil { asked[path] = Date() }
             return held.contains(path)
         }
     }
@@ -102,11 +111,12 @@ extension StubServer {
     static let ticket = "/api/files/tickets/" + String(repeating: "t", count: 43)
     static let slowTicket = "/api/files/tickets/" + String(repeating: "s", count: 43)
 
-    /// Held until the test opens it: the page releases the lock's cover only after that.
+    /// Held until the test opens them: the page releases the lock's cover, or sends its notification, only after that.
     static let release = "/release"
+    static let notify = "/notify"
 
-    /// A 0.44 server whose page drives the native parts: lock, files, notifications. The cover's release and the
-    /// slow file are held until the test opens them.
+    /// A 0.44 server whose page drives the native parts: lock, files, notifications. The cover's release, the
+    /// notification and the slow file are held until the test opens them.
     static func native() throws -> StubServer {
         try StubServer([
             "/api/version": Page(type: "application/json", body: #"{"app":"unihub","server":"0.44.0","protocol":1,"features":[],"android":null,"ios":{"minApp":"0.44.0"}}"#),
@@ -114,16 +124,17 @@ extension StubServer {
             ticket: Page(type: "text/plain", body: "A made-up file behind a ticket.", refusesCookies: true),
             slowTicket: Page(type: "text/plain", body: "A made-up file that comes slowly."),
             release: Page(type: "text/plain", body: "release"),
-        ], held: [release, slowTicket])
+            notify: Page(type: "text/plain", body: "notify"),
+        ], held: [release, notify, slowTicket])
     }
 
     // Each button asks the app and writes its answer into a line the test reads.
     private static let nativePage = """
     <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stub</title></head>
     <body><h1>Native parts</h1>
-    <button id="lockon">lock on</button> <button id="maillock">mail lock</button>
-    <button id="chunks">file in pieces</button> <button id="ticket">file by ticket</button> <button id="slow">slow file</button>
-    <button id="notifyon">notifications on</button> <button id="notify">notify</button>
+    <button id="lockon">lock on</button> <button id="maillock">mail lock, slow file</button>
+    <button id="chunks">file in pieces</button> <button id="ticket">file by ticket</button>
+    <button id="notifyon">notifications on</button>
     <p id="state">state: asking</p><p id="lock">lock: off</p><p id="event">event: none</p><p id="file">file: none</p>
     <p id="notifications">notifications: off</p><p id="opened">opened: no</p><p id="visible">visible: not yet</p>
     <script>
@@ -150,11 +161,12 @@ extension StubServer {
         });
       });
       function lockOn(scope) {
-        ask({ type: 'appLock', action: 'configure', userId: 'u1', scope: scope, relockAfterMs: 0, onDeviceLock: false, blockScreenshots: false })
+        return ask({ type: 'appLock', action: 'configure', userId: 'u1', scope: scope, relockAfterMs: 0, onDeviceLock: false, blockScreenshots: false })
           .then(function (reply) { show('lock', reply.ok ? 'on' : 'refused'); });
       }
       document.getElementById('lockon').onclick = function () { lockOn(['app']); };
-      document.getElementById('maillock').onclick = function () { lockOn(['mail']); };
+      // The file is asked for at once: a tap of its own can take the simulator longer than the app waits for it.
+      document.getElementById('maillock').onclick = function () { lockOn(['mail']).then(function () { byTicket('\(slowTicket)'); }); };
       document.getElementById('chunks').onclick = function () {
         var id = 'f' + (++next);
         ask({ type: 'saveFileStart', name: 'pieces.txt', mime: 'text/plain', target: 'open' }, id)
@@ -170,13 +182,17 @@ extension StubServer {
           .then(function (reply) { show('file', reply.ok ? 'shown' : 'failed ' + reply.error); });
       }
       document.getElementById('ticket').onclick = function () { byTicket('\(ticket)'); };
-      document.getElementById('slow').onclick = function () { byTicket('\(slowTicket)'); };
+      var notifying = false;
       document.getElementById('notifyon').onclick = function () {
-        ask({ type: 'notifications', action: 'enable' }).then(function (reply) { show('notifications', reply.state.enabled ? 'on' : 'off'); });
-      };
-      document.getElementById('notify').onclick = function () {
-        ask({ type: 'notify', title: 'Synthetic title', body: 'A made-up message.', url: location.origin + '/?opened=1', thread: 't1' })
-          .then(function (reply) { show('notifications', reply.ok ? 'sent' : 'refused'); });
+        ask({ type: 'notifications', action: 'enable' }).then(function (reply) {
+          show('notifications', reply.state.enabled ? 'on' : 'off');
+          // Sent when the test watches for it: iOS shows a banner for less time than a slow tap takes.
+          if (!reply.state.enabled || notifying) return;
+          notifying = true;
+          fetch('\(notify)', { cache: 'no-store' }).then(function () {
+            return ask({ type: 'notify', title: 'Synthetic title', body: 'A made-up message.', url: location.origin + '/?opened=1', thread: 't1' });
+          }).then(function (reply) { show('notifications', reply.ok ? 'sent' : 'refused'); });
+        });
       };
     </script></body></html>
     """

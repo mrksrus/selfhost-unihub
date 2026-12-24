@@ -97,10 +97,8 @@ final class NativeTests: XCTestCase {
 
     func testTheFileStillComingWhenMailLocksIsNotShown() throws {
         let app = try start(reset: true)
-        tap(app, "mail lock")
+        tap(app, "mail lock, slow file")
         XCTAssertTrue(line(app, "lock: on").waitForExistence(timeout: 10))
-        let asked = Date()
-        tap(app, "slow file")
 
         XCUIDevice.shared.press(.home)
         app.activate()
@@ -111,6 +109,7 @@ final class NativeTests: XCTestCase {
         // The page shows its lock screen for Mail and the cover is gone; the file arrives only now, well before
         // the app's fetch would give up (60 s) and fail for that reason instead.
         XCTAssertTrue(line(app, "file: none").exists)
+        let asked = try XCTUnwrap(server?.gate.waiting(StubServer.slowTicket))
         XCTAssertLessThan(Date().timeIntervalSince(asked), 45, "Too slow a simulator for this test")
         server?.gate.open(StubServer.slowTicket)
         XCTAssertTrue(line(app, "file: failed").waitForExistence(timeout: 30))
@@ -125,19 +124,19 @@ final class NativeTests: XCTestCase {
         let app = try start(reset: true)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow"], on = line(app, "notifications: on")
-        // On a slow simulator the first tap has gone unanswered: neither iOS's question nor the page's answer came.
-        for _ in 0..<3 where !on.exists {
+        // On a slow simulator iOS's question has come late, and once not at all after the first tap.
+        for _ in 0..<2 where !on.exists {
             if !allow.exists { tap(app, "notifications on") }
-            if allow.waitForExistence(timeout: 10) { allow.tap() }
-            _ = on.waitForExistence(timeout: 10)
+            if allow.waitForExistence(timeout: 60) { allow.tap() }
+            _ = on.waitForExistence(timeout: 20)
         }
         XCTAssertTrue(on.exists)
 
-        tap(app, "notify")
-        XCTAssertTrue(line(app, "notifications: sent").waitForExistence(timeout: 10))
+        // The page sends it once the stub lets it, while the test already looks for the banner.
+        server?.gate.open(StubServer.notify)
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Synthetic title")).firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 15))
+        XCTAssertTrue(banner.waitForExistence(timeout: 60))
         banner.tap()
-        XCTAssertTrue(line(app, "opened: yes").waitForExistence(timeout: 20))
+        XCTAssertTrue(line(app, "opened: yes").waitForExistence(timeout: 60))
     }
 }
