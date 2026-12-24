@@ -15,6 +15,13 @@ Draft, not released.
   language. Administrators set the default language for devices in
   another language under Admin › Server settings. Refusals, notifications
   and UniHub's own mails follow each person's language.
+  Dates, times and numbers follow the language. What people and providers
+  wrote (names, subjects, folders) stays as it is. The Android app's own
+  screens and notification channels follow the phone's language
+  ([Languages](docs/LOCALISATION.md)).
+- No database upgrade and nothing to do when upgrading: a device set to German
+  shows UniHub in German from its next start, every other device stays
+  English. Install the new Android app when it is offered.
 - Reference pictures: the four Admin › Server settings pictures show the new
   Language section.
 - Reference pictures: 13 screens in both themes (first run, setup link, reset

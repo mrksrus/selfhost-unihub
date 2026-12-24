@@ -178,7 +178,7 @@ Public endpoint:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/auth/signup-mode` | Return current signup mode, `data_rules`: the [data-safety rules](#data-safety-policies) in force, in plain words, so the form can list them, and `rules_revision`, their revision |
+| GET | `/api/auth/signup-mode` | Return current signup mode, `data_rules`: the [data-safety rules](#data-safety-policies) in force, in plain words, so the form can list them, `rules_revision`, their revision, and `language`, the installation's default language |
 | POST | `/api/auth/signup` | Create account according to signup mode; `rules_revision` is the revision of the rules the form listed |
 
 A person who signs up has seen the rules listed on the form: their account
@@ -387,6 +387,7 @@ that follows any group or everyone, and manage a followed chat they are in
 | GET | `/api/admin/storage` | Aggregate server storage counts and byte usage |
 | GET | `/api/admin/settings/signup-mode` | Read signup mode, and `calls_relay_leftover`: whether a variable of the removed relay for calls (`TURN_SECRET`, `TURN_SECRET_FILE`, `TURN_URLS`, `TURN_EXTERNAL_IP`) is still set. Only then Server settings › Calls shows "Relay for calls: removed" with what to remove ([Upgrading](UPGRADING.md#0360-group-calls)). Above it, "Calls between networks: working", "blocked by the reverse proxy" or "could not be checked" ("checking…" meanwhile) is no admin route: the administrator's browser opens a WebSocket to `GET /api/chat/calls/check` through the reverse proxy; when it fails, a plain GET of the same address that UniHub answers `426 CHAT_CALL_MEDIA_UPGRADE` means the proxy dropped the upgrade, anything else "could not be checked" (also while Chat is off for that administrator). The line links to [what the reverse proxy needs](UPGRADING.md#0351-calls-between-networks) ([Chat](CHAT.md#calls)) |
 | PUT | `/api/admin/settings/signup-mode` | Set signup mode |
+| GET, PUT | `/api/admin/settings/language` | The installation's default language, `en` or `de` (`server.settings`): for devices in another language, and for pushes and mails to a person no device of theirs has been seen for. A change writes `admin.default_language_changed` to the security log and no rules notice ([Languages](LOCALISATION.md)) |
 | GET, PUT, DELETE | `/api/admin/microsoft` | The Microsoft 365 app registration without its secret; save or remove it with the admin's password (`server.settings`; [Microsoft 365](MICROSOFT_365.md#the-registration-on-the-server)) |
 | POST | `/api/admin/microsoft/test` | Ask Microsoft for an app token with the saved registration (`server.settings`) |
 | GET, PUT, DELETE | `/api/admin/google` | The Google OAuth client without its secret; save or remove it with the admin's password (`server.settings`; [Google](GOOGLE.md#the-oauth-client-on-the-server)) |
@@ -775,6 +776,7 @@ stricter. See [Data-safety policies](#data-safety-policies).
 
 | Key | Allowed values | Default | Settings page |
 | --- | --- | --- | --- |
+| `language` | `auto` (the device's language), `en`, `de`; the hidden `language_seen` keeps the language a device last used with `auto`, for pushes and mails ([Languages](LOCALISATION.md)) | `auto` | Profile |
 | `email_link_behavior` | `mailto`, `internal` | `mailto` | Mail and rules |
 | `default_start_page` | `mail`, `calendar`, `todo`, `contacts`, `recordings`, `music`, `chat`, `dashboard` | `mail` | Pages and modules |
 | `accent_color` | `blue`, `indigo`, `violet`, `pink`, `teal`, `green` (src/lib/accent.ts) | `blue` | Appearance |
