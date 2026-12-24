@@ -174,7 +174,7 @@ and `auth.password_reset_completed`. The test mail is not logged.
 
 ## Not supported
 
-- HTML mails, other languages, and changing the wording.
+- HTML mails, languages other than English and German ([Languages](LOCALISATION.md)), and changing the wording.
 - Unencrypted SMTP, and signing in to the mail server with OAuth.
 - Notifications by mail; server mail sends only the mails above.
 - SPF, DKIM and DMARC are the mail server's and the domain's job: without

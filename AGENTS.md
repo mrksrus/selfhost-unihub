@@ -17,6 +17,7 @@ This guide holds what every task needs. Read the matching file before the work i
 | start, decide, build, release or finish a version, or record a test result | [the version flow](docs/agents/version-flow.md) |
 | add a table, route, setting, policy, notification, shared resource, device behaviour, export or dependency | [Building toward 1.0](docs/agents/building-toward-1.0.md) |
 | change anything a person sees | [Visual style](docs/agents/visual-style.md) and [UI acceptance](docs/UI_ACCEPTANCE.md) |
+| add or change a text a person reads (page, refusal, notification, mail, Android) | [Languages](docs/LOCALISATION.md) |
 | run checks, add tests or prepare a release | [Working and verification](docs/agents/verification.md), [unihub-verify](.agents/skills/unihub-verify/SKILL.md) |
 | review a change or brief a reviewer | [Code review](docs/agents/review.md) |
 
@@ -69,6 +70,7 @@ For feature details, follow the corresponding file in docs/ rather than treating
 ## Code style and change shape
 
 - Frontend code is TypeScript with React components and hooks; backend source is strict TypeScript compiled to CommonJS. Classic browser workers are authored in workers/ and emitted as JavaScript. Match the surrounding file's naming and formatting instead of reformatting unrelated code. Use the existing API helpers, query keys, hooks, and UI components before adding parallel ones.
+- Every text a person reads is English in the code and needs its German in the same change: `t()` on a page, `msg`/`tr` on the server, `values-de` on Android; `npm run lint` fails without it ([Languages](docs/LOCALISATION.md)).
 - Keep route handlers focused on HTTP concerns and put reusable domain behavior in api/src/services/. Validate external input at the boundary. Use parameterized SQL and explicit ownership checks. Preserve the existing mail/CalDAV outbound-network and TLS checks.
 - Account for pending, failure, retry, cancellation, and stale responses in asynchronous UI work. In particular, do not let a late response show data from the previous account or an earlier mail selection.
 - Change only the needed layers, but follow a behavior through all affected layers: UI, API, database, workers, offline snapshot, backup/restore, and documentation. Avoid dependencies and abstractions that solve no current requirement. Comments should explain a constraint or reason that the code alone does not show.
