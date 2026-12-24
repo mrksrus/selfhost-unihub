@@ -11,7 +11,7 @@ final class WidgetPictureTests: XCTestCase {
         let body = try answer ?? String(contentsOf: XCTUnwrap(Bundle(for: Self.self).url(forResource: "widgets-full", withExtension: "json")), encoding: .utf8)
         let app = XCUIApplication()
         app.launchEnvironment = ["WIDGET_PREVIEW": body, "WIDGET_PREVIEW_STATUS": String(status), "WIDGET_PREVIEW_NOW": now]
-        launch(app)
+        app.launch()
         XCTAssertTrue(app.otherElements["tasks-354"].waitForExistence(timeout: 60), name)
         for part in ["top", "bottom"] {
             let picture = XCTAttachment(screenshot: app.screenshot())

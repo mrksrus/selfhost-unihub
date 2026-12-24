@@ -15,7 +15,7 @@ final class ConnectTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = reset ? ["-reset"] : []
         // Ends the app of the step before, as a restart.
-        launch(app)
+        app.launch()
         // Opening a link may start the app again with the same arguments.
         app.launchArguments = []
         return app

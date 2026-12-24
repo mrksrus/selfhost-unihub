@@ -16,7 +16,7 @@ final class NativeTests: XCTestCase {
         if server == nil { server = try StubServer.native() }
         let app = XCUIApplication()
         app.launchArguments = reset ? ["-reset"] : []
-        launch(app)
+        app.launch()
         if reset, let server {
             let field = app.textFields["server"]
             XCTAssertTrue(field.waitForExistence(timeout: 30))
@@ -88,7 +88,7 @@ final class NativeTests: XCTestCase {
         server?.gate.hold(StubServer.release)
         let again = XCUIApplication()
         again.launchArguments = []
-        launch(again)
+        again.launch()
         XCTAssertTrue(again.staticTexts["lock-cover"].waitForExistence(timeout: 60))
         server?.gate.open(StubServer.release)
         XCTAssertTrue(again.staticTexts["lock-cover"].waitForNonExistence(timeout: 30))
