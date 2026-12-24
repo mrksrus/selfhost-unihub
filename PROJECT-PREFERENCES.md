@@ -1868,6 +1868,21 @@ Evidence: `src/lib/chat/engine.ts`, `src/lib/chat/seal.ts`,
 `api/tests/chat-pq-mysql-integration.test.cts`,
 `tools/e2e/tests/chat/chat-post-quantum.e2e.ts`; CHANGELOG 0.40.14.
 
+#### P-95 Documentation follows the change
+
+Accepted 2026-12-24 (maintainer: "keep the documentation up to date and
+mention it in PRs when something changes").
+
+- A change to what a person sees or can do, or to a setting, rule or limit,
+  carries its documentation in the same pull request: the feature page in
+  docs/, and the Help article (English and German, with its pictures) and
+  the spec entry, where they exist.
+- The pull request description names the documents it changed, or says that
+  none is affected and why.
+- CHANGELOG.md and docs/UPGRADING.md keep their own rules
+  ([P-42](#p-42-small-parts-a-blocking-bar-for-reviews-one-test-layer-per-behaviour):
+  say it once, link instead of repeating).
+
 ## Open decisions and conflicts
 
 Open proposals do not override accepted decisions.
