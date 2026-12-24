@@ -141,6 +141,10 @@ object AppLock {
     @Synchronized
     fun lockNow() = clock.lockNow()
 
+    /** Whether a file asked for while [lockedThen] may go to another app now (AppLockClock.mayHandOver). */
+    @Synchronized
+    fun mayHandOver(lockedThen: Boolean) = clock.mayHandOver(now(), lockedThen)
+
     /**
      * The page's `state` answer. `due`: the lock is due and no unlock came
      * since (a new process, a return that was due, the page's `lock`). Times
