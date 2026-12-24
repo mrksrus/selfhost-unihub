@@ -581,7 +581,7 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.equal((await send({ subject: 'Tagesordnung' })).success, true);
   const inGerman = messages.at(-1)!.replace(/=\r?\n/g, ''); // a longer line may come with quoted-printable soft breaks
   assert.ok(inGerman.includes(german) && inGerman.includes(`<p>${german}</p>`) && !inGerman.includes(notice), inGerman.slice(0, 600));
-  assert.match((await query("SELECT body_text FROM emails WHERE user_id = ? AND folder = 'sent' ORDER BY received_at DESC LIMIT 1", [ids.member]))[0].body_text, /^Ein KI-Assistent hat diese Nachricht/);
+  assert.match((await query("SELECT body_text FROM emails WHERE user_id = ? AND folder = 'sent' AND subject = 'Tagesordnung' ORDER BY received_at DESC LIMIT 1", [ids.member]))[0].body_text, /^Ein KI-Assistent hat diese Nachricht/);
   assert.equal((await blair.request('PUT', '/api/settings/values', { values: { language: 'en' } })).status, 200);
   const draft = await tool(mine, 'mail_save_draft', { account_id: account, to: 'friend@example.test', subject: 'From the draft', body: 'Prepared text' });
   assert.equal((await blair.request('POST', `/api/mail/drafts/${draft.draft.id}/send`, {})).status, 200);

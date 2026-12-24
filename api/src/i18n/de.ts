@@ -349,7 +349,7 @@ export default {
   'Event not found': 'Termin nicht gefunden',
   'Event reminder': 'Terminerinnerung',
   'Event starts in {0} minutes': 'Termin beginnt in {0} Minuten',
-  'Everyone is told at their next start. Switched off, nothing new is recorded; older entries stay until they age out. Cannot be switched off while AI access is on.': 'Alle erfahren es bei ihrem nächsten Start. Ausgeschaltet wird nichts Neues festgehalten; ältere Einträge bleiben, bis sie ihr Alter erreichen. Lässt sich nicht ausschalten, solange der KI-Zugriff eingeschaltet ist.',
+  'Everyone is told at their next start. Switched off, nothing new is recorded; older entries stay until they age out. Cannot be switched off while AI access is on.': 'Alle erfahren es bei ihrem nächsten Start. Ausgeschaltet wird nichts Neues festgehalten; ältere Einträge bleiben, bis ihre Aufbewahrungsfrist abläuft. Lässt sich nicht ausschalten, solange der KI-Zugriff eingeschaltet ist.',
   'Exact archive or current source identity unverified.': 'Das genaue Archiv oder die aktuelle Quelle ließ sich nicht bestätigen.',
   'Exchange answered with an error.': 'Exchange hat mit einem Fehler geantwortet.',
   'Exchange answered {0}.': 'Exchange hat mit {0} geantwortet.',

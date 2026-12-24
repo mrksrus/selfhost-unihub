@@ -461,7 +461,7 @@ export default {
   'That wasn\'t me: {device}, {when}': 'Das war ich nicht: {device}, {when}',
   'The AI app you let into your UniHub. You can have one at a time; it ends by itself on its date.': 'Die KI-App, die du in dein UniHub gelassen hast. Du kannst nur eine gleichzeitig haben; die Verbindung endet von selbst an ihrem Datum.',
   'The AI apps you let into your UniHub. You can have {count} at a time; each ends by itself on its date.': 'Die KI-Apps, die du in dein UniHub gelassen hast. Du kannst {count} gleichzeitig haben; jede Verbindung endet von selbst an ihrem Datum.',
-  'The Activity log is off now. These earlier entries stay until they reach their age.': 'Das Aktivitätsprotokoll ist jetzt ausgeschaltet. Diese früheren Einträge bleiben, bis sie ihr Alter erreichen.',
+  'The Activity log is off now. These earlier entries stay until they reach their age.': 'Das Aktivitätsprotokoll ist jetzt ausgeschaltet. Diese früheren Einträge bleiben, bis ihre Aufbewahrungsfrist abläuft.',
   'The PIN kept in this browser is gone. Sign out, then sign in again to set a new one.': 'Die in diesem Browser gespeicherte PIN ist weg. Melde dich ab und dann erneut an, um eine neue festzulegen.',
   'The PIN was not saved. Try again.': 'Die PIN wurde nicht gespeichert. Versuche es erneut.',
   'The administration tools of this server': 'Die Verwaltungswerkzeuge dieses Servers',
