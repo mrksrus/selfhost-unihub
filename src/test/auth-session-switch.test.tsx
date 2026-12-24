@@ -151,6 +151,17 @@ describe('the app lock across sign-in and sign-out', () => {
     expect(recentSignIn('A')).toBe(true);
     expect(signedInInThisPage('B')).toBe(false);
   });
+
+  it('a sign-in deletes the chat store of the same person', async () => {
+    // A 403 at start ends no session and wipes nothing, so only the sign-in can delete the store.
+    vi.spyOn(api, 'get').mockResolvedValue({ status: 403, error: 'Origin not allowed' });
+    vi.spyOn(api, 'post').mockResolvedValue({ data: { user: { id: 'A', email: 'a@example.com' }, csrfToken: 'a-token' } });
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await new Promise<void>(done => { const opening = indexedDB.open('unihub-chat:A'); opening.onsuccess = () => { opening.result.close(); done(); }; });
+    await act(async () => { await result.current.signIn('a@example.com', 'a-password'); });
+    expect((await indexedDB.databases()).map(database => database.name)).not.toContain('unihub-chat:A');
+  });
 });
 
 describe('a setup link (0.30)', () => {
