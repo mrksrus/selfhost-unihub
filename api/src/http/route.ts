@@ -9,10 +9,12 @@ import { isPermission } from '../security/permissions';
 // who may call it, which module gates it, how large and of
 // what kind its body may be, which CSRF rule applies and whether the handler
 // writes the response itself. A handler of a 'user' or 'admin' route receives
-// a signed-in user id; the boundary has already refused anyone else.
+// a signed-in user id; the boundary has already refused anyone else. An 'ai'
+// route (/api/mcp) is reached only with an AI connection's access token
+// (services/ai-access.ts), never a session, and its handler gets that person.
 type RouteMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
-type RouteAuth = 'public' | 'user' | 'admin';
-type RouteBodyKind = 'json' | 'upload' | 'none';
+type RouteAuth = 'public' | 'user' | 'admin' | 'ai';
+type RouteBodyKind = 'json' | 'form' | 'upload' | 'none';
 type RouteCsrf = 'token' | 'background-header' | 'none';
 type RouteResponseMode = 'json' | 'stream' | 'upgrade';
 type RouteGates = 'exempt' | 'background-sync';
@@ -47,7 +49,8 @@ type PolicyDeclaration = PolicyKey | { policy: PolicyKey; query: Readonly<Record
 interface RoutePolicy {
   // A module id gates the route behind that module's switch; null is a core route.
   module?: string | null;
-  // kind 'upload' hands the handler an UploadBody instead of parsed JSON.
+  // kind 'upload' hands the handler an UploadBody instead of parsed JSON, 'form' an
+  // application/x-www-form-urlencoded body as an object of strings.
   body?: { limit?: number; kind?: RouteBodyKind };
   // 'token' is the cookie/header pair; 'background-header' additionally accepts
   // the service worker's X-Background-Sync header; 'none' is for the routes
@@ -97,7 +100,7 @@ interface PublicRouteSpec extends RoutePolicy {
   handler(req: RouteRequest, userId: string | null, body: unknown, res: ServerResponse): Promise<RouteResponse | undefined>;
 }
 interface UserRouteSpec extends RoutePolicy {
-  auth: 'user' | 'admin';
+  auth: 'user' | 'admin' | 'ai';
   // Required with 'admin': what the caller's role must grant (security/permissions.ts).
   permission?: Permission;
   handler(req: RouteRequest, userId: string, body: unknown, res: ServerResponse): Promise<RouteResponse | undefined>;
@@ -110,8 +113,8 @@ const MUTATING_METHODS = new Set<string>(['POST', 'PUT', 'DELETE']);
 // The small JSON documents most routes take, with room for the ordinary text
 // their validators accept; a route carrying more declares body.limit.
 const DEFAULT_BODY_LIMIT = 16384;
-const AUTH_VALUES = new Set<string>(['public', 'user', 'admin']);
-const BODY_KINDS = new Set<string>(['json', 'upload', 'none']);
+const AUTH_VALUES = new Set<string>(['public', 'user', 'admin', 'ai']);
+const BODY_KINDS = new Set<string>(['json', 'form', 'upload', 'none']);
 const CSRF_VALUES = new Set<string>(['token', 'background-header', 'none']);
 const RESPONSE_MODES = new Set<string>(['json', 'stream', 'upgrade']);
 const GATES_VALUES = new Set<string>(['exempt', 'background-sync']);
@@ -149,7 +152,7 @@ function defineRoutes<T extends RouteTable>(table: T): T {
     if (spec.response !== undefined && !RESPONSE_MODES.has(spec.response)) invalid(key, `unknown response ${String(spec.response)}`);
     if (spec.response === 'upgrade' && method !== 'GET') invalid(key, 'only a GET route takes a WebSocket');
     if (spec.gates !== undefined && !GATES_VALUES.has(spec.gates)) invalid(key, `unknown gates ${String(spec.gates)}`);
-    if (spec.gates !== undefined && spec.auth === 'public') invalid(key, 'only a signed-in route declares gates');
+    if (spec.gates !== undefined && (spec.auth === 'public' || spec.auth === 'ai')) invalid(key, 'only a signed-in route declares gates');
     // A spec written for 0.29 would silently lose its exemption.
     if ('appLock' in spec) invalid(key, 'appLock is now gates');
     if (spec.appLockModules !== undefined) {

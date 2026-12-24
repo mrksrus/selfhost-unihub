@@ -942,6 +942,8 @@ function checkPolicyCombination(levels: readonly PolicyLevel[], who?: string) {
   // gate refuses a module's routes by its id, so an area no module has would lock nothing.
   const unknown = value('app_lock.required').filter(area => area !== 'app' && !MODULE_CATALOG.some(module => module.id === area));
   if (unknown.length) throw conflict(`The app lock cannot be required for ${unknown.join(', ')}: there is no such module.`);
+  // What an AI changes is recorded only while the Activity log is on.
+  if (value('ai.access') === 'on' && value('logs.activity') !== 'on') throw conflict('AI access needs the Activity log on. Turn the Activity log on first, or turn AI access off.');
 }
 
 const sameLevels = (a: readonly PolicyLevel[], b: readonly PolicyLevel[]) => JSON.stringify(a.map(level => [...level])) === JSON.stringify(b.map(level => [...level]));
@@ -1052,7 +1054,7 @@ async function deleteGroupPolicies(executor: SqlExecutor, groupId: string): Prom
 
 interface PolicyUpdate { key: StoredPolicyKey; value: Value }
 // Keys only Everyone's page sets.
-const INSTALLATION_ONLY: readonly PolicyKey[] = ['logs.activity'];
+const INSTALLATION_ONLY: readonly PolicyKey[] = ['logs.activity', 'ai.access', 'ai.admin', 'ai.connection_max_days', 'ai.connections_per_person', 'ai.outgoing'];
 
 function parsePolicyUpdates(input: unknown, { group = false } = {}): { updates: PolicyUpdate[]; clear: StoredPolicyKey[] } {
   const body = input as { values?: unknown; bin_min_retention?: unknown; clear?: unknown } | null;
@@ -1090,7 +1092,7 @@ const plainValue = (value: Value | undefined) => (value === undefined ? null : A
  * removes the group's policy of a key. Changing a policy deletes nothing:
  * services read the rules when they act.
  */
-async function savePolicies(adminId: string, groupId: string | null, input: unknown, req: AuthRequest | null): Promise<AdminPoliciesResponse> {
+async function savePolicies(adminId: string, groupId: string | null, input: unknown, req: AuthRequest | null, aiOrigin: string | null = null): Promise<AdminPoliciesResponse> {
   const { updates, clear } = parsePolicyUpdates(input, { group: !!groupId });
   const { recordAudit } = require('./audit') as typeof import('./audit');
   const { revision, rules } = await withRulesChange(async (cx, before) => {
@@ -1124,6 +1126,16 @@ async function savePolicies(adminId: string, groupId: string | null, input: unkn
         [groupId ? 'group' : 'installation', groupId ?? '', POLICY_PREFIX + key, encode(policyEntry(key).kind, to), adminId]);
       }
     }
+    // AI access names this server by the address the administrator turned it on at (routes/policies.ts), never by a later request's Host.
+    if (changes.some(change => change.key === 'ai.access' && change.to === 'on')) {
+      if (!aiOrigin) throw badRequest('AI_ORIGIN_REQUIRED', 'Choose the address AI clients reach UniHub at.');
+      await cx.execute("INSERT INTO system_settings (setting_key, setting_value) VALUES ('ai_access_origin', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)", [aiOrigin]);
+    }
+    // A shorter longest connection and fewer per person reach the connections that exist, with this save.
+    for (const { key, to } of changes) {
+      if (key !== 'ai.connection_max_days' && key !== 'ai.connections_per_person') continue;
+      await (require('./ai-access') as typeof import('./ai-access')).applyConnectionRule(cx, key, Number(to ?? policyEntry(key).default), adminId);
+    }
     for (const { key, from, to } of changes) {
       const shown = groupId ? to : to ?? policyEntry(key).default;
       if (from !== undefined && shown !== undefined && sameValue(from, shown)) continue;
@@ -1136,8 +1148,8 @@ async function savePolicies(adminId: string, groupId: string | null, input: unkn
 }
 
 /** PUT /api/admin/policies. */
-async function updateAdminPolicies(adminId: string, input: unknown, { req = null }: { req?: AuthRequest | null } = {}): Promise<AdminPoliciesResponse> {
-  return savePolicies(adminId, null, input, req);
+async function updateAdminPolicies(adminId: string, input: unknown, { req = null, aiOrigin = null }: { req?: AuthRequest | null; aiOrigin?: string | null } = {}): Promise<AdminPoliciesResponse> {
+  return savePolicies(adminId, null, input, req, aiOrigin);
 }
 
 /** PUT /api/admin/groups/:id/policies. */

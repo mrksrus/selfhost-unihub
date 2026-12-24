@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/useAuth';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useToast } from '@/hooks/use-toast';
 import {
-  ACTIVITY_MODULES, ACTIVITY_SOURCES, activityActor, activityQueryKeys, activityWords, fetchAllActivity, nextActivityPage, type ActivityFilter, type ActivityModule, type ActivitySource,
+  ACTIVITY_MODULES, ACTIVITY_SOURCES, activityActor, activityQueryKeys, activitySource, activityWords, fetchAllActivity, nextActivityPage, type ActivityFilter, type ActivityModule, type ActivitySource,
 } from '@/lib/activity-api';
 import { adminPoliciesQueryKey, saveAdminPolicies } from '@/lib/admin-api';
 import { fetchLogsSummary, logsQueryKeys, saveLogSettings, type ActivityRetentionDays, type LogsSummaryResponse } from '@/lib/logs-api';
@@ -52,7 +52,11 @@ export function LogsActivity() {
   });
   const keep = useSessionMutation({
     mutationFn: (days: ActivityRetentionDays) => saveLogSettings({ activity_retention_days: days }),
-    onSuccess: settings => client.setQueryData<LogsSummaryResponse>(logsQueryKeys.summary, current => current && { ...current, settings }),
+    onSuccess: (settings, days) => {
+      const before = client.getQueryData<LogsSummaryResponse>(logsQueryKeys.summary)?.settings.activity_retention_days;
+      client.setQueryData<LogsSummaryResponse>(logsQueryKeys.summary, current => current && { ...current, settings });
+      if (before !== undefined && days < before) toast({ title: 'Saved', description: `Entries older than ${days} days are deleted.` });
+    },
     onError: (error: Error) => toast({ title: 'Could not save', description: error.message, variant: 'destructive' }),
   });
 
@@ -106,7 +110,7 @@ export function LogsActivity() {
                 logTime(entry.created_at),
                 <span className="font-medium">{activityWords(entry)}</span>,
                 <>{activityActor(entry)}{entry.owner && entry.owner.id !== entry.actor?.id && <span className="text-muted-foreground">{entry.actor ? ' · data' : 'Data'} of {entry.owner.full_name || entry.owner.email || 'a deleted account'}</span>}</>,
-                ACTIVITY_SOURCES[entry.source] ?? entry.source,
+                activitySource(entry),
                 entry.ip_address ?? null,
               ],
             }))} />

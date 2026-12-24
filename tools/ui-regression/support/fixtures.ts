@@ -1185,6 +1185,8 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     // 0.30 organisation: people, a person's devices and data, groups and their rules, the setup link's public check.
     ['GET', /^\/admin\/users$/, () => ok({ users: PEOPLE })],
     ['GET', /^\/admin\/users\/[^/]+\/devices$/, () => ok({ devices: DEVICES.slice(1) })],
+    ['GET', /^\/admin\/users\/[^/]+\/ai-connections$/, () => ok({ connections: [] })],
+    ['GET', /^\/ai\/connections$/, () => ok({ connections: [], ceilings: { mail: 'read_write', contacts: 'read_write', calendar: 'read_write', recordings: 'read_write' } })],
     ['GET', /^\/admin\/users\/[^/]+\/accounts$/, url => ok({ user_id: url.pathname.split('/')[4], mail_accounts: [], calendar_accounts: [],
       managed_books: url.pathname.split('/')[4] === 'user-grace' ? [{ id: 'book-press', name: 'Press contacts' }] : [], shared_calendars: sharedCalendarsOf(url.pathname.split('/')[4]) })],
     ['GET', /^\/admin\/calendars$/, () => ok({ calendars: ADMIN_CALENDARS })],

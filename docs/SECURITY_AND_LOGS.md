@@ -27,8 +27,9 @@ security entry are in [Auth, admin and settings](AUTH_ADMIN_SETTINGS.md#security
 Every entry names who acted, the account concerned, the address the request
 came from as UniHub resolved it ([trusted proxies](#trusted-proxies)), the
 device of the session, the browser's or app's user agent, the source (`web`
-or `android`, from the user agent) and the request id, which joins it to the
-app log. An entry written in a change's transaction commits or rolls back
+or `android`, from the user agent, or `ai` for a request of an
+[AI connection](AI_ACCESS.md#logging)) and the request id, which joins it to
+the app log. An entry written in a change's transaction commits or rolls back
 with it.
 
 Recorded besides what is listed in [Auth, admin and settings](AUTH_ADMIN_SETTINGS.md#security-log):
@@ -226,6 +227,7 @@ entry with the count and the first 500 ids.
 | Source | Means |
 | --- | --- |
 | `web`, `android` | The person in a browser or the Android app, or an administrator acting for them |
+| `ai` | An AI app the person connected, with the connection ([AI access](AI_ACCESS.md#logging)) |
 | `sync` | The mail or calendar server, seen in sync: another mail client moved or deleted mail, a calendar server deleted an event |
 | `job` | UniHub itself: the sync window, mail kept as archived, deletion at the mail provider, a scheduled send, a snooze's return, the bin's purge |
 

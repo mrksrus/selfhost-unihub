@@ -14,6 +14,11 @@ export async function shareAtProvider(userId: string, calendarId: string, body: 
   const denied = () => forbidden('CALENDAR_FORBIDDEN', 'Choose the connected mailbox’s own primary calendar.');
   if (!/^[^\s<>,;@]+@[^\s<>,;@]+\.[^\s<>,;@]+$/.test(email) || email.length > 254 || typeof body.role !== 'string') throw invalid();
   const role = body.role;
+  // The provider mails its own invitation, which cannot carry UniHub's notice (ai-access.ts aiOutgoing).
+  const outgoing = await (require('./ai-access') as typeof import('./ai-access')).aiOutgoing(userId);
+  if (outgoing && outgoing.mode !== 'unmarked') {
+    throw forbidden('AI_PROVIDER_SHARE_REFUSED', 'Google or Microsoft would send this invitation without UniHub\'s notice that an AI assistant sent it. Share the calendar in UniHub instead, or ask the person to share it themselves.');
+  }
   const target = await loadCalendarContext(userId, calendarId);
   if (!target || !target.account.mail_account_id || !target.calendar.external_id) throw denied();
   const mailbox = target.account.account_email?.toLowerCase();

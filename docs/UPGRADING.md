@@ -5,6 +5,22 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.43.0 AI access
+
+One database upgrade (step 43), run at start. What changed is in the
+[changelog](../CHANGELOG.md#0430-ai-access).
+
+- **AI access is off by default.** Nothing changes until an administrator
+  turns it on in Admin › Policies ([AI access](AI_ACCESS.md)).
+- **Reverse proxy.** A proxy that forwards only chosen paths, or answers
+  `/.well-known/` itself, must also pass `/.well-known/oauth-*` and `/api/mcp`
+  to UniHub before AI access is turned on
+  ([AI access](AI_ACCESS.md#reverse-proxy)). One that forwards everything
+  needs no change.
+- **Android app.** No update needed. The app window is now 0.43.0 back to
+  0.41.1; the 0.41.0 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.42.1 Calendar collaboration and the ToDo board
 
 One database upgrade (step 42), run at start. What changed is in the

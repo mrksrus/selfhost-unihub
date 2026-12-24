@@ -4,6 +4,19 @@ import path from 'path';
 import { StringDecoder } from 'string_decoder';
 import { ALLOWED_ORIGINS } from '../config';
 
+// The public addresses a setting may name (mailed links, AI access): one of
+// the server's allowed origins, or its own host when none are set; never read
+// from a later request.
+function publicOrigins(req: Pick<IncomingMessage, 'headers'>) {
+  const host = String(req.headers.host || '');
+  return (ALLOWED_ORIGINS.length ? ALLOWED_ORIGINS : [`https://${host}`, `http://${host}`]).filter(value => {
+    try {
+      const url = new URL(value);
+      return url.origin === value && (url.protocol === 'https:' || (url.protocol === 'http:' && url.hostname === 'localhost'));
+    } catch { return false; }
+  });
+}
+
 function getRequestContentLength(req: IncomingMessage) {
   const rawLength = req.headers['content-length'];
   if (rawLength === undefined) return null;
@@ -17,7 +30,8 @@ function isRequestBodyTooLarge(req: IncomingMessage, maxSize: number) {
 }
 
 // Parse JSON body (configurable max size, default 1000 chars)
-async function parseBody(req: IncomingMessage, maxSize = 1000) {
+// `form`: an application/x-www-form-urlencoded body (the OAuth token endpoint), each name's first value.
+async function parseBody(req: IncomingMessage, maxSize = 1000, { form = false } = {}) {
   return new Promise<unknown>((resolve, reject) => {
     let body = '';
     const decoder = new StringDecoder('utf8');
@@ -48,7 +62,7 @@ async function parseBody(req: IncomingMessage, maxSize = 1000) {
       body += decoder.end();
       if (tooLarge || body.length > maxSize) { settle(null); return; }
       try {
-        settle(body ? JSON.parse(body) : {});
+        settle(form ? Object.fromEntries([...new URLSearchParams(body)].reverse()) : body ? JSON.parse(body) : {});
       } catch {
         settled = true;
         reject(Object.assign(new Error('Invalid JSON request body'), { status: 400 }));
@@ -161,6 +175,7 @@ function getAllowedOriginForRequest(req: IncomingMessage) {
 }
 
 export {
+  publicOrigins,
   getRequestContentLength,
   isRequestBodyTooLarge,
   parseBody,
