@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { format, isThisYear, isToday, isYesterday } from 'date-fns';
+import { isThisYear, isToday, isYesterday } from 'date-fns';
 import {
   Inbox,
   Send,
@@ -14,6 +14,8 @@ import {
   FileText,
 } from 'lucide-react';
 import { DEFAULT_SYNC_WINDOW_DAYS, DEFAULT_TRASH_WINDOW_DAYS, type Email, type MailAccount, type MailContact, type MailFolder, type MailWindowDays } from '@/lib/mail-api';
+import { t, tc } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
 
 export interface AccountFormState {
   email_address: string;
@@ -180,6 +182,9 @@ export function folderDestinations<T extends { site?: FolderSite }>(folders: rea
 
 export type FolderMode = string;
 
+/** A folder's name: UniHub's own word for one of its system folders, otherwise the name the mail server or the person gave it. */
+export const folderName = (folder: MailFolder) => (folder.is_system && systemFolders.find(entry => entry.id === folder.slug)?.label) || (folder.name ?? folder.display_name);
+
 /**
  * Folders in the order of a tree: the system folders, then each folder of one's own followed by its subfolders.
  * `parent` is the folder it is listed under (one of `folders` that is no system folder), `depth` how many stand above it; `path` names it with every
@@ -189,7 +194,7 @@ export function orderMailFolders(folders: MailFolder[], all: MailFolder[] = fold
   type Row = { folder: MailFolder; parent: MailFolder | null; depth: number; name: string; path: string };
   const byId = new Map(all.map(folder => [folder.id, folder]));
   const above = (folder: MailFolder) => (folder.parent_id ? byId.get(folder.parent_id) : undefined);
-  const name = (folder: MailFolder) => folder.name ?? folder.display_name;
+  const name = folderName;
   const path = (folder: MailFolder): string => { const parent = above(folder); return parent ? `${path(parent)} › ${name(folder)}` : name(folder); };
   const listed = new Set(folders);
   const listedUnder = (folder: MailFolder) => { const parent = above(folder); return parent && !parent.is_system && listed.has(parent) ? parent : null; };
@@ -213,14 +218,16 @@ export function folderMenu<T extends Pick<MailFolderItem, 'id' | 'label' | 'name
 }
 
 export const mailProviders = [
-  { value: 'google', label: 'Gmail (sign in with Google)', imapHost: 'imap.gmail.com', smtpHost: 'smtp.gmail.com', imapPort: 993, smtpPort: 587 },
-  { value: 'gmail', label: 'Gmail (app password)', imapHost: 'imap.gmail.com', smtpHost: 'smtp.gmail.com', imapPort: 993, smtpPort: 587 },
+  { value: 'google', label: t('Gmail (sign in with Google)'), imapHost: 'imap.gmail.com', smtpHost: 'smtp.gmail.com', imapPort: 993, smtpPort: 587 },
+  { value: 'gmail', label: t('Gmail (app password)'), imapHost: 'imap.gmail.com', smtpHost: 'smtp.gmail.com', imapPort: 993, smtpPort: 587 },
+  // i18n-skip: a product name
   { value: 'yahoo', label: 'Yahoo Mail', imapHost: 'imap.mail.yahoo.com', smtpHost: 'smtp.mail.yahoo.com', imapPort: 993, smtpPort: 587 },
+  // i18n-skip: a product name
   { value: 'icloud', label: 'iCloud Mail', imapHost: 'imap.mail.me.com', smtpHost: 'smtp.mail.me.com', imapPort: 993, smtpPort: 587 },
-  { value: 'microsoft', label: 'Microsoft 365 (sign in with Microsoft)', imapHost: 'outlook.office365.com', smtpHost: 'smtp.office365.com', imapPort: 993, smtpPort: 587 },
-  { value: 'outlook', label: 'Outlook / Office 365 (password)', imapHost: 'outlook.office365.com', smtpHost: 'smtp.office365.com', imapPort: 993, smtpPort: 587 },
-  { value: 'exchange', label: 'Exchange (on-premises)', imapHost: '', smtpHost: '', imapPort: 993, smtpPort: 587 },
-  { value: 'custom', label: 'Other (Custom IMAP/SMTP)', imapHost: '', smtpHost: '', imapPort: 993, smtpPort: 587 },
+  { value: 'microsoft', label: t('Microsoft 365 (sign in with Microsoft)'), imapHost: 'outlook.office365.com', smtpHost: 'smtp.office365.com', imapPort: 993, smtpPort: 587 },
+  { value: 'outlook', label: t('Outlook / Office 365 (password)'), imapHost: 'outlook.office365.com', smtpHost: 'smtp.office365.com', imapPort: 993, smtpPort: 587 },
+  { value: 'exchange', label: t('Exchange (on-premises)'), imapHost: '', smtpHost: '', imapPort: 993, smtpPort: 587 },
+  { value: 'custom', label: t('Other (Custom IMAP/SMTP)'), imapHost: '', smtpHost: '', imapPort: 993, smtpPort: 587 },
 ];
 
 /**
@@ -228,28 +235,28 @@ export const mailProviders = [
  * through the calendar's published or secret iCal address.
  */
 export const calendarSubscriptionHints: Record<string, string> = {
-  gmail: 'Google calendars take no password. Add the mailbox with “Gmail (sign in with Google)” to sync them, or see one read-only: paste its secret iCal address from Google Calendar → Settings → your calendar → Integrate calendar.',
-  outlook: 'Outlook and Office 365 have no CalDAV. To see a calendar read-only, publish it in Outlook on the web (Settings → Calendar → Shared calendars) and paste the ICS link.',
+  gmail: t('Google calendars take no password. Add the mailbox with “Gmail (sign in with Google)” to sync them, or see one read-only: paste its secret iCal address from Google Calendar → Settings → your calendar → Integrate calendar.'),
+  outlook: t('Outlook and Office 365 have no CalDAV. To see a calendar read-only, publish it in Outlook on the web (Settings → Calendar → Shared calendars) and paste the ICS link.'),
 };
 /** The calendars of a mailbox on a company's own Exchange sync through its Exchange address, with the mail login. */
-export const EXCHANGE_CALENDAR_HINT = 'Uses the same name and password as the mailbox, sent only to this address. An event with other people is shown, and changed in Outlook.';
-export const EXCHANGE_SUBSCRIPTION_HINT = 'If the server does not allow this, a calendar published in Outlook on the web can still be added read-only, as a subscription on the Calendar page.';
-export const EXCHANGE_EXPERIMENTAL = 'Exchange calendars are experimental: built from Microsoft\'s documentation and not yet tested against a real Exchange server.';
+export const EXCHANGE_CALENDAR_HINT = t('Uses the same name and password as the mailbox, sent only to this address. An event with other people is shown, and changed in Outlook.');
+export const EXCHANGE_SUBSCRIPTION_HINT = t('If the server does not allow this, a calendar published in Outlook on the web can still be added read-only, as a subscription on the Calendar page.');
+export const EXCHANGE_EXPERIMENTAL = t('Exchange calendars are experimental: built from Microsoft\'s documentation and not yet tested against a real Exchange server.');
 /** The example under the Exchange address: the mail server's name the person typed, never filled in. */
 export const exchangeAddressExample = (host?: string | null) => `https://${host?.trim() || 'mail.example.com'}/EWS/Exchange.asmx`;
 
 export const systemFolders = [
-  { id: 'inbox', label: 'Inbox', icon: Inbox },
-  { id: 'sent', label: 'Sent', icon: Send },
-  { id: 'drafts', label: 'Drafts', icon: FileText },
-  { id: 'starred', label: 'Starred', icon: Star },
-  { id: 'archive', label: 'Archive', icon: Archive },
-  { id: 'trash', label: 'Trash', icon: Trash2 },
-  { id: 'important', label: 'Important', icon: CheckCircle2 },
-  { id: 'marketing', label: 'Marketing', icon: Megaphone },
-  { id: 'scam', label: 'Scam', icon: ShieldAlert },
-  { id: 'unknown', label: 'Unknown', icon: CircleHelp },
-  { id: 'twofactor_notifications', label: '2FA / Notifications', icon: Bell },
+  { id: 'inbox', label: t('Inbox'), icon: Inbox },
+  { id: 'sent', label: t('Sent'), icon: Send },
+  { id: 'drafts', label: t('Drafts'), icon: FileText },
+  { id: 'starred', label: t('Starred'), icon: Star },
+  { id: 'archive', label: tc('folder', 'Archive'), icon: Archive },
+  { id: 'trash', label: t('Trash'), icon: Trash2 },
+  { id: 'important', label: t('Important'), icon: CheckCircle2 },
+  { id: 'marketing', label: t('Marketing'), icon: Megaphone },
+  { id: 'scam', label: t('Scam'), icon: ShieldAlert },
+  { id: 'unknown', label: t('Unknown'), icon: CircleHelp },
+  { id: 'twofactor_notifications', label: t('2FA / Notifications'), icon: Bell },
 ];
 
 export const ALL_ACCOUNTS = 'all';
@@ -311,16 +318,16 @@ export const deriveContactNameFromEmail = (email: Email) => {
 export const getServerDeleteStatus = (account: MailAccount) => {
   if (!account.delete_emails_on_server) return null;
   const counts = account.server_delete_counts;
-  if (account.server_delete_running) return 'Server delete running';
+  if (account.server_delete_running) return t('Server delete running');
   if (account.server_delete_grace_until) {
     const graceUntil = new Date(account.server_delete_grace_until);
     if (Number.isFinite(graceUntil.getTime()) && graceUntil.getTime() > Date.now()) {
-      return `Server delete queued until ${format(graceUntil, 'MMM d, HH:mm')}`;
+      return t('Server delete queued until {when}', { when: formatPattern(graceUntil, 'MMM d, HH:mm') });
     }
   }
-  if ((counts?.failed || 0) > 0) return `${counts?.failed || 0} server delete failed`;
-  if ((counts?.pending || 0) > 0) return `${counts?.pending || 0} server deletes pending`;
-  return 'Server delete enabled';
+  if ((counts?.failed || 0) > 0) return t('{count} server delete failed', { count: counts?.failed || 0 });
+  if ((counts?.pending || 0) > 0) return t('{count} server deletes pending', { count: counts?.pending || 0 });
+  return t('Server delete enabled');
 };
 
 export const formatAttachmentSize = (bytes: number) => {
@@ -330,14 +337,14 @@ export const formatAttachmentSize = (bytes: number) => {
 };
 
 export const flagPendingLabel = (email: Pick<Email, 'read_sync_pending' | 'star_sync_pending'>) =>
-  email.read_sync_pending && email.star_sync_pending ? 'Read and star changes waiting for the server'
-    : email.read_sync_pending ? 'Read change waiting for the server' : 'Star change waiting for the server';
+  email.read_sync_pending && email.star_sync_pending ? t('Read and star changes waiting for the server')
+    : email.read_sync_pending ? t('Read change waiting for the server') : t('Star change waiting for the server');
 
 /** Today: time. This year: day and month. Older: with the year. */
 export function formatListDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  if (isToday(date)) return format(date, 'HH:mm');
-  if (isYesterday(date)) return 'Yesterday';
-  return format(date, isThisYear(date) ? 'd MMM' : 'd MMM yyyy');
+  if (isToday(date)) return formatPattern(date, 'HH:mm');
+  if (isYesterday(date)) return t('Yesterday');
+  return formatPattern(date, isThisYear(date) ? 'd MMM' : 'd MMM yyyy');
 }

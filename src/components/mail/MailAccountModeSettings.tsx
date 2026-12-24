@@ -7,11 +7,12 @@ import { useEffect } from 'react';
 import { usePolicies } from '@/hooks/use-policies';
 import { PolicyNote } from '@/components/ui/policy-note';
 import { policyLock } from '@/lib/policies-api';
+import { t, tc } from '@/i18n';
 
 type Mode = 'download' | 'sync';
 
 // Download mode keeps the only copy of mail that backups and exports cannot yet reliably return.
-export const ExperimentalNote = () => <span className="block"><span className="font-medium text-warning">Experimental. </span>Not a backup, and UniHub has no reliable export yet. Use it only for mail you can afford to lose.</span>;
+export const ExperimentalNote = () => <span className="block"><span className="font-medium text-warning">{t('Experimental.')} </span>{t('Not a backup, and UniHub has no reliable export yet. Use it only for mail you can afford to lose.')}</span>;
 
 interface Props {
   mode: Mode;
@@ -31,22 +32,22 @@ interface Props {
 const modes: { value: Mode; title: string; summary: string; details: string[] }[] = [
   {
     value: 'sync',
-    title: 'Sync — works like a mail client',
-    summary: 'The server decides what you see.',
+    title: t('Sync — works like a mail client'),
+    summary: t('The server decides what you see.'),
     details: [
-      'Reading, starring, moving and deleting here also happen on the server.',
-      'Mail deleted or moved elsewhere is deleted or moved here too.',
-      'Gmail messages appear once, and labels show as folders.',
+      t('Reading, starring, moving and deleting here also happen on the server.'),
+      t('Mail deleted or moved elsewhere is deleted or moved here too.'),
+      t('Gmail messages appear once, and labels show as folders.'),
     ],
   },
   {
     value: 'download',
-    title: 'Download — keep a local copy',
-    summary: 'UniHub copies mail and never changes the server.',
+    title: t('Download — keep a local copy'),
+    summary: t('UniHub copies mail and never changes the server.'),
     details: [
-      'Everything stays in UniHub, even after it is deleted on the server.',
-      'Reading, starring and filing here stay in UniHub.',
-      'Optionally, UniHub can delete server copies after download.',
+      t('Everything stays in UniHub, even after it is deleted on the server.'),
+      t('Reading, starring and filing here stay in UniHub.'),
+      t('Optionally, UniHub can delete server copies after download.'),
     ],
   },
 ];
@@ -84,15 +85,15 @@ export function MailAccountModeSettings(props: Props) {
   const providerDelete = policies['mail.provider_delete'];
   const requiredDelete = !!props.isNew && (providerDelete.value === 'required' || preset?.value === 'download_delete');
   const deleteLock = requiredDelete
-    ? (providerDelete.value === 'required' ? providerDelete.reason : preset?.reason) ?? 'Your administrator requires new accounts to delete downloaded mail at the provider.'
+    ? (providerDelete.value === 'required' ? providerDelete.reason : preset?.reason) ?? t('Your administrator requires new accounts to delete downloaded mail at the provider.')
     : policyLock(providerDelete);
   const { onModeChange, onDeleteChange, mode, deleteOnServer } = props;
   useEffect(() => { if (presetMode && mode !== presetMode) onModeChange(presetMode); }, [presetMode, mode, onModeChange]);
   useEffect(() => { if (requiredDelete && mode === 'download' && !deleteOnServer) onDeleteChange(true); }, [requiredDelete, mode, deleteOnServer, onDeleteChange]);
 
   return <fieldset className="space-y-3">
-    <legend className="mb-2 text-sm font-medium">How should UniHub handle this account?</legend>
-    <div role="radiogroup" aria-label="Account mode" className="grid gap-2 sm:grid-cols-2">
+    <legend className="mb-2 text-sm font-medium">{t('How should UniHub handle this account?')}</legend>
+    <div role="radiogroup" aria-label={t('Account mode')} className="grid gap-2 sm:grid-cols-2">
       {modes.map(option => {
         const selected = props.mode === option.value;
         const lock = modeLock(option.value);
@@ -116,20 +117,20 @@ export function MailAccountModeSettings(props: Props) {
       })}
     </div>
     {presetMode && preset?.reason && <PolicyNote reason={preset.reason} className="mt-0" />}
-    <p className="text-xs text-muted-foreground">Server deletion options exist only in Download mode.</p>
+    <p className="text-xs text-muted-foreground">{t('Server deletion options exist only in Download mode.')}</p>
 
     {props.mode === 'sync' ? <div className="grid gap-3 sm:grid-cols-2">
-      <WindowSelect id="mail-sync-window" label="Keep mail from the last" value={props.syncWindow} allLabel="All mail"
-        hint="Older mail stays on the server and is removed from UniHub." onChange={props.onSyncWindowChange} />
-      <WindowSelect id="mail-trash-window" label="Trash & spam: keep the last" value={props.trashWindow} allLabel="All"
-        hint="Older trash and spam leaves UniHub, not the server." onChange={props.onTrashWindowChange} />
+      <WindowSelect id="mail-sync-window" label={t('Keep mail from the last')} value={props.syncWindow} allLabel={t('All mail')}
+        hint={t('Older mail stays on the server and is removed from UniHub.')} onChange={props.onSyncWindowChange} />
+      <WindowSelect id="mail-trash-window" label={t('Trash & spam: keep the last')} value={props.trashWindow} allLabel={tc('mail', 'All')}
+        hint={t('Older trash and spam leaves UniHub, not the server.')} onChange={props.onTrashWindowChange} />
     </div> : props.saveDownloadFirst ? <p className="text-sm text-muted-foreground">
-      Save Download mode first. Server deletion stays off; you can turn it on afterward in these settings.
+      {t('Save Download mode first. Server deletion stays off; you can turn it on afterward in these settings.')}
     </p> : <label className={cn('flex items-start gap-3 rounded-row bg-muted p-3 text-sm', deleteLock && 'opacity-60')}>
       <Checkbox checked={props.deleteOnServer} disabled={!!deleteLock} onCheckedChange={checked => props.onDeleteChange(checked === true)} />
-      <span><span className="font-medium">Delete emails on server after download</span>
-        <span className="block text-muted-foreground">Off by default. When on, UniHub waits 10 minutes before deleting imported server copies. Switching modes turns this off.</span>
-        <span className="mt-1 block text-muted-foreground"><ExperimentalNote />The local copy may become your only remaining email. Backups then always include this account's mail.</span>
+      <span><span className="font-medium">{t('Delete emails on server after download')}</span>
+        <span className="block text-muted-foreground">{t('Off by default. When on, UniHub waits 10 minutes before deleting imported server copies. Switching modes turns this off.')}</span>
+        <span className="mt-1 block text-muted-foreground"><ExperimentalNote />{t('The local copy may become your only remaining email. Backups then always include this account\'s mail.')}</span>
         {deleteLock && <PolicyNote reason={deleteLock} />}
       </span>
     </label>}

@@ -9,6 +9,7 @@ import { fromBase64Url, toBase64Url } from './bytes';
 import { keyBytes, keyFromBytes, type HistoryKey } from './key-backup';
 import { isXWing, newXWingKey, openOne, openP256, sealTo, XWING_PUBLIC, type Kem, type XWingKey } from './seal';
 import type { ChatStore } from './store';
+import { t } from '@/i18n';
 
 /** The nine digits both devices show for a one-time key: from SHA-256 over all of it. */
 export async function pairingCode(publicKey: Uint8Array<ArrayBuffer>) {
@@ -19,7 +20,7 @@ export async function pairingCode(publicKey: Uint8Array<ArrayBuffer>) {
 export async function openChallenge(kem: Kem, key: HistoryKey) {
   const sealed = fromBase64Url((await chatApi.challenge()).sealed);
   const value = isXWing(key) ? await openOne(kem, key, 'proof', sealed) : await openP256(key, sealed);
-  if (!value) throw new Error('This device does not hold your chat history key.');
+  if (!value) throw new Error(t('This device does not hold your chat history key.'));
   return toBase64Url(value);
 }
 
@@ -45,7 +46,7 @@ export async function askApproval(kem: Kem, store: ChatStore) {
 /** The history key an approval handed over; throws for one sealed to another one-time key or of another history key. */
 export async function openApproval(kem: Kem, store: ChatStore, account: ChatAccount, sealed: string) {
   const pairing = await store.get<PairingKey>('keys', 'pairing');
-  if (!pairing || !isXWing(pairing)) throw new Error('This device asked for no approval.');
+  if (!pairing || !isXWing(pairing)) throw new Error(t('This device asked for no approval.'));
   return keyFromBytes(kem, account.key_backup.format, account.history_public, await openOne(kem, pairing, 'pairing', fromBase64Url(sealed)));
 }
 

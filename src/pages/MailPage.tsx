@@ -46,6 +46,7 @@ import { MailSyncControl, type SyncPanelFocus } from '@/components/mail/MailSync
 import { WhenDialog } from '@/components/mail/WhenPicker';
 import { folderMenu, systemFolders, ALL_ACCOUNTS, LEGACY_ACCOUNT, ALL_MAIL, SNOOZED } from '@/components/mail/mail-page-model';
 import { useSystemBack } from '@/hooks/use-system-back';
+import { t } from '@/i18n';
 
 /**
  * Mail: account/folder sidebar, message list and reader (side by side on wide
@@ -74,7 +75,7 @@ const MailPage = () => {
 
   const { selectedEmail, setSelectedEmail, isReaderLoading, closeReader, loadEmail } = useMailReader(selectedAccount);
   const { flagRequests, requestFlag } = useMailFlags(setSelectedEmail, (kind, message, unknown) => {
-    toast({ title: unknown ? 'No answer from UniHub yet' : kind === 'read' ? 'Failed to update read status' : 'Failed to update star', description: message, variant: 'destructive' });
+    toast({ title: unknown ? t('No answer from UniHub yet') : kind === 'read' ? t('Failed to update read status') : t('Failed to update star'), description: message, variant: 'destructive' });
   });
   const { refreshSettledEmail, supersedeRefresh } = useMailReaderRefresh(selectedEmail?.id, setSelectedEmail, !isReaderLoading && !!selectedEmail && bodyPending(selectedEmail));
   const accountEditor = useMailAccountEditor();
@@ -123,7 +124,7 @@ const MailPage = () => {
       reconcileEmail: captureMailFlagReconciler(queryClient),
       onMarkRead: (email) => requestFlag(email, 'read', true),
       onUndoMarkRead: (email) => requestFlag({ ...email, is_read: true }, 'read', false),
-      onError: (message) => toast({ title: 'Failed to load email', description: message, variant: 'destructive' }),
+      onError: (message) => toast({ title: t('Failed to load email'), description: message, variant: 'destructive' }),
     }, row);
   }, [loadEmail, supersedeRefresh, openDraft, requestFlag, queryClient, toast]);
 
@@ -179,9 +180,9 @@ const MailPage = () => {
   const addTaskFromDraft = async () => {
     let draft: Email | null = null;
     try { draft = await compose.saveCurrentDraft({ includeAttachments: true, quiet: true }); }
-    catch (error) { toast({ title: 'Could not save the draft', description: error instanceof Error ? error.message : undefined, variant: 'destructive' }); return; }
+    catch (error) { toast({ title: t('Could not save the draft'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' }); return; }
     const id = draft?.id ?? compose.activeDraftId;
-    if (!id) { toast({ title: 'Write something first', description: 'The draft is saved so the task can lead back to it.' }); return; }
+    if (!id) { toast({ title: t('Write something first'), description: t('The draft is saved so the task can lead back to it.') }); return; }
     const account = accounts.find(entry => entry.id === compose.fromAccountId);
     setTaskEmail({ id, is_draft: true, subject: compose.composeForm.subject, from_name: account?.display_name ?? null, from_address: account?.email_address ?? '',
       received_at: new Date().toISOString(), attachments: draft?.attachments ?? compose.existingDraftAttachments });
@@ -189,12 +190,12 @@ const MailPage = () => {
 
   const selectedAccountData = accounts.find(a => a.id === selectedAccount);
   const selectedFolderData = folders.find((folder) => folder.id === selectedFolder);
-  const folderLabel = selectedFolder === ALL_MAIL ? 'All mail' : selectedFolder === SNOOZED ? 'Snoozed' : selectedFolderData?.label || selectedFolder;
-  const accountLabel = selectedAccount === LEGACY_ACCOUNT ? 'Legacy — needs review' : selectedAccount === ALL_ACCOUNTS
-    ? 'All accounts'
+  const folderLabel = selectedFolder === ALL_MAIL ? t('All mail') : selectedFolder === SNOOZED ? t('Snoozed') : selectedFolderData?.label || selectedFolder;
+  const accountLabel = selectedAccount === LEGACY_ACCOUNT ? t('Legacy — needs review') : selectedAccount === ALL_ACCOUNTS
+    ? t('All accounts')
     : selectedAccountData?.display_name || selectedAccountData?.email_address
       // Until the accounts are known and the remembered one is chosen (B-21).
-      || (!selectedAccount && (accountsLoading || accounts.length > 0) ? 'Loading…' : 'No account selected');
+      || (!selectedAccount && (accountsLoading || accounts.length > 0) ? t('Loading…') : t('No account selected'));
   const movableFolders = folders.filter(folder => movableFolderIds.includes(folder.id));
   // A message is dragged onto exactly the folders its Move menu offers.
   const dropTargets = readOnly ? [] : movableFolders.filter(folder => !folder.container && folder.id !== selectedFolder).map(folder => folder.id);
@@ -204,8 +205,8 @@ const MailPage = () => {
   const tickedAccount = accounts.find(account => account.id === ticked?.mail_account_id);
   const sheetTargets: MoveTarget[] = [
     ...folderMenu(movableFolders.filter(folder => folder.id !== 'trash')).map(({ folder, depth, text }) => ({ id: folder.id, label: text, icon: folder.icon, depth,
-      here: folder.id === selectedFolder, reason: folder.container ? 'Holds only folders' : null })),
-    ...(ticked && !ticked.is_draft && ticked.folder !== 'drafts' ? [{ id: SNOOZED, label: 'Snooze until…', icon: AlarmClock, reason: readOnly ? 'Not available offline' : null }] : []),
+      here: folder.id === selectedFolder, reason: folder.container ? t('Holds only folders') : null })),
+    ...(ticked && !ticked.is_draft && ticked.folder !== 'drafts' ? [{ id: SNOOZED, label: t('Snooze until…'), icon: AlarmClock, reason: readOnly ? t('Not available offline') : null }] : []),
     ...movableFolders.filter(folder => folder.id === 'trash').map(folder => ({ id: folder.id, label: folder.label, icon: folder.icon, here: folder.id === selectedFolder })),
   ];
   const pickFromSheet = (id: string) => {
@@ -230,7 +231,7 @@ const MailPage = () => {
   const panel = (
     <MailPanel>
       <MailAccountList accounts={accounts} loading={accountsLoading} selectedAccount={selectedAccount} legacyCount={folderView.legacyCount}
-        addAccount={<Button variant="ghost" size="icon-xs" aria-label="Add mail account" title={addAccountPolicy.lock ?? 'Add mail account'} disabled={!!addAccountPolicy.lock}
+        addAccount={<Button variant="ghost" size="icon-xs" aria-label={t('Add mail account')} title={addAccountPolicy.lock ?? t('Add mail account')} disabled={!!addAccountPolicy.lock}
           onClick={accountEditor.openAdd}>
           <Plus aria-hidden="true" />
         </Button>}
@@ -258,9 +259,9 @@ const MailPage = () => {
   );
 
   return (
-    <MailDragArea selectedIds={selectedIds} subjectOf={id => emails.find(email => email.id === id)?.subject || '(No subject)'}
+    <MailDragArea selectedIds={selectedIds} subjectOf={id => emails.find(email => email.id === id)?.subject || t('(No subject)')}
       onDrop={(ids, folder, label) => { if (folder === 'trash') bulk.trash(ids); else bulk.move(ids, folder, undefined, label); }}>
-    <PageShell panel={panel} panelLabel="Accounts and folders">
+    <PageShell panel={panel} panelLabel={t('Accounts and folders')}>
     <div className="relative flex h-full min-h-0 overflow-hidden">
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <MailListToolbar emailCount={emails.length}
@@ -289,7 +290,7 @@ const MailPage = () => {
           bulk={bulk} movableFolders={movableFolders} onDeleteDraft={compose.setDraftToDelete} onAddTask={addTask} />
         {/* At the foot of the list; an open message covers it wherever the reader takes the whole window. */}
         <FloatingAction>
-          <Button onClick={compose.openCompose} aria-label="Compose"><PenSquare aria-hidden="true" /><span className="max-md:hidden">Compose</span></Button>
+          <Button onClick={compose.openCompose} aria-label={t('Compose')}><PenSquare aria-hidden="true" /><span className="max-md:hidden">{t('Compose')}</span></Button>
         </FloatingAction>
       </div>
 
@@ -300,14 +301,14 @@ const MailPage = () => {
           movableFolders={movableFolders} bulk={bulk} onDeleteDraft={compose.setDraftToDelete} onAddTask={addTask}
           onSnooze={setSnoozeTarget} onUnsnooze={snooze.unsnooze} readOnly={readOnly} />
       )}
-      <MoveSheet open={moveSheet && selectedIds.length > 0} onClose={() => setMoveSheet(false)} find="Find a folder" targets={sheetTargets} onPick={pickFromSheet}
-        moving={ticked ? [ticked.subject || '(No subject)', tickedAccount?.display_name || tickedAccount?.email_address].filter(Boolean).join(' · ') : `${selectedIds.length} messages`} />
-      <WhenDialog open={!!snoozeTarget} onOpenChange={open => { if (!open) setSnoozeTarget(null); }} title="Snooze until"
+      <MoveSheet open={moveSheet && selectedIds.length > 0} onClose={() => setMoveSheet(false)} find={t('Find a folder')} targets={sheetTargets} onPick={pickFromSheet}
+        moving={ticked ? [ticked.subject || t('(No subject)'), tickedAccount?.display_name || tickedAccount?.email_address].filter(Boolean).join(' · ') : t('{count} messages', { count: selectedIds.length })} />
+      <WhenDialog open={!!snoozeTarget} onOpenChange={open => { if (!open) setSnoozeTarget(null); }} title={t('Snooze until')}
         description={snoozeDescription(snooze.keep)} choices={snoozeChoices(snoozeTimes)}
-        confirmLabel="Snooze" onPick={at => { if (snoozeTarget) snooze.snooze(snoozeTarget, at); }} />
-      <WhenDialog open={!!schedule.picking} onOpenChange={open => { if (!open) schedule.setPicking(null); }} title="Send later"
-        description="The draft is sent at this time." initial={schedule.picking?.scheduled_send_status === 'scheduled' && schedule.picking.scheduled_send_at ? new Date(schedule.picking.scheduled_send_at) : null}
-        confirmLabel="Schedule" onPick={at => { if (schedule.picking) void schedule.reschedule(schedule.picking, at); }} />
+        confirmLabel={t('Snooze')} onPick={at => { if (snoozeTarget) snooze.snooze(snoozeTarget, at); }} />
+      <WhenDialog open={!!schedule.picking} onOpenChange={open => { if (!open) schedule.setPicking(null); }} title={t('Send later')}
+        description={t('The draft is sent at this time.')} initial={schedule.picking?.scheduled_send_status === 'scheduled' && schedule.picking.scheduled_send_at ? new Date(schedule.picking.scheduled_send_at) : null}
+        confirmLabel={t('Schedule')} onPick={at => { if (schedule.picking) void schedule.reschedule(schedule.picking, at); }} />
       <EmailTaskDialog email={taskEmail} onClose={() => setTaskEmail(null)} timezone={timezone}
         onCreated={task => setSelectedEmail(prev => prev && prev.id === task.source_email?.email_id ? { ...prev, tasks: [...(prev.tasks ?? []), task] } : prev)} />
 
@@ -317,7 +318,7 @@ const MailPage = () => {
 
       {selectedEmail && (
         <MailReader email={selectedEmail} loading={isReaderLoading} accounts={accounts} location={`${accountLabel} / ${folderLabel}`}
-          backLabel={`Back to ${accountLabel}, ${folderLabel}`} isMobile={isMobile} isReplying={compose.isReplying}
+          backLabel={t('Back to {accountLabel}, {folderLabel}', { accountLabel, folderLabel })} isMobile={isMobile} isReplying={compose.isReplying}
           flagRequests={flagRequests} requestFlag={requestFlag} senderInContacts={senderAlreadyInContacts}
           onBack={backFromReader}
           onReply={() => compose.startResponse(selectedEmail, 'reply')}

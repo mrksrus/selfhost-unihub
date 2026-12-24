@@ -5,6 +5,7 @@ import { mailQueryKeys, type MailWriteback } from '@/lib/mail-api';
 import { isOfflineMode } from '@/lib/offline';
 import { useServerEventsConnected } from '@/hooks/use-server-events';
 import { LIVE_POLL_MS } from '@/lib/server-events';
+import { t } from '@/i18n';
 
 export const writebackLifecycle = (operation: MailWriteback) => operation.state ?? (
   operation.status === 'done' ? 'confirmed' : operation.status === 'pending' ? 'queued' : 'needs_attention');
@@ -22,7 +23,7 @@ export function groupWritebacks(operations: MailWriteback[]) {
 
 export async function fetchMailWritebacks({ signal }: { signal?: AbortSignal } = {}) {
   const response = await api.get<{ operations: MailWriteback[] }>('/mail/writebacks', { signal });
-  if (response.error || !Array.isArray(response.data?.operations)) throw new Error('Could not check server changes.');
+  if (response.error || !Array.isArray(response.data?.operations)) throw new Error(t('Could not check server changes.'));
   return response.data.operations;
 }
 

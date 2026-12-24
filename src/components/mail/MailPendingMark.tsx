@@ -1,6 +1,7 @@
 import type { Email } from '@/lib/mail-api';
 import { cn } from '@/lib/utils';
 import { flagPendingLabel } from '@/components/mail/mail-page-model';
+import { t } from '@/i18n';
 
 interface Props {
   email: Pick<Email, 'read_sync_pending' | 'star_sync_pending'>;
@@ -23,7 +24,7 @@ export const PendingDot = ({ className }: { className?: string }) => (
 export function MailPendingMark({ email, saving, className }: Props) {
   const waiting = !!(email.read_sync_pending || email.star_sync_pending);
   if (!saving && !waiting) return null;
-  const label = saving ? 'Saving…' : flagPendingLabel(email);
+  const label = saving ? t('Saving…') : flagPendingLabel(email);
   return (
     <span title={label} data-testid="mail-pending-mark" className={cn('inline-flex shrink-0 items-center justify-center', className)}>
       <PendingDot />

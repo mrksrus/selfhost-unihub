@@ -13,6 +13,7 @@ const encode = (text: string) => new TextEncoder().encode(text);
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 const keyPackage = async (device: ChatDevice, suite: MlsSuite = MLS_SUITES.classic) => (await device.packages(suite, 1)).packages[0];
 const joined = async (device: ChatDevice, welcome: Uint8Array) => (await device.step<{ group: string }>({ do: 'join', welcome })).group;
+// i18n-skip: the e2e test hook
 const device = (name: string) => devices.get(name) ?? Promise.reject(new Error(`no device ${name}: enrol first`));
 // Not a person's store: signing in wipes those of everyone but the person signed in.
 const store = (name: string) => ChatStore.open(name, `unihub-chat-test:${name}`);
@@ -63,6 +64,7 @@ const chatTest = {
    * started again).
    */
   trap: async (name: string) => (await device(name)).step({ do: 'trap' })
+    // i18n-skip: the e2e test hook
     .then(() => 'no trap', (error: unknown) => error instanceof MlsError ? error.kind : String(error)),
   /**
    * Chooses the signed-in person's chat passphrase in the page's own engine,

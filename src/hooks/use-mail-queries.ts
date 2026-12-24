@@ -7,6 +7,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { undoNotice } from '@/components/ui/undo-notice';
 import { captureMailFlagReconciler, invalidateMailQueries, mailQueryKeys, fetchMailList, fetchMailThreads, type FolderMoveRequest, type MailAccount, type MailFolder, type MailUnreadCountsResponse, type MailListFilters } from '@/lib/mail-api';
+import { t } from '@/i18n';
 
 export async function fetchMailAccounts({ signal }: { signal?: AbortSignal } = {}) {
   const response = await api.get<{ accounts: MailAccount[] }>('/mail/accounts', { signal });
@@ -51,7 +52,7 @@ export function usePinFolders() {
     onError: (error: Error, { account }, before) => {
       // A save of the same account that waits carries the account's whole list: its answer is the one that counts.
       if (queryClient.getMutationCache().findAll({ mutationKey: PIN_FOLDERS, status: 'pending' }).filter(save => (save.state.variables as PinSave).account === account).length > 1) return;
-      toast({ title: 'Pinned folders not saved', description: error.message, variant: 'destructive' });
+      toast({ title: t('Pinned folders not saved'), description: error.message, variant: 'destructive' });
       queryClient.setQueryData<MailFolder[]>(mailQueryKeys.folders, folders => folders?.map(folder => {
         const { [account]: _unsaved, ...pins } = folder.pins ?? {};
         const place = before?.find(was => was.id === folder.id)?.pins?.[account];
@@ -95,12 +96,12 @@ export function useMoveFolder() {
     },
     onSuccess: (pending, { slug, label, name, parentId, parentLabel, back }) => {
       const renamed = name !== undefined;
-      if (pending) toast({ title: `Still ${renamed ? 'renaming' : 'moving'} “${label}”`, description: 'The list updates when the mail server answers.' });
-      else if (!back) toast({ title: renamed ? 'Renamed back' : 'Moved back' });
-      else toast({ title: renamed ? `Renamed to “${name}”` : parentId ? `Moved “${label}” into “${parentLabel}”` : `Moved “${label}” to the top level`,
-        ...undoNotice(`Undo: ${renamed ? 'rename' : 'move'} ${label} back`, () => move.mutate({ slug, label: name ?? label, ...back })) });
+      if (pending) toast({ title: renamed ? t('Still renaming “{label}”', { label }) : t('Still moving “{label}”', { label }), description: t('The list updates when the mail server answers.') });
+      else if (!back) toast({ title: renamed ? t('Renamed back') : t('Moved back') });
+      else toast({ title: renamed ? t('Renamed to “{name}”', { name: name ?? '' }) : parentId ? t('Moved “{label}” into “{parentLabel}”', { label, parentLabel: parentLabel ?? '' }) : t('Moved “{label}” to the top level', { label }),
+        ...undoNotice(renamed ? t('Undo: rename {label} back', { label }) : t('Undo: move {label} back', { label }), () => move.mutate({ slug, label: name ?? label, ...back })) });
     },
-    onError: (error: Error, { name }) => toast({ title: name === undefined ? 'Folder not moved' : 'Folder not renamed', description: error.message, variant: 'destructive', duration: 10000 }),
+    onError: (error: Error, { name }) => toast({ title: name === undefined ? t('Folder not moved') : t('Folder not renamed'), description: error.message, variant: 'destructive', duration: 10000 }),
     onSettled: () => invalidateMailQueries(queryClient),
   });
   return move;

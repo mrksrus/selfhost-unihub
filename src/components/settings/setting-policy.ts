@@ -1,10 +1,11 @@
 import type { ResolvedSetting } from '@/lib/settings-api';
 import type { BinRetention } from '@/lib/bin-api';
+import { t } from '@/i18n';
 
 // How a policy shows in Settings (F1): a locked setting is greyed out with
 // its reason, never hidden; a floor greys out the less private choices with
 // the same reason. The server enforces both; the page only reflects them.
-export const ADMIN_REASON = 'Set by your administrator';
+export const ADMIN_REASON = t('Set by your administrator');
 
 /**
  * Whether a choice is allowed under the setting's floor. `order` lists the
@@ -26,7 +27,7 @@ export const BIN_RETENTION_ORDER: readonly BinRetention[] = ['7', '30', '90', 'f
 
 /** Why the shorter retention choices are greyed out: the administrator's minimum, in plain words. */
 export function retentionFloorReason(floor: BinRetention) {
-  return floor === 'forever' ? 'Your administrator keeps deleted items until they are restored.' : `Your administrator keeps deleted items at least ${floor} days.`;
+  return floor === 'forever' ? t('Your administrator keeps deleted items until they are restored.') : t('Your administrator keeps deleted items at least {floor} days.', { floor });
 }
 
 /** The reason line of the retention row: a locked value, a minimum that greys some choices, or nothing. */

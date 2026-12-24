@@ -7,6 +7,7 @@ import { UniHubMark } from '@/components/app-lock/UniHubMark';
 import { useTurnOnAppLock } from '@/components/app-lock/use-turn-on-app-lock';
 import { areaLabel, describeRequirement, scopeMeeting, shorterRelock, UPDATE_APP_TO_LOCK_CHAT } from '@/components/app-lock/area-names';
 import { cn } from '@/lib/utils';
+import { t } from '@/i18n';
 
 interface AppLockRequiredPromptProps {
   /** `app` in place of the whole shell, or the locked module whose page this is. */
@@ -46,14 +47,14 @@ export function AppLockRequiredPrompt({ area, variant }: AppLockRequiredPromptPr
     try { await lock.signOut(); } finally { setSigningOut(false); }
   };
 
-  const title = requirement ? 'Your administrator requires the app lock' : 'Set up the app lock again';
+  const title = requirement ? t('Your administrator requires the app lock') : t('Set up the app lock again');
   const text = requirement
-    ? requirement.reason ?? `The app lock is required for ${areaLabel(area, modules)}.`
-    : 'The app lock is on for this device, but nothing can unlock it here yet. Set it up again to continue.';
+    ? requirement.reason ?? t('The app lock is required for {areaLabel}.', { areaLabel: areaLabel(area, modules) })
+    : t('The app lock is on for this device, but nothing can unlock it here yet. Set it up again to continue.');
   const detail = requirement ? describeRequirement(requirement, modules) : '';
   const method = native
-    ? (lock.method.deviceSecure ? 'You unlock with your fingerprint, face or the phone\'s PIN.' : 'Set a screen lock in Android settings, or use a UniHub PIN.')
-    : lock.method.appUpdateForBiometrics ? 'Update the UniHub app to unlock with your fingerprint. Until then, use a UniHub PIN.' : 'You unlock with a UniHub PIN kept in this browser.';
+    ? (lock.method.deviceSecure ? t('You unlock with your fingerprint, face or the phone\'s PIN.') : t('Set a screen lock in Android settings, or use a UniHub PIN.'))
+    : lock.method.appUpdateForBiometrics ? t('Update the UniHub app to unlock with your fingerprint. Until then, use a UniHub PIN.') : t('You unlock with a UniHub PIN kept in this browser.');
 
   const body = (
     <div className={cn('flex w-full max-w-sm flex-col items-center gap-6 text-center', variant === 'page' ? 'm-auto py-8' : 'mx-auto py-10')}>
@@ -67,10 +68,10 @@ export function AppLockRequiredPrompt({ area, variant }: AppLockRequiredPromptPr
       </div>
       <div className="flex w-full flex-col gap-2">
         <Button onClick={() => void start()} disabled={busy || !!lock.method.pinUnavailable} className="w-full">
-          {busy && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}Turn on the app lock
+          {busy && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{t('Turn on the app lock')}
         </Button>
         <Button variant="outline" onClick={() => void signOut()} disabled={signingOut} className="w-full">
-          {signingOut && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}Sign out
+          {signingOut && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{t('Sign out')}
         </Button>
       </div>
       <p role="status" aria-live="polite" className="min-h-5 text-sm text-destructive">{error}</p>

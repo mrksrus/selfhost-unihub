@@ -26,6 +26,11 @@ Draft, not released.
 - Reference pictures: 16 Admin screens in both themes (backups, policies, a
   group's policies, chat retention, security review, the activity log, server
   mail, S/MIME, a person) changed by a few pixels for the same reason.
+- Reference pictures: 16 more screens in both themes (a chat's earlier
+  messages, the people of a chat, a device that waits for Chat with and without
+  its code, the devices list, a mail conversation, pinned folders, a folder's
+  Move, a Google, an Exchange and a Microsoft mailbox on a phone, mail signing)
+  changed by 24 to 405 pixels for the same reason.
 
 ## 0.42.1
 

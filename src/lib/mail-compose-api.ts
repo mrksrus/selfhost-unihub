@@ -1,6 +1,7 @@
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import type { Email } from '@/lib/mail-api';
+import { t } from '@/i18n';
 
 /** A file to upload; client_id names it so a draft save can answer which attachment it became. */
 export type AttachmentPayload = Array<{ filename: string; contentType: string; size: number; dataBase64: string; client_id?: string }>;
@@ -55,7 +56,7 @@ export async function saveDraft(draftId: string | null, draft: DraftInput) {
   const saved = unwrap(draftId
     ? await api.put<SavedDraft>(`/mail/drafts/${draftId}`, draft)
     : await api.post<SavedDraft>('/mail/drafts', draft));
-  if (!saved?.draft) throw new Error('Failed to save draft');
+  if (!saved?.draft) throw new Error(t('Failed to save draft'));
   return { draft: saved.draft, uploaded: saved.uploaded ?? [] };
 }
 

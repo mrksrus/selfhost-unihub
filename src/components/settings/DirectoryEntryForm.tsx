@@ -4,11 +4,12 @@ import type { DirectoryEntry, DirectoryEntryInput } from '@/lib/directory-api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SettingsBlock, SettingsRow } from '@/components/settings/SettingsLayout';
+import { t } from '@/i18n';
 
 const FIELDS = [
-  { key: 'phone', label: 'Phone', max: 64, autoComplete: 'tel' },
-  { key: 'job_title', label: 'Job title', max: 255, autoComplete: 'organization-title' },
-  { key: 'department', label: 'Department', max: 255, autoComplete: 'off' },
+  { key: 'phone', label: t('Phone'), max: 64, autoComplete: 'tel' },
+  { key: 'job_title', label: t('Job title'), max: 255, autoComplete: 'organization-title' },
+  { key: 'department', label: t('Department'), max: 255, autoComplete: 'off' },
 ] as const;
 type Entry = Pick<DirectoryEntry, 'phone' | 'job_title' | 'department'>;
 const valuesOf = (entry: Entry) => ({ phone: entry.phone ?? '', job_title: entry.job_title ?? '', department: entry.department ?? '' });

@@ -16,38 +16,39 @@ import { reconnects, type MailAccountEditor } from '@/hooks/use-mail-account-edi
 import type { MailAccount } from '@/lib/mail-api';
 import { SIGN_IN_PROVIDERS, convertibleTo, signInAvailableQueryOptions, signInProvider } from '@/lib/sign-in-api';
 import { ProviderSignInNote } from '@/components/mail/ProviderSignIn';
+import { t } from '@/i18n';
 
 const formatCertificateName = (value?: Record<string, string> | null) => {
-  if (!value) return 'Unknown';
-  return value.CN || Object.entries(value).map(([key, item]) => `${key}=${item}`).join(', ') || 'Unknown';
+  if (!value) return t('Unknown');
+  return value.CN || Object.entries(value).map(([key, item]) => `${key}=${item}`).join(', ') || t('Unknown');
 };
 
 const renderTrustSection = (label: 'IMAP' | 'SMTP', assessment?: MailHostAssessment, certificate?: MailHostCertificate) => (
   <div className="rounded-row bg-muted p-3 space-y-2">
     <div className="flex items-center justify-between gap-3">
-      <p className="font-medium">{label} server</p>
+      <p className="font-medium">{t('{label} server', { label })}</p>
       <span className={certificate?.authorized ? 'text-success text-xs' : 'text-warning text-xs'}>
-        {certificate?.authorized ? 'Verified certificate' : 'Needs review'}
+        {certificate?.authorized ? t('Verified certificate') : t('Needs review')}
       </span>
     </div>
     <p className="text-sm text-muted-foreground break-all">
-      {assessment?.host || 'Unknown host'}:{assessment?.port || 'unknown'}
+      {assessment?.host || t('Unknown host')}:{assessment?.port || t('unknown')}
     </p>
     <p className="text-xs text-muted-foreground">
-      Provider: {assessment?.knownProvider ? 'known provider' : assessment?.allowlisted ? 'hoster allowlisted' : 'unknown/custom'}
+      {t('Provider:')} {assessment?.knownProvider ? t('known provider') : assessment?.allowlisted ? t('hoster allowlisted') : t('unknown/custom')}
     </p>
     {assessment?.resolvedAddresses && assessment.resolvedAddresses.length > 0 && (
       <p className="text-xs text-muted-foreground break-all">
-        IPs: {assessment.resolvedAddresses.join(', ')}
+        {t('IPs: {join}', { join: assessment.resolvedAddresses.join(', ') })}
       </p>
     )}
     <div className="text-xs text-muted-foreground space-y-1">
-      <p>Certificate owner: {formatCertificateName(certificate?.subject)}</p>
-      <p>Certificate issuer: {formatCertificateName(certificate?.issuer)}</p>
-      {certificate?.valid_to && <p>Valid until: {certificate.valid_to}</p>}
-      {certificate?.fingerprint256 && <p className="break-all">SHA-256 fingerprint: {certificate.fingerprint256}</p>}
+      <p>{t('Certificate owner: {certificateName}', { certificateName: formatCertificateName(certificate?.subject) })}</p>
+      <p>{t('Certificate issuer: {certificateName}', { certificateName: formatCertificateName(certificate?.issuer) })}</p>
+      {certificate?.valid_to && <p>{t('Valid until: {valid_to}', { valid_to: certificate.valid_to })}</p>}
+      {certificate?.fingerprint256 && <p className="break-all">{t('SHA-256 fingerprint: {fingerprint256}', { fingerprint256: certificate.fingerprint256 })}</p>}
       {(certificate?.authorizationError || certificate?.error) && (
-        <p className="text-warning">Verification message: {certificate.authorizationError || certificate.error}</p>
+        <p className="text-warning">{t('Verification message:')} {certificate.authorizationError || certificate.error}</p>
       )}
     </div>
   </div>
@@ -59,7 +60,7 @@ export function HostTrustDetails({ trust }: { trust: MailHostTrustResult }) {
     <>
       {trust.warnings.length > 0 && (
         <div className="rounded-row bg-warning/10 p-3 text-sm">
-          <p className="font-medium text-warning mb-2">Warnings</p>
+          <p className="font-medium text-warning mb-2">{t('Warnings')}</p>
           <ul className="list-disc pl-5 space-y-1">
             {trust.warnings.map((warning) => (
               <li key={warning}>{warning}</li>
@@ -71,7 +72,7 @@ export function HostTrustDetails({ trust }: { trust: MailHostTrustResult }) {
       {trust.certificates.smtp && renderTrustSection('SMTP', trust.assessments.smtp, trust.certificates.smtp)}
       {trust.requiresInsecureTls && (
         <p className="text-sm text-muted-foreground">
-          If you continue, this account trusts these certificates even though they could not be verified. Compare the fingerprints with the ones on your mail server. If the server later shows a different certificate that cannot be verified, UniHub stops connecting until you confirm it.
+          {t('If you continue, this account trusts these certificates even though they could not be verified. Compare the fingerprints with the ones on your mail server. If the server later shows a different certificate that cannot be verified, UniHub stops connecting until you confirm it.')}
         </p>
       )}
     </>
@@ -85,11 +86,11 @@ function HostTrustConfirmation({ editor }: { editor: MailAccountEditor }) {
       <HostTrustDetails trust={editor.pendingHostTrust.trust} />
       <div className="flex justify-end gap-3 pt-2">
         <Button type="button" variant="outline" onClick={() => editor.denyHostTrust()}>
-          Deny
+          {t('Deny')}
         </Button>
         <Button type="button" onClick={editor.confirmHostTrust} disabled={editor.isSaving}>
           {editor.isSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-          Continue and Trust Server
+          {t('Continue and Trust Server')}
         </Button>
       </div>
     </div>
@@ -98,9 +99,9 @@ function HostTrustConfirmation({ editor }: { editor: MailAccountEditor }) {
 
 /** Add/edit mail account dialog. `trigger`, if given, is a button that opens it for a new account. */
 function passwordHint(account: MailAccount) {
-  if (account.is_active && !account.disconnected_at) return '(leave blank to keep current)';
-  if (reconnects(account, '')) return '(leave blank to reconnect with the saved password)';
-  return '(required to reconnect; leaving blank keeps local mail disconnected)';
+  if (account.is_active && !account.disconnected_at) return t('(leave blank to keep current)');
+  if (reconnects(account, '')) return t('(leave blank to reconnect with the saved password)');
+  return t('(required to reconnect; leaving blank keeps local mail disconnected)');
 }
 
 export function MailAccountDialog({ editor, trigger, touch = false }: { editor: MailAccountEditor; trigger?: ReactNode; touch?: boolean }) {
@@ -129,12 +130,12 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
         : 'w-[calc(100vw-1rem)] max-w-lg max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-h-[85vh] sm:p-6'}>
         <DialogHeader>
           <DialogTitle>
-            {editor.pendingHostTrust ? 'Confirm Mail Server Authenticity' : editor.editingAccount ? 'Edit Mail Account' : 'Add Mail Account'}
+            {editor.pendingHostTrust ? t('Confirm Mail Server Authenticity') : editor.editingAccount ? t('Edit Mail Account') : t('Add Mail Account')}
           </DialogTitle>
           <DialogDescription>
             {editor.pendingHostTrust
-              ? 'Review the server and certificate details below. Continue only if you trust this mail server.'
-              : 'Connect an email account to view and manage your mail.'}
+              ? t('Review the server and certificate details below. Continue only if you trust this mail server.')
+              : t('Connect an email account to view and manage your mail.')}
           </DialogDescription>
         </DialogHeader>
         {!editor.pendingHostTrust && editor.editingAccount && needsSyncPolicyDecision(editor.editingAccount) && (
@@ -147,14 +148,14 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
         ) : (
           <form onSubmit={editor.submit} className="space-y-4 mt-4">
             <div className="space-y-2">
-              <Label htmlFor="provider">Email Provider</Label>
+              <Label htmlFor="provider">{t('Email Provider')}</Label>
               <Select
                 value={editor.accountForm.provider}
                 onValueChange={editor.changeProvider}
                 disabled={!!account && signedIn}
               >
                 <SelectTrigger id="provider">
-                  <SelectValue placeholder="Select provider" />
+                  <SelectValue placeholder={t('Select provider')} />
                 </SelectTrigger>
                 <SelectContent>
                   {mailProviders.filter(provider => !account || signedIn || !signInProvider(provider.value)).map((provider) => (
@@ -167,7 +168,7 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
             </div>
             {signedInAt && <ProviderSignInNote provider={signedInAt} editor={editor} account={account} available={available} />}
             {!signedIn && <div className="space-y-2">
-              <Label htmlFor="email_address">Email Address</Label>
+              <Label htmlFor="email_address">{t('Email Address')}</Label>
               <Input
                 id="email_address"
                 type="email"
@@ -178,37 +179,37 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
               />
             </div>}
             <div className="space-y-2">
-              <Label htmlFor="display_name">Display Name</Label>
+              <Label htmlFor="display_name">{t('Display Name')}</Label>
               <Input
                 id="display_name"
                 value={editor.accountForm.display_name}
                 onChange={(e) => editor.setAccountForm({ ...editor.accountForm, display_name: e.target.value })}
-                placeholder={signedInAt === 'microsoft' && !account ? 'As at Microsoft, if left empty' : 'John Doe'}
+                placeholder={signedInAt === 'microsoft' && !account ? t('As at Microsoft, if left empty') : t('John Doe')}
               />
             </div>
             {!signedIn && <><div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
+              <Label htmlFor="username">{t('Username')}</Label>
               <Input
                 id="username"
                 value={editor.accountForm.username}
                 onChange={(e) => editor.setAccountForm({ ...editor.accountForm, username: e.target.value })}
-                placeholder={editor.accountForm.provider === 'gmail' ? 'Usually your email' : 'IMAP/SMTP username'}
+                placeholder={editor.accountForm.provider === 'gmail' ? t('Usually your email') : t('IMAP/SMTP username')}
                 required
               />
               {(editor.accountForm.provider === 'gmail' || editor.accountForm.provider === 'yahoo') && (
                 <p className="text-xs text-muted-foreground">
-                  {editor.accountForm.provider === 'gmail' ? 'Use an App Password (not your regular password). Generate one at myaccount.google.com/apppasswords' : 'You may need an App Password for Yahoo Mail'}
+                  {editor.accountForm.provider === 'gmail' ? t('Use an App Password (not your regular password). Generate one at myaccount.google.com/apppasswords') : t('You may need an App Password for Yahoo Mail')}
                 </p>
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Password {editor.editingAccount && passwordHint(editor.editingAccount)}</Label>
+              <Label htmlFor="password">{t('Password')} {editor.editingAccount && passwordHint(editor.editingAccount)}</Label>
               <Input
                 id="password"
                 type="password"
                 value={editor.accountForm.password}
                 onChange={(e) => editor.setAccountForm({ ...editor.accountForm, password: e.target.value })}
-                placeholder="Password or App Password"
+                placeholder={t('Password or App Password')}
                 required={!editor.editingAccount}
               />
               {convertTo && available && <ProviderSignInNote provider={convertTo} editor={editor} account={account} available convert />}
@@ -217,20 +218,20 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
               ? <MailCalendarSettings account={editor.editingAccount} signInAgain={editor.signIn.busy ? undefined : () => editor.signInAgain(editor.editingAccount!, true)} />
               : <MailCalendarAddOption form={editor.accountForm} onChange={editor.setAccountForm} />}
             {!signedIn && <><p className="text-xs text-muted-foreground">
-              Server details are filled from the provider; you can change any value.
+              {t('Server details are filled from the provider; you can change any value.')}
             </p>
             <div className="space-y-2">
-              <Label htmlFor="imap_host">IMAP Server</Label>
+              <Label htmlFor="imap_host">{t('IMAP Server')}</Label>
               <Input
                 id="imap_host"
                 value={editor.accountForm.imap_host}
                 onChange={(e) => editor.setAccountForm({ ...editor.accountForm, imap_host: e.target.value })}
-                placeholder="e.g. imap.gmail.com"
+                placeholder={t('e.g. {example}', { example: 'imap.gmail.com' })}
                 required
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="imap_port">IMAP Port</Label>
+              <Label htmlFor="imap_port">{t('IMAP Port')}</Label>
               <Input
                 id="imap_port"
                 type="number"
@@ -240,17 +241,17 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="smtp_host">SMTP Server</Label>
+              <Label htmlFor="smtp_host">{t('SMTP Server')}</Label>
               <Input
                 id="smtp_host"
                 value={editor.accountForm.smtp_host}
                 onChange={(e) => editor.setAccountForm({ ...editor.accountForm, smtp_host: e.target.value })}
-                placeholder="e.g. smtp.gmail.com"
+                placeholder={t('e.g. {example}', { example: 'smtp.gmail.com' })}
                 required
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="smtp_port">SMTP Port</Label>
+              <Label htmlFor="smtp_port">{t('SMTP Port')}</Label>
               <Input
                 id="smtp_port"
                 type="number"
@@ -275,16 +276,16 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
               typedAddress={editor.typedAddress} onTypedAddressChange={editor.setTypedAddress} saveError={editor.saveError} />}
             {!editor.editingAccount && editor.saveError && <p role="alert" className="text-sm text-destructive">{editor.saveError}</p>}
             {editor.editingAccount && editor.modeReview.blocked && !editor.modeReview.loading && <p id="mail-account-save-hint" className="text-xs text-muted-foreground">
-              Type the account address above to save.
+              {t('Type the account address above to save.')}
             </p>}
             <div className="flex justify-end gap-3 pt-2">
               <Button type="button" variant="outline" onClick={() => editor.close()}>
-                Cancel
+                {t('Cancel')}
               </Button>
               <Button type="submit" disabled={editor.isSaving || editor.signIn.busy || (signedIn && !account && !available) || Boolean(editor.editingAccount && editor.modeReview.blocked)}
                 aria-describedby={editor.editingAccount && editor.modeReview.blocked && !editor.modeReview.loading ? 'mail-account-save-hint' : undefined}>
                 {(editor.isSaving || (!account && signIn.phase === 'starting')) && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                {editor.editingAccount ? 'Save Changes' : signedInAt ? `Sign in with ${SIGN_IN_PROVIDERS[signedInAt].name}` : 'Add Account'}
+                {editor.editingAccount ? t('Save Changes') : signedInAt ? t('Sign in with {name}', { name: SIGN_IN_PROVIDERS[signedInAt].name }) : t('Add Account')}
               </Button>
             </div>
           </form>

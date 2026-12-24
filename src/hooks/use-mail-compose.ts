@@ -23,6 +23,7 @@ import {
   formatRecipient, getContactDisplayName,
   type ComposeAttachment, type ComposeForm, type ComposeMode, type ContactEmailSuggestion,
 } from '@/components/mail/mail-page-model';
+import { t } from '@/i18n';
 
 type RecipientField = 'to' | 'cc' | 'bcc';
 
@@ -35,13 +36,13 @@ const fileToBase64 = (file: File) =>
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result !== 'string') {
-        reject(new Error('Failed to read attachment'));
+        reject(new Error(t('Failed to read attachment')));
         return;
       }
       const base64 = reader.result.split(',')[1] || '';
       resolve(base64);
     };
-    reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+    reader.onerror = () => reject(new Error(t('Failed to read {name}', { name: file.name })));
     reader.readAsDataURL(file);
   });
 
@@ -331,7 +332,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     );
     if (validationError) {
       toast({
-        title: 'Attachment not added',
+        title: t('Attachment not added'),
         description: validationError,
         variant: 'destructive',
       });
@@ -371,7 +372,9 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     // Signing and encryption follow the new account; switched off, the person is told why.
     const next = accounts.find(account => account.id === id);
     const unsigned = sign && !next?.smime?.can_sign, unencrypted = encrypt && !next?.smime?.can_encrypt;
-    if (unsigned || unencrypted) toast({ title: `This message will not be ${unsigned ? 'signed' : 'encrypted'}`, description: `${next?.email_address ?? 'This account'} has no certificate to ${unsigned ? 'sign' : 'encrypt'} with.` });
+    const address = next?.email_address;
+    if (unsigned) toast({ title: t('This message will not be signed'), description: address ? t('{address} has no certificate to sign with.', { address }) : t('This account has no certificate to sign with.') });
+    else if (unencrypted) toast({ title: t('This message will not be encrypted'), description: address ? t('{address} has no certificate to encrypt with.', { address }) : t('This account has no certificate to encrypt with.') });
     setSignChoice(null);
     if (unencrypted) setEncryptChoice(false);
     setChosenAccountId(id);
@@ -591,7 +594,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       body_text: bodyFormat === 'rich' ? htmlToPlainText(body) : body,
     });
     void queryClient.invalidateQueries({ queryKey: mailTemplatesKey });
-    toast({ title: 'Template saved', description: `"${template.name}" is in the Templates menu.` });
+    toast({ title: t('Template saved'), description: t('"{name}" is in the Templates menu.', { name: template.name }) });
     return template;
   };
 
@@ -599,7 +602,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     mutationFn: ({ key, composition: _composition, ...message }: OutgoingMessage & ReplyThreading & { attachments?: AttachmentPayload; key: string; composition: number }) =>
       sendMessage(message, key),
     onSuccess: (_result, { composition }) => {
-      toast({ title: '✓ Email sent successfully' });
+      toast({ title: t('✓ Email sent successfully') });
       if (composition === compositionRef.current) closeComposeFlow({ force: true });
     },
     onError: (error: Error, { composition }) => toast(sendFailureToast(error, sendAgainFor(composition), sendAgainFor(composition, true))),
@@ -620,7 +623,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     if (draftRef.current !== owner || compositionRef.current !== composition) return null;
     const { composeForm, composeAttachments, existingDraftAttachments, fromAccountId, attachmentsDirty, bodyFormat, replyToEmailId, sign, encrypt } = latestRef.current;
     if (!fromAccountId) {
-      if (!options.quiet) toast({ title: 'Please select an account before saving a draft', variant: 'destructive' });
+      if (!options.quiet) toast({ title: t('Please select an account before saving a draft'), variant: 'destructive' });
       return null;
     }
     if (!isComposeMeaningful(composeForm, composeAttachments.length, existingDraftAttachments.length, bodyFormat)) {
@@ -687,7 +690,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       if (current) setIsComposeDirty(false);
       setDraftSavedAt(new Date().toISOString());
       void invalidateMailQueries(queryClient);
-      if (!options.quiet) toast({ title: 'Draft saved' });
+      if (!options.quiet) toast({ title: t('Draft saved') });
       return savedDraft;
     } catch (error) {
       markUploads(uploading, 'failed');
@@ -697,8 +700,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       const beingSent = error instanceof ApiError && error.code === 'SCHEDULED_SEND_IN_PROGRESS';
       if (!options.quiet || beingSent) {
         toast({
-          title: beingSent ? 'Not saved' : 'Failed to save draft',
-          description: error instanceof Error ? error.message : 'Could not save the draft',
+          title: beingSent ? t('Not saved') : t('Failed to save draft'),
+          description: error instanceof Error ? error.message : t('Could not save the draft'),
           variant: 'destructive',
         });
       }
@@ -774,8 +777,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       // Still open: its next saves go on with the same draft.
       if (composition === compositionRef.current && draftRef.current === owner) owner.composition = composition;
       toast({
-        title: 'Failed to discard draft',
-        description: error instanceof Error ? error.message : 'Could not discard the draft',
+        title: t('Failed to discard draft'),
+        description: error instanceof Error ? error.message : t('Could not discard the draft'),
         variant: 'destructive',
       });
     }
@@ -798,14 +801,14 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     if (!draftToDelete) return;
     deleteDraftById(draftToDelete.id)
       .then(() => {
-        toast({ title: 'Draft deleted' });
+        toast({ title: t('Draft deleted') });
         if (activeDraftId === draftToDelete.id) closeComposeFlow({ force: true });
         setDraftToDelete(null);
       })
       .catch((error) => {
         toast({
-          title: 'Failed to delete draft',
-          description: error instanceof Error ? error.message : 'Could not delete draft',
+          title: t('Failed to delete draft'),
+          description: error instanceof Error ? error.message : t('Could not delete draft'),
           variant: 'destructive',
         });
       });
@@ -813,16 +816,16 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
 
   const submitCompose = async () => {
     if (!fromAccountId) {
-      toast({ title: 'Please select an account', variant: 'destructive' });
+      toast({ title: t('Please select an account'), variant: 'destructive' });
       return;
     }
     const to = sendable(composeForm.to), cc = sendable(composeForm.cc), bcc = sendable(composeForm.bcc);
     if (!to && !cc && !bcc) {
-      toast({ title: 'Add at least one recipient', variant: 'destructive' });
+      toast({ title: t('Add at least one recipient'), variant: 'destructive' });
       return;
     }
     if (isComposeBodyEmpty(composeForm.body, bodyFormat) && composeAttachments.length === 0) {
-      toast({ title: 'Please enter a message or add an attachment', variant: 'destructive' });
+      toast({ title: t('Please enter a message or add an attachment'), variant: 'destructive' });
       return;
     }
 
@@ -833,7 +836,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     const key = sendKey();
     const closedMeanwhile = () => {
       if (composition === compositionRef.current) return false;
-      toast({ title: 'Not sent', description: 'The message was closed before it was sent.' });
+      toast({ title: t('Not sent'), description: t('The message was closed before it was sent.') });
       return true;
     };
     submittingRef.current = true;
@@ -855,7 +858,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
           toast(sendFailureToast(error, sendAgainFor(composition), sendAgainFor(composition, true)));
           return;
         }
-        toast({ title: '✓ Email sent successfully' });
+        toast({ title: t('✓ Email sent successfully') });
         void invalidateMailQueries(queryClient);
         if (composition === compositionRef.current) closeComposeFlow({ force: true });
         return;
@@ -871,6 +874,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         to,
         cc,
         bcc,
+        // i18n-skip: stored as the message's subject, as the server writes it
         subject: composeForm.subject.trim() || '(No subject)',
         body: composeForm.body || (bodyFormat === 'rich' ? '<p></p>' : ''),
         isHtml: bodyFormat === 'rich',
@@ -881,8 +885,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       });
     } catch (error) {
       toast({
-        title: 'Attachment error',
-        description: error instanceof Error ? error.message : 'Failed to prepare attachments',
+        title: t('Attachment error'),
+        description: error instanceof Error ? error.message : t('Failed to prepare attachments'),
         variant: 'destructive',
       });
     } finally {
@@ -896,15 +900,15 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
    */
   const scheduleSend = async (sendAt: Date) => {
     if (!fromAccountId) {
-      toast({ title: 'Please select an account', variant: 'destructive' });
+      toast({ title: t('Please select an account'), variant: 'destructive' });
       return;
     }
     if (!sendable(composeForm.to) && !sendable(composeForm.cc) && !sendable(composeForm.bcc)) {
-      toast({ title: 'Add at least one recipient', variant: 'destructive' });
+      toast({ title: t('Add at least one recipient'), variant: 'destructive' });
       return;
     }
     if (isComposeBodyEmpty(composeForm.body, bodyFormat) && composeAttachments.length === 0 && existingDraftAttachments.length === 0) {
-      toast({ title: 'Please enter a message or add an attachment', variant: 'destructive' });
+      toast({ title: t('Please enter a message or add an attachment'), variant: 'destructive' });
       return;
     }
     const composition = compositionRef.current;
@@ -916,21 +920,21 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         const saved = await saveCurrentDraft({ includeAttachments: true, quiet: true, send: true });
         if (composition !== compositionRef.current) return { closed: true as const };
         const id = saved?.id ?? draftRef.current.id;
-        if (!id) throw new Error('The draft could not be saved');
+        if (!id) throw new Error(t('The draft could not be saved'));
         if (revision === revisionRef.current) return { id };
       }
-      throw new Error('The message kept changing while it was saved. Try again.');
+      throw new Error(t('The message kept changing while it was saved. Try again.'));
     };
     let draftId: string;
     try {
       const saved = await saveCurrent();
       if ('closed' in saved) {
-        toast({ title: 'Not scheduled', description: 'The message was closed before it was scheduled.' });
+        toast({ title: t('Not scheduled'), description: t('The message was closed before it was scheduled.') });
         return;
       }
       draftId = saved.id;
     } catch (error) {
-      toast({ title: 'Not scheduled', description: error instanceof Error ? error.message : 'The draft could not be saved', variant: 'destructive' });
+      toast({ title: t('Not scheduled'), description: error instanceof Error ? error.message : t('The draft could not be saved'), variant: 'destructive' });
       return;
     }
     try {
@@ -945,7 +949,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
           current = !('closed' in await saveCurrent());
         } catch (error) {
           current = false;
-          toast({ title: 'Scheduled, but your latest changes are not saved', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+          toast({ title: t('Scheduled, but your latest changes are not saved'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
         }
       }
       if (current) closeComposeFlow({ force: true });
@@ -954,13 +958,13 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         try {
           await cancelMailSchedule(id);
           void invalidateMailQueries(queryClient);
-          toast({ title: 'Scheduled send cancelled', description: 'The message stays in Drafts.' });
+          toast({ title: t('Scheduled send cancelled'), description: t('The message stays in Drafts.') });
         } catch (error) {
-          toast({ title: 'Could not cancel the scheduled send', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+          toast({ title: t('Could not cancel the scheduled send'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
         }
       }));
     } catch (error) {
-      toast({ title: 'Not scheduled', description: error instanceof Error ? error.message : 'Could not schedule the message', variant: 'destructive' });
+      toast({ title: t('Not scheduled'), description: error instanceof Error ? error.message : t('Could not schedule the message'), variant: 'destructive' });
     }
   };
 
@@ -972,9 +976,9 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       await cancelMailSchedule(id);
       setScheduledAt(null);
       void invalidateMailQueries(queryClient);
-      toast({ title: 'Scheduled send cancelled', description: `Sending at ${formatWhen(scheduledAt ?? '')} is off; the message stays in Drafts.` });
+      toast({ title: t('Scheduled send cancelled'), description: t('Sending at {when} is off; the message stays in Drafts.', { when: formatWhen(scheduledAt ?? '') }) });
     } catch (error) {
-      toast({ title: 'Could not cancel the scheduled send', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast({ title: t('Could not cancel the scheduled send'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
     }
   };
 
@@ -986,7 +990,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   function sendAgainFor(composition: number | undefined, signedOnly = false) {
     return () => {
       if (composition !== compositionRef.current) {
-        toast({ title: 'Not sent again', description: 'That message is no longer open.' });
+        toast({ title: t('Not sent again'), description: t('That message is no longer open.') });
         return;
       }
       // "Send signed, not encrypted": the choice lands before the send reads it.

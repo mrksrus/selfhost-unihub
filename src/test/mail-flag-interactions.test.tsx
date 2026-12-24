@@ -20,7 +20,7 @@ function deferred<T>() {
   const promise = new Promise<T>(done => { resolve = done; });
   return { promise, resolve };
 }
-type WriteResponse = { data?: { sync_pending: boolean }; error?: string };
+type WriteResponse = { data?: { sync_pending: boolean }; status?: number; error?: string };
 const bodyText = (id: string) => `Body ${id} ${'message content '.repeat(12)}`.trim();
 const message = (id: string, is_read = true): Email => ({
   id, mail_account_id: 'account-1', subject: `Subject ${id}`, from_address: `${id}@example.test`,
@@ -237,7 +237,7 @@ describe('mail flag interactions with slow HTTP and provider writebacks', { time
   });
 
   it('routes bulk flags through field lanes and brings a rejected trash back to the list', async () => {
-    vi.mocked(api.post).mockResolvedValue({ error: 'Account busy; move not accepted' });
+    vi.mocked(api.post).mockResolvedValue({ status: 409, error: 'Account busy; move not accepted' });
     vi.mocked(api.put).mockImplementation(async (path) => {
       if (path.endsWith('/star')) stored[0] = { ...stored[0], is_starred: true, star_sync_pending: true };
       return { data: { sync_pending: true } };
@@ -258,7 +258,7 @@ describe('mail flag interactions with slow HTTP and provider writebacks', { time
     expect(cached('a')).toMatchObject({ is_starred: true, folder: 'inbox' });
   });
   it('keeps another field interactive during slow bulk read acceptance', async () => {
-    const slowRead = deferred<{ error: string }>();
+    const slowRead = deferred<{ status: number; error: string }>();
     vi.mocked(api.put).mockImplementation((path) => {
       if (path.endsWith('/read')) return slowRead.promise;
       stored[0] = { ...stored[0], is_starred: true, star_sync_pending: true };
@@ -272,7 +272,7 @@ describe('mail flag interactions with slow HTTP and provider writebacks', { time
     fireEvent.click(screen.getByRole('button', { name: 'Star Subject a' }));
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/mail/emails/a/star', { is_starred: true }, expect.any(Object)));
     failLists = true;
-    await act(async () => { slowRead.resolve({ error: 'Read change rejected' }); });
+    await act(async () => { slowRead.resolve({ status: 409, error: 'Read change rejected' }); });
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Failed to update read status' })));
     expect(cached('a')).toMatchObject({ is_read: true, is_starred: true });
   });
@@ -326,7 +326,7 @@ describe('mail flag interactions with slow HTTP and provider writebacks', { time
   });
   it('rolls back a rejected bulk read and star per field without mutating another field', async () => {
     stored[0].is_read = false;
-    vi.mocked(api.put).mockResolvedValue({ error: 'Mail account is busy. Nothing was changed; please retry.' });
+    vi.mocked(api.put).mockResolvedValue({ status: 409, error: 'Mail account is busy. Nothing was changed; please retry.' });
     mount();
     await screen.findByText('Subject a');
     fireEvent.click(row('a').querySelector('.email-checkbox button') as HTMLElement);
@@ -415,7 +415,7 @@ describe('mail flag interactions with slow HTTP and provider writebacks', { time
     await act(async () => { star.resolve({ data: { sync_pending: false } }); });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Unstar message' })).toBeEnabled());
     failLists = true;
-    await act(async () => { read.resolve({ error: 'Mail account is busy. Try again.' }); });
+    await act(async () => { read.resolve({ status: 409, error: 'Mail account is busy. Try again.' }); });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Mark read' })).toBeEnabled());
     expect(screen.getByRole('button', { name: 'Unstar message' })).toBeEnabled();
     expect(cached('a')).toMatchObject({ is_read: false, is_starred: true });
@@ -434,7 +434,7 @@ describe('mail flag interactions with slow HTTP and provider writebacks', { time
     fireEvent.click(screen.getByRole('button', { name: 'Star message' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Unstar message' })).toBeEnabled());
     failLists = true;
-    await act(async () => { write.resolve({ error: 'Account busy' }); });
+    await act(async () => { write.resolve({ status: 409, error: 'Account busy' }); });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Star message' })).toBeEnabled());
     expect(screen.getByRole('button', { name: 'Star Subject a' })).toBeEnabled();
     expect(cached('a')?.is_starred).toBe(false);

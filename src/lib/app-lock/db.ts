@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 // The app lock's records in this browser: IndexedDB `unihub-lock-v1`.
 //
 // - `pins`: the UniHub PIN's hash and its attempt counts (pin.ts)
@@ -11,15 +12,15 @@ export type LockStore = 'pins' | 'timeline';
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') { reject(new Error('This browser cannot keep the app lock.')); return; }
+    if (typeof indexedDB === 'undefined') { reject(new Error(t('This browser cannot keep the app lock.'))); return; }
     const request = indexedDB.open(LOCK_DATABASE, 1);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains('pins')) db.createObjectStore('pins', { keyPath: 'userId' });
       if (!db.objectStoreNames.contains('timeline')) db.createObjectStore('timeline', { keyPath: 'userId' });
     };
-    request.onerror = () => reject(request.error || new Error('The app lock could not open its storage.'));
-    request.onblocked = () => reject(new Error('Close other UniHub tabs and try again.'));
+    request.onerror = () => reject(request.error || new Error(t('The app lock could not open its storage.')));
+    request.onblocked = () => reject(new Error(t('Close other UniHub tabs and try again.')));
     request.onsuccess = () => resolve(request.result);
   });
 }
@@ -32,7 +33,7 @@ async function run<T>(stores: LockStore[], mode: IDBTransactionMode, body: (tx: 
       const tx = db.transaction(stores, mode);
       result = body(tx);
       tx.oncomplete = () => { db.close(); resolve(result()); };
-      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error('The app lock could not save.')); };
+      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error(t('The app lock could not save.'))); };
     } catch (error) { db.close(); reject(error); }
   });
 }

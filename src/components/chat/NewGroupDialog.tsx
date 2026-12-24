@@ -12,13 +12,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioRow } from '@/components/ui/radio';
 import { chatHref } from '@/components/chat/chat-state';
+import { t } from '@/i18n';
 
 // A new group chat, and more people for one. The server decides whom the
 // person reaches, which groups they may follow and how many people a chat
 // takes; its refusal is shown in its own words and the dialog stays.
 
 // An administrator may make a chat follow a group they are not in, and is then not in the chat either.
-const NOT_IN_IT = 'If you are not in the group yourself, you will not see the chat.';
+const NOT_IN_IT = t('If you are not in the group yourself, you will not see the chat.');
 
 type Person = ChatCandidatesResponse['people'][number];
 const nameOf = (person: Person) => person.full_name || person.email;
@@ -37,15 +38,15 @@ function PeoplePicker({ engine, picked, onPicked, already = [] }: { engine: Chat
   return (
     <>
       <div className="shrink-0 space-y-2">
-        <Label htmlFor="chat-people-search">Name or email</Label>
+        <Label htmlFor="chat-people-search">{t('Name or email')}</Label>
         <Input id="chat-people-search" type="search" autoComplete="off" value={query} onChange={event => setQuery(event.target.value)} />
       </div>
       <div className="min-h-24 flex-1 overflow-y-auto overscroll-contain">
         {candidates.error ? <p role="alert" className="py-3 text-sm text-destructive">{candidates.error.message}</p>
-          : candidates.isLoading ? <p role="status" className="py-3 text-sm text-muted-foreground">Searching…</p>
-          : listed.length === 0 ? <p className="py-3 text-sm text-muted-foreground">{query.trim() ? 'Nobody you can add matches.' : 'There is nobody you can add.'}</p>
+          : candidates.isLoading ? <p role="status" className="py-3 text-sm text-muted-foreground">{t('Searching…')}</p>
+          : listed.length === 0 ? <p className="py-3 text-sm text-muted-foreground">{query.trim() ? t('Nobody you can add matches.') : t('There is nobody you can add.')}</p>
           : (
-            <ul aria-label="People to add">
+            <ul aria-label={t('People to add')}>
               {listed.map(person => (
                 <li key={person.id} className="flex items-center gap-3 py-2 touch:py-3">
                   <Checkbox id={`chat-person-${person.id}`} checked={picked.some(entry => entry.id === person.id)}
@@ -78,7 +79,7 @@ function ChatDialog({ title, description, action, ready, run, onClose, children 
     setPending(true);
     setRefusal(null);
     try { await run(); }
-    catch (error) { if (!scope.ended) setRefusal(error instanceof Error ? error.message : 'The server did not answer.'); }
+    catch (error) { if (!scope.ended) setRefusal(error instanceof Error ? error.message : t('The server did not answer.')); }
     finally { setPending(false); }
   };
   return (
@@ -92,7 +93,7 @@ function ChatDialog({ title, description, action, ready, run, onClose, children 
           {children}
           {refusal && <p role="alert" className="shrink-0 text-sm text-destructive">{refusal}</p>}
           <DialogFooter className="shrink-0 gap-2 sm:gap-0">
-            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>Cancel</Button>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>{t('Cancel')}</Button>
             <Button type="submit" disabled={!ready || pending}>{pending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{action}</Button>
           </DialogFooter>
         </form>
@@ -115,7 +116,7 @@ export function NewGroupDialog({ engine, follow, onClose }: { engine: ChatEngine
   const [followed, setFollowed] = useState<string | null>(follow?.id ?? null);
   const [choosing, setChoosing] = useState(!follow);
   const reach = useCandidates(engine, '').data;
-  const groups = follow ? [] : [...(reach?.everyone ? [{ id: 'everyone', name: 'Everyone on this server' }] : []), ...(reach?.groups ?? [])];
+  const groups = follow ? [] : [...(reach?.everyone ? [{ id: 'everyone', name: t('Everyone on this server') }] : []), ...(reach?.groups ?? [])];
   const create = async () => {
     const id = await engine.createGroup(name.trim(), choosing ? { user_ids: picked.map(person => person.id) }
       : { follow: followed === 'everyone' ? { kind: 'everyone' } : { kind: 'group', id: followed! } });
@@ -124,22 +125,22 @@ export function NewGroupDialog({ engine, follow, onClose }: { engine: ChatEngine
     navigate(chatHref(id));
   };
   return (
-    <ChatDialog title="New group chat" action="Create chat" ready={!!name.trim() && (choosing ? picked.length > 0 : !!followed)} run={create} onClose={onClose}
-      description={follow ? `The chat has exactly the members of ${follow.name}: whoever joins the group joins the chat, whoever leaves the group leaves it. ${NOT_IN_IT}`
-        : 'Everyone in it reads what is written from the moment they join. Only its people can read it; the server sees its name and who is in it.'}>
+    <ChatDialog title={t('New group chat')} action={t('Create chat')} ready={!!name.trim() && (choosing ? picked.length > 0 : !!followed)} run={create} onClose={onClose}
+      description={follow ? t('The chat has exactly the members of {name}: whoever joins the group joins the chat, whoever leaves the group leaves it. {notInIt}', { name: follow.name, notInIt: NOT_IN_IT })
+        : t('Everyone in it reads what is written from the moment they join. Only its people can read it; the server sees its name and who is in it.')}>
       <div className="shrink-0 space-y-2">
-        <Label htmlFor="chat-group-name">Name</Label>
+        <Label htmlFor="chat-group-name">{t('Name')}</Label>
         <Input id="chat-group-name" autoComplete="off" maxLength={80} value={name} onChange={event => setName(event.target.value)} />
       </div>
       {groups.length > 0 && (
-        <div role="radiogroup" aria-label="Who is in it" className="shrink-0">
-          <RadioRow id="chat-group-people" name="chat-group-who" label="People I choose" checked={choosing} onChange={() => setChoosing(true)} />
-          <RadioRow id="chat-group-follow" name="chat-group-who" label="The members of a group" description={`The chat changes with the group; nobody is added or removed by hand. ${NOT_IN_IT}`}
+        <div role="radiogroup" aria-label={t('Who is in it')} className="shrink-0">
+          <RadioRow id="chat-group-people" name="chat-group-who" label={t('People I choose')} checked={choosing} onChange={() => setChoosing(true)} />
+          <RadioRow id="chat-group-follow" name="chat-group-who" label={t('The members of a group')} description={t('The chat changes with the group; nobody is added or removed by hand. {notInIt}', { notInIt: NOT_IN_IT })}
             checked={!choosing} onChange={() => setChoosing(false)} />
         </div>
       )}
       {follow ? null : choosing ? <PeoplePicker engine={engine} picked={picked} onPicked={setPicked} /> : (
-        <div role="radiogroup" aria-label="Group to follow" className="min-h-24 flex-1 overflow-y-auto overscroll-contain">
+        <div role="radiogroup" aria-label={t('Group to follow')} className="min-h-24 flex-1 overflow-y-auto overscroll-contain">
           {groups.map(group => <RadioRow key={group.id} id={`chat-follow-${group.id}`} name="chat-follow" label={group.name} checked={followed === group.id} onChange={() => setFollowed(group.id)} />)}
         </div>
       )}
@@ -156,13 +157,13 @@ export function AddPeopleDialog({ engine, conversationId, chatName, already, ret
   const shorter = picked.filter(person => person.retention_days !== null && (retentionDays === null || person.retention_days < retentionDays));
   const days = Math.min(...shorter.map(person => person.retention_days!));
   return (
-    <ChatDialog title={`Add people to ${chatName}`} description="They read what is written from the moment they join, not what was written before."
-      action={picked.length > 1 ? `Add ${picked.length} people` : 'Add'} ready={picked.length > 0} onClose={onClose}
+    <ChatDialog title={t('Add people to {chatName}', { chatName })} description={t('They read what is written from the moment they join, not what was written before.')}
+      action={picked.length > 1 ? t('Add {count} people', { count: picked.length }) : t('Add')} ready={picked.length > 0} onClose={onClose}
       run={async () => { await engine.addMembers(conversationId, picked.map(person => person.id)); onClose(); }}>
       <PeoplePicker engine={engine} picked={picked} onPicked={setPicked} already={already} />
       {shorter.length > 0 && (
         <p role="status" className="shrink-0 rounded-row bg-warning/10 px-3 py-2 text-sm">
-          For {shorter.filter(person => person.retention_days === days).map(nameOf).join(' and ')}, chat messages are deleted after {days} days. Once they are in this chat, it will delete messages older than {days} days for everyone, starting 24 hours after they are added.
+          {t('For {join}, chat messages are deleted after {days} days. Once they are in this chat, it will delete messages older than {days} days for everyone, starting 24 hours after they are added.', { join: shorter.filter(person => person.retention_days === days).map(nameOf).join(t(' and ')), days })}
         </p>
       )}
     </ChatDialog>

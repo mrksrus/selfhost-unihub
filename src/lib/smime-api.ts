@@ -4,6 +4,8 @@ import { unwrap } from '@/lib/api-error';
 import type {
   SmimeAccountRow, SmimeAdminResponse, SmimeCertificate, SmimeCertificatesResponse, SmimeDetail, SmimeImportInput, SmimeImportResponse, SmimeImportResult, SmimeInstallInput, SmimeIssuerInput, SmimeRecipientsResponse, SmimeRemoveResponse,
 } from '../../api/src/contracts/smime';
+import { t } from '@/i18n';
+import { formatDate } from '@/i18n/format';
 
 export type { SmimeAccountRow, SmimeAccountState, SmimeAdminResponse, SmimeCertificate, SmimeDetail, SmimeImportResult, SmimeIssuer, SmimeRemoveResponse, SmimeSendRequest, SmimeUnknownIssuer } from '../../api/src/contracts/smime';
 
@@ -42,23 +44,23 @@ export const removeOwnCertificate = async (accountId: string, certificateId: str
 export const fileBase64 = (file: File) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-  reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+  reader.onerror = () => reject(new Error(t('Could not read {name}', { name: file.name })));
   reader.readAsDataURL(file);
 });
 
 /** Why an entry of the organisation's mail servers could never match an account's server; null when it can. */
-export const mailServerProblem = (host: string) => host.endsWith('.') ? `${host} ends with a dot. Remove the dot.`
-  : host.split(':').length === 2 ? `${host} carries a port. Enter the host name alone.`
-  : /^[a-z0-9.:-]{1,253}$/.test(host) ? null : `${host} is not a host name.`;
+export const mailServerProblem = (host: string) => host.endsWith('.') ? t('{host} ends with a dot. Remove the dot.', { host })
+  : host.split(':').length === 2 ? t('{host} carries a port. Enter the host name alone.', { host })
+  : /^[a-z0-9.:-]{1,253}$/.test(host) ? null : t('{host} is not a host name.', { host });
 
-export const certificateDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+export const certificateDay = (iso: string) => formatDate(new Date(iso), { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** "Valid until 3 March 2027", "Expires on …" within 30 days, "Expired on …", with the colour that goes with it. */
 export function expiryWords(certificate: Pick<SmimeCertificate, 'expiry' | 'not_after'>) {
   const day = certificateDay(certificate.not_after);
-  return certificate.expiry === 'expired' ? { text: `Expired on ${day}`, className: 'text-destructive' }
-    : certificate.expiry === 'expiring' ? { text: `Expires on ${day}`, className: 'text-warning' }
-    : { text: `Valid until ${day}`, className: undefined };
+  return certificate.expiry === 'expired' ? { text: t('Expired on {day}', { day }), className: 'text-destructive' }
+    : certificate.expiry === 'expiring' ? { text: t('Expires on {day}', { day }), className: 'text-warning' }
+    : { text: t('Valid until {day}', { day }), className: undefined };
 }
 
 type Tone = 'success' | 'muted' | 'warning';
@@ -67,34 +69,34 @@ export interface OutcomeLine { text: string; tone: Tone }
 // One entry per code of the import's answer (contracts/smime.ts); a code this
 // version does not know is shown as it came, never as a success.
 const ACCOUNT_OUTCOMES: Record<string, { label: string; detail?: string; tone: Tone }> = {
-  installed: { label: 'Installed', tone: 'success' },
-  renewed: { label: 'Renewed', detail: 'the older certificate is now marked Replaced', tone: 'success' },
-  already_installed: { label: 'Already installed', tone: 'muted' },
-  owner_only: { label: 'Not installed', detail: 'an administrator\'s account, which only the owner changes', tone: 'warning' },
-  address_not_confirmed: { label: 'Address not confirmed', detail: 'it waits for you below', tone: 'warning' },
-  address_not_named: { label: 'Not installed', detail: 'the certificate does not name this account', tone: 'warning' },
-  not_found: { label: 'Not installed', detail: 'this mail account no longer exists', tone: 'warning' },
+  installed: { label: t('Installed'), tone: 'success' },
+  renewed: { label: t('Renewed'), detail: t('the older certificate is now marked Replaced'), tone: 'success' },
+  already_installed: { label: t('Already installed'), tone: 'muted' },
+  owner_only: { label: t('Not installed'), detail: t('an administrator\'s account, which only the owner changes'), tone: 'warning' },
+  address_not_confirmed: { label: t('Address not confirmed'), detail: t('it waits for you below'), tone: 'warning' },
+  address_not_named: { label: t('Not installed'), detail: t('the certificate does not name this account'), tone: 'warning' },
+  not_found: { label: t('Not installed'), detail: t('this mail account no longer exists'), tone: 'warning' },
 };
 /** A mail account as the administrator reads it: "Alex Example, alex@example.com". */
 export const accountWho = (account: Pick<SmimeAccountRow, 'full_name' | 'email_address'>) => account.full_name ? `${account.full_name}, ${account.email_address}` : account.email_address;
 /** What happened for one account, in words: "Installed for Alex Example, …", or without `who` for a row that already names it. */
 export function accountOutcome(outcome: string, who = ''): OutcomeLine {
-  const known = ACCOUNT_OUTCOMES[outcome] ?? { label: 'Not installed', detail: outcome, tone: 'warning' as const };
-  return { text: `${known.label}${who && ` for ${who}`}${known.detail ? `: ${known.detail}` : ''}`, tone: known.tone };
+  const known = ACCOUNT_OUTCOMES[outcome] ?? { label: t('Not installed'), detail: outcome, tone: 'warning' as const };
+  return { text: `${known.label}${who && t(' for {who}', { who })}${known.detail ? `: ${known.detail}` : ''}`, tone: known.tone };
 }
 const FILE_OUTCOMES: Record<string, (result: SmimeImportResult) => string> = {
-  no_account: result => result.addresses.length ? `No mail account uses ${result.addresses.join(' or ')}` : 'The certificate names no email address',
-  wrong_password: () => 'Wrong password',
-  expired: result => result.not_after ? `Expired on ${certificateDay(result.not_after)}` : 'Expired',
-  not_a_certificate_file: () => 'Not a .p12 or .pfx file',
-  no_key: () => 'The file holds no private key',
-  too_large: () => 'The file is too large for a certificate (64 kB at most)',
+  no_account: result => result.addresses.length ? t('No mail account uses {addresses}', { addresses: result.addresses.join(t(' or ')) }) : t('The certificate names no email address'),
+  wrong_password: () => t('Wrong password'),
+  expired: result => result.not_after ? t('Expired on {day}', { day: certificateDay(result.not_after) }) : t('Expired'),
+  not_a_certificate_file: () => t('Not a .p12 or .pfx file'),
+  no_key: () => t('The file holds no private key'),
+  too_large: () => t('The file is too large for a certificate (64 kB at most)'),
 };
 
 /** What happened to one file of the import, one line per mail account it matched, in words. */
 export function importOutcomeLines(result: SmimeImportResult): OutcomeLine[] {
   if (result.accounts.length) return result.accounts.map(account => accountOutcome(account.outcome, accountWho(account)));
-  return [{ text: FILE_OUTCOMES[result.outcome]?.(result) ?? `Not installed (${result.outcome})`, tone: 'warning' }];
+  return [{ text: FILE_OUTCOMES[result.outcome]?.(result) ?? t('Not installed ({outcome})', { outcome: result.outcome }), tone: 'warning' }];
 }
 
 export type SignatureState = 'valid' | 'unverified' | 'invalid' | 'unchecked' | 'sent' | 'earlier_signed';
@@ -110,23 +112,25 @@ type SignedEmail = { smime_signature?: string | null; smime_encryption?: string 
 export function signatureWords(email: SignedEmail): SignatureWords | null {
   const signer = email.smime_detail?.signer;
   switch (email.smime_signature) {
-    case 'valid': return { state: 'valid', label: 'Signed',
-      sentence: 'The message was not changed after it was signed, and the certificate belongs to the sender\'s address. The subject and the other header lines are not part of a signature.' };
+    case 'valid': return { state: 'valid', label: t('Signed'),
+      sentence: t('The message was not changed after it was signed, and the certificate belongs to the sender\'s address. The subject and the other header lines are not part of a signature.') };
     case 'unverified': {
       const reason = email.smime_detail?.reason;
-      return { state: 'unverified', label: 'Signed, sender not confirmed', sentence:
-        reason === 'issuer_unknown' ? `This server does not know the issuer${signer?.issuer ? `, ${signer.issuer}` : ''}. An administrator can trust it under Server settings, S/MIME certificates.`
-        : reason === 'expired' || reason === 'not_yet_valid' ? 'The certificate was not valid when the message arrived.'
-        : reason === 'address_mismatch' ? `The certificate belongs to ${signer?.email ?? 'no address'}, the message says it is from ${email.from_address}.`
-        : 'The signature fits the message, but the sender could not be confirmed.' };
+      return { state: 'unverified', label: t('Signed, sender not confirmed'), sentence:
+        reason === 'issuer_unknown' ? (signer?.issuer ? t('This server does not know the issuer, {issuer}. An administrator can trust it under Server settings, S/MIME certificates.', { issuer: signer.issuer })
+          : t('This server does not know the issuer. An administrator can trust it under Server settings, S/MIME certificates.'))
+        : reason === 'expired' || reason === 'not_yet_valid' ? t('The certificate was not valid when the message arrived.')
+        : reason === 'address_mismatch' ? (signer?.email ? t('The certificate belongs to {owner}, the message says it is from {sender}.', { owner: signer.email, sender: email.from_address })
+          : t('The certificate belongs to no address, the message says it is from {sender}.', { sender: email.from_address }))
+        : t('The signature fits the message, but the sender could not be confirmed.') };
     }
-    case 'invalid': return { state: 'invalid', label: 'Signature invalid', sentence: 'The message was changed after it was signed, or the signature is damaged.' };
-    case 'unchecked': return { state: 'unchecked', label: 'Signature not checked', sentence: 'This server could not check the signature.' };
-    case 'sent': return { state: 'sent', label: 'Sent signed' };
+    case 'invalid': return { state: 'invalid', label: t('Signature invalid'), sentence: t('The message was changed after it was signed, or the signature is damaged.') };
+    case 'unchecked': return { state: 'unchecked', label: t('Signature not checked'), sentence: t('This server could not check the signature.') };
+    case 'sent': return { state: 'sent', label: t('Sent signed') };
   }
   // Not known for mail that cannot be opened, and already said for mail opened without a signature.
   if (email.smime_encryption === 'locked' || email.smime_detail?.integrity === 'none') return null;
-  if (email.smime_earlier_signed) return { state: 'earlier_signed', label: 'Not signed. Earlier mail from this address was signed.' };
+  if (email.smime_earlier_signed) return { state: 'earlier_signed', label: t('Not signed. Earlier mail from this address was signed.') };
   return null;
 }
 
@@ -136,9 +140,9 @@ export function signatureWords(email: SignedEmail): SignatureWords | null {
  */
 export function encryptionWords(email: SignedEmail): { label: string; locked?: boolean; unsigned?: boolean } | null {
   switch (email.smime_encryption) {
-    case 'locked': return { label: 'Encrypted for a certificate that is not installed on this account.', locked: true };
-    case 'decrypted': return { label: 'Encrypted', unsigned: email.smime_detail?.integrity === 'none' && !email.smime_signature };
-    case 'sent': return { label: 'Sent encrypted' };
+    case 'locked': return { label: t('Encrypted for a certificate that is not installed on this account.'), locked: true };
+    case 'decrypted': return { label: t('Encrypted'), unsigned: email.smime_detail?.integrity === 'none' && !email.smime_signature };
+    case 'sent': return { label: t('Sent encrypted') };
     default: return null;
   }
 }

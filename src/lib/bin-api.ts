@@ -2,7 +2,7 @@ import { infiniteQueryOptions, type QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import type { BinDeleteResponse, BinEmptyRequest, BinItem, BinListResponse, BinModule, BinRestoreRequest, BinRestoreResponse, BinRetention } from '../../api/src/contracts/bin';
-import { t } from '@/i18n';
+import { t, tn } from '@/i18n';
 
 export type { BinItem, BinItemType, BinModule, BinReason, BinRetention, BinRestored, BinRestoreResponse, BinnedResponse } from '../../api/src/contracts/bin';
 
@@ -13,9 +13,9 @@ export type { BinItem, BinItemType, BinModule, BinReason, BinRetention, BinResto
 
 /** The retention choices, from the shortest; "forever" keeps items until restored or deleted. */
 export const BIN_RETENTIONS: { value: BinRetention; label: string }[] = [
-  { value: '7', label: '7 days' },
-  { value: '30', label: '30 days' },
-  { value: '90', label: '90 days' },
+  { value: '7', label: tn('{count} day', '{count} days', 7) },
+  { value: '30', label: tn('{count} day', '{count} days', 30) },
+  { value: '90', label: tn('{count} day', '{count} days', 90) },
   { value: 'forever', label: t('Until I delete them') },
 ];
 

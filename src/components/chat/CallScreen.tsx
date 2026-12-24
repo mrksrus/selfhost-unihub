@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { callerOf, callTime, callWords, isGroupCall, waitsForOthers } from '@/components/chat/call-state';
+import { t } from '@/i18n';
 
 interface Props {
   calls: ChatCalls;
@@ -45,7 +46,7 @@ export function CallBody({ calls, call, name, connected, dialog, onAnswer, onOpe
   return (
     <div className="flex flex-col items-center gap-5 text-center">
       {people?.length ? (
-        <ul aria-label="People in the call" className="flex w-full flex-wrap justify-center gap-x-2 gap-y-3">
+        <ul aria-label={t('People in the call')} className="flex w-full flex-wrap justify-center gap-x-2 gap-y-3">
           {people.map(member => {
             const own = member.user_id === ownId;
             const rung = member.state === 'ringing';
@@ -58,8 +59,8 @@ export function CallBody({ calls, call, name, connected, dialog, onAnswer, onOpe
                   <span className={cn(rung && 'opacity-50')}>{initials(member.name)}</span>
                   {muted && <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-background text-foreground"><MicOff className="h-3 w-3" /></span>}
                 </span>
-                <span className={cn('line-clamp-2 max-w-full leading-tight [overflow-wrap:anywhere]', rung && 'text-muted-foreground')}>{own ? 'You' : member.name}</span>
-                {rung ? <span className="-mt-1 leading-tight text-muted-foreground">ringing…</span> : <span className="sr-only">{muted ? ', muted' : member.speaking ? ', speaking' : ''}</span>}
+                <span className={cn('line-clamp-2 max-w-full leading-tight [overflow-wrap:anywhere]', rung && 'text-muted-foreground')}>{own ? t('You') : member.name}</span>
+                {rung ? <span className="-mt-1 leading-tight text-muted-foreground">{t('ringing…')}</span> : <span className="sr-only">{muted ? t(', muted') : member.speaking ? t(', speaking') : ''}</span>}
               </li>
             );
           })}
@@ -71,36 +72,36 @@ export function CallBody({ calls, call, name, connected, dialog, onAnswer, onOpe
         </span>
       )}
       <div className="max-w-full space-y-1.5">
-        <Title className="break-words text-xl font-semibold leading-tight tracking-tight">{ringing ? (who ? `${who} is calling` : 'Incoming call') : name ?? 'Voice call'}</Title>
+        <Title className="break-words text-xl font-semibold leading-tight tracking-tight">{ringing ? (who ? t('{who} is calling', { who }) : t('Incoming call')) : name ?? t('Voice call')}</Title>
         {/* The time is not in the announced line: it would be read out every second. */}
         <Description role="status" className={cn('break-words text-sm text-muted-foreground', state === 'active' && !waitsForOthers(call) && 'sr-only', ended && 'text-foreground')}>
-          {ringing ? (!name ? 'You can answer without unlocking UniHub.' : call.members ? `Voice call in ${name}` : words) : words}
+          {ringing ? (!name ? t('You can answer without unlocking UniHub.') : call.members ? t('Voice call in {name}', { name }) : words) : words}
         </Description>
         {/* A group call's time runs from when a second person joined. */}
         {(state === 'active' || state === 'reconnecting') && (!call.members || call.answered_at) && (
-          <p role="timer" aria-label="Call time" className={cn('text-3xl font-semibold tabular-nums tracking-tight', state === 'reconnecting' && 'text-muted-foreground')}>{callTime(call)}</p>
+          <p role="timer" aria-label={t('Call time')} className={cn('text-3xl font-semibold tabular-nums tracking-tight', state === 'reconnecting' && 'text-muted-foreground')}>{callTime(call)}</p>
         )}
-        {call.through_server && <p className="text-xs text-muted-foreground">Through UniHub</p>}
-        {call.muted && !ended && <p className="text-sm text-muted-foreground">Your microphone is off.</p>}
+        {call.through_server && <p className="text-xs text-muted-foreground">{t('Through UniHub')}</p>}
+        {call.muted && !ended && <p className="text-sm text-muted-foreground">{t('Your microphone is off.')}</p>}
       </div>
-      {call.silenced && <Button variant="secondary" onClick={() => calls.play()}><Volume2 aria-hidden="true" />Tap for sound</Button>}
+      {call.silenced && <Button variant="secondary" onClick={() => calls.play()}><Volume2 aria-hidden="true" />{t('Tap for sound')}</Button>}
       {/* One row: "Hang up" ("Leave" in a group call) stays where "Decline" was, also with the routes' button beside "Mute". */}
       <div className="flex w-full justify-center gap-2">
         {ringing ? <>
-          <Button variant="destructive" className="min-w-28" onClick={() => void calls.decline()}><PhoneOff aria-hidden="true" />Decline</Button>
-          <Button className="min-w-28" onClick={onAnswer}><Phone aria-hidden="true" />Answer</Button>
+          <Button variant="destructive" className="min-w-28" onClick={() => void calls.decline()}><PhoneOff aria-hidden="true" />{t('Decline')}</Button>
+          <Button className="min-w-28" onClick={onAnswer}><Phone aria-hidden="true" />{t('Answer')}</Button>
         </> : ended ? (
-          call.ended !== 'other-tab' && <Button variant="outline" className="min-w-28" onClick={() => calls.dismiss()}>Close</Button>
+          call.ended !== 'other-tab' && <Button variant="outline" className="min-w-28" onClick={() => calls.dismiss()}>{t('Close')}</Button>
         ) : <>
           {/* Where "Decline" was: a second tap meant for "Answer" must not land on it. */}
-          <Button variant="destructive" className="min-w-28" onClick={() => void calls.hangUp()}><PhoneOff aria-hidden="true" />{group ? 'Leave' : 'Hang up'}</Button>
+          <Button variant="destructive" className="min-w-28" onClick={() => void calls.hangUp()}><PhoneOff aria-hidden="true" />{group ? t('Leave') : t('Hang up')}</Button>
           <Button variant={call.muted ? 'secondary' : 'outline'} className="min-w-28" aria-pressed={call.muted} onClick={() => calls.mute(!call.muted)}>
-            {call.muted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}Mute
+            {call.muted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}{t('Mute')}
           </Button>
           {routes.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" aria-label={`Sound: ${route?.name ?? 'choose where'}`} title={route?.name}><Volume2 aria-hidden="true" /></Button>
+                <Button variant="outline" size="icon" aria-label={route?.name ? t('Sound: {name}', { name: route.name }) : t('Sound: choose where')} title={route?.name}><Volume2 aria-hidden="true" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
                 <DropdownMenuRadioGroup value={route?.id} onValueChange={choose}>
@@ -113,8 +114,8 @@ export function CallBody({ calls, call, name, connected, dialog, onAnswer, onOpe
       </div>
       {!ringing && (onOpenChat || (onHide && !ended)) && (
         <div className="flex flex-wrap justify-center gap-1">
-          {onOpenChat && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onOpenChat}>Open chat</Button>}
-          {onHide && !ended && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onHide}>Hide</Button>}
+          {onOpenChat && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onOpenChat}>{t('Open chat')}</Button>}
+          {onHide && !ended && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onHide}>{t('Hide')}</Button>}
         </div>
       )}
     </div>

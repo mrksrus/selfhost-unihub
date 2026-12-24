@@ -94,7 +94,7 @@ export function AddCalendarAccountDialog({ open, onOpenChange, data }: { open: b
             <div className="space-y-2">
               <Label htmlFor="calendar-account-url">{form.provider === 'ics' ? t('Subscription address') : t('Server address (optional)')}</Label>
               <Input id="calendar-account-url" autoComplete="off" spellCheck={false} required={form.provider === 'ics'} value={form.url}
-                placeholder={form.provider === 'ics' ? 'https://calendar.example.com/feed.ics' : 'Found automatically, e.g. https://dav.example.com/'}
+                placeholder={form.provider === 'ics' ? 'https://calendar.example.com/feed.ics' : t('Found automatically, e.g. https://dav.example.com/')}
                 onChange={event => setForm(prev => ({ ...prev, url: event.target.value }))} />
             </div>
           )}

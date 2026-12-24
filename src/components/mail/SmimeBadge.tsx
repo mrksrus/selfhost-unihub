@@ -4,6 +4,7 @@ import { ChevronDown, Lock, ShieldAlert, ShieldCheck, ShieldOff, ShieldQuestion,
 import type { Email } from '@/lib/mail-api';
 import { certificateDay, encryptionWords, signatureWords, type SignatureState } from '@/lib/smime-api';
 import { cn } from '@/lib/utils';
+import { t } from '@/i18n';
 
 const LOOK: Record<SignatureState, { icon: LucideIcon; className: string }> = {
   valid: { icon: ShieldCheck, className: 'text-success' },
@@ -38,7 +39,7 @@ export function SmimeBadge({ email }: { email: Email }) {
         <span className={cn(LINE, 'mr-4 inline-flex align-top font-medium text-foreground')}>
           <Lock aria-hidden="true" />
           <span>{lock.label}{lock.locked && <>
-            {' '}<Link to="/settings?section=mail" className="rounded-sm font-normal text-accent underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:-my-3 touch:inline-block touch:py-3">Certificates in Settings</Link>
+            {' '}<Link to="/settings?section=mail" className="rounded-sm font-normal text-accent underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:-my-3 touch:inline-block touch:py-3">{t('Certificates in Settings')}</Link>
           </>}</span>
         </span>
       )}
@@ -48,15 +49,15 @@ export function SmimeBadge({ email }: { email: Email }) {
           {line}<ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
         </button>
       ) : <p className={cn(LINE, lock && 'inline-flex align-top', look.className)}>{line}</p>)}
-      {lock?.unsigned && <p className={cn(LINE, 'mt-1 text-warning')}><TriangleAlert aria-hidden="true" /><span>Not signed: its content could have been changed on the way.</span></p>}
+      {lock?.unsigned && <p className={cn(LINE, 'mt-1 text-warning')}><TriangleAlert aria-hidden="true" /><span>{t('Not signed: its content could have been changed on the way.')}</span></p>}
       {open && words && (
         <div id={id} className="mt-1 max-w-prose space-y-1 border-l-2 border-border pl-3">
           {words.sentence && <p>{words.sentence}</p>}
           {signer && (
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 break-words">
-              <dt>Signed by</dt><dd className="min-w-0 text-foreground">{signer.name}{signer.email && ` <${signer.email}>`}</dd>
-              <dt>Issued by</dt><dd className="min-w-0 text-foreground">{signer.issuer}</dd>
-              <dt>Valid until</dt><dd className="min-w-0 text-foreground">{certificateDay(signer.not_after)}</dd>
+              <dt>{t('Signed by')}</dt><dd className="min-w-0 text-foreground">{signer.name}{signer.email && ` <${signer.email}>`}</dd>
+              <dt>{t('Issued by')}</dt><dd className="min-w-0 text-foreground">{signer.issuer}</dd>
+              <dt>{t('Valid until')}</dt><dd className="min-w-0 text-foreground">{certificateDay(signer.not_after)}</dd>
             </dl>
           )}
         </div>

@@ -9,6 +9,7 @@ import { BIN_RETENTION_ORDER, allowedByFloor, retentionLock } from '@/components
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { BinView } from '@/components/bin/BinView';
+import { t } from '@/i18n';
 
 // An administrator who forbids deleting from the bin for good also sets a
 // minimum: the server resolves it as the setting's floor, and the
@@ -32,16 +33,16 @@ export default function BinSettings() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: userSettingsQueryKey });
       void invalidateBinQueries(client);
-      toast({ title: 'Saved', description: 'Open items keep their new time.' });
+      toast({ title: t('Saved'), description: t('Open items keep their new time.') });
     },
-    onError: (error: Error) => toast({ title: 'Could not save the setting', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not save the setting'), description: error.message, variant: 'destructive' }),
   });
 
   return (
     <>
-      <SettingsSection title="Bin" description="Deleted contacts, events, tasks, recordings and calendars wait here before they are gone for good. Mail keeps its Trash folders.">
-        <SettingsRow label="Keep deleted items for" htmlFor="bin-retention" lock={lock}
-          description="A shorter time also shortens the wait of items already in the bin.">
+      <SettingsSection title={t('Bin')} description={t('Deleted contacts, events, tasks, recordings and calendars wait here before they are gone for good. Mail keeps its Trash folders.')}>
+        <SettingsRow label={t('Keep deleted items for')} htmlFor="bin-retention" lock={lock}
+          description={t('A shorter time also shortens the wait of items already in the bin.')}>
           {retention === undefined ? <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin text-muted-foreground" /> : (
             <Select value={retention} onValueChange={value => save.mutate(value as BinRetention)} disabled={!!setting?.locked || save.isPending || isOffline}>
               <SelectTrigger id="bin-retention" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
@@ -54,7 +55,7 @@ export default function BinSettings() {
           )}
         </SettingsRow>
       </SettingsSection>
-      <SettingsSection title="In the bin">
+      <SettingsSection title={t('In the bin')}>
         <SettingsBlock><BinView showSettingsLink={false} /></SettingsBlock>
       </SettingsSection>
     </>

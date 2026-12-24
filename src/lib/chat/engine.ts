@@ -28,6 +28,8 @@ import { ChatStore, applyWrites, type ChatDeviceRecord, type ChatWrite } from '.
 import type {
   ChatDeliveryState, ChatEngine, ChatEngineSnapshot, ChatFileToSend, ChatReadiness, ChatThreadCall, ChatThreadFile, ChatThreadItem, ChatThreadMessage, ChatThreadNotice,
 } from './types';
+import { t } from '@/i18n';
+import { formatNumber } from '@/i18n/format';
 
 export const MAX_TEXT = 8000;
 const FORMAT = 1;
@@ -106,7 +108,7 @@ const callOf = (value: unknown) => value && typeof value === 'object' && typeof 
   ? value as ChatCallEntry : undefined;
 /** What the archive keeps: messages and calls, not device lines. */
 const archivable = (record: Stored) => record.kind === 'call' ? !!record.call : record.kind === 'message' && record.text !== null;
-const reason = (error: unknown) => error instanceof Error && error.message ? error.message : 'Chat could not start.';
+const reason = (error: unknown) => error instanceof Error && error.message ? error.message : t('Chat could not start.');
 /** The person's history key is X-Wing: archive copies are sealed to it, and only then. */
 const upgraded = (account: ChatAccount | null | undefined): account is ChatAccount => account?.key_backup.format === 2;
 
@@ -114,7 +116,7 @@ function parseContent(bytes: Uint8Array): Content {
   const value = JSON.parse(decode(bytes)) as Partial<Content>;
   // Nothing in a message is longer than a person could have typed: its archive copy must fit too.
   if (typeof value.text !== 'string' || value.text.length > MAX_TEXT || typeof value.name !== 'string' || value.name.length > 255
-    || (typeof value.reply_to === 'string' && value.reply_to.length > 64)) throw new SyntaxError('Not a chat message.');
+    || (typeof value.reply_to === 'string' && value.reply_to.length > 64)) throw new SyntaxError(t('Not a chat message.'));
   return { text: value.text, reply_to: typeof value.reply_to === 'string' ? value.reply_to : null, name: value.name, mentions: ids(value.mentions), files: parseFiles(value.files) };
 }
 
@@ -264,9 +266,10 @@ class Engine implements ChatEngine {
 
   private fail(error: unknown) {
     if (this.stopped) return;
-    this.problem = error instanceof MlsUnavailableError || (error instanceof Error && /browser storage/.test(error.message))
-      ? { state: 'unsupported', reason: error.message }
-      : { state: 'failed', reason: error instanceof AppLockRequired ? error.requirement.reason ?? 'Chat needs the app lock on this device. Set it up under Settings › Security and devices.' : reason(error) };
+    // The two sentences are thrown where Chat's worker runs too, in English; here they get the page's language.
+    this.problem = error instanceof MlsUnavailableError ? { state: 'unsupported', reason: t('Chat needs WebAssembly, which this browser has switched off.') }
+      : error instanceof Error && /browser storage/.test(error.message) ? { state: 'unsupported', reason: t('Chat needs browser storage, which is not available here.') }
+      : { state: 'failed', reason: error instanceof AppLockRequired ? error.requirement.reason ?? t('Chat needs the app lock on this device. Set it up under Settings › Security and devices.') : reason(error) };
     this.changed();
   }
 
@@ -368,7 +371,7 @@ class Engine implements ChatEngine {
   }
 
   private nameOf(userId: string | null, conversation?: ChatConversation) {
-    return userId === this.me.id ? this.me.name : this.person(userId, conversation)?.name ?? 'Deleted person';
+    return userId === this.me.id ? this.me.name : this.person(userId, conversation)?.name ?? t('Deleted person');
   }
 
   /** The other people of a group chat who can have received a message: active, reachable, there before it. */
@@ -619,7 +622,7 @@ class Engine implements ChatEngine {
     const said = (userId: string) => [...this.messages.values()]
       .filter(record => record.conversation_id === conversation.id && record.sender_user_id === userId && record.text !== null)
       .sort((a, b) => b.seq - a.seq)[0]?.sender_name;
-    const named = (userId: string) => userId === this.me.id ? this.me.name : this.person(userId, conversation)?.name ?? said(userId) ?? 'A former member';
+    const named = (userId: string) => userId === this.me.id ? this.me.name : this.person(userId, conversation)?.name ?? said(userId) ?? t('A former member');
     const line = (kind: Stored['kind'], key: string, userId: string): Stored => ({
       id: `${groupId}:${key}`, conversation_id: conversation.id, seq: seq + 0.5, kind, replaces: null, sender_user_id: userId,
       sender_name: named(userId), text: null, reply_to: null, deleted: false, unreadable: false, created_at: at, archived: true,
@@ -692,9 +695,9 @@ class Engine implements ChatEngine {
   // --- Sending ---------------------------------------------------------------------------
 
   send(conversationId: string, text: string, replyTo: string | null = null, mentions: string[] = [], files: ChatFileToSend[] = []) {
-    if (mentions.length > MAX_MENTIONS) throw new Error(`A message mentions at most ${MAX_MENTIONS} people.`);
-    if (files.length > MAX_FILES) throw new Error(`A message has at most ${MAX_FILES} files.`);
-    if (files.some(file => file.blob.size > MAX_FILE_BYTES)) throw new Error('A file in a chat can be at most 100 MB.');
+    if (mentions.length > MAX_MENTIONS) throw new Error(t('A message mentions at most {maxMentions} people.', { maxMentions: MAX_MENTIONS }));
+    if (files.length > MAX_FILES) throw new Error(t('A message has at most {maxFiles} files.', { maxFiles: MAX_FILES }));
+    if (files.some(file => file.blob.size > MAX_FILE_BYTES)) throw new Error(t('A file in a chat can be at most 100 MB.'));
     const checked = this.checked(text, files.length);
     void (async () => this.enqueue({ id: crypto.randomUUID(), conversation_id: conversationId, text: checked, reply_to: replyTo, replaces: null,
       ...mentions.length ? { mentions } : {}, ...files.length ? { files: await outgoingFiles(files) } : {} }))().catch(error => this.fail(error));
@@ -702,13 +705,13 @@ class Engine implements ChatEngine {
 
   edit(messageId: string, text: string) {
     const original = this.messages.get(messageId);
-    if (!original || original.kind === 'call' || original.sender_user_id !== this.me.id || original.deleted) throw new Error('Only your own messages can be edited.');
+    if (!original || original.kind === 'call' || original.sender_user_id !== this.me.id || original.deleted) throw new Error(t('Only your own messages can be edited.'));
     void this.enqueue({ id: crypto.randomUUID(), conversation_id: original.conversation_id, text: this.checked(text), reply_to: null, replaces: messageId })
       .catch(error => this.fail(error));
   }
 
   private checked(text: string, files = 0) {
-    if ((!text.trim() && !files) || text.length > MAX_TEXT) throw new Error(`A message has 1 to ${MAX_TEXT.toLocaleString('en')} characters.`);
+    if ((!text.trim() && !files) || text.length > MAX_TEXT) throw new Error(t('A message has 1 to {most} characters.', { most: formatNumber(MAX_TEXT) }));
     return text;
   }
 
@@ -860,7 +863,7 @@ class Engine implements ChatEngine {
   private async reread(conversationId: string) {
     await this.setConversations(await chatApi.conversations());
     const conversation = this.server.find(item => item.id === conversationId);
-    if (!conversation) throw new Error('This chat is gone.');
+    if (!conversation) throw new Error(t('This chat is gone.'));
     await this.fetchConversation(conversation);
     return conversation;
   }
@@ -881,7 +884,7 @@ class Engine implements ChatEngine {
     if (current && current !== stale && this.cursor(conversation.id).groups.includes(current)) return current;
     const { key_packages: claimed, suite } = await chatApi.claimKeyPackages(conversation.id);
     if (conversation.kind === 'group' ? !claimed.length : !claimed.some(item => item.user_id !== this.me.id)) {
-      throw new Error(conversation.kind === 'group' ? 'Nobody else in this chat can be written to yet.' : conversation.peer.reason ?? `${conversation.peer.name} cannot be written to yet.`);
+      throw new Error(conversation.kind === 'group' ? t('Nobody else in this chat can be written to yet.') : conversation.peer.reason ?? t('{name} cannot be written to yet.', { name: conversation.peer.name }));
     }
     if (conversation.kind === 'group') await this.loadMembers(conversation.id);
     const groupId = crypto.randomUUID();
@@ -971,7 +974,7 @@ class Engine implements ChatEngine {
   }
 
   async delete(messageId: string) {
-    if (this.messages.get(messageId)?.kind === 'call') throw new Error('A call entry cannot be deleted.');
+    if (this.messages.get(messageId)?.kind === 'call') throw new Error(t('A call entry cannot be deleted.'));
     if (this.outbox.some(item => item.id === messageId)) {
       this.uploads.get(messageId)?.abort();
       return this.dropOutgoing(item => item.id === messageId || item.replaces === messageId);
@@ -988,7 +991,7 @@ class Engine implements ChatEngine {
     const record = this.messages.get(messageId);
     const files: (ChatFileRef | OutgoingFile)[] | undefined = record ? (record.deleted ? [] : record.files) : this.outbox.find(entry => entry.id === messageId)?.files;
     const file = files?.find(item => item.id === fileId);
-    if (!file) throw new Error('This file is gone.');
+    if (!file) throw new Error(t('This file is gone.'));
     return file;
   }
 
@@ -996,7 +999,7 @@ class Engine implements ChatEngine {
     const file = this.fileOf(messageId, fileId);
     if ('blob' in file) return file.blob;
     const blob = await downloadFile(file, onProgress, signal);
-    if (this.stopped) throw new Error('Chat was closed.');
+    if (this.stopped) throw new Error(t('Chat was closed.'));
     return blob;
   }
 
@@ -1011,7 +1014,7 @@ class Engine implements ChatEngine {
         const kept = await this.store!.get<Blob>('previews', id);
         if (kept) return kept;
         const blob = await downloadFile({ id, key, type: 'image/jpeg', size: 0 }, undefined, undefined, PREVIEW_MAX_BYTES);
-        if (this.stopped) throw new Error('Chat was closed.');
+        if (this.stopped) throw new Error(t('Chat was closed.'));
         await this.store!.write([], transaction => { transaction.objectStore('previews').put(blob, id); });
         return blob;
       })());
@@ -1064,7 +1067,7 @@ class Engine implements ChatEngine {
   }
 
   private async sealCopy(copy: Copy | Uint8Array<ArrayBuffer>) {
-    if (!upgraded(this.account)) throw new Error('Chat\'s encryption is being strengthened. Enter your chat passphrase.');
+    if (!upgraded(this.account)) throw new Error(t('Chat\'s encryption is being strengthened. Enter your chat passphrase.'));
     return toBase64Url(await sealTo(this.kem, fromBase64Url(this.account.history_public), 'archive', copy instanceof Uint8Array ? copy : encode(JSON.stringify(copy))));
   }
 
@@ -1097,6 +1100,7 @@ class Engine implements ChatEngine {
     if (!sealed || !this.account?.history_old_public || !key || !isXWing(key)) return Promise.resolve(null);
     if (this.oldKey?.sealed !== sealed) {
       const account = this.account;
+      // i18n-skip: a key label
       const opening = openOne(this.kem, key, 'old key', fromBase64Url(sealed))
         .then(bytes => keyFromBytes(this.kem, 1, account.history_old_public!, bytes) as Promise<SealKey>);
       this.oldKey = { sealed, key: opening.catch(() => null) };
@@ -1272,8 +1276,8 @@ class Engine implements ChatEngine {
   }
 
   async approve(chatDeviceId: string, code: string) {
-    if (!this.historyKey) throw new Error('This device does not hold your chat history key. Approve on a device that shows your earlier messages.');
-    const ended = () => new Error('That request has ended. Ask again on the other device.');
+    if (!this.historyKey) throw new Error(t('This device does not hold your chat history key. Approve on a device that shows your earlier messages.'));
+    const ended = () => new Error(t('That request has ended. Ask again on the other device.'));
     // Only the request whose code the person compared: one asked again since has another key and another code.
     const found = this.approvals.find(item => item.approval.chat_device_id === chatDeviceId && item.code === code);
     if (!found) throw ended();
@@ -1313,7 +1317,7 @@ class Engine implements ChatEngine {
 
   async enterPassphrase(passphrase: string) {
     const account = await this.currentAccount();
-    if (!account) throw new Error('Choose a chat passphrase first.');
+    if (!account) throw new Error(t('Choose a chat passphrase first.'));
     const key = await unwrapHistoryKey(this.kem, account, passphrase);
     await this.keepKey(...isXWing(key) ? [key, account] as const : await this.upgrade(key, passphrase));
     await this.store!.write([], transaction => { transaction.objectStore('keys').put(true, 'restore'); });
@@ -1323,7 +1327,7 @@ class Engine implements ChatEngine {
 
   async changePassphrase(currentPassword: string, passphrase: string) {
     const key = this.historyKey;
-    if (!key) throw new Error('This device does not hold your chat history key. Enter your chat passphrase first.');
+    if (!key) throw new Error(t('This device does not hold your chat history key. Enter your chat passphrase first.'));
     // A P-256 key gets its X-Wing successor with the new passphrase: the upgrade proves that this device holds the old one.
     if (!isXWing(key)) return this.keepKey(...await this.upgrade(key, passphrase, currentPassword));
     await this.keepKey(key, await chatApi.replaceKeyBackup(currentPassword, toBase64Url(key.publicKey), await wrapHistoryKey(key, passphrase)));
@@ -1344,6 +1348,7 @@ class Engine implements ChatEngine {
     const key = await newXWingKey(this.kem);
     const history_public = toBase64Url(key.publicKey);
     const key_backup = await wrapHistoryKey(key, passphrase);
+    // i18n-skip: a key label
     const history_old_sealed = toBase64Url(await sealTo(this.kem, key.publicKey, 'old key', await keyBytes(old)));
     try {
       return [key, await chatApi.upgrade({ value: await openChallenge(this.kem, old), history_public, key_backup, history_old_sealed, current_password })];

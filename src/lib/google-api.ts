@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import type { GoogleRegistration, GoogleRegistrationInput, GoogleRegistrationRemoval, GoogleRegistrationResponse } from '../../api/src/contracts/google';
+import { t } from '@/i18n';
 
 export type { GoogleRegistration, GoogleRegistrationResponse } from '../../api/src/contracts/google';
 
@@ -21,5 +22,5 @@ export const removeGoogleRegistration = async (input: GoogleRegistrationRemoval)
 
 /** What about the registration needs an administrator, or null: Google refuses the client ID or secret. */
 export const googleRegistrationWarning = (registration: Pick<GoogleRegistration, 'refused_since'> | null | undefined) => (
-  registration?.refused_since ? 'Google refuses the client ID or secret. Enter them again; connected mailboxes wait and resume by themselves.' : null
+  registration?.refused_since ? t('Google refuses the client ID or secret. Enter them again; connected mailboxes wait and resume by themselves.') : null
 );

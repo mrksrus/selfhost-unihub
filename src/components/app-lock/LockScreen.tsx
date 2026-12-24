@@ -11,6 +11,7 @@ import { UniHubMark } from '@/components/app-lock/UniHubMark';
 import { UnlockForm } from '@/components/app-lock/UnlockForm';
 import { areaLabel } from '@/components/app-lock/area-names';
 import { cn } from '@/lib/utils';
+import { t } from '@/i18n';
 
 interface LockScreenProps {
   /** `app` for the whole app, or the locked module whose page this is. */
@@ -37,7 +38,7 @@ export function LockScreen({ area, variant, title, description }: LockScreenProp
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const label = areaLabel(area, modules);
-  const heading = title ?? `${label} is locked`;
+  const heading = title ?? t('{label} is locked', { label });
   const pinMethod = lock.method.method === 'pin';
   const Heading = variant === 'page' ? 'h1' : 'h2';
   const account = user?.full_name || user?.email;
@@ -56,30 +57,30 @@ export function LockScreen({ area, variant, title, description }: LockScreenProp
         {account && <p className="truncate text-sm text-muted-foreground">{account}</p>}
       </div>
       {lock.pinLost ? (
-        <p role="status" className="text-sm text-muted-foreground">The PIN kept in this browser is gone. Sign out, then sign in again to set a new one.</p>
+        <p role="status" className="text-sm text-muted-foreground">{t('The PIN kept in this browser is gone. Sign out, then sign in again to set a new one.')}</p>
       ) : (
         <UnlockForm action="unlock" onSuccess={() => undefined} className="w-full text-left" />
       )}
       {lock.method.appUpdateForBiometrics && (
-        <p className="text-sm text-muted-foreground">Update the UniHub app to unlock with your fingerprint.</p>
+        <p className="text-sm text-muted-foreground">{t('Update the UniHub app to unlock with your fingerprint.')}</p>
       )}
       <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setConfirmSignOut(true)}>
-        {pinMethod ? 'Forgot PIN? Sign out' : 'Sign out'}
+        {pinMethod ? t('Forgot PIN? Sign out') : t('Sign out')}
       </Button>
       <AlertDialog open={confirmSignOut} onOpenChange={open => { if (!signingOut) setConfirmSignOut(open); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Sign out of this device?</AlertDialogTitle>
+            <AlertDialogTitle>{t('Sign out of this device?')}</AlertDialogTitle>
             <AlertDialogDescription>
               {pinMethod
-                ? 'This removes the offline copy of your data and the UniHub PIN from this device. Recordings not uploaded yet stay here. Sign in again with your password to set a new PIN.'
-                : 'This removes the offline copy of your data from this device. Recordings not uploaded yet stay here. Sign in again with your password to continue.'}
+                ? t('This removes the offline copy of your data and the UniHub PIN from this device. Recordings not uploaded yet stay here. Sign in again with your password to set a new PIN.')
+                : t('This removes the offline copy of your data from this device. Recordings not uploaded yet stay here. Sign in again with your password to continue.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={signingOut}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={signingOut}>{t('Cancel')}</AlertDialogCancel>
             <AlertDialogAction onClick={event => { event.preventDefault(); void signOut(); }} disabled={signingOut}>
-              {signingOut && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}Sign out
+              {signingOut && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{t('Sign out')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

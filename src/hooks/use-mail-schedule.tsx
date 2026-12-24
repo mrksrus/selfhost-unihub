@@ -5,6 +5,7 @@ import { invalidateMailQueries, type Email } from '@/lib/mail-api';
 import { cancelMailSchedule, scheduleMailDraft } from '@/lib/mail-essentials-api';
 import { sendDraft } from '@/lib/mail-compose-api';
 import { formatWhen } from '@/lib/mail-times';
+import { t } from '@/i18n';
 
 /**
  * The scheduled sends of Drafts rows (0.24): cancel or move a schedule, send
@@ -33,17 +34,17 @@ export function useMailSchedule() {
     isBusy: (emailId: string) => busy.has(emailId),
     cancel: (email: Email) => run(email, async () => {
       await cancelMailSchedule(email.id);
-      toast({ title: 'Scheduled send cancelled', description: 'The message stays in Drafts.' });
-    }, 'Could not cancel the scheduled send'),
+      toast({ title: t('Scheduled send cancelled'), description: t('The message stays in Drafts.') });
+    }, t('Could not cancel the scheduled send')),
     reschedule: (email: Email, sendAt: Date) => run(email, async () => {
       const schedule = await scheduleMailDraft(email.id, sendAt);
-      toast({ title: `Scheduled for ${formatWhen(schedule.send_at)}` });
-    }, 'Could not schedule the message'),
+      toast({ title: t('Scheduled for {when}', { when: formatWhen(schedule.send_at) }) });
+    }, t('Could not schedule the message')),
     // A send by hand replaces the schedule; it carries its own send-once key.
     sendNow: (email: Email) => run(email, async () => {
       await sendDraft(email.id, `send-${crypto.randomUUID()}`);
-      toast({ title: '✓ Email sent successfully' });
-    }, 'Not sent'),
+      toast({ title: t('✓ Email sent successfully') });
+    }, t('Not sent')),
   };
 }
 

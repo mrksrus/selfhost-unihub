@@ -15,6 +15,7 @@ import {
   calendarSubscriptionHints, initialAccountForm, mailProviders,
   type AccountFormState, type AddMailAccountResponse, type MailHostTrustError, type MailHostTrustResult, type PendingHostTrust,
 } from '@/components/mail/mail-page-model';
+import { t, tn } from '@/i18n';
 
 type HostTrustFields = { accept_host_trust?: boolean; trusted_imap_fingerprint256?: string | null; trusted_smtp_fingerprint256?: string | null };
 
@@ -71,26 +72,26 @@ export function useMailAccountEditor() {
     calendarApi.setMailCalendar(accountId, { enabled: true, ...address, time_zone: browserTimeZone() }).then(() => {
       if (scope.ended) return;
       refreshAccounts();
-      if (connected) toast({ title: connected, description: 'Events appear as the first sync finishes.' });
+      if (connected) toast({ title: connected, description: t('Events appear as the first sync finishes.') });
     }, (error: Error) => {
-      if (!scope.ended) toast({ title: 'Mail connected, calendar not connected', description: `${error.message} You can turn it on later in the account settings.`, variant: 'destructive', duration: 10000 });
+      if (!scope.ended) toast({ title: t('Mail connected, calendar not connected'), description: t('{message} You can turn it on later in the account settings.', { message: error.message }), variant: 'destructive', duration: 10000 });
     });
   };
   // The result of a sign-in at the provider. A refusal read after the browser came back is a notice; one that arrives while the dialog waits shows in it.
   const signIn = useProviderSignIn(result => {
     const { name } = SIGN_IN_PROVIDERS[result.provider];
     if (result.state === 'failed') {
-      if (result.resumed) toast({ title: `${name} mailbox not connected`, description: result.error, variant: 'destructive', duration: 10000 });
+      if (result.resumed) toast({ title: t('{name} mailbox not connected', { name }), description: result.error, variant: 'destructive', duration: 10000 });
       return;
     }
     refreshAccounts();
-    toast({ title: `${name} mailbox connected`, description: 'Mail appears as the first sync finishes.', duration: 10000 });
+    toast({ title: t('{name} mailbox connected', { name }), description: t('Mail appears as the first sync finishes.'), duration: 10000 });
     setIsOpen(false);
     resetForm();
     // The sign-in itself adds no calendar: the mailbox's own is turned on with it when that was ticked.
     if (result.calendarAsked && result.account_id) {
       // Google says which permissions the person left ticked: without the calendar's there is nothing to turn on.
-      if (result.calendar === false) toast({ title: 'Mail connected, calendar not connected', description: `${name} did not give UniHub access to your calendars. To sync them, connect the calendar in the account settings: it offers to sign in again, with the calendar permission ticked.`, variant: 'destructive', duration: 10000 });
+      if (result.calendar === false) toast({ title: t('Mail connected, calendar not connected'), description: t('{name} did not give UniHub access to your calendars. To sync them, connect the calendar in the account settings: it offers to sign in again, with the calendar permission ticked.', { name }), variant: 'destructive', duration: 10000 });
       else connectCalendar(result.account_id);
     }
   });
@@ -110,7 +111,7 @@ export function useMailAccountEditor() {
         encrypted_password: account.password, // Will be encrypted on server
       });
       if (response.status === 409 && response.requiresHostTrustConfirmation) {
-        throw createHostTrustError(response.error || 'Review mail server authenticity before continuing.', response.mailHostTrust);
+        throw createHostTrustError(response.error || t('Review mail server authenticity before continuing.'), response.mailHostTrust);
       }
       if (response.error) throw new ApiError(response);
       return response.data ?? {};
@@ -120,14 +121,14 @@ export function useMailAccountEditor() {
       setPendingHostTrust(null);
       // The mailbox stays added whatever Exchange answers about its calendar.
       const ewsUrl = account.provider === 'exchange' && account.try_calendar_sync ? account.caldav_url.trim() : '';
-      if (ewsUrl && data.account?.id) connectCalendar(data.account.id, 'Exchange calendar connected', { ews_url: ewsUrl });
+      if (ewsUrl && data.account?.id) connectCalendar(data.account.id, t('Exchange calendar connected'), { ews_url: ewsUrl });
 
       const syncMsg = data?.syncInProgress
-        ? data.message || 'Syncing emails in the background. First sync will take a long time.'
-        : 'Account connected successfully';
+        ? data.message || t('Syncing emails in the background. First sync will take a long time.')
+        : t('Account connected successfully');
 
       toast({
-        title: '✓ Account connected successfully',
+        title: t('✓ Account connected successfully'),
         description: syncMsg,
         duration: 10000,
       });
@@ -136,21 +137,22 @@ export function useMailAccountEditor() {
           const count = data.calendarSync.calendars ?? 0;
           const server = data.calendarSync.server?.label;
           toast({
-            title: 'Calendar connected',
-            description: `${count} calendar${count === 1 ? '' : 's'}${server ? ` on ${server}` : ''}. Events appear as the first sync finishes.`,
+            title: t('Calendar connected'),
+            description: server ? tn('{count} calendar on {server}. Events appear as the first sync finishes.', '{count} calendars on {server}. Events appear as the first sync finishes.', count, { server })
+              : tn('{count} calendar. Events appear as the first sync finishes.', '{count} calendars. Events appear as the first sync finishes.', count),
           });
         } else if (data.calendarSync.code === 'POLICY_FORBIDS') {
           // The mail account is in; a rule (accounts.add) refused the calendar at its final check.
           toast({
-            title: "Mail account added; its calendar wasn't connected",
-            description: data.calendarSync.warning || 'Your administrator does not allow adding accounts.',
+            title: t('Mail account added; its calendar wasn\'t connected'),
+            description: data.calendarSync.warning || t('Your administrator does not allow adding accounts.'),
             variant: 'destructive',
             duration: 10000,
           });
         } else {
           toast({
-            title: 'Mail connected, calendar not connected',
-            description: `${data.calendarSync.warning || 'The calendar server was not found.'} You can change this later in the account settings.`,
+            title: t('Mail connected, calendar not connected'),
+            description: t('{warning} You can change this later in the account settings.', { warning: data.calendarSync.warning || t('The calendar server was not found.') }),
             variant: 'destructive',
             duration: 10000,
           });
@@ -172,7 +174,7 @@ export function useMailAccountEditor() {
       }
       setSaveError(error.message);
       toast({
-        title: 'Failed to add mail account',
+        title: t('Failed to add mail account'),
         description: error.message,
         variant: 'destructive',
         duration: 8000,
@@ -187,10 +189,10 @@ export function useMailAccountEditor() {
         encrypted_password: data.password || undefined,
       });
       if (response.status === 400 && response.requires_confirmation === true) {
-        throw Object.assign(new Error(response.error || 'Type the account address to confirm this change.'), { requiresConfirmation: true });
+        throw Object.assign(new Error(response.error || t('Type the account address to confirm this change.')), { requiresConfirmation: true });
       }
       if (response.status === 409 && response.requiresHostTrustConfirmation) {
-        throw createHostTrustError(response.error || 'Review mail server authenticity before continuing.', response.mailHostTrust);
+        throw createHostTrustError(response.error || t('Review mail server authenticity before continuing.'), response.mailHostTrust);
       }
       if (response.error) throw new ApiError(response);
       return response.data;
@@ -201,7 +203,7 @@ export function useMailAccountEditor() {
       queryClient.invalidateQueries({ queryKey: ['mail-calendar'] });
       queryClient.invalidateQueries({ queryKey: ['calendar-accounts'] });
       setPendingHostTrust(null);
-      toast({ title: '✓ Account updated successfully' });
+      toast({ title: t('✓ Account updated successfully') });
       resetForm();
       setIsOpen(false);
     },
@@ -216,7 +218,7 @@ export function useMailAccountEditor() {
       // Changed meanwhile (409): nothing was written; the account and its calendar are read again, the edits stay.
       if (hasCode(error, ACCOUNT_CHANGED)) { queryClient.invalidateQueries({ queryKey: ['mail-accounts'] }); queryClient.invalidateQueries({ queryKey: ['mail-calendar'] }); }
       toast({
-        title: 'Failed to update account',
+        title: t('Failed to update account'),
         description: error.message,
         variant: 'destructive'
       });

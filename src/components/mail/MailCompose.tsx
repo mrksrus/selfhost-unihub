@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { format } from 'date-fns';
+
 import {
   Bold, Check, ChevronDown, Image as ImageIcon, Italic, LayoutTemplate, Link as LinkIcon, List, ListOrdered, ListTodo, Loader2, Lock, Palette, Paperclip,
   RemoveFormatting, Send, Shield, ShieldCheck, TriangleAlert, Underline, X,
@@ -34,6 +34,8 @@ import type { AttachmentUpload, MailCompose } from '@/hooks/use-mail-compose';
 import { formatAttachmentSize, getActiveRecipientSearchTerm } from '@/components/mail/mail-page-model';
 import { joinRecipients, looksLikeAddress, recipientAddress, recipientChipLabel, splitRecipients } from '@/lib/recipient-chips';
 import { visibleHeight } from '@/lib/visible-area';
+import { t } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
 
 type RecipientField = 'to' | 'cc' | 'bcc';
 
@@ -74,7 +76,7 @@ function RecipientChip({ entry, onRemove }: { entry: string; onRemove: () => voi
     <li className="min-w-0 max-w-full">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" aria-label={valid ? entry : `${entry}, not an email address`}
+          <button type="button" aria-label={valid ? entry : t('{entry}, not an email address', { entry })}
             className={cn('tap-area inline-flex h-8 max-w-full items-center rounded-full px-3 text-sm',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               valid ? 'bg-muted text-foreground' : 'text-destructive ring-1 ring-inset ring-destructive')}
@@ -88,10 +90,10 @@ function RecipientChip({ entry, onRemove }: { entry: string; onRemove: () => voi
           <DropdownMenuLabel className="font-normal">
             <span className="block break-all font-medium">{label}</span>
             {address !== label && <span className="block break-all text-xs text-muted-foreground">{address}</span>}
-            {!valid && <span className="block text-xs text-destructive">Not an email address</span>}
+            {!valid && <span className="block text-xs text-destructive">{t('Not an email address')}</span>}
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={onRemove}>Remove recipient</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onRemove}>{t('Remove recipient')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </li>
@@ -140,7 +142,7 @@ function RecipientInput({ compose, field, inputId, autoFocus, inline = false, ch
     <div className={inline ? 'static' : 'relative'}>
       <div className={chips ? 'flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1.5 py-1.5' : undefined}>
         {chips && completed.length > 0 && (
-          <ul aria-label={`${field === 'to' ? 'To' : field === 'cc' ? 'Cc' : 'Bcc'} recipients`} className="contents">
+          <ul aria-label={field === 'to' ? t('To recipients') : field === 'cc' ? t('Cc recipients') : t('Bcc recipients')} className="contents">
             {completed.map((entry, index) => (
               <RecipientChip key={`${index}-${entry}`} entry={entry}
                 onRemove={() => setChips(completed.filter((_, at) => at !== index), typing)} />
@@ -234,13 +236,13 @@ function RecipientRows({ compose, idSuffix = '', rowClassName }: { compose: Mail
   const [revealed, setRevealed] = useState<RecipientField[]>([]);
   const optional: RecipientField[] = ['cc', 'bcc'];
   const shown = (field: RecipientField) => revealed.includes(field) || compose.composeForm[field] !== '';
-  const label = (field: RecipientField) => field === 'to' ? 'To' : field === 'cc' ? 'Cc' : 'Bcc';
+  const label = (field: RecipientField) => field === 'to' ? t('To') : field === 'cc' ? t('Cc') : t('Bcc');
   const hidden = optional.filter((field) => !shown(field));
   return (
     <>
       <div className="space-y-2">
         <div className="flex h-6 items-center justify-between touch:h-8">
-          <Label htmlFor={`compose-to${idSuffix}`}>To</Label>
+          <Label htmlFor={`compose-to${idSuffix}`}>{t('To')}</Label>
           {hidden.length > 0 && (
             <div className="-mr-1.5 flex touch:gap-2">
               {hidden.map((field) => (
@@ -282,27 +284,27 @@ function PhoneComposeHeader({ compose, from, fromAddress }: { compose: MailCompo
   return (
     // The rows are one card; the message under it is the page, so most of the screen stays dark.
     <div className="mx-2 rounded-row bg-card">
-      <FieldRow label="To" htmlFor="compose-to">
+      <FieldRow label={t('To')} htmlFor="compose-to">
         <RecipientInput compose={compose} field="to" inputId="compose-to" inline chips />
       </FieldRow>
       {expanded ? (
         <>
-          <FieldRow label="Cc" htmlFor="compose-cc">
+          <FieldRow label={t('Cc')} htmlFor="compose-cc">
             <RecipientInput compose={compose} field="cc" inputId="compose-cc" inline chips autoFocus={opened} />
           </FieldRow>
-          <FieldRow label="Bcc" htmlFor="compose-bcc">
+          <FieldRow label={t('Bcc')} htmlFor="compose-bcc">
             <RecipientInput compose={compose} field="bcc" inputId="compose-bcc" inline chips />
           </FieldRow>
-          <FieldRow label="From">{from}</FieldRow>
+          <FieldRow label={t('From')}>{from}</FieldRow>
         </>
       ) : (
         <button type="button" aria-expanded={false} onClick={() => setOpened(true)}
           className="flex min-h-11 w-full items-center gap-1 rounded-row px-3.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-          <span className="shrink-0 text-muted-foreground">Cc/Bcc, From:</span>
-          <span className="truncate">{fromAddress || 'Select account'}</span>
+          <span className="shrink-0 text-muted-foreground">{t('Cc/Bcc, From:')}</span>
+          <span className="truncate">{fromAddress || t('Select account')}</span>
         </button>
       )}
-      <FieldRow label="Subject" htmlFor="compose-subject">
+      <FieldRow label={t('Subject')} htmlFor="compose-subject">
         <Input id="compose-subject" className={INLINE_FIELD} value={compose.composeForm.subject}
           onChange={(e) => compose.updateComposeForm({ subject: e.target.value })} />
       </FieldRow>
@@ -318,21 +320,21 @@ function TemplatesMenu({ compose }: { compose: MailCompose }) {
   return <>
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Templates" title="Templates">
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Templates')} title={t('Templates')}>
           <LayoutTemplate aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       {/* The editor keeps the focus a template was inserted at. */}
       <DropdownMenuContent align="end" className="max-h-[60vh] min-w-[14rem] overflow-y-auto" onCloseAutoFocus={event => event.preventDefault()}>
-        <DropdownMenuLabel>Templates</DropdownMenuLabel>
-        {templates.isLoading ? <DropdownMenuItem disabled>Loading…</DropdownMenuItem>
-          : templates.isError ? <DropdownMenuItem disabled>Could not load the templates</DropdownMenuItem>
-          : templates.data?.length === 0 ? <DropdownMenuItem disabled>No templates yet</DropdownMenuItem>
+        <DropdownMenuLabel>{t('Templates')}</DropdownMenuLabel>
+        {templates.isLoading ? <DropdownMenuItem disabled>{t('Loading…')}</DropdownMenuItem>
+          : templates.isError ? <DropdownMenuItem disabled>{t('Could not load the templates')}</DropdownMenuItem>
+          : templates.data?.length === 0 ? <DropdownMenuItem disabled>{t('No templates yet')}</DropdownMenuItem>
           : templates.data?.map(template => (
             <DropdownMenuItem key={template.id} onSelect={() => compose.applyTemplate(template)}>{template.name}</DropdownMenuItem>
           ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => setSaving(true)}>Save as template…</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setSaving(true)}>{t('Save as template…')}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
     <SaveTemplateDialog open={saving} onOpenChange={setSaving} compose={compose} />
@@ -346,30 +348,30 @@ function SaveTemplateDialog({ open, onOpenChange, compose }: { open: boolean; on
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (open) { setName(compose.composeForm.subject.trim()); setError(null); } }, [open, compose.composeForm.subject]);
   const save = async () => {
-    if (!name.trim()) { setError('Give the template a name.'); return; }
+    if (!name.trim()) { setError(t('Give the template a name.')); return; }
     setBusy(true);
     try {
       await compose.saveAsTemplate(name.trim());
       onOpenChange(false);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Could not save the template');
+      setError(failure instanceof Error ? failure.message : t('Could not save the template'));
     } finally { setBusy(false); }
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Save as template</DialogTitle>
-          <DialogDescription>The subject and the text above the signature are kept; recipients and attachments are not.</DialogDescription>
+          <DialogTitle>{t('Save as template')}</DialogTitle>
+          <DialogDescription>{t('The subject and the text above the signature are kept; recipients and attachments are not.')}</DialogDescription>
         </DialogHeader>
         <form className="space-y-2" onSubmit={event => { event.preventDefault(); void save(); }}>
-          <Label htmlFor="template-name">Name</Label>
+          <Label htmlFor="template-name">{t('Name')}</Label>
           <Input id="template-name" value={name} autoFocus maxLength={80} aria-invalid={!!error} aria-describedby={error ? 'template-name-error' : undefined}
             onChange={event => { setName(event.target.value); setError(null); }} />
           {error && <p id="template-name-error" role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={busy}>{busy && <Loader2 aria-hidden="true" className="animate-spin" />}Save template</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t('Cancel')}</Button>
+            <Button type="submit" disabled={busy}>{busy && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Save template')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -381,7 +383,7 @@ function SaveTemplateDialog({ open, onOpenChange, compose }: { open: boolean; on
 function FormatSwitch({ compose }: { compose: MailCompose }) {
   const [confirm, setConfirm] = useState(false);
   const plain = compose.bodyFormat === 'plain';
-  const label = plain ? 'Switch to formatted text' : 'Switch to plain text';
+  const label = plain ? t('Switch to formatted text') : t('Switch to plain text');
   return <>
     <Button type="button" variant="ghost" size="icon-sm" aria-pressed={plain} aria-label={label} title={label}
       className={plain ? 'bg-muted text-foreground' : undefined}
@@ -391,12 +393,12 @@ function FormatSwitch({ compose }: { compose: MailCompose }) {
     <AlertDialog open={confirm} onOpenChange={setConfirm}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Switch to plain text?</AlertDialogTitle>
-          <AlertDialogDescription>Bold, lists, links, images and colours are removed from this message. The text stays.</AlertDialogDescription>
+          <AlertDialogTitle>{t('Switch to plain text?')}</AlertDialogTitle>
+          <AlertDialogDescription>{t('Bold, lists, links, images and colours are removed from this message. The text stays.')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep formatting</AlertDialogCancel>
-          <AlertDialogAction onClick={() => compose.switchBodyFormat('plain')}>Switch to plain text</AlertDialogAction>
+          <AlertDialogCancel>{t('Keep formatting')}</AlertDialogCancel>
+          <AlertDialogAction onClick={() => compose.switchBodyFormat('plain')}>{t('Switch to plain text')}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -408,7 +410,9 @@ function SecurityButton({ compose }: { compose: MailCompose }) {
   const { sign, setSign, encrypt, setEncrypt, encryptOffered, unencryptable, recipientsChecked, recipientsCheckFailed, sendSigned } = compose.smime;
   const id = useId();
   const refused = unencryptable.length;
-  const label = `Security: this message ${refused ? `cannot be encrypted for ${refused === 1 ? unencryptable[0].address : `${refused} people`}` : encrypt ? 'is signed and encrypted' : sign ? 'is signed' : 'is not signed'}`;
+  const label = refused === 1 ? t('Security: this message cannot be encrypted for {address}', { address: unencryptable[0].address })
+    : refused ? t('Security: this message cannot be encrypted for {count} people', { count: refused })
+    : encrypt ? t('Security: this message is signed and encrypted') : sign ? t('Security: this message is signed') : t('Security: this message is not signed');
   const Icon = refused ? TriangleAlert : encrypt ? Lock : sign ? ShieldCheck : Shield;
   return (
     <Popover>
@@ -421,31 +425,31 @@ function SecurityButton({ compose }: { compose: MailCompose }) {
       <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] space-y-3 text-sm">
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-4">
-            <Label htmlFor={id} className="text-sm font-medium">Sign this message</Label>
+            <Label htmlFor={id} className="text-sm font-medium">{t('Sign this message')}</Label>
             <Switch id={id} checked={sign} disabled={encrypt} onCheckedChange={setSign} />
           </div>
-          <p className="text-muted-foreground">Recipients see that it comes from your address and was not changed on the way.</p>
+          <p className="text-muted-foreground">{t('Recipients see that it comes from your address and was not changed on the way.')}</p>
         </div>
         {encryptOffered && (
           <div className="space-y-1 pt-1">
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor={`${id}-encrypt`} className="text-sm font-medium">Encrypt this message</Label>
+              <Label htmlFor={`${id}-encrypt`} className="text-sm font-medium">{t('Encrypt this message')}</Label>
               <Switch id={`${id}-encrypt`} checked={encrypt} onCheckedChange={setEncrypt} />
             </div>
-            <p className="text-muted-foreground">Only the recipients and you can read it. An encrypted message is always signed.</p>
+            <p className="text-muted-foreground">{t('Only the recipients and you can read it. An encrypted message is always signed.')}</p>
           </div>
         )}
         <div role="status" className="space-y-2 empty:hidden">
           {refused > 0 ? <>
-            <p className="flex items-start gap-1.5 font-medium text-warning"><TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />No certificate to encrypt for</p>
+            <p className="flex items-start gap-1.5 font-medium text-warning"><TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />{t('No certificate to encrypt for')}</p>
             <ul className="space-y-0.5 break-all pl-[1.375rem]">
-              {unencryptable.map(recipient => <li key={recipient.address}>{recipient.address}{recipient.state === 'expired' && <span className="text-muted-foreground"> (expired)</span>}</li>)}
+              {unencryptable.map(recipient => <li key={recipient.address}>{recipient.address}{recipient.state === 'expired' && <span className="text-muted-foreground"> {t('(expired)')}</span>}</li>)}
             </ul>
-            <p className="pl-[1.375rem] text-muted-foreground">This server learns a certificate from signed mail whose issuer an administrator trusts.</p>
-            <Button type="button" variant="outline" size="sm" className="ml-[1.375rem]" disabled={compose.isSending} onClick={sendSigned}>Send signed, not encrypted</Button>
+            <p className="pl-[1.375rem] text-muted-foreground">{t('This server learns a certificate from signed mail whose issuer an administrator trusts.')}</p>
+            <Button type="button" variant="outline" size="sm" className="ml-[1.375rem]" disabled={compose.isSending} onClick={sendSigned}>{t('Send signed, not encrypted')}</Button>
           </> : encrypt && !recipientsChecked ? <p className="text-muted-foreground">{recipientsCheckFailed
-            ? 'The recipients\' certificates could not be checked. Sending tells you if one is missing.'
-            : 'Checking the recipients\' certificates…'}</p> : null}
+            ? t('The recipients\' certificates could not be checked. Sending tells you if one is missing.')
+            : t('Checking the recipients\' certificates…')}</p> : null}
         </div>
       </PopoverContent>
     </Popover>
@@ -476,7 +480,7 @@ function SendButton({ compose }: { compose: MailCompose }) {
   const [custom, setCustom] = useState(false);
   const main = (
     <Button type="submit" disabled={busy} className={cn(compose.features.scheduledSend && 'rounded-r-none')}>
-      {busy ? <><Loader2 aria-hidden="true" className="animate-spin" />Sending...</> : <><Send aria-hidden="true" />Send</>}
+      {busy ? <><Loader2 aria-hidden="true" className="animate-spin" />{t('Sending...')}</> : <><Send aria-hidden="true" />{t('Send')}</>}
     </Button>
   );
   if (!compose.features.scheduledSend) return main;
@@ -486,23 +490,23 @@ function SendButton({ compose }: { compose: MailCompose }) {
       {main}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" disabled={busy} aria-label="Send later" title="Send later"
+          <Button type="button" disabled={busy} aria-label={t('Send later')} title={t('Send later')}
             className="min-w-11 rounded-l-none border-l border-primary-foreground/30 px-2">
             <ChevronDown aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-[14rem]">
-          <DropdownMenuLabel>Send later</DropdownMenuLabel>
+          <DropdownMenuLabel>{t('Send later')}</DropdownMenuLabel>
           <WhenMenuItems choices={sendLaterChoices()} onPick={at => void compose.scheduleSend(at)} onPickCustom={() => setCustom(true)} />
           {compose.scheduledAt && <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => void compose.cancelScheduledSend()}>Cancel scheduled send</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void compose.cancelScheduledSend()}>{t('Cancel scheduled send')}</DropdownMenuItem>
           </>}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
-    <WhenDialog open={custom} onOpenChange={setCustom} title="Send later" description="The message is saved as a draft and sent at this time."
-      confirmLabel="Schedule" onPick={at => void compose.scheduleSend(at)} />
+    <WhenDialog open={custom} onOpenChange={setCustom} title={t('Send later')} description={t('The message is saved as a draft and sent at this time.')}
+      confirmLabel={t('Schedule')} onPick={at => void compose.scheduleSend(at)} />
   </>;
 }
 
@@ -542,7 +546,7 @@ function PlainEditorArea({ compose, editorId, className }: { compose: MailCompos
     <Textarea
       id={editorId}
       value={compose.composeForm.body}
-      placeholder="Write your message..."
+      placeholder={t('Write your message...')}
       className={cn('resize-none overscroll-contain font-sans text-sm', className)}
       onChange={event => compose.updateComposeForm({ body: event.target.value })}
       onSelect={event => compose.rememberPlainSelection(event.currentTarget.selectionStart, event.currentTarget.selectionEnd)}
@@ -579,24 +583,24 @@ function RichToolbar({ compose, editorRef, attachments, features, className, scr
 }) {
   const formatting = (
     <>
-      <Button type="button" variant="ghost" size="icon-sm" title="Bold" onMouseDown={(e) => e.preventDefault()} onClick={() => compose.applyComposeCommand(editorRef, 'bold')}>
+      <Button type="button" variant="ghost" size="icon-sm" title={t('Bold')} onMouseDown={(e) => e.preventDefault()} onClick={() => compose.applyComposeCommand(editorRef, 'bold')}>
         <Bold className="h-4 w-4" />
       </Button>
-      <Button type="button" variant="ghost" size="icon-sm" title="Italic" onMouseDown={(e) => e.preventDefault()} onClick={() => compose.applyComposeCommand(editorRef, 'italic')}>
+      <Button type="button" variant="ghost" size="icon-sm" title={t('Italic')} onMouseDown={(e) => e.preventDefault()} onClick={() => compose.applyComposeCommand(editorRef, 'italic')}>
         <Italic className="h-4 w-4" />
       </Button>
-      <Button type="button" variant="ghost" size="icon-sm" title="Underline" onMouseDown={(e) => e.preventDefault()} onClick={() => compose.applyComposeCommand(editorRef, 'underline')}>
+      <Button type="button" variant="ghost" size="icon-sm" title={t('Underline')} onMouseDown={(e) => e.preventDefault()} onClick={() => compose.applyComposeCommand(editorRef, 'underline')}>
         <Underline className="h-4 w-4" />
       </Button>
       <div className="h-5 w-px shrink-0 bg-border mx-1" />
-      <Button type="button" variant="ghost" size="icon-sm" title="Bullet list" onMouseDown={(e) => e.preventDefault()} onClick={() => compose.applyComposeCommand(editorRef, 'insertUnorderedList')}>
+      <Button type="button" variant="ghost" size="icon-sm" title={t('Bullet list')} onMouseDown={(e) => e.preventDefault()} onClick={() => compose.applyComposeCommand(editorRef, 'insertUnorderedList')}>
         <List className="h-4 w-4" />
       </Button>
-      <Button type="button" variant="ghost" size="icon-sm" title="Numbered list" onMouseDown={(e) => e.preventDefault()} onClick={() => compose.applyComposeCommand(editorRef, 'insertOrderedList')}>
+      <Button type="button" variant="ghost" size="icon-sm" title={t('Numbered list')} onMouseDown={(e) => e.preventDefault()} onClick={() => compose.applyComposeCommand(editorRef, 'insertOrderedList')}>
         <ListOrdered className="h-4 w-4" />
       </Button>
       <div className="h-5 w-px shrink-0 bg-border mx-1" />
-      <label className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md touch:h-10 touch:w-10 text-muted-foreground hover:bg-accent hover:text-accent-foreground" title="Text color">
+      <label className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md touch:h-10 touch:w-10 text-muted-foreground hover:bg-accent hover:text-accent-foreground" title={t('Text color')}>
         <Palette className="h-4 w-4" />
         <input
           type="color"
@@ -605,7 +609,7 @@ function RichToolbar({ compose, editorRef, attachments, features, className, scr
         />
       </label>
       <select
-        aria-label="Text size"
+        aria-label={t('Text size')}
         className="h-8 shrink-0 rounded-full bg-muted px-3 text-xs touch:h-10"
         defaultValue=""
         onChange={(event) => {
@@ -613,21 +617,21 @@ function RichToolbar({ compose, editorRef, attachments, features, className, scr
           event.target.value = '';
         }}
       >
-        <option value="" disabled>Size</option>
-        <option value="2">Small</option>
-        <option value="3">Normal</option>
-        <option value="5">Large</option>
-        <option value="6">Huge</option>
+        <option value="" disabled>{t('Size')}</option>
+        <option value="2">{t('Small')}</option>
+        <option value="3">{t('Normal')}</option>
+        <option value="5">{t('Large')}</option>
+        <option value="6">{t('Huge')}</option>
       </select>
       <div className="h-5 w-px shrink-0 bg-border mx-1" />
       <Button
         type="button"
         variant="ghost"
         size="icon-sm"
-        title="Insert link"
+        title={t('Insert link')}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
-          const url = window.prompt('Link URL');
+          const url = window.prompt(t('Link URL'));
           if (url?.trim()) compose.applyComposeCommand(editorRef, 'createLink', url.trim());
         }}
       >
@@ -637,10 +641,10 @@ function RichToolbar({ compose, editorRef, attachments, features, className, scr
         type="button"
         variant="ghost"
         size="icon-sm"
-        title="Insert image URL"
+        title={t('Insert image URL')}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
-          const url = window.prompt('Image URL');
+          const url = window.prompt(t('Image URL'));
           if (url?.trim()) compose.applyComposeCommand(editorRef, 'insertImage', url.trim());
         }}
       >
@@ -683,11 +687,11 @@ function RichEditorArea({ compose, editorId, editorRef, className }: {
       id={editorId}
       ref={editorRef}
       role="textbox"
-      aria-label="Message"
+      aria-label={t('Message')}
       aria-multiline="true"
       contentEditable
       suppressContentEditableWarning
-      data-placeholder="Write your message..."
+      data-placeholder={t('Write your message...')}
       className={`text-sm outline-none overflow-y-auto overscroll-contain break-words [&:empty:before]:content-[attr(data-placeholder)] [&:empty:before]:text-muted-foreground [&_a]:text-accent [&_a]:underline [&_img]:max-w-full [&_img]:rounded-md [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 ${className ?? ''}`}
       onInput={() => compose.updateComposeBodyFromEditor(editorRef)}
       onKeyUp={() => compose.rememberRichSelection(editorRef)}
@@ -721,7 +725,7 @@ function phoneComposeParts({ compose, editorRef, messageRef, onFocusMessage, onI
         onFocus={(event) => onFocusMessage(event.target)}
         onInput={onInputMessage}
       >
-        <Label htmlFor="compose-body" className="sr-only">Message</Label>
+        <Label htmlFor="compose-body" className="sr-only">{t('Message')}</Label>
         {rich
           ? <RichEditorArea compose={compose} editorId="compose-body" editorRef={editorRef} className="flex-1 px-4 py-3 [field-sizing:content]" />
           : <PlainEditorArea compose={compose} editorId="compose-body" className="flex-1 rounded-none border-0 bg-transparent px-4 py-3 [field-sizing:content] focus-visible:ring-0 focus-visible:ring-offset-0" />}
@@ -744,10 +748,10 @@ function phoneComposeParts({ compose, editorRef, messageRef, onFocusMessage, onI
 type FileState = AttachmentUpload | 'pending';
 
 const FILE_STATE_TEXT: Record<FileState, string> = {
-  pending: 'Not saved with the draft yet',
-  uploading: 'Saving with the draft...',
-  saved: 'Saved with the draft',
-  failed: 'Could not be saved with the draft',
+  pending: t('Not saved with the draft yet'),
+  uploading: t('Saving with the draft...'),
+  saved: t('Saved with the draft'),
+  failed: t('Could not be saved with the draft'),
 };
 
 /** What a file chip shows: the name's extension (".pdf"), at most four letters. */
@@ -794,8 +798,8 @@ function AttachmentChip({ name, size, state, onRemove, onRetry }: {
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {state === 'failed' && <DropdownMenuItem onSelect={onRetry}>Try again</DropdownMenuItem>}
-          <DropdownMenuItem onSelect={onRemove}>Remove attachment</DropdownMenuItem>
+          {state === 'failed' && <DropdownMenuItem onSelect={onRetry}>{t('Try again')}</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={onRemove}>{t('Remove attachment')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </li>
@@ -822,12 +826,12 @@ function ToolbarAttachments({ compose, inputId }: { compose: MailCompose; inputI
   return (
     <div className={cn('flex items-center gap-1', files.length > 0 && 'min-w-[7.5rem] flex-1')}>
       <input id={inputId} type="file" multiple className="hidden" onChange={compose.handleComposeAttachmentInput} />
-      <Button type="button" variant="ghost" size="icon-sm" className="shrink-0" title="Attach files" aria-label="Attach files"
+      <Button type="button" variant="ghost" size="icon-sm" className="shrink-0" title={t('Attach files')} aria-label={t('Attach files')}
         onClick={() => (document.getElementById(inputId) as HTMLInputElement | null)?.click()}>
         <Paperclip className="h-4 w-4" />
       </Button>
       {files.length > 0 && (
-        <ul aria-label="Attachments" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain">
+        <ul aria-label={t('Attachments')} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain">
           {files.map(file => (
             <AttachmentChip key={file.key} name={file.name} size={file.size} state={file.state} onRemove={file.remove} onRetry={retry} />
           ))}
@@ -849,7 +853,7 @@ function ComposeAttachmentsSection({ compose, inputId, className }: { compose: M
   }, [added]);
   return (
     <div className={cn('space-y-2', className)}>
-      <Label>Attachments</Label>
+      <Label>{t('Attachments')}</Label>
       <input
         id={inputId}
         type="file"
@@ -879,7 +883,7 @@ function ComposeAttachmentsSection({ compose, inputId, className }: { compose: M
         }`}
       >
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <span>Drag and drop files here, or</span>
+          <span>{t('Drag and drop files here, or')}</span>
           <Button
             type="button"
             variant="secondary"
@@ -890,7 +894,7 @@ function ComposeAttachmentsSection({ compose, inputId, className }: { compose: M
             }}
           >
             <Paperclip className="h-4 w-4 mr-2" />
-            Add attachments
+            {t('Add attachments')}
           </Button>
         </div>
       </div>
@@ -909,7 +913,7 @@ function ComposeAttachmentsSection({ compose, inputId, className }: { compose: M
                 size="icon-sm"
                 className="shrink-0"
                 onClick={() => compose.removeExistingDraftAttachment(attachment.id)}
-                title="Remove attachment"
+                title={t('Remove attachment')}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -927,7 +931,7 @@ function ComposeAttachmentsSection({ compose, inputId, className }: { compose: M
                 size="icon-sm"
                 className="shrink-0"
                 onClick={() => compose.removeComposeAttachment(id)}
-                title="Remove attachment"
+                title={t('Remove attachment')}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -943,13 +947,13 @@ function ComposeAttachmentsSection({ compose, inputId, className }: { compose: M
 function AddTaskFromDraft({ compose, onAddTask, icon = false }: { compose: MailCompose; onAddTask?: () => void; icon?: boolean }) {
   if (!onAddTask) return null;
   if (icon) return (
-    <Button type="button" variant="ghost" size="icon" className="mr-auto" aria-label="Add task" title="Add task" onClick={onAddTask} disabled={compose.isDraftSaving || compose.isSending}>
+    <Button type="button" variant="ghost" size="icon" className="mr-auto" aria-label={t('Add task')} title={t('Add task')} onClick={onAddTask} disabled={compose.isDraftSaving || compose.isSending}>
       <ListTodo aria-hidden="true" />
     </Button>
   );
   return (
     <Button type="button" variant="ghost" size="sm" className="mr-auto" onClick={onAddTask} disabled={compose.isDraftSaving || compose.isSending}>
-      <ListTodo aria-hidden="true" />Add task
+      <ListTodo aria-hidden="true" />{t('Add task')}
     </Button>
   );
 }
@@ -965,7 +969,7 @@ export function MailInlineCompose({ compose, onAddTask, fill = false }: { compos
       <div className="mx-auto flex h-full max-w-4xl flex-col p-4">
         <div className="mb-4 flex shrink-0 items-center justify-between">
           <h2 className="text-lg font-semibold">
-            {compose.composeMode === 'reply' ? 'Reply' : compose.composeMode === 'forward' ? 'Forward' : 'Compose'}
+            {compose.composeMode === 'reply' ? t('Reply') : compose.composeMode === 'forward' ? t('Forward') : t('Compose')}
           </h2>
           <Button
             variant="ghost"
@@ -981,10 +985,10 @@ export function MailInlineCompose({ compose, onAddTask, fill = false }: { compos
           <div className="grid shrink-0 gap-3 md:grid-cols-2">
             <RecipientRows compose={compose} idSuffix="-inline" rowClassName="md:order-last md:col-span-2" />
             <div className="space-y-2">
-              <Label htmlFor="compose-subject-inline">Subject</Label>
+              <Label htmlFor="compose-subject-inline">{t('Subject')}</Label>
               <Input
                 id="compose-subject-inline"
-                placeholder="Enter subject"
+                placeholder={t('Enter subject')}
                 value={compose.composeForm.subject}
                 onChange={(e) => compose.updateComposeForm({ subject: e.target.value })}
               />
@@ -992,7 +996,7 @@ export function MailInlineCompose({ compose, onAddTask, fill = false }: { compos
           </div>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-3">
             <div className="space-y-2">
-              <Label htmlFor="compose-body-inline">Message</Label>
+              <Label htmlFor="compose-body-inline">{t('Message')}</Label>
               <ComposeBodyEditor compose={compose} editorId="compose-body-inline" editorRef={compose.inlineComposeEditorRef} editorClassName="h-[220px] min-h-[180px]"
                 attachments={fill ? <ToolbarAttachments compose={compose} inputId="compose-attachments-inline" /> : undefined} />
             </div>
@@ -1002,11 +1006,11 @@ export function MailInlineCompose({ compose, onAddTask, fill = false }: { compos
             <AddTaskFromDraft compose={compose} onAddTask={onAddTask} icon={fill} />
             <Button type="button" variant="secondary" onClick={() => saveDraftNow(compose)} disabled={compose.isDraftSaving || compose.isSending}>
               {compose.isDraftSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Save draft
+              {t('Save draft')}
             </Button>
             {!fill && (
               <Button type="button" variant="outline" onClick={() => { compose.closeComposeFlow(); }}>
-                Cancel
+                {t('Cancel')}
               </Button>
             )}
             <SendButton compose={compose} />
@@ -1050,9 +1054,9 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
   compose: MailCompose; accounts: MailAccount[]; isMobile: boolean; onAddTask?: () => void;
 }) {
   const senders = accounts.filter(account => account.is_active && !account.disconnected_at);
-  const title = compose.composeMode === 'reply' ? 'Reply' : compose.composeMode === 'forward' ? 'Forward' : 'New message';
-  const status = compose.scheduledAt ? `Scheduled for ${formatWhen(compose.scheduledAt)}. It can be edited until it is sent.`
-    : compose.isDraftSaving ? 'Saving draft...' : compose.draftSavedAt ? `Draft saved ${format(new Date(compose.draftSavedAt), 'HH:mm')}` : null;
+  const title = compose.composeMode === 'reply' ? t('Reply') : compose.composeMode === 'forward' ? t('Forward') : t('New message');
+  const status = compose.scheduledAt ? t('Scheduled for {when}. It can be edited until it is sent.', { when: formatWhen(compose.scheduledAt) })
+    : compose.isDraftSaving ? t('Saving draft...') : compose.draftSavedAt ? t('Draft saved {time}', { time: formatPattern(new Date(compose.draftSavedAt), 'HH:mm') }) : null;
   const hasStatus = !!(compose.activeDraftId || compose.isDraftSaving || compose.draftSavedAt);
 
   // On a phone the header rows and the message scroll together in one
@@ -1116,15 +1120,15 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
     <Input
       id={id}
       className={className}
-      placeholder="Enter subject"
+      placeholder={t('Enter subject')}
       value={compose.composeForm.subject}
       onChange={(e) => compose.updateComposeForm({ subject: e.target.value })}
     />
   );
   const from = (className?: string) => (
     <Select value={compose.fromAccountId || ''} onValueChange={value => compose.setFromAccount(value)}>
-      <SelectTrigger aria-label="From" className={className}>
-        <SelectValue placeholder="Select account" />
+      <SelectTrigger aria-label={t('From')} className={className}>
+        <SelectValue placeholder={t('Select account')} />
       </SelectTrigger>
       <SelectContent>
         {senders.map((account) => (
@@ -1142,13 +1146,13 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
       <AddTaskFromDraft compose={compose} onAddTask={onAddTask} icon={isMobile} />
       <Button type="button" variant="secondary" onClick={() => saveDraftNow(compose)} disabled={compose.isDraftSaving || compose.isSending}>
         {compose.isDraftSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-        Save draft
+        {t('Save draft')}
       </Button>
       {!isMobile && (
         <Button type="button" variant="outline" onClick={() => {
           compose.closeComposeFlow();
         }}>
-          Cancel
+          {t('Cancel')}
         </Button>
       )}
       <SendButton compose={compose} />
@@ -1174,14 +1178,14 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
           style={{ top: 'var(--visible-top, 0px)', height: 'var(--visible-height, 100dvh)', maxHeight: 'var(--visible-height, 100dvh)' }}>
           <DialogHeader className="flex h-12 shrink-0 flex-row items-center gap-1 space-y-0 pl-1 pr-3 text-left">
             <DialogClose asChild>
-              <Button type="button" variant="ghost" size="icon" aria-label="Close" title="Close">
+              <Button type="button" variant="ghost" size="icon" aria-label={t('Close')} title={t('Close')}>
                 <X aria-hidden="true" />
               </Button>
             </DialogClose>
             <div className="min-w-0 flex-1">
               <DialogTitle className="truncate text-base leading-tight">{title}</DialogTitle>
               <DialogDescription className={hasStatus ? 'truncate text-xs leading-tight' : 'sr-only'}>
-                {status ?? 'Compose email message'}
+                {status ?? t('Compose email message')}
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -1201,18 +1205,18 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
           <DialogHeader className="shrink-0 px-5 pb-1 pt-5 pr-10">
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription className={hasStatus ? undefined : 'sr-only'}>
-              {status ?? 'Compose email message'}
+              {status ?? t('Compose email message')}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={compose.handleSendEmail} className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <div className="shrink-0 space-y-4 px-5 py-3">
               <div className="space-y-2">
-                <Label>From</Label>
+                <Label>{t('From')}</Label>
                 {from()}
               </div>
               <RecipientRows compose={compose} />
               <div className="space-y-2">
-                <Label htmlFor="compose-subject">Subject</Label>
+                <Label htmlFor="compose-subject">{t('Subject')}</Label>
                 {subject('compose-subject')}
               </div>
             </div>
@@ -1220,7 +1224,7 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
                 gives way (down to its minimum) so the Attachments section stays in view. */}
             <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-3">
               <div className="flex min-h-[15rem] flex-col gap-2">
-                <Label htmlFor="compose-body">Message</Label>
+                <Label htmlFor="compose-body">{t('Message')}</Label>
                 <ComposeBodyEditor
                   compose={compose}
                   editorId="compose-body"
@@ -1244,13 +1248,13 @@ export function MailComposeDialogs({ compose }: { compose: MailCompose }) {
     <AlertDialog open={compose.composeClosePromptOpen} onOpenChange={compose.setComposeClosePromptOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Save this draft?</AlertDialogTitle>
+          <AlertDialogTitle>{t('Save this draft?')}</AlertDialogTitle>
           <AlertDialogDescription>
-            This message has unsaved changes. Save it as a draft, discard it, or keep editing.
+            {t('This message has unsaved changes. Save it as a draft, discard it, or keep editing.')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep editing</AlertDialogCancel>
+          <AlertDialogCancel>{t('Keep editing')}</AlertDialogCancel>
           <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             onClick={(event) => {
@@ -1258,7 +1262,7 @@ export function MailComposeDialogs({ compose }: { compose: MailCompose }) {
               void compose.discardCurrentCompose();
             }}
           >
-            Discard
+            {t('Discard')}
           </AlertDialogAction>
           <AlertDialogAction
             onClick={(event) => {
@@ -1267,7 +1271,7 @@ export function MailComposeDialogs({ compose }: { compose: MailCompose }) {
             }}
           >
             {compose.isDraftSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Save draft
+            {t('Save draft')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -1276,18 +1280,18 @@ export function MailComposeDialogs({ compose }: { compose: MailCompose }) {
     <AlertDialog open={!!compose.draftToDelete} onOpenChange={(open) => !open && compose.setDraftToDelete(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete draft?</AlertDialogTitle>
+          <AlertDialogTitle>{t('Delete draft?')}</AlertDialogTitle>
           <AlertDialogDescription>
-            This draft and its attachments will be removed from UniHub.
+            {t('This draft and its attachments will be removed from UniHub.')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
           <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             onClick={compose.confirmDeleteDraft}
           >
-            Delete draft
+            {t('Delete draft')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

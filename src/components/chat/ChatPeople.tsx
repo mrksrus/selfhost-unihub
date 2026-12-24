@@ -14,6 +14,7 @@ import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { PeerAvatar } from '@/components/chat/ConversationList';
 import { AddPeopleDialog } from '@/components/chat/NewGroupDialog';
+import { t, tc, tn } from '@/i18n';
 
 interface Props {
   engine: ChatEngine;
@@ -62,7 +63,8 @@ export function ChatPeople({ engine, conversation, members, open, onClose }: Pro
   }, [members, open, slow]);
 
   const manager = group.role === 'manager';
-  const follows = group.follows && (group.follows.kind === 'everyone' ? 'everyone on this server' : `the group ${group.follows.name}`);
+  const follows = group.follows;
+  const everyone = follows?.kind === 'everyone';
   const act = async ({ run, failed }: Pick<Question, 'run' | 'failed'>) => {
     setBusy(true);
     try { await run(); } catch (error) {
@@ -72,22 +74,22 @@ export function ChatPeople({ engine, conversation, members, open, onClose }: Pro
   };
   const rename = (event: FormEvent) => {
     event.preventDefault();
-    void act({ run: () => engine.rename(conversation.id, name.trim()), failed: 'Could not rename the chat' });
+    void act({ run: () => engine.rename(conversation.id, name.trim()), failed: t('Could not rename the chat') });
   };
   const remove = (member: ChatMember) => ask({
-    title: `Remove ${member.name} from ${conversation.name}?`, action: 'Remove', failed: `Could not remove ${member.name}`,
-    description: `${member.name} reads nothing written from now on, and the chat goes from their devices when they next open UniHub. They keep nothing in UniHub. A copy they made elsewhere cannot be taken back.`,
+    title: t('Remove {name} from {name2}?', { name: member.name, name2: conversation.name }), action: t('Remove'), failed: t('Could not remove {name}', { name: member.name }),
+    description: t('{name} reads nothing written from now on, and the chat goes from their devices when they next open UniHub. They keep nothing in UniHub. A copy they made elsewhere cannot be taken back.', { name: member.name }),
     run: () => engine.removeMember(conversation.id, member.user_id),
   });
   const leave = () => ask({
-    title: `Leave ${conversation.name}?`, action: 'Leave chat', failed: 'Could not leave the chat',
-    description: 'You read nothing written from now on, and the chat with its messages goes from your devices. If a manager adds you again, you read only what is written after that.',
+    title: t('Leave {name}?', { name: conversation.name }), action: t('Leave chat'), failed: t('Could not leave the chat'),
+    description: t('You read nothing written from now on, and the chat with its messages goes from your devices. If a manager adds you again, you read only what is written after that.'),
     // The page goes back to the list once the chat is gone from it.
     run: () => engine.leave(conversation.id),
   });
   const unfollow = () => ask({
-    title: `Stop following ${follows}?`, action: 'Stop following', failed: 'Could not stop following',
-    description: 'The chat keeps the people it has now. From then on its managers add and remove people, and anyone can leave.',
+    title: everyone ? t('Stop following everyone on this server?') : t('Stop following the group {name}?', { name: follows?.name ?? '' }), action: t('Stop following'), failed: t('Could not stop following'),
+    description: t('The chat keeps the people it has now. From then on its managers add and remove people, and anyone can leave.'),
     run: () => engine.unfollow(conversation.id),
   });
 
@@ -98,22 +100,22 @@ export function ChatPeople({ engine, conversation, members, open, onClose }: Pro
         onOpenAutoFocus={event => { opener.current = document.activeElement as HTMLElement | null; event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}>
         <SheetHeader className="shrink-0 space-y-1 py-3 pl-4 pr-12 text-left">
           <SheetTitle className="truncate text-base">{conversation.name}</SheetTitle>
-          <SheetDescription>{group.member_count} {group.member_count === 1 ? 'person' : 'people'}{follows && `, follows ${follows}`}</SheetDescription>
+          <SheetDescription>{tn('{count} person', '{count} people', group.member_count)}{follows && (everyone ? t(', follows everyone on this server') : t(', follows the group {name}', { name: follows.name }))}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
           {manager && (
             <form onSubmit={rename} className="space-y-2">
-              <Label htmlFor="chat-name">Name</Label>
+              <Label htmlFor="chat-name">{t('Name')}</Label>
               <div className="flex items-center gap-2">
                 <Input id="chat-name" autoComplete="off" maxLength={80} value={name} onChange={event => setName(event.target.value)} />
-                <Button type="submit" variant="outline" className="shrink-0" disabled={busy || !name.trim() || name.trim() === conversation.name}>Rename</Button>
+                <Button type="submit" variant="outline" className="shrink-0" disabled={busy || !name.trim() || name.trim() === conversation.name}>{t('Rename')}</Button>
               </div>
             </form>
           )}
           <section aria-labelledby="chat-people-heading">
             <div className="flex min-h-9 items-center justify-between gap-3">
-              <h3 id="chat-people-heading" className="text-sm font-medium">People</h3>
-              {manager && !follows && <Button variant="outline" size="sm" disabled={!members} onClick={() => setAdding(true)}><UserPlus aria-hidden="true" />Add people</Button>}
+              <h3 id="chat-people-heading" className="text-sm font-medium">{t('People')}</h3>
+              {manager && !follows && <Button variant="outline" size="sm" disabled={!members} onClick={() => setAdding(true)}><UserPlus aria-hidden="true" />{t('Add people')}</Button>}
             </div>
             {members ? (
               <ul aria-labelledby="chat-people-heading" className="mt-1">
@@ -121,25 +123,26 @@ export function ChatPeople({ engine, conversation, members, open, onClose }: Pro
                   <li key={member.user_id} className="flex items-center gap-3 py-2">
                     <PeerAvatar peer={member} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">{member.name}{member.user_id === ownId && ' (you)'}{member.online && <span className="sr-only">, online</span>}</span>
+                      <span className="block truncate text-sm">{member.name}{member.user_id === ownId && t(' (you)')}{member.online && <span className="sr-only">{t(', online')}</span>}</span>
                       {/* Why their devices are not in the chat yet, in the server's words. */}
-                      <span className="block text-xs text-muted-foreground">{[member.role === 'manager' && 'Manager', member.reason].filter(Boolean).join('. ')}</span>
+                      <span className="block text-xs text-muted-foreground">{[member.role === 'manager' && tc('chat', 'Manager'), member.reason].filter(Boolean).join('. ')}</span>
                     </span>
                     {manager && !follows && member.user_id !== ownId && (
-                      <Button variant="outline" size="sm" className="shrink-0" disabled={busy} aria-label={`Remove ${member.name}`} onClick={() => remove(member)}>Remove</Button>
+                      <Button variant="outline" size="sm" className="shrink-0" disabled={busy} aria-label={t('Remove {name}', { name: member.name })} onClick={() => remove(member)}>{t('Remove')}</Button>
                     )}
                   </li>
                 ))}
               </ul>
-            ) : slow ? <ErrorState title="Could not load the people" error="The server did not answer." onRetry={() => { setSlow(false); engine.members(conversation.id); }} />
-              : <LoadingState compact label="Loading the people…" />}
+            ) : slow ? <ErrorState title={t('Could not load the people')} error={t('The server did not answer.')} onRetry={() => { setSlow(false); engine.members(conversation.id); }} />
+              : <LoadingState compact label={t('Loading the people…')} />}
           </section>
           {follows ? (
             <div className="space-y-3 text-sm text-muted-foreground">
-              <p>This chat follows {follows}: whoever joins there joins the chat, and whoever leaves there leaves it. So nobody is added or removed here, and nobody leaves.</p>
-              {manager && <Button variant="outline" disabled={busy} onClick={unfollow}>Stop following</Button>}
+              <p>{everyone ? t('This chat follows everyone on this server: whoever joins there joins the chat, and whoever leaves there leaves it. So nobody is added or removed here, and nobody leaves.')
+                : t('This chat follows the group {name}: whoever joins there joins the chat, and whoever leaves there leaves it. So nobody is added or removed here, and nobody leaves.', { name: follows.name })}</p>
+              {manager && <Button variant="outline" disabled={busy} onClick={unfollow}>{t('Stop following')}</Button>}
             </div>
-          ) : <Button variant="outline" className="text-destructive hover:text-destructive" disabled={busy} onClick={leave}>Leave chat</Button>}
+          ) : <Button variant="outline" className="text-destructive hover:text-destructive" disabled={busy} onClick={leave}>{t('Leave chat')}</Button>}
         </div>
         {adding && members && <AddPeopleDialog engine={engine} conversationId={conversation.id} chatName={conversation.name} already={members.map(member => member.user_id)} retentionDays={conversation.retention_days} onClose={() => setAdding(false)} />}
         <AlertDialog open={!!asking} onOpenChange={next => { if (!next && !busy) setAsking(null); }}>
@@ -149,7 +152,7 @@ export function ChatPeople({ engine, conversation, members, open, onClose }: Pro
               <AlertDialogDescription>{asked.current?.description}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+              <AlertDialogCancel disabled={busy}>{t('Cancel')}</AlertDialogCancel>
               <AlertDialogAction disabled={busy} onClick={event => { event.preventDefault(); if (asking) void act(asking); }}>{asked.current?.action}</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
