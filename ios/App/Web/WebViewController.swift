@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import WebKit
 
@@ -15,8 +16,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private(set) var committedOrigin: String?
     private var webView: WKWebView!
     private var urlObservation: NSKeyValueObservation?
-    private var errorView: UIView?
+    private var errorHost: UIViewController?
+    private var errorView: UIView? { errorHost?.view }
     private var statusBarStyle: UIStatusBarStyle = .default
+    // UniHub's default is dark; in app mode the page says what it really is.
+    private var dark = true
+    private var pageColor = UIColor.black
     // Each back swipe gets a number; the page's answer to an earlier one decides nothing.
     private var backAsked = 0
     private(set) lazy var files = Files(server: server, scope: scope, controller: self)
@@ -43,6 +48,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         self.appMode = appMode
         self.scope = scope
         super.init(nibName: nil, bundle: nil)
+        // A page without the bridge never says its theme: there the status bar follows the iPhone's.
+        if appMode { statusBarStyle = .lightContent }
     }
 
     required init?(coder: NSCoder) { nil }
@@ -70,6 +77,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web.navigationDelegate = self
         web.uiDelegate = self
         web.allowsLinkPreview = false
+        // The launch screen's colour until the page has drawn itself, not a white flash.
+        web.isOpaque = false
+        web.backgroundColor = pageColor
+        web.underPageBackgroundColor = pageColor
         #if DEBUG
         web.isInspectable = true
         #endif
@@ -81,6 +92,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
         webView = web
         let container = UIView()
+        container.backgroundColor = pageColor
         var host = container
         if appMode {
             secureHost.frame = container.bounds
@@ -133,6 +145,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func applyTheme(dark: Bool, background: UIColor) {
         webView.backgroundColor = background
         webView.underPageBackgroundColor = background
+        view.backgroundColor = background
+        self.dark = dark
+        pageColor = background
         statusBarStyle = dark ? .lightContent : .darkContent
         setNeedsStatusBarAppearanceUpdate()
     }
@@ -176,7 +191,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     // An attachment the server sends, or a type the web view cannot show, is a download to the file sheet.
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
-        let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
+        let http = response.response as? HTTPURLResponse
+        // A proxy's own page while the server restarts has no colours and no way back: the error screen has "Try again".
+        if response.isForMainFrame, let http, [502, 503, 504].contains(http.statusCode) {
+            showError(retry: http.url)
+            return .cancel
+        }
+        let disposition = http?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         return disposition.lowercased().hasPrefix("attachment") || !response.canShowMIMEType ? .download : .allow
     }
 
@@ -367,7 +388,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         // An open file must not come back when the page lifts the cover.
         if reason == .lock { files.closeSheet() }
         if cover == nil, let scene = view.window?.windowScene ?? (UIApplication.shared.connectedScenes.first as? UIWindowScene) {
-            let cover = LockCover(background: webView.underPageBackgroundColor) { [weak self] in self?.unlockFromCover() }
+            let cover = LockCover(background: pageColor, dark: dark) { [weak self] in self?.unlockFromCover() }
             let holder = UIViewController()
             holder.view = cover
             let window = UIWindow(windowScene: scene)
@@ -417,38 +438,26 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     private func showError(retry: URL?) {
         guard errorView == nil else { return }
-        let title = UILabel()
-        title.text = String(localized: "UniHub cannot reach \(ServerAddress.host(server)).")
-        title.font = .preferredFont(forTextStyle: .headline)
-        title.numberOfLines = 0
-        title.textAlignment = .center
-        let again = UIButton(configuration: .filled(), primaryAction: UIAction(title: String(localized: "Try again")) { [weak self] _ in
-            self?.hideError()
-            self?.load(retry)
-        })
-        let change = UIButton(configuration: .plain(), primaryAction: UIAction(title: String(localized: "Change server")) { [weak self] _ in
-            self?.onChangeServer()
-        })
-        let stack = UIStackView(arrangedSubviews: [title, again, change])
-        stack.axis = .vertical
-        stack.spacing = 16
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        let cover = UIView()
-        cover.backgroundColor = .systemBackground
-        cover.addSubview(stack)
-        cover.frame = view.bounds
-        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: cover.layoutMarginsGuide.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: cover.layoutMarginsGuide.trailingAnchor),
-            stack.centerYAnchor.constraint(equalTo: cover.centerYAnchor),
-        ])
-        view.addSubview(cover)
-        errorView = cover
+        let screen = ErrorView(host: ServerAddress.host(server), background: Color(uiColor: pageColor),
+                               again: { [weak self] in
+                                   self?.hideError()
+                                   self?.load(retry)
+                               },
+                               change: { [weak self] in self?.onChangeServer() })
+        let host = UIHostingController(rootView: screen)
+        host.overrideUserInterfaceStyle = dark ? .dark : .light
+        addChild(host)
+        host.view.frame = view.bounds
+        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(host.view)
+        host.didMove(toParent: self)
+        errorHost = host
     }
 
     private func hideError() {
-        errorView?.removeFromSuperview()
-        errorView = nil
+        errorHost?.willMove(toParent: nil)
+        errorHost?.view.removeFromSuperview()
+        errorHost?.removeFromParent()
+        errorHost = nil
     }
 }

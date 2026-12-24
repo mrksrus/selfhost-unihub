@@ -11,6 +11,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         FileCopies.prune()
         // Before launching ends, so a tap that started the app reaches it.
         UNUserNotificationCenter.current().delegate = LocalNotifications.shared
+        // Also when iOS starts the app without a window, for a tick in the ToDo widget.
+        TickIntent.run = { task in await WidgetData.tick(task) }
         return true
     }
 }
@@ -23,6 +25,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
         window.rootViewController = AppController()
+        #if DEBUG
+        if let preview = WidgetPreview.controller() { window.rootViewController = preview }
+        #endif
         window.makeKeyAndVisible()
         self.window = window
         if let url = connectionOptions.urlContexts.first?.url {

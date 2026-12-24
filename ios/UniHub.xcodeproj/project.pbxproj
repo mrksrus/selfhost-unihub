@@ -202,6 +202,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				0A1000000000000000000015 /* UI */,
+				0A1000000000000000000016 /* Fixtures */,
 			);
 			name = UniHubUITests;
 			productName = UniHubUITests;
@@ -304,6 +305,7 @@
 		0A1000000000000000000092 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_FILE = Config/App-Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.mrksrus.unihub.sideload;
@@ -314,6 +316,7 @@
 		0A1000000000000000000093 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_FILE = Config/App-Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.mrksrus.unihub.sideload;
