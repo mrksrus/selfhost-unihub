@@ -1,10 +1,10 @@
-import { ArchiveRestore, Bell, BookUser, CalendarDays, CloudOff, FileDown, HardDriveDownload, LayoutGrid, ListFilter, Lock, Mail, MessageCircle, Palette, ScrollText, Server, Shield, ShieldAlert, ShieldCheck, Trash2, UserRound, Users, UsersRound } from 'lucide-react';
+import { ArchiveRestore, Bell, BookUser, Bot, CalendarDays, CloudOff, FileDown, HardDriveDownload, LayoutGrid, ListFilter, Lock, Mail, MessageCircle, Palette, ScrollText, Server, Shield, ShieldAlert, ShieldCheck, Trash2, UserRound, Users, UsersRound } from 'lucide-react';
 import { createContext } from 'react';
 import type { ModuleId } from '@/lib/modules';
 import type { Permission } from '@/lib/permissions';
 import { t } from '@/i18n';
 
-export type SettingsSectionId = 'account' | 'security' | 'notifications' | 'appearance' | 'app-lock' | 'offline' | 'pages' | 'mail' | 'mail-rules' | 'chat' | 'calendar' | 'export' | 'bin' | 'delete';
+export type SettingsSectionId = 'account' | 'security' | 'ai-access' | 'notifications' | 'appearance' | 'app-lock' | 'offline' | 'pages' | 'mail' | 'mail-rules' | 'chat' | 'calendar' | 'export' | 'bin' | 'delete';
 
 export interface SettingsSection {
   id: SettingsSectionId; label: string; icon: typeof Bell; module?: ModuleId;
@@ -19,6 +19,8 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] =
   { label: t('You'), sections: [
     { id: 'account', label: t('Profile'), icon: UserRound, words: t('name email time zone phone job title department directory rules') },
     { id: 'security', label: t('Security and devices'), icon: Shield, words: t('password two-factor 2fa authenticator recovery codes sign out sessions sign-ins activity log record') },
+    // Listed while the administrator's rules let the person connect something, or a connection is left to revoke (useAiAccessShown).
+    { id: 'ai-access', label: t('AI access'), icon: Bot, words: t('assistant mcp connector connections claude revoke') },
     { id: 'notifications', label: t('Notifications'), icon: Bell, words: t('push reminders alerts sound calls ring') },
   ] },
   { label: t('This device'), sections: [

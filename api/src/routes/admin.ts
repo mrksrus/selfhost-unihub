@@ -9,9 +9,9 @@ import { RECORDINGS_ROOT } from '../services/recordings';
 import { exportsRoot } from '../services/export-jobs';
 import { chatFilesRoot } from '../services/chat-attachments';
 import { realtime } from '../services/realtime';
-import { hintEveryone } from '../services/address-books';
 import { endUserSessions, lockOwnSession } from '../services/sessions';
-import { addPerson, assertCallerManagesAdmins, assertKeepsAnAdmin, assertNotOwner, deleteUser, listPeople, transferOwnership } from '../services/user-lifecycle';
+import { listConnections, revokeConnection, revokeConnections } from '../services/ai-access';
+import { addPerson, assertCallerManagesAdmins, assertKeepsAnAdmin, assertNotOwner, deleteUser, listPeople, setPersonActive, transferOwnership } from '../services/user-lifecycle';
 import { ADMIN_ACCOUNT, assertMayChangeAdmin, assertMayChangeSignIn, endLiveLink, invitationInput, mailSetupLink, renewSetupLink, revokeSetupLink } from '../services/invites';
 import { endPersonDevices, personDevices } from '../services/devices';
 import type { AddPersonResponse, EndDevicesResponse, PeopleResponse, PersonDevicesResponse, SetupLinkResponse } from '../contracts/organisation';
@@ -33,7 +33,6 @@ import { defineRoutes } from '../http/route';
 import { can } from '../security/permissions';
 import type { Permission } from '../security/permissions';
 import { personFromParam } from '../services/admin-path';
-import { withdrawOffersOf } from '../services/calendar-ownership';
 import { shortDataKeys } from '../services/database';
 import { msg } from '../i18n';
 
@@ -392,6 +391,19 @@ export = defineRoutes({
     return confirmedChange(req, userId, body, res, 'users.manage', async () => ({ ...await endPersonDevices(userId, target.id, null, req) } satisfies EndDevicesResponse));
   } },
 
+  // A person's AI connections (services/ai-access.ts); revoking one is an admin path that changes no data.
+  'GET /api/admin/users/:id/ai-connections': { auth: 'admin', permission: 'users.read', module: null, handler: async (req: Request) => {
+    const target = await storedPerson(req);
+    if ('refused' in target) return target.refused;
+    return { connections: await listConnections(target.id) };
+  } },
+
+  'DELETE /api/admin/users/:id/ai-connections/:connectionId': { auth: 'admin', permission: 'users.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+    const target = await storedPerson(req);
+    if ('refused' in target) return target.refused;
+    return confirmedChange(req, userId, body, res, 'users.manage', async () => revokeConnection(target.id, req.params.connectionId, userId));
+  } },
+
   'PUT /api/admin/users/:id/password': { auth: 'admin', permission: 'users.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
 
     const target = await storedPerson(req);
@@ -539,6 +551,8 @@ export = defineRoutes({
         await assertCaller(connection);
         await assertCallerManagesAdmins(connection, userId);
         await connection.execute('UPDATE users SET role = ? WHERE id = ?', [nextRole, id]);
+        // An AI connection to the administration tools ends with the role.
+        if (nextRole === 'user') await revokeConnections(connection, { userId: id, kind: 'admin' }, 'role', userId);
         return true;
       }));
       if (!found) return { error: 'User not found', status: 404 };
@@ -565,22 +579,7 @@ export = defineRoutes({
         if ('refused' in confirmed) return confirmed.refused;
         passwordHash = confirmed.passwordHash;
       }
-      const found = await asAdmin(req, userId, passwordHash, () => withTransaction(async connection => {
-        if (!is_active) await assertKeepsAnAdmin(connection, id, 'deactivate');
-        if (!await lockPerson(connection, id)) return false;
-        if (!is_active) await assertNotOwner(connection, id, 'deactivate');
-        await assertMayChangeAdmin(connection, id, userId);
-        await assertCaller(connection);
-        await connection.execute('UPDATE users SET is_active = ? WHERE id = ?', [!!is_active, id]);
-        if (!is_active) await endUserSessions(id, connection);
-        if (!is_active) await withdrawOffersOf(connection, id);
-        return true;
-      }));
-      if (!found) return { error: 'User not found', status: 404 };
-      if (!is_active) realtime.closeUser(id);
-      // The company directory gained or lost the person.
-      await hintEveryone().catch(() => undefined);
-      await recordAuditAfter({ action: is_active ? 'admin.user_activated' : 'admin.user_deactivated', actorId: userId, targetUserId: id, req });
+      if (!await asAdmin(req, userId, passwordHash, () => setPersonActive(userId, id, !!is_active, req))) return { error: 'User not found', status: 404 };
       return { message: is_active ? 'User activated' : 'User deactivated' };
     } catch (error) {
       if (!(error as ApiError).status) console.error('Update user status error:', error);

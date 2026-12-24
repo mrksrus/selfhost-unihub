@@ -205,6 +205,7 @@ test('the instance drill compares every installation-owned row in full and allow
       row('b0', { id: 'h-b0', status: 'h-failed', finished_at: 'h-old-end' }, { status: 'failed', file_name: null, finished_at: '2026-10-01 03:31:00' })] },
     notification_config: { owner: 'installation', rows: [row('1', { public_key: 'h-key', encrypted_private_key: 'h-private', reminder_revision: 'h-3' })] },
     chat_call_signals: { owner: 'organisation', rows: [] },
+    ai_clients: { owner: 'installation', rows: [] },
   });
   // The restore command ran from 10:20:00.400 to 10:20:03.700.
   const context = { backupFile: file, restore: { from: new Date('2026-11-01T10:20:00.400Z'), to: new Date('2026-11-01T10:20:03.700Z') } };

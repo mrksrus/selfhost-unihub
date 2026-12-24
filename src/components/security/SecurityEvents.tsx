@@ -3,6 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { usePeople } from '@/hooks/use-organisation';
 import { auditActionLabel, auditLogQueryKey, fetchAuditLog, type AuditEntry, type AuditFilter, type AuditKind } from '@/lib/admin-api';
+import { connectionRef } from '@/lib/ai-access-api';
 import { describeUserAgent } from '@/lib/platform';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,7 +15,7 @@ import { LogTable, logTime } from '@/components/security/LogTable';
 import { t } from '@/i18n';
 
 const KINDS: [AuditKind, string][] = [['signins', t('Sign-ins')], ['failed', t('Failed')], ['account', t('Account changes')], ['administration', t('Administration')]];
-const SOURCES = { web: t('Browser'), android: t('Android app') } as const;
+const SOURCES = { web: t('Browser'), android: t('Android app'), ai: t('AI assistant') } as const;
 const ALL = 'all';
 
 const person = (who: NonNullable<AuditEntry['actor']>) => who.email ?? t('Deleted account');
@@ -22,6 +23,12 @@ const person = (who: NonNullable<AuditEntry['actor']>) => who.email ?? t('Delete
 function who(entry: AuditEntry) {
   if (entry.target && entry.target.id === entry.actor?.id) return person(entry.target);
   return [entry.target && person(entry.target), entry.actor && t('by {name}', { name: person(entry.actor) })].filter(Boolean).join(' · ') || (entry.details?.unknown ? t('An address without an account') : t('Nobody signed in'));
+}
+
+// An AI client's request is named by its connection, as the connection lists name it; its user agent is the client's own word.
+function origin(entry: AuditEntry) {
+  if (entry.source === 'ai') return typeof entry.details?.connection === 'string' ? t('AI assistant (connection {ref})', { ref: connectionRef(entry.details.connection) }) : SOURCES.ai;
+  return entry.userAgent ? describeUserAgent(entry.userAgent) : entry.source ? SOURCES[entry.source as keyof typeof SOURCES] ?? entry.source : null;
 }
 
 /** A filter as a select with "all" first. */
@@ -78,7 +85,7 @@ export function SecurityEvents() {
               logTime(entry.createdAt),
               <span className="font-medium">{auditActionLabel(entry)}{entry.details?.new_device === true && <Badge variant="secondary" className="ml-2">{t('New device')}</Badge>}</span>,
               who(entry),
-              entry.userAgent ? describeUserAgent(entry.userAgent) : entry.source ? SOURCES[entry.source as keyof typeof SOURCES] ?? entry.source : null,
+              origin(entry),
               entry.ipAddress && <>{entry.ipAddress}{entry.label && ` (${entry.label.name})`}{entry.details?.new_network === true && <Badge variant="secondary" className="ml-2">{t('New network')}</Badge>}</>,
             ],
           }))} />

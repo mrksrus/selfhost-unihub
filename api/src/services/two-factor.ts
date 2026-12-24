@@ -248,6 +248,20 @@ async function verifyUserSecondFactor(userRow: SecondFactorUser | null | undefin
   return { ok: true, usedRecoveryCode: true, recoveryCodesRemaining: recoveryResult.nextHashes.length };
 }
 
+/**
+ * The second factor asked again of a signed-in person (the AI consent):
+ * 'used' tells a code already accepted (to sign in a moment ago) from a wrong one.
+ */
+async function confirmSecondFactor(userId: string, code: unknown): Promise<'ok' | 'used' | 'wrong'> {
+  const [[user]] = await db.execute<(SecondFactorUser & { two_factor_last_step: number | null })[]>(
+    'SELECT id, two_factor_enabled, encrypted_two_factor_secret, two_factor_recovery_codes, two_factor_last_step FROM users WHERE id = ?', [userId]);
+  if (!user || !user.two_factor_enabled) return 'wrong';
+  const secret = readTwoFactorSecret(user);
+  const step = secret ? totpStep(secret, code) : null;
+  if (step !== null && user.two_factor_last_step != null && step <= Number(user.two_factor_last_step)) return 'used';
+  return (await verifyUserSecondFactor(user, code)).ok ? 'ok' : 'wrong';
+}
+
 function hashChallengeToken(token: string) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
@@ -302,6 +316,7 @@ export {
   replaceRecoveryCodes,
   disableTwoFactor,
   verifyUserSecondFactor,
+  confirmSecondFactor,
   createTwoFactorLoginChallenge,
   consumeTwoFactorLoginChallenge,
   deleteTwoFactorLoginChallenge,

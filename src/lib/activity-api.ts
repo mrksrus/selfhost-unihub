@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import type { ActivityAction, ActivityEntry, ActivityListResponse, ActivityModule, ActivityResourceKind, ActivitySource } from '../../api/src/contracts/activity';
 import { t } from '@/i18n';
+import { connectionRef } from '@/lib/ai-access-api';
 
 export type { ActivityEntry, ActivityListResponse, ActivityModule, ActivityResourceKind, ActivitySource } from '../../api/src/contracts/activity';
 
@@ -39,8 +40,14 @@ export const ACTIVITY_MODULES: Record<ActivityModule, string> = {
   mail: t('Mail'), calendar: t('Calendar and ToDo'), contacts: t('Contacts'), recordings: t('Recordings'), chat: t('Chat'), settings: t('Settings'), data: t('Backups and data'),
 };
 export const ACTIVITY_SOURCES: Record<ActivitySource, string> = {
-  web: t('Browser'), android: t('Android app'), rule: t('Mail rule'), sync: t('Seen in sync'), job: t('UniHub itself'),
+  web: t('Browser'), android: t('Android app'), ai: t('AI assistant'), rule: t('Mail rule'), sync: t('Seen in sync'), job: t('UniHub itself'),
 };
+
+/** Where an entry came from; an AI assistant's names the connection it came through, as the connection lists do. */
+export function activitySource(entry: Pick<ActivityEntry, 'source' | 'details'>) {
+  const connection = entry.source === 'ai' ? entry.details?.connection : null;
+  return typeof connection === 'string' ? t('AI assistant (connection {ref})', { ref: connectionRef(connection) }) : ACTIVITY_SOURCES[entry.source] ?? entry.source;
+}
 
 // What was done to the item, as one sentence: "Moved 3 emails to the bin".
 const VERBS: Record<ActivityAction, (what: string) => string> = {

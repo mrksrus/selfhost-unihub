@@ -45,6 +45,7 @@ import smimeRoutes = require('./smime');
 import securityRoutes = require('./security');
 import activityRoutes = require('./activity');
 import logsRoutes = require('./logs');
+import aiAccessRoutes = require('./ai-access');
 import { assertRouteTable, mergeRouteTables } from '../http/route';
 import { legacyRoutes } from './legacy-spec';
 import { MODULE_CATALOG } from '../services/module-catalog';
@@ -100,6 +101,7 @@ const routes = mergeRouteTables(
   securityRoutes,
   activityRoutes,
   logsRoutes,
+  aiAccessRoutes,
 );
 // A route declares only policy keys that can refuse an action.
 const refusablePolicies = Object.entries(POLICIES).filter(([, entry]) => entry.refuses.length).map(([key]) => key);

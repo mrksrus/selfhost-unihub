@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/useAuth';
 import { fetchPublicSignupMode, requestPasswordReset } from '@/lib/auth-api';
+import { connectReturnPath } from '@/lib/ai-access-api';
 import type { SignupMode } from '@/lib/admin-api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -60,6 +61,8 @@ function ForgotPassword({ address: initial, onBack }: { address: string; onBack:
 const Auth = () => {
   const { user, signIn, signUp, verifyTwoFactorLogin, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  // An AI client's Connect request that sent the person here to sign in first: they go back to it, with its query.
+  const { state: cameFrom } = useLocation();
   const { toast } = useToast();
   
   const [email, setEmail] = useState('');
@@ -81,9 +84,10 @@ const Auth = () => {
 
   useEffect(() => {
     if (user) {
-      navigate('/');
+      const connect = connectReturnPath(cameFrom);
+      navigate(connect ?? '/', { replace: !!connect });
     }
-  }, [user, navigate]);
+  }, [user, navigate, cameFrom]);
 
   useEffect(() => {
     let cancelled = false;

@@ -5,11 +5,13 @@ import { Globe, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { useModules } from '@/hooks/use-modules';
 import { useAdminGroups, usePersonDevices, invalidateOrganisation } from '@/hooks/use-organisation';
+import { usePolicy } from '@/hooks/use-policies';
 import { useSecretMutation } from '@/hooks/use-secret-mutation';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useToast } from '@/hooks/use-toast';
 import { lastActiveLabel } from '@/lib/account-api';
 import { endPersonDevices, personDevicesQueryKey, setGroupManager, type Person } from '@/lib/admin-api';
+import { fetchPersonAiConnections, personAiConnectionsQueryKey, revokePersonAiConnection, type AiConnection } from '@/lib/ai-access-api';
 import { invalidateBookQueries } from '@/lib/address-books-api';
 import { deviceLabel } from '@/lib/devices-api';
 import { directoryApi, directoryQueryKeys, type DirectoryEntryInput } from '@/lib/directory-api';
@@ -18,6 +20,7 @@ import { can } from '@/lib/permissions';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 import type { usePersonActions } from '@/components/admin/PersonActions';
 import { ROLE_LABELS, ROW_LINK, formatDay, personName, personTarget } from '@/components/admin/person-words';
+import { connectionFacts, connectionLabel } from '@/components/settings/AiAccessSettings';
 import { DEVICE_KIND_ICONS, describeDeviceLock } from '@/components/settings/Devices';
 import { DirectoryEntryForm } from '@/components/settings/DirectoryEntryForm';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
@@ -218,6 +221,54 @@ export function PersonDevices({ person }: { person: Person }) {
         description={ending?.deviceId ? t('It is signed out at once and stops receiving notifications. Nothing on the server is deleted.') : t('They are signed out everywhere at once and sign in again with their password. Nothing on the server is deleted.')}
         actionLabel={ending?.deviceId ? t('Sign out') : t('Sign out all')} destructive pending={end.isPending}
         onConfirm={password => { if (ending?.userId === person.id) end.mutate({ userId: ending.userId, deviceId: ending.deviceId, password }); }} />
+    </SettingsSection>
+  );
+}
+
+/**
+ * The AI apps the person let in, each with Revoke. Listed while AI access is
+ * on or a connection remains: one made before it was turned off waits, and
+ * works again when it is on.
+ */
+export function PersonAiConnections({ person }: { person: Person }) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const client = useQueryClient();
+  const on = usePolicy('ai.access').value === 'on';
+  const manage = can(user, 'users.manage');
+  const name = personName(person);
+  const query = useQuery({ queryKey: personAiConnectionsQueryKey(person.id), queryFn: ({ signal }) => fetchPersonAiConnections(person.id, signal), enabled: can(user, 'users.read') });
+  // The id binds the confirmation to the person it was opened for.
+  const [revoking, setRevoking] = useState<{ userId: string; connection: AiConnection } | null>(null);
+  const revoke = useSecretMutation({
+    mutationFn: ({ userId, id, password }: { userId: string; id: string; password: string }) => revokePersonAiConnection(userId, id, password),
+    onSuccess: (_answer, { userId, id }) => {
+      void client.invalidateQueries({ queryKey: personAiConnectionsQueryKey(userId) });
+      setRevoking(current => (current?.userId === userId && current.connection.id === id ? null : current));
+      toast({ title: 'Connection revoked' });
+    },
+    onError: (error: Error, { userId }) => {
+      void client.invalidateQueries({ queryKey: personAiConnectionsQueryKey(userId) });
+      toast({ title: 'Could not revoke the connection', description: error.message, variant: 'destructive' });
+    },
+  });
+  if (!on && !query.data?.length) return null;
+  return (
+    <SettingsSection title="AI connections" description={`The AI apps ${name} let into their UniHub. Revoking one deletes nothing: the app loses its access at once, and ${name} can connect it again.`}>
+      {query.isLoading ? <SettingsBlock><LoadingState compact label="Loading the connections…" /></SettingsBlock>
+        : query.error ? <SettingsBlock><ErrorState title="Could not load the connections" error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>
+        : !query.data?.length ? <SettingsBlock><p className="text-sm text-muted-foreground">{name} has connected no AI app.</p></SettingsBlock>
+        : query.data.map(connection => (
+          <SettingsRow key={connection.id} label={connectionLabel(connection)} description={connectionFacts(connection)}>
+            {manage && <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" aria-label={`Revoke ${connection.client_name}`}
+              onClick={() => setRevoking({ userId: person.id, connection })}>Revoke</Button>}
+          </SettingsRow>
+        ))}
+      <PasswordConfirmDialog open={!!revoking && revoking.userId === person.id} onClose={() => setRevoking(null)} target={personTarget(person)}
+        title={`Revoke ${revoking?.connection.client_name ?? 'this connection'}?`}
+        description="It loses its access at once. Nothing is deleted, and what it changed stays. The person can connect it again."
+        actionLabel="Revoke" destructive pending={revoke.isPending}
+        onConfirm={password => { if (revoking?.userId === person.id) revoke.mutate({ userId: revoking.userId, id: revoking.connection.id, password }); }} />
     </SettingsSection>
   );
 }

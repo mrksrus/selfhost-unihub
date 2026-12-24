@@ -123,6 +123,11 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     [alexDevice, users.alex, JSON.stringify({ scope: ['mail'], relock_after: '60', on_device_lock: true, method: 'pin' })]);
   await pool.execute('UPDATE sessions SET device_id = ? WHERE user_id = ?', [alexDevice, users.alex]);
   await pool.execute("INSERT INTO device_settings (device_id, user_id, setting_key, setting_value) VALUES (?, ?, 'app_lock_scope', '[\"mail\"]')", [alexDevice, users.alex]);
+  // An AI client alex connected: a credential of this installation, cleared like the sessions.
+  const aiClient = crypto.randomUUID();
+  await pool.execute("INSERT INTO ai_clients (id, name, redirect_uris) VALUES (?, 'Synthetic agent', '[\"https://agent.example.test/cb\"]')", [aiClient]);
+  await pool.execute(`INSERT INTO ai_connections (id, user_id, client_id, kind, levels, redirect_uri, expires_at, access_hash)
+    VALUES (?, ?, ?, 'personal', 'mail:read', 'https://agent.example.test/cb', UTC_TIMESTAMP() + INTERVAL 30 DAY, REPEAT('a', 64))`, [crypto.randomUUID(), users.alex, aiClient]);
 
   const recordingPath = write(path.join(rootDirs.recordings, users.alex, 'memo.webm'), crypto.randomBytes(300_000));
   await pool.execute("INSERT INTO recordings (id, user_id, title, content_type, storage_path) VALUES (?, ?, 'Synthetic memo', 'audio/webm', ?)", [crypto.randomUUID(), users.alex, recordingPath]);
@@ -1059,7 +1064,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     });
 
     // Every table as the dump had it, but for the running life of the old installation.
-    const retired: Record<string, number> = { sessions: 0, devices: 0, device_settings: 0, file_tickets: 0, two_factor_challenges: 0, calendar_event_moves: 0, invites: 0, login_attempts: 0, sign_in_networks: 0,
+    const retired: Record<string, number> = { sessions: 0, ai_connections: 0, ai_clients: 0, devices: 0, device_settings: 0, file_tickets: 0, two_factor_challenges: 0, calendar_event_moves: 0, invites: 0, login_attempts: 0, sign_in_networks: 0,
       // The week the new-device rule stays quiet.
       system_settings: first.manifest.database.tables.system_settings + 1,
       // Export and personal backup jobs: their files are not in the backup. The restore is an entry of the security log.
@@ -1070,6 +1075,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
       assert.equal(Number(row.count), table in retired ? retired[table] : count, table);
     }
     assert.ok(first.manifest.database.tables.sessions > 0, 'the source had sessions to leave behind');
+    assert.ok(first.manifest.database.tables.ai_connections > 0, 'and an AI connection');
     assert.ok(first.manifest.database.tables.devices > 0 && first.manifest.database.tables.device_settings > 0, 'and a device with its app lock');
     for (const file of included) assert.equal(sha(file), hashes.get(file), file);
     for (const file of leftOut) assert.equal(fs.existsSync(file), false, file);

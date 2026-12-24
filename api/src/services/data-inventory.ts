@@ -18,6 +18,8 @@ interface ColumnRow { table_name: string; column_name: string }
 // default 1, the frozen baseline's), "name@N" with upgrade step N. The Chat
 // module's tables are in its manifest.
 const COLUMNS: Readonly<Record<string, string>> = {
+  ai_clients: 'id name redirect_uris created_at | 43',
+  ai_connections: 'id user_id client_id kind levels redirect_uri created_at expires_at revoked_at last_used_at last_ip use_recorded_at access_hash access_expires_at refresh_hash previous_refresh_hash previous_refresh_until | 43',
   activity_log: 'id created_at owner_id actor_id source ip_address device_id module action item_type item_id item_count item_ids from_ref to_ref resource_kind resource_id request_id details | 40',
   address_books: 'id name description owner_kind owner_id created_by created_at updated_at deleted_at | 29',
   audit_log: 'id created_at actor_id action target_user_id ip_address request_id details device_id@40 user_agent@40 source@40 | 19',
@@ -155,6 +157,9 @@ const DECLARED: Readonly<Record<string, Omit<TableDeclaration, 'restore'>>> = {
   system_settings: { owner: 'installation', shareable: false, dataClass: 'config', module: null },
   // Upgrade step 40: security and activity logs.
   activity_log: { owner: 'installation', shareable: false, dataClass: 'installation', module: null },
+  // AI access: credentials, never in Export my data.
+  ai_clients: { owner: 'installation', shareable: false, dataClass: 'installation', module: null },
+  ai_connections: { owner: 'user', shareable: false, dataClass: 'installation', module: null },
   security_findings: { owner: 'installation', shareable: false, dataClass: 'installation', module: null },
   sign_in_networks: { owner: 'user', shareable: false, dataClass: 'installation', module: null },
   network_labels: { owner: 'installation', shareable: false, dataClass: 'config', module: null },
@@ -253,7 +258,7 @@ const DECLARED: Readonly<Record<string, Omit<TableDeclaration, 'restore'>>> = {
 // the devices' cascade takes their settings and chat devices with them.
 const CLEARED = new Set(['sessions', 'two_factor_challenges', 'push_subscriptions', 'devices', 'device_settings', 'invites', 'login_attempts', 'sign_in_networks',
   'file_tickets', 'data_export_jobs', 'calendar_event_moves', 'mail_scheduled_sends', 'mail_server_messages', 'mail_engine_cursors',
-  'chat_devices', 'chat_key_packages', 'chat_group_devices']);
+  'chat_devices', 'chat_key_packages', 'chat_group_devices', 'ai_clients', 'ai_connections']);
 const PAUSED = new Set(['mail_accounts', 'mail_engine_accounts', 'mail_engine_jobs', 'mail_writebacks']);
 const TABLE_DECLARATIONS: Readonly<Record<string, TableDeclaration>> = Object.freeze(Object.fromEntries(Object.entries(DECLARED).map(([table, declaration]) =>
   [table, Object.freeze({ ...declaration, restore: declaration.instanceBackup === 'kept-mail' ? 'left out and downloaded again' as const

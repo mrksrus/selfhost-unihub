@@ -39,6 +39,69 @@ Draft, not released.
   Move, a Google, an Exchange and a Microsoft mailbox on a phone, mail signing)
   changed by 24 to 405 pixels for the same reason.
 
+## 0.43.0 AI access
+
+AI access over MCP: an administrator can let people connect an AI app, such
+as an assistant in the browser or on a phone, to their own mail, contacts,
+Calendar and ToDo and recordings. It is off by default, never reaches chat,
+and every change an app makes is in the Activity log. How it works is in
+[AI access](docs/AI_ACCESS.md). One database upgrade. The Android apps need
+no update.
+
+- **Turning it on.** Admin › Policies has an "AI access" group. Turning it
+  on needs the Activity log on (which then cannot be turned off while AI
+  access is on), shows what the organisation must check first and asks for
+  the address AI apps reach UniHub at. The administrator sets the most a
+  connection may do (Read, or Read and write) and each module's level;
+  groups can only lower them, so a "No AI" group leaves people out. The
+  longest connection (90 days by default) and the connections per person
+  (3) are installation rules; making them stricter also reaches existing
+  connections.
+- **Connecting.** In the AI app, add UniHub as a connector with the address
+  from Settings › AI access. The app opens UniHub's Connect page; a person
+  who is not signed in signs in first and comes back to it. They choose
+  each module at Off, Read or Read and write within the administrator's
+  levels and how long it lasts, then confirm with their password and an
+  authentication code; two-factor authentication is required. UniHub is
+  its own OAuth sign-in server for this (OAuth 2.1 with PKCE; apps register
+  themselves).
+- **Settings › AI access** lists the person's connections with Change and
+  Revoke. Less access is saved at once, more needs the password and a code.
+  It stays listed while a connection is left to revoke. Administrators see
+  and revoke a person's connections under Admin › People.
+- **What an app can do.** List, search and read (a message as text, a
+  recording's audio up to 8 MiB); at Read and write also create, change,
+  move, flag or set state, move to the bin or Trash, mark favourites,
+  create and change calendars and task lists, share them, give tasks to
+  people and change the module's own settings, each through the same checks
+  as the app. Never: chat in any form, deleting for good, emptying the bin,
+  Delete data, removing accounts, or any security or sign-in setting.
+- **Mail an app sends.** A new rule, "May AI assistants send mail and
+  invitations?": drafts only, with UniHub's notice (the default: "An AI
+  assistant sent this message on behalf of …" at the top of the mail and
+  "[AI assistant for …]" before an outside invitation's title), or without
+  it. A draft the person sends from UniHub carries no notice. In a European
+  time zone the rule shows a note on the EU AI Act. Tasks given and shared
+  calendars changed through an app say so in their notification.
+- **Administration tools**, when the administrator allows them: an
+  administrator's administration connection reads health, people and groups,
+  devices, security events, the Activity log, the app log, findings and
+  network labels, and can activate or deactivate a person, sign out
+  devices, change group members, review findings and replace a network
+  label. It never deletes, never changes roles, backups, policies, sign-in
+  methods or invites, and cannot act on its own person.
+- **Ending and recording.** A connection ends on its date, when revoked by
+  the person, an administrator or the app, and wherever the person's
+  sessions end; an administration connection also when its person stops
+  being an administrator. An instance restore brings back no connection.
+  Connections made, changed, revoked, refused and used are security events;
+  Admin › Security › Events and the Activity log filter by the source "AI
+  assistant" and name the connection.
+- **Activity log.** A contact marked or unmarked as a favourite, and a
+  calendar created or changed, are now noted, from the app as well; showing
+  or hiding a calendar is not. A shorter "Keep entries for" in Admin › Logs
+  says that older entries are deleted.
+
 ## 0.42.1
 
 Group calendars and group ToDo lists are separate, the ToDo board is
