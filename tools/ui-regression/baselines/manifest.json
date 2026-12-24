@@ -183,28 +183,28 @@
       "bytes": 168890
     },
     "book-phone-dark.png": {
-      "sha256": "925f309ff692d3d845220396c2b821b8ebc6be33126be930da65120d6167df0d",
-      "bytes": 61494
+      "sha256": "1acf9d9072f58cb46d26e39ad355726254925e9c83a1c9e79ef1ab1b880ef628",
+      "bytes": 63327
     },
     "book-phone-light.png": {
-      "sha256": "412a9dd7b4783b4493f6ddef69bb89239d62649916198e228e573096eb65bd20",
-      "bytes": 62505
+      "sha256": "e7ebbfe5904eb18e1e5ddfb8c003bb331da482b2263eef33a7c2a18c0def2a4c",
+      "bytes": 64342
     },
     "book-share-wide-dark.png": {
-      "sha256": "7412e83f3a8c119ddb0ea6d76df205681a5c0e060a4b2aa605521e3753479405",
-      "bytes": 136046
+      "sha256": "8cf9234988c3a466a3a3a2e279d9114d5af09a38a04a6082a3f9f5b7c6fdb72a",
+      "bytes": 136020
     },
     "book-share-wide-light.png": {
-      "sha256": "fe19fc1b85dc43116d17616eaa6fe74f0d1817642a4920225ab75c78cf68a454",
-      "bytes": 137628
+      "sha256": "019ea1e839cb959441446124b674943805d099ef67db5864943db0ce0db5e94f",
+      "bytes": 137596
     },
     "book-wide-dark.png": {
-      "sha256": "313911e67a54428d4a026e07241bf98743aed7d05e07b6da3fcecdb14238cffc",
-      "bytes": 133621
+      "sha256": "cf9a73b563b00fb7ab8947e17d5578ca11793a8eb248236d57f143f3f73befef",
+      "bytes": 135369
     },
     "book-wide-light.png": {
-      "sha256": "bad583b5e2056de763eae776083011eb138184dc764812c1da9508a3112bc71b",
-      "bytes": 134145
+      "sha256": "8ea512aaaf0d842014035009a5913676afed32478ef2af960b46fe8b8673cc72",
+      "bytes": 136020
     },
     "calendar-account-calendars-wide-dark.png": {
       "sha256": "68ad74e2a45b30e6cbe33a86eb6eeddbb9339aaedfcf5a51d438af2f838abe79",
@@ -6350,6 +6350,50 @@
         "admin-policies-app-lock-wide-light.png",
         "book-phone-dark.png",
         "book-phone-light.png",
+        "book-wide-dark.png",
+        "book-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-24T19:12:15.461Z",
+      "reason": "0.44 P6 review r1: shared-book phone row names Android's read-only sync again (text only, P-27)",
+      "source": {
+        "commit": "4c2f6b97553c8bca68429767ec2437e17d649454",
+        "branch": "ios/p6-screens",
+        "dirty": true,
+        "digest": "10435682a1c3e7dcb694a34a2871a6eb57ccd9a68dfac85e5c1d5f6b859c9388"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "book-phone-dark.png",
+        "book-phone-light.png",
+        "book-share-wide-dark.png",
+        "book-share-wide-light.png",
         "book-wide-dark.png",
         "book-wide-light.png"
       ],

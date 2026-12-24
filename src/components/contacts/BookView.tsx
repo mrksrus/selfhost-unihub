@@ -160,7 +160,7 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
                   <Switch id={phoneId} checked={!phoneRule.lock && !phonesOff.includes(book.id)} disabled={!!phoneRule.lock || settings.unavailable}
                     onCheckedChange={on => settings.change({ contacts_phone_books_off: on ? phonesOff.filter(id => id !== book.id) : [...phonesOff, book.id] })} />
                   <label htmlFor={phoneId} className="text-sm">
-                    On my phones <span className="text-muted-foreground">(with the UniHub app)</span>
+                    On my phones <span className="text-muted-foreground">(with the UniHub app; read-only on Android)</span>
                   </label>
                 </div>
                 {phoneRule.lock && <PolicyNote reason={phoneRule.lock} />}

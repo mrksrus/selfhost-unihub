@@ -50,8 +50,8 @@ const InstallPrompt = () => {
   };
 
   if (view === 'hidden' || (view === 'offer' && !webAvailable && !android && !iphone)) return null;
-  const steps = view === 'android' && android ? { title: 'Android app', body: <AndroidInstallSteps download={android} onDownload={() => markInstalled()} /> }
-    : view === 'iphone' ? { title: 'iPhone app', body: <IosAppSteps onOpen={() => markInstalled()} /> }
+  const steps = view === 'android' && android ? { title: 'Android app', body: <AndroidInstallSteps download={android} onDownload={() => { offered = false; markInstalled(); }} /> }
+    : view === 'iphone' ? { title: 'iPhone app', body: <IosAppSteps onOpen={() => { offered = false; markInstalled(); }} /> }
     : view === 'home-screen' ? { title: 'Add to Home Screen', body: <HomeScreenSteps /> } : null;
 
   return (

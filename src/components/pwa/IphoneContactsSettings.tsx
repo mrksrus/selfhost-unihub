@@ -96,7 +96,7 @@ export default function IphoneContactsSettings() {
           <AlertDialogHeader>
             <AlertDialogTitle>Remove UniHub’s contacts from this iPhone?</AlertDialogTitle>
             <AlertDialogDescription>
-              {state?.count ? `${counted(state.count)} ${state.count === 1 ? 'is' : 'are'} deleted from this iPhone’s contacts, and the sync stops.` : 'The sync stops.'} Nothing is deleted in UniHub. The contacts you had before stay.
+              {state?.count ? `${counted(state.count)} ${state.count === 1 ? 'is' : 'are'} deleted from this iPhone’s contacts, and the sync stops.` : 'The sync stops.'} Nothing is deleted in UniHub. The contacts you had before stay. If this iPhone keeps its contacts in iCloud, UniHub’s contacts also leave your other Apple devices.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

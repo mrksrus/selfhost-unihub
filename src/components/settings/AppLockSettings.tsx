@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { iosApp } from '@/lib/platform';
 import { useAppLock, type AppLockArea, type RelockAfter } from '@/hooks/use-app-lock';
 import { useModules } from '@/hooks/use-modules';
 import { usePolicies } from '@/hooks/use-policies';
@@ -172,7 +173,7 @@ export default function AppLockSettings() {
             onCheckedChange={checked => change({ app_lock_on_device_lock: checked })} />
         </SettingsRow>
 
-        {lock.screenshotsForbidden && (
+        {lock.screenshotsForbidden && (!iosApp() || lock.capabilities.secureWindow) && (
           <SettingsRow label="Screenshots" description={words.screenshots} lock={screenshotsReason} />
         )}
 
