@@ -57,6 +57,7 @@ function run(mls: MlsDevice, call: MlsCall, Device: new () => MlsDevice) {
       return undefined;
     case 'trap': {
       const random = crypto.getRandomValues;
+      // i18n-skip: the test trap
       crypto.getRandomValues = () => { throw new Error('no randomness'); };
       try { new Device(); } finally { crypto.getRandomValues = random; }
       return undefined;

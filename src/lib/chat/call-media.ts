@@ -37,6 +37,7 @@ async function directions(bytes: Uint8Array, caller: boolean): Promise<CallMedia
 
 /** Both paths' keys of a call between two people, bound to the call, both public halves and the ciphertext. */
 async function callMediaKeys(callId: string, shared: Uint8Array<ArrayBuffer>, callerHalf: Uint8Array, calleeHalf: Uint8Array, ciphertext: Uint8Array, caller: boolean) {
+  // i18n-skip: a key label and programming errors, never shown
   const bytes = await hkdf(text(callId), shared, await info('unihub call 2', callerHalf, calleeHalf, ciphertext), 80);
   return { server: await directions(bytes.subarray(0, 40), caller), direct: await directions(bytes.subarray(40), caller) };
 }
@@ -53,6 +54,7 @@ export async function callerKeys(callId: string, own: XWingKey, calleeHalf: Uint
 
 /** The callee's keys from the caller's ciphertext; another ciphertext gives keys that open nothing. */
 export async function calleeKeys(callId: string, own: XWingKey, callerHalf: Uint8Array, ciphertext: Uint8Array) {
+  // i18n-skip: a key label and programming errors, never shown
   if (ciphertext.length !== CIPHERTEXT || callerHalf.length !== XWING_PUBLIC) throw new Error('Not an X-Wing ciphertext');
   const shared = await pageKem({ do: 'open', secret: own.secret, ciphertexts: ciphertext }) as Uint8Array<ArrayBuffer>;
   try {
@@ -70,6 +72,7 @@ export async function groupSendKey(sender: number) {
 
 /** What a sending key is sealed under: HKDF over a new X-Wing secret, bound to the call, both devices' halves of this join and the ciphertext. */
 const sealingKey = async (callId: string, shared: Uint8Array<ArrayBuffer>, from: Uint8Array, to: Uint8Array, ciphertext: Uint8Array, use: KeyUsage) =>
+  // i18n-skip: a key label and programming errors, never shown
   aes(await hkdf(text(callId), shared, await info('unihub group call 2', from, to, ciphertext), 16), use);
 
 /** A sending key sealed by the device whose half is `from` for the one whose half is `to`: [X-Wing ciphertext 1,120][nonce 12][ciphertext and tag]. */
@@ -83,12 +86,14 @@ export async function sealSendKey(callId: string, raw: Uint8Array<ArrayBuffer>, 
 
 /** The sending key the device whose half is `from` sealed for this one (`own`); throws for anything else. */
 export async function openSendKey(callId: string, own: XWingKey, from: Uint8Array, sealed: Uint8Array<ArrayBuffer>) {
+  // i18n-skip: a key label and programming errors, never shown
   if (sealed.length < CIPHERTEXT + 12 + 16) throw new Error('Not a sending key');
   const ciphertext = sealed.subarray(0, CIPHERTEXT);
   const shared = await pageKem({ do: 'open', secret: own.secret, ciphertexts: ciphertext }) as Uint8Array<ArrayBuffer>;
   const key = await sealingKey(callId, shared, from, own.publicKey, ciphertext, 'decrypt');
   shared.fill(0);
   const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.subarray(CIPHERTEXT, CIPHERTEXT + 12) }, key, sealed.subarray(CIPHERTEXT + 12)));
+  // i18n-skip: a key label and programming errors, never shown
   if (raw.length !== 20) throw new Error('Not a sending key');
   return { key: await aes(raw, 'decrypt'), salt: raw.slice(16) };
 }
@@ -160,6 +165,7 @@ export class CallMedia {
       const capture = new AudioContext();
       contexts.push(capture);
       const [encoder, decoder] = await Promise.all([AudioEncoder.isConfigSupported(callEncoder(capture.sampleRate)), AudioDecoder.isConfigSupported(CALL_DECODER)]);
+      // i18n-skip: a key label and programming errors, never shown
       if (!encoder.supported || !decoder.supported) throw new Error('No Opus in this browser');
       // The decoder gives 48,000 samples a second.
       const playback = capture.sampleRate === 48_000 ? capture : new AudioContext({ sampleRate: 48_000 });

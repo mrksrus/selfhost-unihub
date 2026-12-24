@@ -62,6 +62,7 @@ export class ChatStore {
   /** A person's store; `name` is another database for a store no person owns (the test hook's), which the wipes leave. */
   static open(userId: string, name = databaseName(userId)): Promise<ChatStore> {
     return new Promise((resolve, reject) => {
+      // i18n-skip: runs in Chat's worker too, which has no page language
       if (typeof indexedDB === 'undefined') { reject(new Error('Chat needs browser storage, which is not available here.')); return; }
       const opening = indexedDB.open(name, 2);
       opening.onupgradeneeded = ({ oldVersion }) => {
@@ -82,6 +83,7 @@ export class ChatStore {
         resolve(new ChatStore(opening.result));
       };
       opening.onerror = () => reject(opening.error);
+      // i18n-skip: runs in Chat's worker too, which has no page language
       opening.onblocked = () => reject(new Error('Close other UniHub tabs to update Chat\'s storage.'));
     });
   }
@@ -115,6 +117,7 @@ export class ChatStore {
     return new Promise((resolve, reject) => {
       const transaction = this.db.transaction(STORES, 'readwrite');
       transaction.oncomplete = () => resolve();
+      // i18n-skip: runs in Chat's worker too, which has no page language
       transaction.onerror = transaction.onabort = () => reject(transaction.error ?? new Error('Chat\'s storage refused the change.'));
       try {
         writes?.(transaction);

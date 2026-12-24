@@ -4,6 +4,7 @@
 // one, so a file cut off, reordered or missing a record is refused.
 import { concat } from './bytes';
 import { hkdf } from './seal';
+import { t } from '@/i18n';
 
 const RECORD_SIZE = 65536;
 /** A record's tag and delimiter. */
@@ -11,13 +12,15 @@ const OVERHEAD = 17;
 const text = (value: string) => new TextEncoder().encode(value);
 
 export class FileDecryptError extends Error {
-  constructor() { super('This file could not be decrypted: it is damaged or incomplete.'); }
+  constructor() { super(t('This file could not be decrypted: it is damaged or incomplete.')); }
 }
 
 export const newFileKey = () => crypto.getRandomValues(new Uint8Array(16));
 
 async function recordKeys(ikm: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>) {
+  // i18n-skip: key labels
   const key = await crypto.subtle.importKey('raw', await hkdf(salt, ikm, text('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  // i18n-skip: key labels
   const base = await hkdf(salt, ikm, text('Content-Encoding: nonce\0'), 12);
   /** The nonce of record `seq`: the base with seq XORed into its last six bytes. */
   const nonce = (seq: number) => {

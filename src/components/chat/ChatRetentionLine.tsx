@@ -1,5 +1,7 @@
 import { formatDayTime } from '@/components/admin/person-words';
 import type { ChatConversationSummary } from '@/lib/chat/types';
+import { t } from '@/i18n';
+import { rich } from '@/i18n/rich';
 
 /**
  * Under a chat's header while its messages are not kept for good: what is
@@ -12,7 +14,8 @@ export function ChatRetentionLine({ conversation: { retention_days: days, retent
   const waits = !!from && Date.parse(from) > Date.now();
   return (
     <p className="shrink-0 px-4 py-1.5 text-xs text-muted-foreground">
-      {waits ? <><span className="font-medium text-foreground">From {formatDayTime(from)}</span>, messages</> : 'Messages'} older than {days} days are deleted here
+      {waits ? rich('<b>From {when}</b>, messages older than {days} days are deleted here', { b: text => <span className="font-medium text-foreground">{text}</span> }, { when: formatDayTime(from), days })
+        : t('Messages older than {days} days are deleted here', { days })}
     </p>
   );
 }

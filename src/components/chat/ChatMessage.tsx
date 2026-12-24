@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { PeerAvatar } from '@/components/chat/ConversationList';
 import { MessageFiles } from '@/components/chat/ChatFiles';
 import { deliveryLabel, messageTime, textParts } from '@/components/chat/chat-state';
+import { t } from '@/i18n';
 
 interface Props {
   engine: ChatEngine;
@@ -51,10 +52,10 @@ export function ChatMessage({ engine, message, found, onOpenFile, turn, named, a
   const failed = message.delivery === 'failed' || message.edit_state === 'failed';
   // Nothing to choose from is no menu: not sent yet and still trying, or the other person's message while they cannot be written to.
   const menu = !gone && (stored ? mine || canWrite : message.delivery === 'failed');
-  const onItsWay = message.delivery === 'failed' ? 'Not sent'
-    : message.edit_state === 'failed' ? 'The change was not saved'
-    : message.delivery === 'sending' ? 'Sending…'
-    : message.edit_state === 'sending' ? 'Saving the change…' : null;
+  const onItsWay = message.delivery === 'failed' ? t('Not sent')
+    : message.edit_state === 'failed' ? t('The change was not saved')
+    : message.delivery === 'sending' ? t('Sending…')
+    : message.edit_state === 'sending' ? t('Saving the change…') : null;
   const status = onItsWay ?? (showDelivery ? deliveryLabel(message) : null);
   // "Read by 3 of 7" opens the names.
   const readers = !onItsWay && showDelivery ? message.read_by : null;
@@ -66,17 +67,17 @@ export function ChatMessage({ engine, message, found, onOpenFile, turn, named, a
         <p aria-hidden="true" className="flex max-w-full items-baseline gap-1.5 px-1 pb-0.5 text-xs">
           {avatar && <PeerAvatar small peer={{ name: message.sender_name }} className={cn('absolute left-0', turn ? 'top-3' : 'top-1')} />}
           <span className="truncate font-medium">{message.sender_name}</span>
-          {message.former_colleague && <span className="shrink-0 text-muted-foreground">former colleague</span>}
+          {message.former_colleague && <span className="shrink-0 text-muted-foreground">{t('former colleague')}</span>}
         </p>
       )}
       <div className={cn('group flex max-w-full items-center gap-1', mine && 'flex-row-reverse')}>
         <div className={cn('min-w-0 max-w-[min(100%,36rem)] rounded-2xl px-3 py-2 text-sm', gone ? 'text-muted-foreground ring-1 ring-inset ring-border' : mine ? 'bg-primary text-primary-foreground' : 'bg-muted', message.mentions_me && !gone && 'ring-1 ring-inset ring-accent', found && 'ring-2 ring-foreground')}>
-          <span className="sr-only">{mine ? 'You' : `${message.sender_name}${message.former_colleague ? ', former colleague' : ''}`}: </span>
-          {gone ? <p>{message.deleted ? 'Message deleted' : 'This message could not be read.'}</p> : <>
+          <span className="sr-only">{mine ? t('You') : `${message.sender_name}${message.former_colleague ? t(', former colleague') : ''}`}: </span>
+          {gone ? <p>{message.deleted ? t('Message deleted') : t('This message could not be read.')}</p> : <>
             {message.reply_to && (
               <p className={cn('mb-1.5 border-l-2 pl-2 text-xs', mine ? 'border-primary-foreground/60' : 'border-accent')}>
-                <span className="block font-medium">{quotedOwn ? 'You' : message.reply_to.sender_name}</span>
-                <span className={cn('block truncate', !mine && 'text-muted-foreground')}>{message.reply_to.text === null ? 'Message deleted' : message.reply_to.text || 'Files'}</span>
+                <span className="block font-medium">{quotedOwn ? t('You') : message.reply_to.sender_name}</span>
+                <span className={cn('block truncate', !mine && 'text-muted-foreground')}>{message.reply_to.text === null ? t('Message deleted') : message.reply_to.text || t('Files')}</span>
               </p>
             )}
             {message.files.length > 0 && <MessageFiles engine={engine} messageId={message.id} files={message.files} onOpen={onOpenFile} />}
@@ -90,22 +91,22 @@ export function ChatMessage({ engine, message, found, onOpenFile, turn, named, a
             </p>}
           </>}
           <p className={cn('mt-0.5 text-right text-[11px] tabular-nums', (!mine || gone) && 'text-muted-foreground')}>
-            {message.edited && !gone && 'edited '}<time dateTime={message.created_at}>{time}</time>
+            {message.edited && !gone && `${t('edited')} `}<time dateTime={message.created_at}>{time}</time>
           </p>
         </div>
         {menu && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${mine ? 'your message' : `the message from ${message.sender_name}`} at ${time}`}
+              <Button variant="ghost" size="icon-sm" aria-label={mine ? t('Actions for your message at {time}', { time }) : t('Actions for the message from {name} at {time}', { name: message.sender_name, time })}
                 className="shrink-0 text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100">
                 <MoreHorizontal aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align={mine ? 'end' : 'start'} onCloseAutoFocus={onMenuCloseAutoFocus}>
-              {!stored ? <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={onDelete}>Discard</DropdownMenuItem> : <>
-                <DropdownMenuItem disabled={!canWrite} onClick={onReply}>Reply</DropdownMenuItem>
-                {mine && <DropdownMenuItem disabled={!canWrite} onClick={onEdit}>Edit</DropdownMenuItem>}
-                {mine && <PolicyMenuItem lock={deleteLock} className="text-destructive focus:text-destructive" onClick={onDelete}>Delete</PolicyMenuItem>}
+              {!stored ? <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={onDelete}>{t('Discard')}</DropdownMenuItem> : <>
+                <DropdownMenuItem disabled={!canWrite} onClick={onReply}>{t('Reply')}</DropdownMenuItem>
+                {mine && <DropdownMenuItem disabled={!canWrite} onClick={onEdit}>{t('Edit')}</DropdownMenuItem>}
+                {mine && <PolicyMenuItem lock={deleteLock} className="text-destructive focus:text-destructive" onClick={onDelete}>{t('Delete')}</PolicyMenuItem>}
               </>}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -117,14 +118,14 @@ export function ChatMessage({ engine, message, found, onOpenFile, turn, named, a
             <Popover>
               <PopoverTrigger className="rounded-sm underline decoration-dotted underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:-my-3 touch:py-3">{status}</PopoverTrigger>
               <PopoverContent align="end" className="w-60 p-3 text-sm">
-                <ul aria-label="Read by" className="space-y-1">{readers.people.map(person => <li key={person.user_id} className="truncate">{person.name}</li>)}</ul>
-                <p className="mt-2 text-xs text-muted-foreground">Out of the {readers.of} other people who share read receipts.</p>
+                <ul aria-label={t('Read by')} className="space-y-1">{readers.people.map(person => <li key={person.user_id} className="truncate">{person.name}</li>)}</ul>
+                <p className="mt-2 text-xs text-muted-foreground">{t('Out of the {of} other people who share read receipts.', { of: readers.of })}</p>
               </PopoverContent>
             </Popover>
           ) : <span>{status}{failed && message.error ? `${/[.!?]$/.test(message.error) ? '.' : ':'} ${message.error}` : ''}</span>}
-          {failed && <Button variant="outline" size="sm" className="text-foreground" onClick={onRetry}>Try again</Button>}
+          {failed && <Button variant="outline" size="sm" className="text-foreground" onClick={onRetry}>{t('Try again')}</Button>}
           {/* Files take a while to go out: the message can be taken back meanwhile, which stops its uploads. */}
-          {message.delivery === 'sending' && message.files.length > 0 && <Button variant="outline" size="sm" className="text-foreground" onClick={onDelete}>Cancel</Button>}
+          {message.delivery === 'sending' && message.files.length > 0 && <Button variant="outline" size="sm" className="text-foreground" onClick={onDelete}>{t('Cancel')}</Button>}
         </p>
       )}
     </li>

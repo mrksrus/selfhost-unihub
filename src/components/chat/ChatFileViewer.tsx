@@ -8,6 +8,7 @@ import { EmptyState, LoadingState } from '@/components/ui/page-states';
 import { ImagePreview, PdfPreview } from '@/components/mail/AttachmentViewer';
 import { pictureType, useChatFile, useObjectUrl, useSaveFile } from '@/components/chat/chat-files';
 import { HandOverButtons } from '@/components/chat/ChatFiles';
+import { t } from '@/i18n';
 
 interface Props {
   engine: ChatEngine;
@@ -40,7 +41,7 @@ function Content({ engine, messageId, file }: { engine: ChatEngine; messageId: s
   const [pages, setPages] = useState<{ current: number; total: number } | null>(null);
   const scale = zoom ?? fit;
   const zoomBy = (step: number) => setZoom(Math.min(3, Math.max(0.5, Math.round((scale + step) * 4) / 4)));
-  const saveButton = <Button type="button" disabled={!blob} onClick={() => blob && save(blob, file.name)}><Download aria-hidden="true" />Save</Button>;
+  const saveButton = <Button type="button" disabled={!blob} onClick={() => blob && save(blob, file.name)}><Download aria-hidden="true" />{t('Save')}</Button>;
   const size = formatBytes(file.size);
 
   return (
@@ -48,20 +49,20 @@ function Content({ engine, messageId, file }: { engine: ChatEngine; messageId: s
       <header className="flex items-center gap-1 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-3 sm:pt-2">
         <div className="min-w-0 flex-1 pl-1">
           <DialogTitle className="truncate text-sm font-medium leading-5">{file.name}</DialogTitle>
-          <DialogDescription className="truncate text-xs text-muted-foreground">{size}{pages && `, page ${pages.current} of ${pages.total}`}</DialogDescription>
+          <DialogDescription className="truncate text-xs text-muted-foreground">{size}{pages && t(', page {current} of {total}', { current: pages.current, total: pages.total })}</DialogDescription>
         </div>
         {pages && <>
-          <Button type="button" variant="ghost" size="icon" aria-label="Zoom out" disabled={scale <= 0.5} onClick={() => zoomBy(-0.25)}><Minus aria-hidden="true" /></Button>
-          <Button type="button" variant="ghost" className="hidden w-14 px-0 tabular-nums sm:inline-flex" aria-label={`Fit to width (now ${Math.round(scale * 100)}%)`} onClick={() => setZoom(null)}>{Math.round(scale * 100)}%</Button>
-          <Button type="button" variant="ghost" size="icon" aria-label="Zoom in" disabled={scale >= 3} onClick={() => zoomBy(0.25)}><Plus aria-hidden="true" /></Button>
+          <Button type="button" variant="ghost" size="icon" aria-label={t('Zoom out')} disabled={scale <= 0.5} onClick={() => zoomBy(-0.25)}><Minus aria-hidden="true" /></Button>
+          <Button type="button" variant="ghost" className="hidden w-14 px-0 tabular-nums sm:inline-flex" aria-label={t('Fit to width (now {round}%)', { round: Math.round(scale * 100) })} onClick={() => setZoom(null)}>{Math.round(scale * 100)}%</Button>
+          <Button type="button" variant="ghost" size="icon" aria-label={t('Zoom in')} disabled={scale >= 3} onClick={() => zoomBy(0.25)}><Plus aria-hidden="true" /></Button>
         </>}
         <HandOverButtons name={file.name} disabled={!blob} onPick={target => blob && save(blob, file.name, target)} />
-        <Button type="button" variant="ghost" size="icon" aria-label="Save" disabled={!blob} onClick={() => blob && save(blob, file.name)}><Download aria-hidden="true" /></Button>
-        <DialogClose asChild><Button type="button" variant="ghost" size="icon" aria-label="Close"><X aria-hidden="true" /></Button></DialogClose>
+        <Button type="button" variant="ghost" size="icon" aria-label={t('Save')} disabled={!blob} onClick={() => blob && save(blob, file.name)}><Download aria-hidden="true" /></Button>
+        <DialogClose asChild><Button type="button" variant="ghost" size="icon" aria-label={t('Close')}><X aria-hidden="true" /></Button></DialogClose>
       </header>
       <div className="relative min-h-0 flex-1 bg-muted pb-[env(safe-area-inset-bottom)]">
-        {failed ? <EmptyState title="Could not open this file" description={failed} className="h-full px-4" action={<Button type="button" variant="outline" onClick={() => void fetch()}>Try again</Button>} />
-          : !blob || (picture && !src) ? <LoadingState label={progress ? `Getting the file… ${Math.round(progress * 100)}%` : 'Getting the file…'} className="h-full" />
+        {failed ? <EmptyState title={t('Could not open this file')} description={failed} className="h-full px-4" action={<Button type="button" variant="outline" onClick={() => void fetch()}>{t('Try again')}</Button>} />
+          : !blob || (picture && !src) ? <LoadingState label={progress ? t('Getting the file… {round}%', { round: Math.round(progress * 100) }) : t('Getting the file…')} className="h-full" />
           : src ? <ImagePreview src={src} alt={file.name} fileLine={`${file.name}, ${size}`} download={saveButton} />
           : <PdfPreview blob={blob} zoom={zoom} onFitScale={setFit} onPages={setPages} download={saveButton} />}
       </div>

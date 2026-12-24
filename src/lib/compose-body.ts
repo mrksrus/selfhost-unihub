@@ -1,6 +1,7 @@
-import { format } from 'date-fns';
 import type { Email, MailAccount } from '@/lib/mail-api';
 import { escapeHtml, plainTextToHtml, sanitizeComposeHtml } from '@/lib/mail-compose';
+import { t } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
 
 // What a new message, reply or forward starts with: an optional template, the
 // sending account's signature and the quoted message, in rich text or plain
@@ -67,18 +68,20 @@ export function responseSubject(mode: ResponseMode, subject: string | null | und
   const text = (subject || '').trim();
   const forward = mode === 'forward';
   const existing = forward ? /^(fwd?|wg|tr|vs)\s*:/i : /^(re|aw|sv|antw|odp)\s*:/i;
+  // i18n-skip: the subject prefixes are data and stay
   return existing.test(text) ? text : `${forward ? 'Fwd' : 'Re'}: ${text}`;
 }
 
 /** The quoted message for a reply or forward, in both formats. */
 export function quoteOf(email: Email, mode: ResponseMode) {
-  const label = mode === 'forward' ? 'Forwarded Message' : 'Original Message';
+  const label = mode === 'forward' ? t('Forwarded Message') : t('Original Message');
   const sender = email.from_name || email.from_address;
-  const date = format(new Date(email.received_at), 'PPpp');
+  const date = formatPattern(new Date(email.received_at), 'PPpp');
   const body = email.body_text || '';
   return {
-    html: `<p><strong>${label}</strong><br>From: ${escapeHtml(sender)}<br>Date: ${escapeHtml(date)}</p><blockquote>${plainTextToHtml(body)}</blockquote>`,
-    text: `-------- ${label} --------\nFrom: ${sender}\nDate: ${date}\n\n${body.split('\n').map(line => `> ${line}`).join('\n')}`,
+    // i18n-skip: markup around the words
+    html: `<p><strong>${label}</strong><br>${t('From:')} ${escapeHtml(sender)}<br>${t('Date:')} ${escapeHtml(date)}</p><blockquote>${plainTextToHtml(body)}</blockquote>`,
+    text: `-------- ${label} --------\n${t('From:')} ${sender}\n${t('Date:')} ${date}\n\n${body.split('\n').map(line => `> ${line}`).join('\n')}`,
   };
 }
 

@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { EmptyState, LoadingState } from '@/components/ui/page-states';
 import './pdf-text-layer.css';
+import { t } from '@/i18n';
 
 type PreviewKind = 'image' | 'pdf' | 'text' | 'html' | 'audio' | 'video' | 'none';
 
@@ -78,8 +79,8 @@ function displayType(kind: PreviewKind, type: string) {
 function dataUrl(blob: Blob, type: string, signal: AbortSignal) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the attachment'));
-    reader.onerror = () => reject(reader.error ?? new Error('Could not read the attachment'));
+    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error(t('Could not read the attachment')));
+    reader.onerror = () => reject(reader.error ?? new Error(t('Could not read the attachment')));
     signal.addEventListener('abort', () => reader.abort(), { once: true });
     reader.readAsDataURL(new Blob([blob], { type }));
   });
@@ -91,10 +92,10 @@ function canOpenInTab(kind: PreviewKind, type: string) {
 
 function loadErrorMessage(error: unknown) {
   const status = (error as { status?: number } | null)?.status;
-  if (status === 401) return 'Session expired. Please sign in again and retry.';
-  if (status === 404) return 'Attachment not found (it may not be available on disk).';
-  if (status && status >= 500) return 'Server error while loading the attachment.';
-  return 'Check your connection and try again.';
+  if (status === 401) return t('Session expired. Please sign in again and retry.');
+  if (status === 404) return t('Attachment not found (it may not be available on disk).');
+  if (status && status >= 500) return t('Server error while loading the attachment.');
+  return t('Check your connection and try again.');
 }
 
 interface Props {
@@ -192,7 +193,7 @@ function ViewerContent({ attachments, initialId }: { attachments: EmailAttachmen
       const ticket = await createFileTicket({ kind: 'mail-attachment', id: attachment.id });
       await appFiles.run(action, { url: ticket.url, name: ticket.filename || attachment.filename || 'attachment', type: ticket.content_type });
     } catch (error) {
-      toast({ title: action === 'save' ? 'Could not save the file' : 'Could not hand over the file', description: error instanceof Error && error.message ? error.message : 'Try again.', variant: 'destructive' });
+      toast({ title: action === 'save' ? t('Could not save the file') : t('Could not hand over the file'), description: error instanceof Error && error.message ? error.message : t('Try again.'), variant: 'destructive' });
     } finally {
       setRunning(null);
     }
@@ -207,23 +208,23 @@ function ViewerContent({ attachments, initialId }: { attachments: EmailAttachmen
   const zoomBy = (step: number) => setPdfZoom(Math.min(3, Math.max(0.5, Math.round((pdfScale + step) * 4) / 4)));
 
   const downloadButton = appFiles
-    ? <Button type="button" disabled={running !== null} onClick={() => void runInApp('open')}><SquareArrowOutUpRight aria-hidden="true" />Open with…</Button>
-    : <Button type="button" onClick={download}><Download aria-hidden="true" />Download</Button>;
+    ? <Button type="button" disabled={running !== null} onClick={() => void runInApp('open')}><SquareArrowOutUpRight aria-hidden="true" />{t('Open with…')}</Button>
+    : <Button type="button" onClick={download}><Download aria-hidden="true" />{t('Download')}</Button>;
   const fileLine = `${attachment.filename} · ${formatAttachmentSize(attachment.size_bytes)}`;
   let body: ReactNode;
-  if (!current) body = <LoadingState label="Loading attachment…" className="h-full" />;
+  if (!current) body = <LoadingState label={t('Loading attachment…')} className="h-full" />;
   else if ('error' in current) {
-    body = <EmptyState title="Could not load this attachment" description={loadErrorMessage(current.error)} className="h-full px-4"
-      action={<Button type="button" variant="outline" onClick={() => { setLoaded(null); setAttempt(value => value + 1); }}>Try again</Button>} />;
+    body = <EmptyState title={t('Could not load this attachment')} description={loadErrorMessage(current.error)} className="h-full px-4"
+      action={<Button type="button" variant="outline" onClick={() => { setLoaded(null); setAttempt(value => value + 1); }}>{t('Try again')}</Button>} />;
   } else if (kind === 'none') {
-    body = <EmptyState icon={FileQuestion} title="No preview for this file type" description={<>{fileLine}<br />{appFiles ? 'Open it in another app.' : 'Download it to open it in another app.'}</>}
+    body = <EmptyState icon={FileQuestion} title={t('No preview for this file type')} description={<>{fileLine}<br />{appFiles ? t('Open it in another app.') : t('Download it to open it in another app.')}</>}
       action={downloadButton} className="h-full px-4" />;
   } else if (kind === 'pdf') {
     body = <PdfPreview key={id} blob={current.blob} zoom={pdfZoom} onFitScale={setPdfFit} onPages={setPdfPages} download={downloadButton} />;
   } else if (kind === 'text' || kind === 'html') {
     body = <TextPreview key={id} blob={current.blob} html={kind === 'html'} fileLine={fileLine} download={downloadButton} />;
   } else if (!href) {
-    body = <LoadingState label="Loading attachment…" className="h-full" />;
+    body = <LoadingState label={t('Loading attachment…')} className="h-full" />;
   } else if (kind === 'image') {
     body = <ImagePreview key={id} src={href} alt={attachment.filename} fileLine={fileLine} download={downloadButton} />;
   } else if (kind === 'audio') {
@@ -241,46 +242,46 @@ function ViewerContent({ attachments, initialId }: { attachments: EmailAttachmen
           <DialogTitle className="truncate text-sm font-medium leading-5">{attachment.filename}</DialogTitle>
           <DialogDescription className="truncate text-xs text-muted-foreground">
             {formatAttachmentSize(attachment.size_bytes)}
-            {attachments.length > 1 && ` · ${index + 1} of ${attachments.length}`}
-            {showPdfControls && ` · Page ${pdfPages.current} of ${pdfPages.total}`}
+            {attachments.length > 1 && t(' · {value} of {count}', { value: index + 1, count: attachments.length })}
+            {showPdfControls && t(' · Page {current} of {total}', { current: pdfPages.current, total: pdfPages.total })}
           </DialogDescription>
         </div>
         <div className="order-3 flex w-full items-center gap-1 sm:order-2 sm:w-auto">
           {showPdfControls && <div className="flex items-center">
-            <Button type="button" variant="ghost" size="icon" aria-label="Zoom out" title="Zoom out" disabled={pdfScale <= 0.5} onClick={() => zoomBy(-0.25)}><Minus aria-hidden="true" /></Button>
-            <Button type="button" variant="ghost" className="w-14 px-0 tabular-nums" aria-label={`Fit to width (now ${Math.round(pdfScale * 100)}%)`} title="Fit to width"
+            <Button type="button" variant="ghost" size="icon" aria-label={t('Zoom out')} title={t('Zoom out')} disabled={pdfScale <= 0.5} onClick={() => zoomBy(-0.25)}><Minus aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" className="w-14 px-0 tabular-nums" aria-label={t('Fit to width (now {round}%)', { round: Math.round(pdfScale * 100) })} title={t('Fit to width')}
               onClick={() => setPdfZoom(null)}>{Math.round(pdfScale * 100)}%</Button>
-            <Button type="button" variant="ghost" size="icon" aria-label="Zoom in" title="Zoom in" disabled={pdfScale >= 3} onClick={() => zoomBy(0.25)}><Plus aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" aria-label={t('Zoom in')} title={t('Zoom in')} disabled={pdfScale >= 3} onClick={() => zoomBy(0.25)}><Plus aria-hidden="true" /></Button>
           </div>}
           <div className="ml-auto flex items-center gap-1">
             {appFiles ? <>
-              <Button type="button" variant="ghost" className="px-3" aria-label="Open with…" title="Open with…" disabled={running !== null} onClick={() => void runInApp('open')}>
-                <SquareArrowOutUpRight aria-hidden="true" /><span className="hidden md:inline">Open with…</span>
+              <Button type="button" variant="ghost" className="px-3" aria-label={t('Open with…')} title={t('Open with…')} disabled={running !== null} onClick={() => void runInApp('open')}>
+                <SquareArrowOutUpRight aria-hidden="true" /><span className="hidden md:inline">{t('Open with…')}</span>
               </Button>
-              <Button type="button" variant="ghost" className="px-3" aria-label="Save to Downloads" title="Save to Downloads" disabled={running !== null} onClick={() => void runInApp('save')}>
-                <Download aria-hidden="true" /><span className="hidden md:inline">Save</span>
+              <Button type="button" variant="ghost" className="px-3" aria-label={t('Save to Downloads')} title={t('Save to Downloads')} disabled={running !== null} onClick={() => void runInApp('save')}>
+                <Download aria-hidden="true" /><span className="hidden md:inline">{t('Save')}</span>
               </Button>
-              <Button type="button" variant="ghost" className="px-3" aria-label="Share" title="Share" disabled={running !== null} onClick={() => void runInApp('share')}>
-                <Share2 aria-hidden="true" /><span className="hidden md:inline">Share</span>
+              <Button type="button" variant="ghost" className="px-3" aria-label={t('Share')} title={t('Share')} disabled={running !== null} onClick={() => void runInApp('share')}>
+                <Share2 aria-hidden="true" /><span className="hidden md:inline">{t('Share')}</span>
               </Button>
             </> : <>
               {href && canOpenInTab(kind, type) && (
-                <Button asChild variant="ghost" className="px-3" aria-label="Open in new tab" title="Open in new tab">
-                  <a href={href} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" /><span className="hidden md:inline">Open in new tab</span></a>
+                <Button asChild variant="ghost" className="px-3" aria-label={t('Open in new tab')} title={t('Open in new tab')}>
+                  <a href={href} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" /><span className="hidden md:inline">{t('Open in new tab')}</span></a>
                 </Button>
               )}
-              <Button type="button" variant="ghost" className="px-3" aria-label="Download" title="Download" onClick={download}>
-                <Download aria-hidden="true" /><span className="hidden md:inline">Download</span>
+              <Button type="button" variant="ghost" className="px-3" aria-label={t('Download')} title={t('Download')} onClick={download}>
+                <Download aria-hidden="true" /><span className="hidden md:inline">{t('Download')}</span>
               </Button>
             </>}
             {attachments.length > 1 && <>
-              <Button type="button" variant="ghost" size="icon" aria-label="Previous attachment" title="Previous attachment (Left arrow)" onClick={() => move(-1)}><ChevronLeft aria-hidden="true" /></Button>
-              <Button type="button" variant="ghost" size="icon" aria-label="Next attachment" title="Next attachment (Right arrow)" onClick={() => move(1)}><ChevronRight aria-hidden="true" /></Button>
+              <Button type="button" variant="ghost" size="icon" aria-label={t('Previous attachment')} title={t('Previous attachment (Left arrow)')} onClick={() => move(-1)}><ChevronLeft aria-hidden="true" /></Button>
+              <Button type="button" variant="ghost" size="icon" aria-label={t('Next attachment')} title={t('Next attachment (Right arrow)')} onClick={() => move(1)}><ChevronRight aria-hidden="true" /></Button>
             </>}
           </div>
         </div>
         <DialogClose asChild>
-          <Button type="button" variant="ghost" size="icon" className="order-2 sm:order-3" aria-label="Close" title="Close (Esc)"><X aria-hidden="true" /></Button>
+          <Button type="button" variant="ghost" size="icon" className="order-2 sm:order-3" aria-label={t('Close')} title={t('Close (Esc)')}><X aria-hidden="true" /></Button>
         </DialogClose>
       </header>
       <div className="relative min-h-0 flex-1 bg-muted pb-[env(safe-area-inset-bottom)]">{body}</div>
@@ -290,7 +291,7 @@ function ViewerContent({ attachments, initialId }: { attachments: EmailAttachmen
 
 export function ImagePreview({ src, alt, fileLine, download }: { src: string; alt: string; fileLine: string; download: ReactNode }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return <EmptyState icon={FileQuestion} title="Could not show this image" description={<>{fileLine}<br />This browser cannot display its format.</>} action={download} className="h-full px-4" />;
+  if (failed) return <EmptyState icon={FileQuestion} title={t('Could not show this image')} description={<>{fileLine}<br />{t('This browser cannot display its format.')}</>} action={download} className="h-full px-4" />;
   return (
     <div className="flex h-full items-center justify-center overflow-auto p-2 sm:p-4">
       <img src={src} alt={alt} onError={() => setFailed(true)} className="max-h-full max-w-full object-contain" />
@@ -310,13 +311,13 @@ function TextPreview({ blob, html, fileLine, download }: { blob: Blob; html: boo
   // The same inert projection as HTML mail: no scripts, remote images or forms; the empty sandbox also stops links.
   const srcDoc = useMemo(() => html && text !== null
     ? emailSrcDoc(prepareEmailHtml(text, { allowRemoteImages: false, blockSuspectedTrackers: true }).html, false) : null, [html, text]);
-  if (tooLarge) return <EmptyState title="This file is too large to show here" description={<>{fileLine}<br />Files up to 2 MB are shown. Download it to read all of it.</>} action={download} className="h-full px-4" />;
-  if (text === null) return <LoadingState label="Loading attachment…" className="h-full" />;
+  if (tooLarge) return <EmptyState title={t('This file is too large to show here')} description={<>{fileLine}<br />{t('Files up to 2 MB are shown. Download it to read all of it.')}</>} action={download} className="h-full px-4" />;
+  if (text === null) return <LoadingState label={t('Loading attachment…')} className="h-full" />;
   if (srcDoc !== null) {
     return (
       <div className="flex h-full flex-col gap-2 p-2 sm:p-4">
-        <p className="text-xs text-muted-foreground">Shown without scripts, remote images or working links.</p>
-        <iframe title="Attachment content" sandbox="" srcDoc={srcDoc} referrerPolicy="no-referrer" className="min-h-0 w-full flex-1 rounded-row bg-background" />
+        <p className="text-xs text-muted-foreground">{t('Shown without scripts, remote images or working links.')}</p>
+        <iframe title={t('Attachment content')} sandbox="" srcDoc={srcDoc} referrerPolicy="no-referrer" className="min-h-0 w-full flex-1 rounded-row bg-background" />
       </div>
     );
   }
@@ -436,14 +437,14 @@ export function PdfPreview({ blob, zoom, onFitScale, onPages, download }: PdfPre
   };
 
   if (failure !== null) {
-    return <EmptyState icon={FileQuestion} title="Could not show this PDF"
-      description={<>It may be damaged or use features this viewer does not support. Download it to open it in another app.
+    return <EmptyState icon={FileQuestion} title={t('Could not show this PDF')}
+      description={<>{t('It may be damaged or use features this viewer does not support. Download it to open it in another app.')}
         <span className="mt-2 block break-words font-mono text-xs">{failure}</span></>}
       action={download} className="h-full px-4" />;
   }
   return (
     <div ref={scroller} onScroll={onScroll} className="relative h-full overflow-auto [scrollbar-gutter:stable]">
-      {!pdf ? <LoadingState label="Opening PDF…" className="h-full" /> : (
+      {!pdf ? <LoadingState label={t('Opening PDF…')} className="h-full" /> : (
         <div className="flex w-max min-w-full flex-col items-center gap-3" style={{ padding }}>
           {pdf.sizes.map((size, index) => (
             <div key={index} ref={element => { pageElements.current[index] = element; }} data-page={index}>

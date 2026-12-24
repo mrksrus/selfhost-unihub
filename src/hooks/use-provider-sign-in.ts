@@ -4,6 +4,7 @@ import { AuthContext } from '@/contexts/auth-context';
 import { useSessionScope } from '@/lib/session-scope';
 import { openExternal } from '@/lib/platform';
 import { SIGN_IN_PROVIDERS, fetchSignIn, startSignIn, type SignInProvider, type SignInRequest, type SignInStatus } from '@/lib/sign-in-api';
+import { t } from '@/i18n';
 
 // A sign-in at a mail provider (Microsoft, Google), started from the mail
 // account dialog. A browser leaves for the provider in this tab and comes back
@@ -60,7 +61,7 @@ export function useProviderSignIn(onResult: (result: SignInResult) => void) {
   useEffect(() => {
     if (!waiting || !status || (status.state === 'waiting' && !waiting.resumed)) return;
     setState(status.state === 'failed' && !waiting.resumed
-      ? { phase: 'failed', provider: waiting.provider, error: status.error || `${SIGN_IN_PROVIDERS[waiting.provider].name} refused the sign-in.`, code: status.code } : { phase: 'idle' });
+      ? { phase: 'failed', provider: waiting.provider, error: status.error || t('{name} refused the sign-in.', { name: SIGN_IN_PROVIDERS[waiting.provider].name }), code: status.code } : { phase: 'idle' });
     if (status.state !== 'waiting') report.current({ ...status, provider: waiting.provider, calendarAsked: waiting.calendar, resumed: waiting.resumed });
   }, [status, waiting]);
 

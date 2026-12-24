@@ -1,6 +1,7 @@
 import { useAppLock } from '@/hooks/use-app-lock';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { UnlockForm } from '@/components/app-lock/UnlockForm';
+import { t } from '@/i18n';
 
 interface UnlockDialogProps {
   open: boolean;
@@ -20,8 +21,8 @@ interface UnlockDialogProps {
 export function UnlockDialog({ open, onOpenChange, action = 'unlock', title, description, onSuccess }: UnlockDialogProps) {
   const lock = useAppLock();
   const native = lock.method.method !== 'pin';
-  const heading = title ?? (action === 'confirm' ? 'Confirm it is you' : 'Unlock UniHub');
-  const text = description ?? (native ? 'Use your fingerprint, face or the phone\'s PIN.' : 'Enter your UniHub PIN.');
+  const heading = title ?? (action === 'confirm' ? t('Confirm it is you') : t('Unlock UniHub'));
+  const text = description ?? (native ? t('Use your fingerprint, face or the phone\'s PIN.') : t('Enter your UniHub PIN.'));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">

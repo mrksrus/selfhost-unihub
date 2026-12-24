@@ -20,6 +20,8 @@ import { useChatSnapshot } from '@/components/chat/chat-state';
 import { onSystemBack } from '@/lib/platform';
 import { UPDATE_APP_TO_LOCK_CHAT } from '@/components/app-lock/area-names';
 import type { ChatEngine } from '@/lib/chat/types';
+import { t } from '@/i18n';
+import { formatNumber } from '@/i18n/format';
 
 /**
  * Chat: the conversations beside the open one on a wide window, one of the
@@ -51,7 +53,7 @@ export default function ChatPage() {
   const active = activeId ? conversations.find(conversation => conversation.id === activeId) ?? null : null;
   // A chat starts at a colleague: their entry in the company directory has Message.
   const directory = canAccess('/contacts');
-  const newChat = directory && <Button aria-label="New chat" asChild><Link to="/contacts?book=company"><Plus aria-hidden="true" /><span className="max-md:hidden">New chat</span></Link></Button>;
+  const newChat = directory && <Button aria-label={t('New chat')} asChild><Link to="/contacts?book=company"><Plus aria-hidden="true" /><span className="max-md:hidden">{t('New chat')}</span></Link></Button>;
   const [newGroup, setNewGroup] = useState(false);
   // Android shows a call only as a banner until UniHub may use full-screen call screens; nothing else on the phone says so.
   const fullScreen = useCallSetup()?.find(check => check.id === 'full_screen' && !check.ok);
@@ -71,39 +73,40 @@ export default function ChatPage() {
 
   return (
     <PageShell>
-      <PageHeader title="Chat" className={activeId && readiness.state !== 'waiting' ? 'hidden lg:block' : undefined} actions={readiness.state === 'ready' || deferred ? <Button variant="outline" size="sm" onClick={() => setNewGroup(true)}><Users aria-hidden="true" />New group</Button>
-        : readiness.state === 'waiting' && <Button variant="outline" size="sm" onClick={leave}>Not now</Button>} />
+      <PageHeader title={t('Chat')} className={activeId && readiness.state !== 'waiting' ? 'hidden lg:block' : undefined} actions={readiness.state === 'ready' || deferred ? <Button variant="outline" size="sm" onClick={() => setNewGroup(true)}><Users aria-hidden="true" />{t('New group')}</Button>
+        : readiness.state === 'waiting' && <Button variant="outline" size="sm" onClick={leave}>{t('Not now')}</Button>} />
       {newGroup && engine && <NewGroupDialog engine={engine} onClose={() => setNewGroup(false)} />}
-      {!engine || !snapshot || readiness.state === 'starting' ? <PageBody width="reading"><LoadingState label="Opening Chat…" /></PageBody>
-        : readiness.state === 'unsupported' ? <PageBody width="reading"><EmptyState icon={MessageCircleOff} title="Chat cannot run in this browser" description={readiness.reason} /></PageBody>
-        : readiness.state === 'failed' ? <PageBody width="reading"><ErrorState title="Chat could not start" error={lock.method.appUpdateForChat ? `${readiness.reason} ${UPDATE_APP_TO_LOCK_CHAT}` : readiness.reason} onRetry={() => engine.restart()} /></PageBody>
+      {!engine || !snapshot || readiness.state === 'starting' ? <PageBody width="reading"><LoadingState label={t('Opening Chat…')} /></PageBody>
+        : readiness.state === 'unsupported' ? <PageBody width="reading"><EmptyState icon={MessageCircleOff} title={t('Chat cannot run in this browser')} description={readiness.reason} /></PageBody>
+        : readiness.state === 'failed' ? <PageBody width="reading"><ErrorState title={t('Chat could not start')} error={lock.method.appUpdateForChat ? `${readiness.reason} ${UPDATE_APP_TO_LOCK_CHAT}` : readiness.reason} onRetry={() => engine.restart()} /></PageBody>
         : readiness.state !== 'ready' && !deferred ? <PageBody width="reading"><ChatPassphraseGate engine={engine} readiness={readiness} newKeyRefused={snapshot.new_key_refused} onLater={readiness.state === 'enter-passphrase' && !readiness.upgrade ? () => setLater(engine) : undefined} /></PageBody>
         : conversations.length === 0 && !activeId && !deferred ? (
           <PageBody width="reading">
-            <EmptyState icon={MessageCircle} title="No chats yet" action={directory ? <Button asChild><Link to="/contacts?book=company"><Plus aria-hidden="true" />New chat</Link></Button> : undefined}
-              description={`${directory ? 'Open a colleague in the company directory and choose Message.' : 'A chat starts when a colleague writes to you.'} Only the two of you can read what you write.`} />
+            <EmptyState icon={MessageCircle} title={t('No chats yet')} action={directory ? <Button asChild><Link to="/contacts?book=company"><Plus aria-hidden="true" />{t('New chat')}</Link></Button> : undefined}
+              description={directory ? t('Open a colleague in the company directory and choose Message. Only the two of you can read what you write.') : t('A chat starts when a colleague writes to you. Only the two of you can read what you write.')} />
           </PageBody>
         ) : (
           <div className="flex min-h-0 flex-1">
             <div className={cn('relative min-h-0 min-w-0 flex-col lg:flex lg:w-[22rem] lg:shrink-0', activeId ? 'hidden' : 'flex flex-1')}>
               {deferred && (
                 <div className={NOTE}>
-                  <p>Your earlier messages are not on this device yet.</p>
-                  <Button variant="outline" size="sm" className="shrink-0" onClick={() => setLater(null)}>Enter passphrase</Button>
+                  <p>{t('Your earlier messages are not on this device yet.')}</p>
+                  <Button variant="outline" size="sm" className="shrink-0" onClick={() => setLater(null)}>{t('Enter passphrase')}</Button>
                 </div>
               )}
               {fullScreen && callsAllowed && (
                 <div className={NOTE}>
-                  <p>Calls show only as a banner on the lock screen.</p>
-                  <Button variant="outline" size="sm" className="shrink-0" onClick={fullScreen.fix}>Allow…</Button>
+                  <p>{t('Calls show only as a banner on the lock screen.')}</p>
+                  <Button variant="outline" size="sm" className="shrink-0" onClick={fullScreen.fix}>{t('Allow…')}</Button>
                 </div>
               )}
               {snapshot.restore && (
                 <p role="status" className={NOTE}>
-                  Getting your earlier messages… {snapshot.restore.done.toLocaleString('en')}{snapshot.restore.total !== null && ` of ${snapshot.restore.total.toLocaleString('en')}`}
+                  {snapshot.restore.total === null ? t('Getting your earlier messages… {done}', { done: formatNumber(snapshot.restore.done) })
+                    : t('Getting your earlier messages… {done} of {total}', { done: formatNumber(snapshot.restore.done), total: formatNumber(snapshot.restore.total) })}
                 </p>
               )}
-              {snapshot.resealing && <p role="status" className={NOTE}>Securing your earlier messages…</p>}
+              {snapshot.resealing && <p role="status" className={NOTE}>{t('Securing your earlier messages…')}</p>}
               <ChatSearch engine={engine} conversations={conversations}>
                 <ConversationList conversations={conversations} activeId={activeId} />
                 {newChat && <div aria-hidden="true" className="h-24" />}
@@ -115,8 +118,8 @@ export default function ChatPage() {
             ) : (
               <div className={cn('min-w-0 flex-1 items-center justify-center px-6', activeId ? 'flex' : 'hidden lg:flex')}>
                 {activeId
-                  ? <EmptyState title="This chat is not available" action={<Button asChild variant="outline"><Link to="/chat">Back to chats</Link></Button>} />
-                  : <EmptyState icon={MessageCircle} title="Choose a chat" description={directory ? 'Or start one from a colleague\'s entry in the company directory.' : undefined} />}
+                  ? <EmptyState title={t('This chat is not available')} action={<Button asChild variant="outline"><Link to="/chat">{t('Back to chats')}</Link></Button>} />
+                  : <EmptyState icon={MessageCircle} title={t('Choose a chat')} description={directory ? t('Or start one from a colleague\'s entry in the company directory.') : undefined} />}
               </div>
             )}
           </div>

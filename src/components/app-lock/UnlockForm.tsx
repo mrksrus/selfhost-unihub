@@ -6,6 +6,7 @@ import { PinField } from '@/components/app-lock/PinField';
 import { useCountdown } from '@/components/app-lock/use-countdown';
 import { unlockMessage } from '@/components/app-lock/unlock-message';
 import { cn } from '@/lib/utils';
+import { t, tn } from '@/i18n';
 
 interface UnlockFormProps {
   /** `unlock` opens this tab; `confirm` only checks the person (before a weakening change). */
@@ -26,7 +27,7 @@ interface UnlockFormProps {
  * one live region under the control. Used by the lock screen and by every
  * dialog that asks for the unlock.
  */
-export function UnlockForm({ action, label = action === 'confirm' ? 'Confirm' : 'Unlock', autoStart = true, autoFocus = true, onSuccess, className }: UnlockFormProps) {
+export function UnlockForm({ action, label = action === 'confirm' ? t('Confirm') : t('Unlock'), autoStart = true, autoFocus = true, onSuccess, className }: UnlockFormProps) {
   const lock = useAppLock();
   const id = useId();
   const native = lock.method.method !== 'pin';
@@ -69,9 +70,9 @@ export function UnlockForm({ action, label = action === 'confirm' ? 'Confirm' : 
   const status = (
     <div role="status" aria-live="polite" className="min-h-5 space-y-1 text-sm">
       {message && <p className="text-destructive">{message}</p>}
-      {waiting && <p className="text-muted-foreground">Try again in {seconds} s.</p>}
+      {waiting && <p className="text-muted-foreground">{t('Try again in {seconds} s.', { seconds })}</p>}
       {pinState.attemptsLeft !== null && (
-        <p className="text-warning">{pinState.attemptsLeft === 1 ? '1 try left' : `${pinState.attemptsLeft} tries left`} before this device is signed out.</p>
+        <p className="text-warning">{tn('{count} try left before this device is signed out.', '{count} tries left before this device is signed out.', pinState.attemptsLeft)}</p>
       )}
     </div>
   );

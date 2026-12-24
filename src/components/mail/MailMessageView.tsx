@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { format } from 'date-fns';
 import { Loader2, UserPlus } from 'lucide-react';
 import { bodyPending, type Email, type EmailAttachment } from '@/lib/mail-api';
 import { useContactActions } from '@/hooks/use-contact-actions';
@@ -13,6 +12,8 @@ import { AttachmentList } from '@/components/mail/AttachmentList';
 import { AttachmentViewer } from '@/components/mail/AttachmentViewer';
 import { SmimeBadge } from '@/components/mail/SmimeBadge';
 import { deriveContactNameFromEmail } from '@/components/mail/mail-page-model';
+import { t } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
 
 interface Props {
   email: Email;
@@ -47,32 +48,32 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
   return (
     <div className="space-y-4">
       <div>
-        {!untitled && <h1 className={compact ? 'mb-3 text-lg font-semibold' : 'mb-4 text-2xl font-bold'}>{email.subject || '(No subject)'}</h1>}
+        {!untitled && <h1 className={compact ? 'mb-3 text-lg font-semibold' : 'mb-4 text-2xl font-bold'}>{email.subject || t('(No subject)')}</h1>}
         {notice}
         <div className="space-y-2 text-sm text-muted-foreground">
           <div className="flex flex-wrap items-center gap-2">
             <span className="min-w-0 break-all">
-              <span className="font-medium text-foreground">From:</span> {email.from_name ? `${email.from_name} <${email.from_address}>` : email.from_address}
+              <span className="font-medium text-foreground">{t('From:')}</span> {email.from_name ? `${email.from_name} <${email.from_address}>` : email.from_address}
             </span>
             {!senderInContacts && (
               <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5" disabled={createContact.isPending}
                 onClick={() => createContact.mutate({ name: deriveContactNameFromEmail(email), emails: [email.from_address] })}>
                 {createContact.isPending ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" /> : <UserPlus aria-hidden="true" className="h-3.5 w-3.5" />}
-                Add contact
+                {t('Add contact')}
               </Button>
             )}
           </div>
-          <div><span className="font-medium text-foreground">To:</span> {email.to_addresses?.join(', ') || 'N/A'}</div>
-          {!!email.cc_addresses?.length && <div><span className="font-medium text-foreground">Cc:</span> {email.cc_addresses.join(', ')}</div>}
-          {!!email.bcc_addresses?.length && <div><span className="font-medium text-foreground">Bcc:</span> {email.bcc_addresses.join(', ')}</div>}
-          <div><span className="font-medium text-foreground">Date:</span> {format(new Date(email.received_at), 'PPpp')}</div>
+          <div><span className="font-medium text-foreground">{t('To:')}</span> {email.to_addresses?.join(', ') || t('N/A')}</div>
+          {!!email.cc_addresses?.length && <div><span className="font-medium text-foreground">{t('Cc:')}</span> {email.cc_addresses.join(', ')}</div>}
+          {!!email.bcc_addresses?.length && <div><span className="font-medium text-foreground">{t('Bcc:')}</span> {email.bcc_addresses.join(', ')}</div>}
+          <div><span className="font-medium text-foreground">{t('Date:')}</span> {formatPattern(new Date(email.received_at), 'PPpp')}</div>
           <SmimeBadge email={email} />
         </div>
       </div>
 
       {!loading && email.tasks && <EmailTasks tasks={email.tasks} timezone={timezone} />}
 
-      {waiting && <LoadingState label="Loading email…" compact />}
+      {waiting && <LoadingState label={t('Loading email…')} compact />}
 
       {!loading && email.attachments && <AttachmentList attachments={email.attachments} onOpen={openAttachment} />}
       {!onOpenAttachment && email.attachments && <AttachmentViewer attachments={email.attachments} openId={openId} onClose={() => setViewing(null)} />}

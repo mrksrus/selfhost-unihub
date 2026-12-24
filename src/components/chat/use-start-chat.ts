@@ -5,6 +5,7 @@ import { useChatEngine } from '@/hooks/use-chat-engine';
 import { useToast } from '@/hooks/use-toast';
 import { useSessionScope } from '@/lib/session-scope';
 import { chatHref } from '@/components/chat/chat-state';
+import { t } from '@/i18n';
 
 /**
  * "Message" for a colleague: opens the one chat with them. Null when there
@@ -21,7 +22,7 @@ export function useStartChat(userId: string | undefined): (() => void) | null {
     // An answer that comes after the session ended opens nothing in the next person's page.
     engine.openConversation(userId).then(
       id => { if (!scope.ended) navigate(chatHref(id)); },
-      (error: unknown) => { if (!scope.ended) toast({ title: 'Could not open the chat', description: error instanceof Error ? error.message : undefined, variant: 'destructive' }); },
+      (error: unknown) => { if (!scope.ended) toast({ title: t('Could not open the chat'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' }); },
     );
   };
 }

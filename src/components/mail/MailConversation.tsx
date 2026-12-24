@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { MailMessageView } from '@/components/mail/MailMessageView';
 import { Initials } from '@/components/todo/TaskMarks';
 import { formatListDate } from '@/components/mail/mail-page-model';
+import { t } from '@/i18n';
 
 interface Props {
   /** The message opened from the list: shown in full where it sits in the conversation. */
@@ -43,18 +44,18 @@ export function MailConversation({ open, thread, children, timezone, requestFlag
     <p className="mb-3 flex items-center gap-2.5">
       <Initials person={{ name: senderOf(open) }} className="h-7 w-7" />
       <span className="min-w-0 truncate font-semibold">{senderOf(open)}</span>
-      <span className="shrink-0 text-xs text-muted-foreground">the message you opened</span>
+      <span className="shrink-0 text-xs text-muted-foreground">{t('the message you opened')}</span>
     </p>
   );
   return (
-    <section aria-label={`Conversation, ${thread.messages.length} messages`} className="space-y-1.5">
-      <h1 className="text-2xl font-bold">{open.subject || '(No subject)'}</h1>
+    <section aria-label={t('Conversation, {count} messages', { count: thread.messages.length })} className="space-y-1.5">
+      <h1 className="text-2xl font-bold">{open.subject || t('(No subject)')}</h1>
       <p className="flex flex-wrap items-center gap-x-2 pb-2.5 text-sm text-muted-foreground">
         <MessagesSquare aria-hidden="true" className="h-4 w-4 shrink-0" />
-        <span>Conversation of {thread.messages.length + (at < 0 ? 1 : 0)} messages</span>
-        {earlier + later > 0 && <span className="text-xs">{[earlier && `${earlier} earlier`, later && `${later} later`].filter(Boolean).join(' and ')}, folded</span>}
+        <span>{t('Conversation of {count} messages', { count: thread.messages.length + (at < 0 ? 1 : 0) })}</span>
+        {earlier + later > 0 && <span className="text-xs">{earlier && later ? t('{earlier} earlier and {later} later, folded', { earlier, later }) : earlier ? t('{earlier} earlier, folded', { earlier }) : t('{later} later, folded', { later })}</span>}
       </p>
-      {thread.truncated && <p className="pb-2 text-xs text-muted-foreground">Only the newest 200 messages of this conversation are shown.</p>}
+      {thread.truncated && <p className="pb-2 text-xs text-muted-foreground">{t('Only the newest 200 messages of this conversation are shown.')}</p>}
       {thread.messages.map(message => message.id === open.id
         ? <div key={message.id} className="py-3">{opened}{children}</div>
         : <CollapsedMessage key={message.id} row={message} expanded={expanded.has(message.id)} onToggle={() => toggle(message.id)}
@@ -91,18 +92,18 @@ function CollapsedMessage({ row, expanded, onToggle, openFolder, timezone, reque
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
             <span className={cn('min-w-0 truncate', unread ? 'font-semibold' : 'font-medium')}>{senderOf(row)}</span>
-            {unread && <span className="sr-only">(unread)</span>}
+            {unread && <span className="sr-only">{t('(unread)')}</span>}
             {row.folder !== openFolder && <span className="shrink-0 rounded-full bg-foreground/10 px-2 text-xs text-muted-foreground">{row.folder}</span>}
             <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">{formatListDate(row.received_at)}</span>
           </span>
-          {!expanded && <span className="mt-0.5 block truncate text-muted-foreground">{snippet || row.subject || '(No content)'}</span>}
+          {!expanded && <span className="mt-0.5 block truncate text-muted-foreground">{snippet || row.subject || t('(No content)')}</span>}
         </span>
       </button>
       {expanded && (
         <div className="px-3 pb-4 pt-1">
-          {detail.isError ? <p className="text-sm text-destructive">{detail.error instanceof Error ? detail.error.message : 'Could not load the message'}</p>
+          {detail.isError ? <p className="text-sm text-destructive">{detail.error instanceof Error ? detail.error.message : t('Could not load the message')}</p>
             : detail.data ? <MailMessageView email={detail.data} timezone={timezone} compact />
-            : <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />Loading message…</p>}
+            : <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />{t('Loading message…')}</p>}
         </div>
       )}
     </div>

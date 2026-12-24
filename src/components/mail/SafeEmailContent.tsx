@@ -3,6 +3,7 @@ import { useTheme } from 'next-themes';
 import { Button } from '@/components/ui/button';
 import { emailSrcDoc, prepareEmailHtml } from '@/lib/email-privacy';
 import type { ReadingFormat } from '@/lib/settings-api';
+import { t } from '@/i18n';
 
 interface SafeEmailContentProps {
   emailId: string;
@@ -48,14 +49,14 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme === 'dark';
   const original = useMemo(() => chosen ?? opensOriginal(format, dark, bodyHtml || ''), [chosen, format, dark, bodyHtml]);
-  const readingLabel = dark ? 'Dark reading view' : 'Reading view';
+  const readingLabel = dark ? t('Dark reading view') : t('Reading view');
   const prepared = useMemo(() => prepareEmailHtml(bodyHtml || '', {
     allowRemoteImages: allowRemoteContent,
     blockSuspectedTrackers,
   }), [bodyHtml, allowRemoteContent, blockSuspectedTrackers]);
   const readableText = useMemo(() => {
     // Some senders put HTML into the text part, so the reading view reads the HTML part when there is one.
-    if (!bodyHtml) return bodyText || '(No content)';
+    if (!bodyHtml) return bodyText || t('(No content)');
     const template = document.createElement('template');
     template.innerHTML = bodyHtml;
     const content = template.content;
@@ -64,13 +65,13 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
     // A link's address stays readable where its text does not already show it.
     content.querySelectorAll('a[href^="http"]').forEach(node => { const href = node.getAttribute('href') || ''; if (!node.textContent?.includes(href)) node.append(` (${href})`); });
     content.querySelectorAll('p, div, tr, li, h1, h2, h3').forEach(node => node.append('\n'));
-    return content.textContent?.trim() || bodyText || '(No text content. Open the original email to view it.)';
+    return content.textContent?.trim() || bodyText || t('(No text content. Open the original email to view it.)');
   }, [bodyText, bodyHtml]);
   if (bodyHtml && !original) {
     return <div className="space-y-3">
       <div className="flex items-center justify-between gap-3 rounded-row bg-muted p-3">
         <span className="text-sm text-muted-foreground">{readingLabel}</span>
-        <Button type="button" size="sm" variant="outline" onClick={() => setOriginal(true)}>Original email appearance</Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => setOriginal(true)}>{t('Original email appearance')}</Button>
       </div>
       <div className="whitespace-pre-wrap break-words text-foreground">{readableText}</div>
     </div>;
@@ -83,23 +84,23 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
         <Button type="button" size="sm" variant="outline" onClick={() => setOriginal(false)}>{readingLabel}</Button>
         {prepared.remoteImages > 0 && couldBeChanged && (
           <p className="rounded-row bg-muted p-3 text-sm text-muted-foreground">
-            {`Remote images stay blocked: ${couldBeChanged === 'unsigned' ? 'this message was encrypted but not signed' : 'the signature inside this encrypted message is not confirmed'}, so its content could have been changed on the way.`}
+            {couldBeChanged === 'unsigned' ? t('Remote images stay blocked: this message was encrypted but not signed, so its content could have been changed on the way.')
+              : t('Remote images stay blocked: the signature inside this encrypted message is not confirmed, so its content could have been changed on the way.')}
           </p>
         )}
         {prepared.remoteImages > 0 && !couldBeChanged && (
           <div className="space-y-3 rounded-row bg-muted p-3">
             <p className="text-sm text-muted-foreground">
-              {allowRemoteContent ? 'Remote images are allowed for this visit to this message.' : 'Remote images are blocked for this email.'}
-              {' '}Loading images can reveal your IP address and open time to their servers.
-              {' '}Re-blocking cannot undo requests already sent. These choices reset when you leave this message.
+              {allowRemoteContent ? t('Remote images are allowed for this visit to this message.') : t('Remote images are blocked for this email.')}
+              {' '}{t('Loading images can reveal your IP address and open time to their servers. Re-blocking cannot undo requests already sent. These choices reset when you leave this message.')}
             </p>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" checked={blockSuspectedTrackers} onChange={event => setBlockSuspectedTrackers(event.target.checked)} className="mt-1" />
-              <span>Block suspected tracking images{prepared.suspectedTrackers > 0 ? ` (${prepared.suspectedTrackers} suspected)` : ''}.
-                {' '}Detection can miss trackers or block useful images. Clicked links may still track you.</span>
+              <span>{prepared.suspectedTrackers > 0 ? t('Block suspected tracking images ({count} suspected).', { count: prepared.suspectedTrackers }) : t('Block suspected tracking images.')}
+                {' '}{t('Detection can miss trackers or block useful images. Clicked links may still track you.')}</span>
             </label>
             <Button type="button" variant="secondary" size="sm" onClick={() => setAllowRemoteContent(allowed => !allowed)}>
-              {allowRemoteContent ? 'Block remote images again' : 'Load remote images'}
+              {allowRemoteContent ? t('Block remote images again') : t('Load remote images')}
             </Button>
           </div>
         )}
@@ -116,7 +117,7 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
 
   return (
     <div className="whitespace-pre-wrap text-foreground break-words">
-      {bodyText || '(No content)'}
+      {bodyText || t('(No content)')}
     </div>
   );
 }

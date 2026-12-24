@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { format } from 'date-fns';
 import { AppWindow, Globe, Loader2, Smartphone, type LucideIcon } from 'lucide-react';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useToast } from '@/hooks/use-toast';
@@ -16,14 +15,16 @@ import { ErrorState } from '@/components/ui/page-states';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { describeScope } from '@/components/app-lock/area-names';
 import type { ModulePreference } from '@/lib/modules';
+import { t } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
 
 export const DEVICE_KIND_ICONS: Record<DeviceKind, LucideIcon> = { web: Globe, pwa: AppWindow, android: Smartphone };
-const METHOD_WORDS: Record<LockMethod, string> = { biometric: 'fingerprint or face', device_credential: 'the phone\'s PIN', pin: 'UniHub PIN' };
+const METHOD_WORDS: Record<LockMethod, string> = { biometric: t('fingerprint or face'), device_credential: t('the phone\'s PIN'), pin: t('UniHub PIN') };
 
 /** "App lock: fingerprint or face, Mail and Contacts" or "App lock off". */
 export function describeDeviceLock(lock: DeviceSummary['lock'], modules: readonly ModulePreference[]) {
-  if (!lock || !lock.scope.length) return 'App lock off';
-  return `App lock: ${METHOD_WORDS[lock.method]}, ${describeScope(lock.scope, modules)}`;
+  if (!lock || !lock.scope.length) return t('App lock off');
+  return t('App lock: {method}, {scope}', { method: METHOD_WORDS[lock.method], scope: describeScope(lock.scope, modules) });
 }
 
 /**
@@ -40,17 +41,17 @@ export function Devices() {
   const query = useQuery(devicesQueryOptions);
   const signOut = useSessionMutation({
     mutationFn: (id: string) => removeDevice(id),
-    onSuccess: () => { toast({ title: 'Device signed out' }); setLeaving(null); },
-    onError: (error: Error) => toast({ title: 'Could not sign out the device', description: error.message, variant: 'destructive' }),
+    onSuccess: () => { toast({ title: t('Device signed out') }); setLeaving(null); },
+    onError: (error: Error) => toast({ title: t('Could not sign out the device'), description: error.message, variant: 'destructive' }),
     onSettled: () => client.invalidateQueries({ queryKey: devicesQueryKey }),
   });
 
   return (
-    <SettingsSection title="Devices" description="Where this account is signed in. Sign out a device you do not recognise, then change your password. A device marked Chat holds your chat keys and receives your messages; one marked Waiting for Chat gets nothing of Chat until you let it in.">
-      {query.isLoading && <SettingsBlock><p className="text-sm text-muted-foreground">Loading devices…</p></SettingsBlock>}
+    <SettingsSection title={t('Devices')} description={t('Where this account is signed in. Sign out a device you do not recognise, then change your password. A device marked Chat holds your chat keys and receives your messages; one marked Waiting for Chat gets nothing of Chat until you let it in.')}>
+      {query.isLoading && <SettingsBlock><p className="text-sm text-muted-foreground">{t('Loading devices…')}</p></SettingsBlock>}
       {query.error && (
         <SettingsBlock>
-          <ErrorState title="Could not load the devices" error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+          <ErrorState title={t('Could not load the devices')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
         </SettingsBlock>
       )}
       {query.data?.map(device => {
@@ -58,31 +59,31 @@ export function Devices() {
         const label = deviceLabel(device);
         return (
           <SettingsRow key={device.id}
-            label={<span className="flex min-w-0 items-center gap-2"><Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="truncate">{label}</span>{device.current && <Badge variant="secondary">This device</Badge>}{device.chat && <Badge variant="outline">{device.chat_waiting ? 'Waiting for Chat' : 'Chat'}</Badge>}</span>}
+            label={<span className="flex min-w-0 items-center gap-2"><Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="truncate">{label}</span>{device.current && <Badge variant="secondary">{t('This device')}</Badge>}{device.chat && <Badge variant="outline">{device.chat_waiting ? t('Waiting for Chat') : t('Chat')}</Badge>}</span>}
             description={<>
-              <span className="block">{device.current ? 'In use now' : `Last used ${lastActiveLabel(device.last_seen_at)}`} · signed in since {format(new Date(device.created_at), 'd MMM yyyy')}</span>
-              <span className="block">{describeDeviceLock(device.lock, modules)} · Notifications {device.notifications ? 'on' : 'off'}</span>
+              <span className="block">{device.current ? t('In use now') : t('Last used {when}', { when: lastActiveLabel(device.last_seen_at) })} {t('· signed in since {date}', { date: formatPattern(new Date(device.created_at), 'd MMM yyyy') })}</span>
+              <span className="block">{device.notifications ? t('{lock} · Notifications on', { lock: describeDeviceLock(device.lock, modules) }) : t('{lock} · Notifications off', { lock: describeDeviceLock(device.lock, modules) })}</span>
             </>}>
             {!device.current && (
-              <Button variant="destructive" onClick={() => setLeaving(device)} disabled={signOut.isPending} aria-label={`Sign out ${label}`}>Sign out</Button>
+              <Button variant="destructive" onClick={() => setLeaving(device)} disabled={signOut.isPending} aria-label={t('Sign out {label}', { label })}>{t('Sign out')}</Button>
             )}
           </SettingsRow>
         );
       })}
-      {query.data?.length === 1 && <SettingsBlock><p className="text-sm text-muted-foreground">No other device is signed in.</p></SettingsBlock>}
+      {query.data?.length === 1 && <SettingsBlock><p className="text-sm text-muted-foreground">{t('No other device is signed in.')}</p></SettingsBlock>}
       <AlertDialog open={leaving !== null} onOpenChange={open => { if (!open && !signOut.isPending) setLeaving(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Sign out {leaving ? deviceLabel(leaving) : 'this device'}?</AlertDialogTitle>
+            <AlertDialogTitle>{leaving ? t('Sign out {device}?', { device: deviceLabel(leaving) }) : t('Sign out this device?')}</AlertDialogTitle>
             <AlertDialogDescription>
-              It is signed out at once and stops receiving notifications. Its offline copy and app lock are removed the next time it opens UniHub. Nothing on the server changes.
-              {leaving?.chat && !leaving.chat_waiting && ' It also leaves your chats: the next message goes to your other devices only.'}
+              {t('It is signed out at once and stops receiving notifications. Its offline copy and app lock are removed the next time it opens UniHub. Nothing on the server changes.')}
+              {leaving?.chat && !leaving.chat_waiting && t(' It also leaves your chats: the next message goes to your other devices only.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={signOut.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={signOut.isPending}>{t('Cancel')}</AlertDialogCancel>
             <AlertDialogAction onClick={event => { event.preventDefault(); if (leaving) signOut.mutate(leaving.id); }} disabled={signOut.isPending}>
-              {signOut.isPending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}Sign out
+              {signOut.isPending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{t('Sign out')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

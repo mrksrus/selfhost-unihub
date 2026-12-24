@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { pictureType, useObjectUrl } from '@/components/chat/chat-files';
 import { MAX_MESSAGE_LENGTH, clock, textParts } from '@/components/chat/chat-state';
+import { t } from '@/i18n';
+import { formatNumber } from '@/i18n/format';
 
 // The people a message can name for a notification.
 const MAX_MENTIONS = 20;
@@ -26,7 +28,7 @@ function Attached({ file, onRemove }: { file: ChatFileToSend; onRemove: () => vo
         <span className="block truncate font-medium">{file.name}</span>
         <span className="block truncate tabular-nums text-muted-foreground">{file.voice_seconds !== undefined ? clock(file.voice_seconds) : formatBytes(file.blob.size)}</span>
       </span>
-      <Button type="button" variant="ghost" size="icon-sm" className="absolute right-0.5 top-1/2 -translate-y-1/2" aria-label={`Remove ${file.name}`} onClick={onRemove}><X aria-hidden="true" /></Button>
+      <Button type="button" variant="ghost" size="icon-sm" className="absolute right-0.5 top-1/2 -translate-y-1/2" aria-label={t('Remove {name}', { name: file.name })} onClick={onRemove}><X aria-hidden="true" /></Button>
     </li>
   );
 }
@@ -114,7 +116,7 @@ export function ChatComposer({ peerName, mode, draft, queued, people, onDraft, o
     // A recording that ends during an edit waits for the edit to end; nothing else is attached meanwhile.
     if ((editing && !recorded) || !added.length) return;
     const fit = added.filter(file => file.blob.size <= maxFileMb * 1024 * 1024);
-    setNotice(fit.length < added.length ? `Files in a chat can be at most ${maxFileMb} MB.` : files.length + fit.length > MAX_FILES ? `A message has at most ${MAX_FILES} files.` : null);
+    setNotice(fit.length < added.length ? t('Files in a chat can be at most {maxFileMb} MB.', { maxFileMb }) : files.length + fit.length > MAX_FILES ? t('A message has at most {maxFiles} files.', { maxFiles: MAX_FILES }) : null);
     setFiles([...files, ...fit].slice(0, MAX_FILES));
   };
   if (attachRef) attachRef.current = list => attach(list.map(blob => ({ blob, name: blob.name })));
@@ -124,7 +126,7 @@ export function ChatComposer({ peerName, mode, draft, queued, people, onDraft, o
   const voice = useVoiceCapture(recording => {
     const file = { blob: recording.blob, name: recording.name, voice_seconds: recording.seconds };
     if (sendVoice.current && !editing) onSend('', [], [file]);
-    else { attach([file], true); if (!sendVoice.current) setNotice(`The recording stopped at ${MAX_VOICE_SECONDS / 60} minutes, the longest a voice message can be.`); }
+    else { attach([file], true); if (!sendVoice.current) setNotice(t('The recording stopped at {minutes} minutes, the longest a voice message can be.', { minutes: MAX_VOICE_SECONDS / 60 })); }
   });
   const recording = voice.state !== 'idle';
   // The field comes back when a recording ends, and the focus with it.
@@ -165,44 +167,44 @@ export function ChatComposer({ peerName, mode, draft, queued, people, onDraft, o
       {mode && (
         <div className="mb-2 flex items-center gap-2 border-l-2 border-accent pl-3 text-xs">
           <p className="min-w-0 flex-1">
-            <span className="block font-medium">{editing ? 'Editing your message' : `Replying to ${mode.message.from_me ? 'yourself' : mode.message.sender_name}`}</span>
+            <span className="block font-medium">{editing ? t('Editing your message') : mode.message.from_me ? t('Replying to yourself') : t('Replying to {name}', { name: mode.message.sender_name })}</span>
             <span className="block truncate text-muted-foreground">{mode.message.text || mode.message.files.map(file => file.name).join(', ')}</span>
           </p>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={editing ? 'Cancel editing' : 'Cancel reply'} onClick={() => { onCancel(); fieldRef.current?.focus(); }}>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={editing ? t('Cancel editing') : t('Cancel reply')} onClick={() => { onCancel(); fieldRef.current?.focus(); }}>
             <X aria-hidden="true" />
           </Button>
         </div>
       )}
       {!editing && files.length > 0 && (
-        <ul aria-label="Files to send" className="mb-2 flex gap-2 overflow-x-auto pb-1">
+        <ul aria-label={t('Files to send')} className="mb-2 flex gap-2 overflow-x-auto pb-1">
           {files.map((file, index) => <Attached key={index} file={file} onRemove={() => { setFiles(files.filter(item => item !== file)); setNotice(null); fieldRef.current?.focus(); }} />)}
         </ul>
       )}
       {!editing && notice && <p role="status" className="mb-2 text-xs text-muted-foreground">{notice}</p>}
       {recording ? (
-        <div role="group" aria-label="Voice message" className="flex min-h-10 items-center gap-2 touch:min-h-11">
-          <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label="Discard the recording" onClick={voice.discard}><Trash2 aria-hidden="true" /></Button>
+        <div role="group" aria-label={t('Voice message')} className="flex min-h-10 items-center gap-2 touch:min-h-11">
+          <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label={t('Discard the recording')} onClick={voice.discard}><Trash2 aria-hidden="true" /></Button>
           <p className="flex min-w-0 flex-1 items-center gap-2 text-sm">
             <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-destructive motion-safe:animate-pulse" />
-            {voice.state === 'starting' ? <span className="text-muted-foreground">Waiting for the microphone…</span> : <>
-              <span role="timer" aria-label="Recorded so far" className="font-medium tabular-nums">{clock(voice.seconds)}</span>
-              <span className="truncate text-muted-foreground">of {clock(MAX_VOICE_SECONDS)} at most</span>
+            {voice.state === 'starting' ? <span className="text-muted-foreground">{t('Waiting for the microphone…')}</span> : <>
+              <span role="timer" aria-label={t('Recorded so far')} className="font-medium tabular-nums">{clock(voice.seconds)}</span>
+              <span className="truncate text-muted-foreground">{t('of {clock} at most', { clock: clock(MAX_VOICE_SECONDS) })}</span>
             </>}
           </p>
-          <Button type="button" size="icon" className="shrink-0" disabled={voice.state !== 'recording'} aria-label="Send the voice message" onClick={() => { sendVoice.current = true; voice.finish(); }}><SendHorizontal aria-hidden="true" /></Button>
+          <Button type="button" size="icon" className="shrink-0" disabled={voice.state !== 'recording'} aria-label={t('Send the voice message')} onClick={() => { sendVoice.current = true; voice.finish(); }}><SendHorizontal aria-hidden="true" /></Button>
         </div>
       ) : (
       <div className="relative flex items-end gap-2">
         {!editing && (
           <div className="flex shrink-0">
-            <input ref={picker} type="file" multiple className="hidden" aria-label="Choose files to send" tabIndex={-1}
+            <input ref={picker} type="file" multiple className="hidden" aria-label={t('Choose files to send')} tabIndex={-1}
               onChange={event => { attach([...event.target.files ?? []].map(blob => ({ blob, name: blob.name }))); event.target.value = ''; fieldRef.current?.focus(); }} />
-            <Button type="button" variant="ghost" size="icon" aria-label="Attach files" onClick={() => picker.current?.click()}><Paperclip aria-hidden="true" /></Button>
-            <Button type="button" variant="ghost" size="icon" aria-label="Record a voice message" onClick={() => { sendVoice.current = false; void voice.start(); }}><Mic aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" aria-label={t('Attach files')} onClick={() => picker.current?.click()}><Paperclip aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" aria-label={t('Record a voice message')} onClick={() => { sendVoice.current = false; void voice.start(); }}><Mic aria-hidden="true" /></Button>
           </div>
         )}
         {offered.length > 0 && (
-          <ul id="chat-mention-list" role="listbox" aria-label="People to mention" className="absolute bottom-full left-0 z-10 mb-1 max-h-56 w-72 max-w-full overflow-y-auto rounded-2xl bg-popover p-1 text-popover-foreground shadow-md">
+          <ul id="chat-mention-list" role="listbox" aria-label={t('People to mention')} className="absolute bottom-full left-0 z-10 mb-1 max-h-56 w-72 max-w-full overflow-y-auto rounded-2xl bg-popover p-1 text-popover-foreground shadow-md">
             {offered.map((person, index) => (
               // The field keeps the focus: a tap takes the person without closing the keyboard.
               <li key={person.user_id} id={`chat-mention-${index}`} role="option" aria-selected={index === active} onPointerDown={event => event.preventDefault()} onClick={() => mention(person)}
@@ -223,17 +225,17 @@ export function ChatComposer({ peerName, mode, draft, queued, people, onDraft, o
           }}
           {...(people && !editing ? { role: 'combobox', 'aria-expanded': offered.length > 0, 'aria-autocomplete': 'list' as const, 'aria-haspopup': 'listbox' as const } : {})}
           aria-controls={offered.length ? 'chat-mention-list' : undefined} aria-activedescendant={offered.length ? `chat-mention-${active}` : undefined}
-          aria-label={`Message to ${peerName}`} placeholder="Write a message" className="max-h-40 min-h-10 resize-none rounded-[20px] touch:min-h-11" />
-        <Button type="submit" size="icon" className="shrink-0" disabled={!ready} aria-label={editing ? 'Save change' : 'Send'}>
+          aria-label={t('Message to {peerName}', { peerName })} placeholder={t('Write a message')} className="max-h-40 min-h-10 resize-none rounded-[20px] touch:min-h-11" />
+        <Button type="submit" size="icon" className="shrink-0" disabled={!ready} aria-label={editing ? t('Save change') : t('Send')}>
           {editing ? <Check aria-hidden="true" /> : <SendHorizontal aria-hidden="true" />}
         </Button>
       </div>
       )}
       {text.length >= MAX_MESSAGE_LENGTH - 500 && (
         <p className="mt-1 text-right text-xs tabular-nums text-muted-foreground">
-          {text.length.toLocaleString('en')} of {MAX_MESSAGE_LENGTH.toLocaleString('en')} characters
+          {t('{count} of {most} characters', { count: formatNumber(text.length), most: formatNumber(MAX_MESSAGE_LENGTH) })}
           {/* Announced once, at the limit, not at every keystroke. */}
-          <span role="status" className="sr-only">{text.length >= MAX_MESSAGE_LENGTH ? 'The message cannot get longer.' : ''}</span>
+          <span role="status" className="sr-only">{text.length >= MAX_MESSAGE_LENGTH ? t('The message cannot get longer.') : ''}</span>
         </p>
       )}
       </div>

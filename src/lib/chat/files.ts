@@ -5,6 +5,7 @@ import { chatApi } from '@/lib/chat-api';
 import { fromBase64Url, toBase64Url } from './bytes';
 import { decryptFile, encryptFile, newFileKey } from './file-crypto';
 import type { ChatFileToSend } from './types';
+import { t } from '@/i18n';
 
 export const MAX_FILES = 10;
 /** Above this the server's boundary refuses the request without a sentence a person could read. */
@@ -111,7 +112,7 @@ export async function downloadFile(file: { id: string; key: string; type: string
   const stop = new AbortController();
   signal?.addEventListener('abort', () => stop.abort());
   return decryptFile(await chatApi.download(file.id, stop.signal), fromBase64Url(file.key), file.type, done => {
-    if (done > max) { stop.abort(); throw new Error('This file is larger than it should be.'); }
+    if (done > max) { stop.abort(); throw new Error(t('This file is larger than it should be.')); }
     onProgress?.(file.size ? Math.min(1, done / file.size) : 1);
   });
 }

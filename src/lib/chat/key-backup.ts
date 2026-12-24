@@ -5,6 +5,7 @@
 import type { ChatAccount, ChatKeyBackup } from '../../../api/src/contracts/chat';
 import { concat, fromBase64Url, toBase64Url } from './bytes';
 import { newXWingKey, type Kem, type SealKey, type XWingKey } from './seal';
+import { t } from '@/i18n';
 
 const ROUNDS = 600_000;
 export const MIN_PASSPHRASE_LENGTH = 12;
@@ -17,7 +18,7 @@ export type HistoryKey = XWingKey | SealKey;
 
 export class WrongPassphraseError extends Error {
   constructor() {
-    super('This is not your chat passphrase.');
+    super(t('This is not your chat passphrase.'));
     this.name = 'WrongPassphraseError';
   }
 }
@@ -33,7 +34,7 @@ async function passphraseKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, 
 
 /** The backup of the history key's secret under a passphrase. */
 export async function wrapHistoryKey(key: XWingKey, passphrase: string): Promise<ChatKeyBackup> {
-  if ([...passphrase.normalize('NFC')].length < MIN_PASSPHRASE_LENGTH) throw new Error(`A chat passphrase has at least ${MIN_PASSPHRASE_LENGTH} characters.`);
+  if ([...passphrase.normalize('NFC')].length < MIN_PASSPHRASE_LENGTH) throw new Error(t('A chat passphrase has at least {minPassphraseLength} characters.', { minPassphraseLength: MIN_PASSPHRASE_LENGTH }));
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const wrapped = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await passphraseKey(passphrase, salt, ROUNDS, ['encrypt']), key.secret);
@@ -43,7 +44,7 @@ export async function wrapHistoryKey(key: XWingKey, passphrase: string): Promise
 /** The history key of an account, of either format; throws WrongPassphraseError for another passphrase. */
 export async function unwrapHistoryKey(kem: Kem, account: ChatAccount, passphrase: string): Promise<HistoryKey> {
   const backup = account.key_backup;
-  if ((backup.format !== 1 && backup.format !== 2) || backup.rounds < ROUNDS) throw new Error('This key backup has a format this app does not know.');
+  if ((backup.format !== 1 && backup.format !== 2) || backup.rounds < ROUNDS) throw new Error(t('This key backup has a format this app does not know.'));
   const wrapped = fromBase64Url(backup.wrapped);
   const salt = fromBase64Url(backup.salt);
   const iv = wrapped.slice(0, 12);
@@ -60,7 +61,7 @@ export async function unwrapHistoryKey(kem: Kem, account: ChatAccount, passphras
   }
 }
 
-const notHistoryKey = () => new Error('This key does not belong to your chat history key.');
+const notHistoryKey = () => new Error(t('This key does not belong to your chat history key.'));
 
 /** The X-Wing history key from its secret; throws for the secret of another key, which would open nothing the account's devices seal. */
 export async function xwingKeyOf(kem: Kem, historyPublic: string, secret: Uint8Array<ArrayBuffer>): Promise<XWingKey> {
