@@ -63,6 +63,10 @@ final class NativeTests: XCTestCase {
         app.activate()
         let cover = app.staticTexts["lock-cover"]
         XCTAssertTrue(cover.waitForExistence(timeout: 10))
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = "lock-cover"
+        picture.lifetime = .keepAlways
+        add(picture)
         // Up until the page shows its lock screen and releases it; the page is hidden from accessibility meanwhile.
         XCTAssertTrue(cover.waitForNonExistence(timeout: 15))
         // The open file went with the lock, and the page, visible again, already heard that the lock was due.

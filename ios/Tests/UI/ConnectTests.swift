@@ -24,6 +24,14 @@ final class ConnectTests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
     }
 
+    // A picture of a screen the app draws itself, kept with the test results.
+    private func keep(_ app: XCUIApplication, _ name: String) {
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
     private func connect(_ app: XCUIApplication, to origin: String) {
         let field = app.textFields["server"]
         XCTAssertTrue(field.waitForExistence(timeout: 60))
@@ -60,12 +68,25 @@ final class ConnectTests: XCTestCase {
         XCTAssertTrue(text(app, "bridge: iOS, iOS user agent").waitForExistence(timeout: 60))
         XCTAssertTrue(text(app, "install: simulator").waitForExistence(timeout: 60))
         XCTAssertFalse(app.alerts.firstMatch.exists)
+
+        // The server does not answer at the next start: the error screen, with the way to another server.
+        server.stop()
+        app.terminate()
+        let later = start(reset: false)
+        XCTAssertTrue(text(later, "UniHub cannot reach localhost.").waitForExistence(timeout: 60))
+        XCTAssertTrue(later.buttons["Try again"].exists)
+        keep(later, "error")
+        later.buttons["Change server"].tap()
+        XCTAssertTrue(later.textFields["server"].waitForExistence(timeout: 60))
     }
 
     func testTheConnectScreenNamesWhatIsWrong() {
         let app = start()
+        XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 60))
+        keep(app, "connect")
         connect(app, to: "http://unihub.example.com")
         XCTAssertTrue(text(app, "It must use HTTPS").waitForExistence(timeout: 60))
+        keep(app, "connect-error")
     }
 
     func testALinkNeverSwitchesServerByItself() throws {
@@ -90,6 +111,7 @@ final class ConnectTests: XCTestCase {
         XCTAssertTrue(text(app, "bridge: none").waitForExistence(timeout: 60))
         app.open(link)
         XCTAssertTrue(app.buttons["stay"].waitForExistence(timeout: 60))
+        keep(app, "connect-switch")
         XCTAssertEqual(app.textFields["server"].value as? String, "other.example")
         app.buttons["stay"].tap()
         XCTAssertTrue(text(app, "bridge: none").waitForExistence(timeout: 60))
