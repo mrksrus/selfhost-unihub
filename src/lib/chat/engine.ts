@@ -9,7 +9,7 @@
 // a BroadcastChannel. A new device waits and fetches no chat until it joins
 // (pairing.ts); any tab can join it, and the others learn it from the store.
 import { AppLockRequired, hasCode } from '@/lib/api-error';
-import { onAppEvent } from '@/lib/app-events';
+import { emitAppEvent, onAppEvent } from '@/lib/app-events';
 import { chatApi, unreachable } from '@/lib/chat-api';
 import { fetchDevices } from '@/lib/devices-api';
 import type {
@@ -678,10 +678,17 @@ class Engine implements ChatEngine {
       return;
     }
     try {
+      let mentions: string[] | undefined;
       await this.keep<Uint8Array>({ do: 'decrypt', group: message.group_id!, message: fromBase64Url(message.ciphertext!) }, plain => {
         const content = parseContent(plain);
+        mentions = content.mentions;
         return [{ ...record, text: content.text, reply_to: content.reply_to, sender_name: content.name, mentions: content.mentions, files: content.files }];
       }, next);
+      // A new message from someone else, not read yet: news for the iPhone app's notification (useAppChatNotices).
+      if (!known && !message.replaces && message.sender_user_id !== this.me.id && message.seq > conversation.read_seq) {
+        emitAppEvent('unihub:chat-message', { conversation_id: conversation.id, sender: record.sender_name, chat: conversation.kind === 'group' ? conversation.name : null,
+          mentioned: !!mentions?.includes(this.me.id), notify: conversation.notify, created_at: message.created_at });
+      }
     } catch (error) {
       // Not in its group, tampered with, or the module stopped on it: it costs only itself.
       if (!(error instanceof MlsError || error instanceof SyntaxError)) throw error;

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { saveFile } from '@/lib/platform';
+import { AppLockContext, NO_APP_LOCK } from '@/hooks/use-app-lock';
 import type { Email, EmailAttachment } from '@/lib/mail-api';
 import { MailMessageView } from '@/components/mail/MailMessageView';
 
@@ -35,9 +36,9 @@ const email = (attachments: EmailAttachment[]): Email => ({
   received_at: '2026-10-10T08:00:00.000Z', has_attachments: true, attachments,
 });
 
-function show(attachments: EmailAttachment[]) {
+function show(attachments: EmailAttachment[], lock = NO_APP_LOCK) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(<QueryClientProvider client={client}><MailMessageView email={email(attachments)} timezone="UTC" /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><AppLockContext.Provider value={lock}><MailMessageView email={email(attachments)} timezone="UTC" /></AppLockContext.Provider></QueryClientProvider>);
 }
 const openRow = (filename: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${filename.replace('.', '\\.')}`) }));
 
@@ -225,6 +226,19 @@ describe('attachment viewer in the Android app', () => {
     await waitFor(() => expect(posted).toHaveLength(1));
     act(() => reply?.({ data: JSON.stringify({ id: posted[0].id, ok: false, error: 'This download link has expired or was already used. Try again from UniHub.' }) }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'This download link has expired or was already used. Try again from UniHub.', variant: 'destructive' })));
+  });
+
+  it('keeps the file in when the lock fell due while its ticket came (a stalled network)', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(`${APP} UniHubBridge/3`);
+    show([files.invoice.attachment], { ...NO_APP_LOCK, scope: ['mail'] });
+    openRow('invoice-4711.pdf');
+    const dialog = await screen.findByRole('dialog', { name: 'invoice-4711.pdf' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Share' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ type: 'appLock', action: 'state' });
+    act(() => reply?.({ data: JSON.stringify({ id: posted[0].id, ok: true, due: true }) }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'UniHub is locked. Unlock it and try again.' })));
+    expect(posted.map(message => message.type)).toEqual(['appLock']);
   });
 
   it('keeps Download in an app from before 0.25, whose bridge has no file actions', async () => {

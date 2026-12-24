@@ -13,6 +13,7 @@ const { withTestDatabase } = require('./helpers/test-database.cts') as import('.
 const { seedPeople } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
 
 const APP = 'Mozilla/5.0 (Linux; Android 16) UniHubAndroid/0.41.0 (41000) UniHubBridge/9';
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 UniHubIOS/0.44.0 (12) UniHubBridge/1';
 const json = (value: unknown) => typeof value === 'string' ? JSON.parse(value) : value;
 // Content that must never reach the Activity log or the app log, whatever the flow.
 const PLANTED = {
@@ -68,13 +69,15 @@ test('activity log and app log: recording, views, the switch and never content',
   assert.ok(told.rules.includes('Your administrator keeps a record of your actions.'));
   assert.equal((await call(blair, 'GET', '/api/start')).security.activity, true);
 
-  // A contact: created, by Blair, from the web; from the app it says android.
+  // A contact: created, by Blair, from the web; from the apps it says android or ios.
   const contact = (await call(blair, 'POST', '/api/contacts', { name: { given: PLANTED.contact } })).contact;
   let entry = await last();
   assert.deepEqual([entry.module, entry.action, entry.item_type, entry.item_id, entry.owner_id, entry.actor_id, entry.source], ['contacts', 'created', 'contact', contact.id, ids.member, ids.member, 'web']);
   assert.ok(entry.ip_address && entry.request_id && entry.device_id);
   await call(blair, 'POST', '/api/contacts', { name: { given: PLANTED.contact } }, 200, { 'user-agent': APP });
   assert.equal((await last()).source, 'android');
+  await call(blair, 'POST', '/api/contacts', { name: { given: PLANTED.contact } }, 200, { 'user-agent': IPHONE });
+  assert.equal((await last()).source, 'ios');
 
   // Settings: one entry for a save of several keys; values only of on/off, choice and number settings.
   await call(blair, 'PUT', '/api/settings/values', { values: { mail_threaded_view: true, week_start: 'sunday', snooze_choices: ['1d'] } });
@@ -171,8 +174,8 @@ test('activity log and app log: recording, views, the switch and never content',
   assert.deepEqual([entry.source, entry.actor_id, entry.ip_address, entry.request_id, entry.owner_id], ['sync', null, null, null, ids.member]);
 
   // Mass changes: 500 items one person binned in ten minutes is one finding, however often the pass runs, and while it is open a burst that goes on into the next hour refreshes it.
-  await pool.execute(`INSERT INTO activity_log (owner_id, actor_id, source, module, action, item_type, item_count) VALUES (?, ?, 'web', 'mail', 'binned', 'email', 499), (?, ?, 'android', 'contacts', 'binned', 'contact', 1)`,
-    [ids.stranger, ids.stranger, ids.stranger, ids.stranger]);
+  await pool.execute(`INSERT INTO activity_log (owner_id, actor_id, source, module, action, item_type, item_count) VALUES (?, ?, 'web', 'mail', 'binned', 'email', 498), (?, ?, 'android', 'contacts', 'binned', 'contact', 1),
+    (?, ?, 'ios', 'contacts', 'binned', 'contact', 1)`, [ids.stranger, ids.stranger, ids.stranger, ids.stranger, ids.stranger, ids.stranger]);
   const { runSecurityRules } = require('../dist/src/services/security-rules') as typeof import('../src/services/security-rules');
   await runSecurityRules();
   await runSecurityRules();

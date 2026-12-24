@@ -48,8 +48,9 @@ export = defineRoutes({
 
   'PUT /api/contacts/:id/photo': { ...writeRoute, gates: 'background-sync', body: { kind: 'upload', limit: CONTACT_PHOTO_MAX_BYTES }, handler: async (req: Request, userId: string, body: unknown) => {
     try {
-      // The Android app's sync says ?source=android; anything else is an upload.
-      const source = new URL(req.url, 'http://unihub.invalid').searchParams.get('source') === 'android' ? 'android' : 'upload';
+      // The apps' syncs say ?source=android or ?source=ios; anything else is an upload.
+      const named = new URL(req.url, 'http://unihub.invalid').searchParams.get('source');
+      const source = named === 'android' || named === 'ios' ? named : 'upload';
       await setContactPhoto(userId, req.params.id, { path: (body as UploadBody).path }, source);
       const answer: ContactResponse = { contact: await getContact(userId, req.params.id) };
       return { ...answer };

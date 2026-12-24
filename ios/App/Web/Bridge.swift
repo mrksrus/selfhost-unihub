@@ -40,6 +40,16 @@ enum Bridge {
         return String(decoding: data, as: UTF8.self)
     }
 
+    /// Asked with `path`: whether the page's router went there itself (src/lib/platform.ts, onAppOpen).
+    static let openScript = "var open = window.UniHubOpen; return typeof open === 'function' && open(path) === true"
+
+    /// What the page's router opens of a server address: its path, query and fragment, as written.
+    static func pagePath(_ url: URL) -> String {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return "/" }
+        return (parts.percentEncodedPath.isEmpty ? "/" : parts.percentEncodedPath)
+            + (parts.percentEncodedQuery.map { "?" + $0 } ?? "") + (parts.percentEncodedFragment.map { "#" + $0 } ?? "")
+    }
+
     /// `#rrggbb`, as Android's bridge takes it.
     static func color(_ value: String) -> (red: Double, green: Double, blue: Double)? {
         guard value.count == 7, value.hasPrefix("#"), let rgb = Int(value.dropFirst(), radix: 16) else { return nil }

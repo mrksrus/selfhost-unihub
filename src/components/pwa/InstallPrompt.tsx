@@ -6,7 +6,7 @@ import {
   DECLINED_KEY, installPromptAllowed, installWebApp, isStandaloneDisplay, markInstalled, remindLater,
   useAndroidDownload, useWebInstallAvailable, write,
 } from '@/lib/install-prompt';
-import { androidApp } from '@/lib/platform';
+import { androidApp, iosApp } from '@/lib/platform';
 
 /**
  * Offers to install UniHub: the web app where the browser supports it, and on
@@ -22,7 +22,7 @@ const InstallPrompt = () => {
   useEffect(() => {
     if (decided.current || (!webAvailable && !android)) return;
     decided.current = true;
-    if (androidApp() || isStandaloneDisplay() || !installPromptAllowed()) return;
+    if (androidApp() || iosApp() || isStandaloneDisplay() || !installPromptAllowed()) return;
     // Ignoring the card also waits a day before showing it again.
     remindLater();
     setView('offer');

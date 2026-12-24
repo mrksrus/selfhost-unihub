@@ -3,10 +3,11 @@ import type { PDFDocumentProxy, RenderTask, TextLayer as PdfTextLayer } from 'pd
 import { ChevronLeft, ChevronRight, Download, ExternalLink, FileQuestion, Minus, Plus, Share2, SquareArrowOutUpRight, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { loadPdfJs, pdfDocumentOptions, pdfFailureDetail, type PdfJs } from '@/lib/pdf';
-import { appFileActions, saveFile, type AppFileAction } from '@/lib/platform';
+import { appFileActions, deviceLock, saveFile, type AppFileAction } from '@/lib/platform';
 import { createFileTicket } from '@/lib/file-tickets-api';
 import { emailSrcDoc, prepareEmailHtml } from '@/lib/email-privacy';
 import type { EmailAttachment } from '@/lib/mail-api';
+import { useAppLock } from '@/hooks/use-app-lock';
 import { useAttachmentDownload } from '@/hooks/use-attachment-download';
 import { useToast } from '@/hooks/use-toast';
 import { formatAttachmentSize } from '@/components/mail/mail-page-model';
@@ -139,6 +140,12 @@ function ViewerContent({ attachments, initialId }: { attachments: EmailAttachmen
   const [appFiles] = useState(appFileActions);
   const [running, setRunning] = useState<AppFileAction | null>(null);
   const id = attachment?.id;
+  // Whether a file asked for may still go to the app: the viewer is open, and Mail is not locked (its lock screen replaces the page).
+  const open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
+  const scope = useAppLock().scope;
+  const mailLock = useRef(false);
+  mailLock.current = scope.includes('app') || scope.includes('mail');
 
   useEffect(() => {
     if (!id) return;
@@ -190,6 +197,8 @@ function ViewerContent({ attachments, initialId }: { attachments: EmailAttachmen
     setRunning(action);
     try {
       const ticket = await createFileTicket({ kind: 'mail-attachment', id: attachment.id });
+      // A ticket that came late (a stalled network) after the lock fell due: the app hands over what the page asks for while it is locked.
+      if (!open.current || (mailLock.current && (await deviceLock().state()).due)) throw new Error('UniHub is locked. Unlock it and try again.');
       await appFiles.run(action, { url: ticket.url, name: ticket.filename || attachment.filename || 'attachment', type: ticket.content_type });
     } catch (error) {
       toast({ title: action === 'save' ? 'Could not save the file' : 'Could not hand over the file', description: error instanceof Error && error.message ? error.message : 'Try again.', variant: 'destructive' });

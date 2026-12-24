@@ -105,6 +105,8 @@ test('contact photos: upload, formats, refusals, ETag, replace, delete, owner sc
   const webp = await sharp({ create: { width: 700, height: 500, channels: 3, background: '#40a040' } }).webp().toBuffer();
   const webpContact = (await upload(owner, bea.id, webp, 'image/jpeg')).body.contact;
   assert.deepEqual([webpContact.photo.width, webpContact.version], [500, pngContact.version + 1]);
+  await call(owner, 'PUT', `/api/contacts/${bea.id}/photo?source=ios`, webp, 200, { 'content-type': 'application/octet-stream' });
+  assert.equal((await stored(bea.id)).source, 'ios', 'so does the iPhone app\'s');
   const heic = fs.readFileSync(path.join(__dirname, 'fixtures/contacts/photos/rotated-irot.heic'));
   const ffmpeg = (() => { try { require('node:child_process').execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return true; } catch { return false; } })();
   if (ffmpeg) {

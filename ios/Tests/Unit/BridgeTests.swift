@@ -56,6 +56,13 @@ final class BridgeTests: XCTestCase {
         XCTAssertFalse(Bridge.script.contains("UniHubAndroid"))
     }
 
+    func testATappedAddressReachesThePageAsWritten() throws {
+        let page = { (address: String) in Bridge.pagePath(try XCTUnwrap(URL(string: address))) }
+        XCTAssertEqual(try page("https://unihub.example.com/chat?c=a%2Fb"), "/chat?c=a%2Fb")
+        XCTAssertEqual(try page("https://unihub.example.com:8443/calendar?event=e1#top"), "/calendar?event=e1#top")
+        XCTAssertEqual(try page("https://unihub.example.com"), "/")
+    }
+
     func testColors() {
         XCTAssertEqual(Bridge.color("#ff8000")?.red, 1)
         XCTAssertEqual(Bridge.color("#000000")?.blue, 0)

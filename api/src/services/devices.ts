@@ -31,13 +31,18 @@ const APP_LOCK_AREAS: readonly AppLockArea[] = ['app', 'mail', 'contacts', 'cale
 const RELOCK_AFTER: readonly RelockAfter[] = ['0', '60', '300', '900'];
 const LOCK_METHODS: readonly LockMethod[] = ['biometric', 'device_credential', 'pin'];
 
-// The Android app's user agent: `UniHubAndroid/<name> (<code>) UniHubBridge/<level>`;
-// apps up to 0.24 send no bridge level and count as level 1 (src/lib/platform.ts).
+// The apps' user agents: `UniHubAndroid/<name> (<code>) UniHubBridge/<level>` and
+// `UniHubIOS/<name> (<build>) UniHubBridge/<level>`; Android apps up to 0.24 send
+// no bridge level and count as level 1 (src/lib/platform.ts).
 const ANDROID_AGENT = /UniHubAndroid\/([\w.-]{1,32}) \(\d+\)(?: UniHubBridge\/(\d{1,4}))?/;
+const IOS_AGENT = /UniHubIOS\/([\w.-]{1,32}) \(\d+\) UniHubBridge\/(\d{1,4})/;
 
-/** What a session's user agent says about its device: the Android app with its version and bridge level, or a browser. */
-function deviceFromUserAgent(userAgent: string | null | undefined): { kind: Extract<DeviceKind, 'web' | 'android'>; app_version: string | null; bridge_level: number | null } {
-  const match = ANDROID_AGENT.exec(String(userAgent ?? ''));
+/** What a session's user agent says about its device: an app with its version and bridge level, or a browser. */
+function deviceFromUserAgent(userAgent: string | null | undefined): { kind: Extract<DeviceKind, 'web' | 'android' | 'ios'>; app_version: string | null; bridge_level: number | null } {
+  const agent = String(userAgent ?? '');
+  const ios = IOS_AGENT.exec(agent);
+  if (ios) return { kind: 'ios', app_version: ios[1], bridge_level: Number(ios[2]) };
+  const match = ANDROID_AGENT.exec(agent);
   if (!match) return { kind: 'web', app_version: null, bridge_level: null };
   return { kind: 'android', app_version: match[1], bridge_level: match[2] === undefined ? 1 : Number(match[2]) };
 }
@@ -75,7 +80,7 @@ interface DeviceRow extends RowDataPacket {
   open_until: Date | string | null;
 }
 
-const KINDS: readonly DeviceKind[] = ['web', 'pwa', 'android'];
+const KINDS: readonly DeviceKind[] = ['web', 'pwa', 'android', 'ios'];
 function toLockState(row: DeviceRow): DeviceLockState {
   const openUntil = row.open_until === null ? null : new Date(row.open_until instanceof Date ? row.open_until : `${String(row.open_until).replace(' ', 'T')}Z`);
   return {
@@ -177,11 +182,11 @@ function deviceClaim(input: unknown): DeviceClaim {
   return { keyHash, kind: kind as DeviceKind };
 }
 
-// `android` comes from the app's user agent only, whatever the page claims;
-// `pwa` only from the page (an installed web app sends a browser's agent).
+// `android` and `ios` come from the apps' user agents only, whatever the page
+// claims; `pwa` only from the page (an installed web app sends a browser's agent).
 function kindOf(claimed: DeviceKind, userAgent: string | null) {
   const agent = deviceFromUserAgent(userAgent);
-  return agent.kind === 'android' ? agent : { ...agent, kind: claimed === 'pwa' ? 'pwa' as const : 'web' as const };
+  return agent.kind !== 'web' ? agent : { ...agent, kind: claimed === 'pwa' ? 'pwa' as const : 'web' as const };
 }
 
 /**
@@ -376,7 +381,7 @@ function parseCapabilities(value: unknown): DeviceCapabilities | null {
  * the screen). `applied: null`, or an empty scope, is no lock. The whole app
  * stands alone. 400 DEVICE_LOCK_INVALID for any other shape.
  */
-async function reportDeviceLock(userId: string, token: string | null, input: unknown): Promise<CurrentDeviceResponse> {
+async function reportDeviceLock(userId: string, token: string | null, input: unknown, userAgent: string | null = null): Promise<CurrentDeviceResponse> {
   const body = (input && typeof input === 'object' ? input : {}) as { applied?: unknown; capabilities?: unknown };
   const parsed = body.applied === null ? null : body.applied && typeof body.applied === 'object' ? parseLockApplied(body.applied) : undefined;
   const capabilities = parseCapabilities(body.capabilities);
@@ -385,6 +390,13 @@ async function reportDeviceLock(userId: string, token: string | null, input: unk
   const { deviceId } = await currentDevice(userId, token);
   await db.execute('UPDATE devices SET lock_applied = ?, capabilities = ?, lock_reported_at = UTC_TIMESTAMP() WHERE id = ? AND user_id = ?',
     [applied ? JSON.stringify(applied) : null, JSON.stringify(capabilities), deviceId, userId]);
+  // The kind and version are bound at sign-in: an app that stays signed in (one signed in before its server knew
+  // it, an update) is brought up to date here, at every start. A browser's report changes nothing.
+  const agent = deviceFromUserAgent(userAgent);
+  if (agent.kind !== 'web') {
+    await db.execute('UPDATE devices SET kind = ?, app_version = ?, bridge_level = ?, user_agent = ? WHERE id = ? AND user_id = ?',
+      [agent.kind, agent.app_version, agent.bridge_level, userAgent?.slice(0, 512) ?? null, deviceId, userId]);
+  }
   return describeCurrentDevice(userId, token);
 }
 

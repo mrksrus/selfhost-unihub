@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { ALEX, BLAIR, PASSPHRASES, context, message, open, pair, send, server, settled, tab, texts, until, chatDeliveryHooks } from './chat-delivery';
 import { describe, expect, it, vi } from 'vitest';
+import { onAppEvent, type AppEvents } from '@/lib/app-events';
 import { ChatStore, wipeChatStores } from '@/lib/chat/store';
 import type { ChatThreadMessage } from '@/lib/chat/types';
 
@@ -16,8 +17,12 @@ describe('the chat engine', { timeout: 60_000 }, () => {
     expect(blair2.engine.snapshot().readiness.state).toBe('waiting');
     await blair2.as(engine => engine.enterPassphrase(PASSPHRASES[BLAIR]));
 
+    // The news each device hears of a new message from someone else (the iPhone app's notification); never of the person's own.
+    const news: AppEvents['unihub:chat-message'][] = [];
+    const stop = onAppEvent('unihub:chat-message', item => news.push(item));
     await send(alex, conversation, 'hello blair');
     for (const on of [blair, blair2]) await on.as(engine => engine.sync());
+    expect(news).toEqual([1, 2].map(() => expect.objectContaining({ conversation_id: conversation, sender: 'Alex Example', chat: null, mentioned: false, notify: 'all' })));
     expect(texts(blair, conversation)).toEqual(['hello blair']);
     expect(texts(blair2, conversation)).toEqual(['hello blair']);
     expect(message(blair, conversation, 'hello blair')).toMatchObject({ from_me: false, sender_name: 'Alex Example', delivery: null });
@@ -26,6 +31,8 @@ describe('the chat engine', { timeout: 60_000 }, () => {
     for (const on of [alex, blair]) await on.as(engine => engine.sync());
     expect(texts(alex, conversation)).toEqual(['hello blair', 'hi alex, from my second browser']);
     expect(message(blair, conversation, 'hi alex, from my second browser')?.from_me).toBe(true);
+    expect(news.slice(2).map(item => item.sender)).toEqual(['Blair Example']);
+    stop();
     // Each device fetched it, so the other person's devices delivered it.
     await alex.as(engine => engine.sync());
     expect(message(alex, conversation, 'hello blair')?.delivery).toBe('delivered');
