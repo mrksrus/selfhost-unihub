@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { UniHubMark } from '@/components/app-lock/UniHubMark';
 import { UnlockForm } from '@/components/app-lock/UnlockForm';
-import { areaLabel } from '@/components/app-lock/area-names';
+import { areaLabel, lockWords } from '@/components/app-lock/area-names';
 import { cn } from '@/lib/utils';
 
 interface LockScreenProps {
@@ -56,7 +56,7 @@ export function LockScreen({ area, variant, title, description }: LockScreenProp
         {account && <p className="truncate text-sm text-muted-foreground">{account}</p>}
       </div>
       {lock.pinLost ? (
-        <p role="status" className="text-sm text-muted-foreground">The PIN kept in this browser is gone. Sign out, then sign in again to set a new one.</p>
+        <p role="status" className="text-sm text-muted-foreground">{lockWords().pinGone}</p>
       ) : (
         <UnlockForm action="unlock" onSuccess={() => undefined} className="w-full text-left" />
       )}

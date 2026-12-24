@@ -71,9 +71,11 @@ const GlobalCommandPalette = () => {
 
     window.addEventListener('keydown', onKeyDown);
     const stopListening = onAppEvent('unihub:open-search', openCommandPalette);
+    const stopClosing = onAppEvent('unihub:app-open', () => { setOpen(false); setShortcuts(false); });
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       stopListening();
+      stopClosing();
     };
   }, []);
 

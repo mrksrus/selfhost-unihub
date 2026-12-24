@@ -14,7 +14,7 @@ import { ADMIN_REASON } from '@/components/settings/setting-policy';
 import { PinDialog } from '@/components/app-lock/PinDialog';
 import { UnlockDialog } from '@/components/app-lock/UnlockDialog';
 import { useTurnOnAppLock } from '@/components/app-lock/use-turn-on-app-lock';
-import { areaLabel, LOCKABLE_MODULES, RELOCK_LABELS, RELOCK_ORDER, relockAllowed, UPDATE_APP_TO_LOCK_CHAT } from '@/components/app-lock/area-names';
+import { areaLabel, LOCKABLE_MODULES, lockWords, RELOCK_LABELS, RELOCK_ORDER, relockAllowed, UPDATE_APP_TO_LOCK_CHAT } from '@/components/app-lock/area-names';
 
 // Settings → App lock (0.29, F5/F8). Everything here applies to this device:
 // the server keeps the choice with the device record so it can enforce the
@@ -104,12 +104,13 @@ export default function AppLockSettings() {
     change({ app_lock_scope: next });
   };
 
+  const words = lockWords();
   const methodDescription = native
-    ? lock.method.biometric === 'not_enrolled' ? 'No fingerprint or face is set up on this phone: its PIN is used.'
-      : lock.method.biometric === 'available' ? 'Set up on this phone.' : 'The phone\'s screen lock is used.'
+    ? lock.method.biometric === 'not_enrolled' ? words.notEnrolled
+      : lock.method.biometric === 'available' ? words.enrolled : words.screenLock
     : lock.method.pinUnavailable ?? (lock.method.appUpdateForBiometrics
       ? `Update the UniHub app to unlock with your fingerprint. Until then, use a UniHub PIN${lock.method.pinSet ? ', set for this device' : ''}.`
-      : lock.method.pinSet ? 'Set for this browser.' : 'Not set yet. The PIN stays in this browser.');
+      : lock.method.pinSet ? words.pinSet : words.pinNotSet);
   const needsScreenLock = !native && lock.capabilities.secureWindow && !lock.method.deviceSecure;
 
   return (
@@ -143,9 +144,9 @@ export default function AppLockSettings() {
         </SettingsRow>
 
         <SettingsRow label="Unlock with" description={<>
-          <span className="block">{native ? 'Fingerprint, face or the phone\'s PIN' : 'UniHub PIN'}</span>
+          <span className="block">{native ? words.ways : 'UniHub PIN'}</span>
           <span className="block">{methodDescription}</span>
-          {needsScreenLock && <span className="block">Set a screen lock in Android settings, or use a UniHub PIN instead.</span>}
+          {needsScreenLock && <span className="block">{words.setScreenLock}</span>}
         </>}>
           {!native && (
             <Button variant="outline" disabled={busy || !!lock.method.pinUnavailable} onClick={() => setPinDialog(lock.method.pinSet ? 'change' : 'set')}>
@@ -172,7 +173,7 @@ export default function AppLockSettings() {
         </SettingsRow>
 
         {lock.screenshotsForbidden && (
-          <SettingsRow label="Screenshots" description="Blocked in the UniHub app." lock={screenshotsReason} />
+          <SettingsRow label="Screenshots" description={words.screenshots} lock={screenshotsReason} />
         )}
 
         <SettingsBlock>

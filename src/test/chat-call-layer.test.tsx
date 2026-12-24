@@ -36,6 +36,20 @@ describe('a call over the page', () => {
     expect(document.title).toBe('Blair Example is calling');
   });
 
+  it('tells the iPhone app of a ringing call once, also when the app lock mounts the layer again', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 UniHubIOS/0.44.0 (12) UniHubBridge/1');
+    const postMessage = vi.fn();
+    window.UniHubIOS = { postMessage };
+    const ringing = view({ id: 'call-ringing', incoming: true, state: 'ringing', answered_at: null });
+    show(ringing);
+    cleanup();
+    show(ringing);
+    const notices = postMessage.mock.calls.map(([raw]) => JSON.parse(raw)).filter(message => message.type === 'notify');
+    expect(notices).toEqual([expect.objectContaining({ title: 'Blair Example is calling', thread: 'call:call-ringing' })]);
+    delete window.UniHubIOS;
+    vi.restoreAllMocks();
+  });
+
   it('Escape and "Hide" put a running call aside without hanging up, and the bar brings it back', () => {
     const calls = show(view({}));
     expect(screen.getByRole('timer', { name: 'Call time' })).toBeInTheDocument();

@@ -87,12 +87,12 @@
       "bytes": 170079
     },
     "admin-policies-app-lock-wide-dark.png": {
-      "sha256": "73a56f0cc13b2aee6bf4cedcaabbbca639113a726a2928111cb0a108f52428d4",
-      "bytes": 151015
+      "sha256": "c85e3abb79fd857c183417591632aaa91868603290cd2bfa5084bfcc55f5033c",
+      "bytes": 151011
     },
     "admin-policies-app-lock-wide-light.png": {
-      "sha256": "b8c395cc7c988e940e41dbc72ff145f6ce92dc11df75d9e628b044c962726d2a",
-      "bytes": 151314
+      "sha256": "f30c2533a17a8678d22ccb6ff3add98adee03acd394c4d5a9e81947ae6d40d35",
+      "bytes": 151206
     },
     "admin-policies-wide-dark.png": {
       "sha256": "18eca39841242ad70bea4d0625da4f4bd271a66e93133423be601a6a23354131",
@@ -183,12 +183,12 @@
       "bytes": 168890
     },
     "book-phone-dark.png": {
-      "sha256": "55469ffae72da166cbf9050d3ccd0718dbcb26b69916a0dd5abe604219ee4cc2",
-      "bytes": 62809
+      "sha256": "925f309ff692d3d845220396c2b821b8ebc6be33126be930da65120d6167df0d",
+      "bytes": 61494
     },
     "book-phone-light.png": {
-      "sha256": "d448c710cb02cbde7cce333a9e33bf5aa58e9f9c044217fef0dc40f30ccdfff5",
-      "bytes": 63820
+      "sha256": "412a9dd7b4783b4493f6ddef69bb89239d62649916198e228e573096eb65bd20",
+      "bytes": 62505
     },
     "book-share-wide-dark.png": {
       "sha256": "7412e83f3a8c119ddb0ea6d76df205681a5c0e060a4b2aa605521e3753479405",
@@ -199,12 +199,12 @@
       "bytes": 137628
     },
     "book-wide-dark.png": {
-      "sha256": "06a1d1340edae623476e15c8c22af28b39505148e19aa59185ce6fa7cf1fbaaa",
-      "bytes": 134967
+      "sha256": "313911e67a54428d4a026e07241bf98743aed7d05e07b6da3fcecdb14238cffc",
+      "bytes": 133621
     },
     "book-wide-light.png": {
-      "sha256": "92c9da3574f3133e0916708fe910f0d30209264f0827602cd1aa3db90c8df850",
-      "bytes": 135409
+      "sha256": "bad583b5e2056de763eae776083011eb138184dc764812c1da9508a3112bc71b",
+      "bytes": 134145
     },
     "calendar-account-calendars-wide-dark.png": {
       "sha256": "68ad74e2a45b30e6cbe33a86eb6eeddbb9339aaedfcf5a51d438af2f838abe79",
@@ -6310,6 +6310,50 @@
         "todo-board-task-wide-dark.png",
         "todo-board-task-wide-light.png"
       ]
+    },
+    {
+      "date": "2026-12-24T17:21:55.310Z",
+      "reason": "0.44 P6: texts that name the iPhone app beside the Android app (the screenshot rule and its group in Admin, Policies; the screenshot sentence in Settings, Chat; On my phones on a shared book). Text within the accepted design, P-27; the maintainer sees old beside new in the pull request.",
+      "source": {
+        "commit": "7b39ef9e30f367437646a7e25c07b450d2e2fb66",
+        "branch": "ios/p6-screens",
+        "dirty": true,
+        "digest": "ad75f7de5a953998928a1f4778f5dc899737e4601f1c37618d2bbd2d98622056"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "admin-policies-app-lock-wide-dark.png",
+        "admin-policies-app-lock-wide-light.png",
+        "book-phone-dark.png",
+        "book-phone-light.png",
+        "book-wide-dark.png",
+        "book-wide-light.png"
+      ],
+      "removed": []
     }
   ]
 }

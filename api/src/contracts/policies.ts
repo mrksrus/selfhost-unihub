@@ -49,7 +49,7 @@ export interface PolicyValues {
   'app_lock.required': AppLockArea[];
   /** The longest time in the background before a device locks again: the floor of app_lock_relock_after; 'none' sets no limit. */
   'app_lock.max_background': 'none' | RelockAfter;
-  /** Screenshots and screen recording in the Android app; browsers cannot block them. */
+  /** Screenshots and screen recording in the Android and iPhone apps (a black page on an iPhone); browsers cannot block them. */
   'app_lock.screenshots': Allowance;
   /**
    * Two-factor authentication (0.30): `required` gives a person without it a
