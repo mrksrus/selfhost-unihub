@@ -263,6 +263,8 @@ jobs:
           npm --prefix tools/e2e ci
           node tools/e2e/node_modules/playwright-core/cli.js install chromium
           bash scripts/install-test-providers.sh
+          # The synthetic providers listen on IMAPS's and SMTPS's own ports, as on Linux.
+          sudo sysctl -w net.inet.ip.portrange.reservedhigh=0
           {
             echo "UNIHUB_E2E_NGINX=$(brew --prefix nginx)/bin/nginx"
             echo "UNIHUB_E2E_MIME_TYPES=$(brew --prefix)/etc/nginx/mime.types"
