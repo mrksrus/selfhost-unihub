@@ -148,7 +148,14 @@ extension WidgetSnapshot {
         return calendar
     }
 
-    func isStale(at now: Date) -> Bool { now.timeIntervalSince(generatedAt) >= Self.staleAfter }
+    /// The ToDo widget shows the server's due words ("Today", "Tomorrow"), so it is old from the next midnight.
+    func staleFrom(_ kind: WidgetKind) -> Date {
+        let dayOld = generatedAt.addingTimeInterval(Self.staleAfter)
+        guard kind == .tasks, let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: generatedAt)) else { return dayOld }
+        return min(midnight, dayOld)
+    }
+
+    func isStale(_ kind: WidgetKind, at now: Date) -> Bool { now >= staleFrom(kind) }
 
     // An all-day date is stored at UTC midnight: the same day in the person's zone, not the same moment.
     private func shown(_ date: Date, allDay: Bool) -> Date {
@@ -189,12 +196,12 @@ extension WidgetSnapshot {
         case .browser: return .browser
         }
         guard kind == .calendar ? agenda(at: now).isEmpty : tasks.isEmpty else { return nil }
-        return isStale(at: now) ? .outdated(generatedAt) : .nothing
+        return isStale(kind, at: now) ? .outdated(generatedAt) : .nothing
     }
 
     func note(_ kind: WidgetKind, at now: Date) -> WidgetNote? {
         if kind == .tasks && tickFailed { return .tickFailed }
-        if isStale(at: now) { return .stale(generatedAt) }
+        if isStale(kind, at: now) { return .stale(generatedAt) }
         return titlesHidden ? .titlesHidden : nil
     }
 
@@ -230,9 +237,9 @@ extension WidgetSnapshot {
     }
 
     /// When the widget changes by itself: each midnight of the 14 days (the days move up), each event's end
-    /// (it leaves the list) and the moment the snapshot is a day old.
+    /// (it leaves the list) and the moment the snapshot is old.
     func timeline(_ kind: WidgetKind, from now: Date) -> [Date] {
-        var dates: Set<Date> = [generatedAt.addingTimeInterval(Self.staleAfter)]
+        var dates: Set<Date> = [staleFrom(kind)]
         if kind == .calendar && state == .ready {
             for event in events { dates.insert(span(event).end) }
             let today = calendar.startOfDay(for: now)

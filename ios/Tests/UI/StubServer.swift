@@ -12,6 +12,9 @@ final class StubServer {
         var delay: TimeInterval = 0
     }
 
+    /// The next request for the page at / gets a proxy's bare 502 page, as while the server restarts.
+    static var badGatewayOnce = false
+
     private let listener: NWListener
     let port: UInt16
 
@@ -60,8 +63,11 @@ final class StubServer {
             let path = target.split(separator: "?").first.map(String.init) ?? target
             let cookie = head.lowercased().contains("\r\ncookie:")
             let page = pages[path].flatMap { $0.refusesCookies && cookie ? nil : $0 }
-            let body = Data((page?.body ?? "Not found").utf8)
-            let response = "HTTP/1.1 \(page == nil ? "404 Not Found" : "200 OK")\r\nContent-Type: \(page?.type ?? "text/plain")\r\n"
+            let badGateway = path == "/" && StubServer.badGatewayOnce
+            if badGateway { StubServer.badGatewayOnce = false }
+            let body = Data((badGateway ? "<html><body><h1>502 Bad Gateway</h1></body></html>" : page?.body ?? "Not found").utf8)
+            let status = badGateway ? "502 Bad Gateway" : page == nil ? "404 Not Found" : "200 OK"
+            let response = "HTTP/1.1 \(status)\r\nContent-Type: \(badGateway ? "text/html" : page?.type ?? "text/plain")\r\n"
                 + "Content-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
             let reply = Data(response.utf8) + body
             DispatchQueue.global().asyncAfter(deadline: .now() + (page?.delay ?? 0)) {

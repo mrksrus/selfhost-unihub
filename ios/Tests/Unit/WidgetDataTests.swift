@@ -9,6 +9,7 @@ final class WidgetDataTests: XCTestCase {
         var widgets = (status: 200, body: Data())
         var tickStatus = 200
         var offline = false
+        var sessionEndsDuringTick = false
         var log: [String] = []
 
         func request(_ method: String, _ path: String, body: Data?, type: String) async throws -> AppSession.Answer {
@@ -16,6 +17,7 @@ final class WidgetDataTests: XCTestCase {
             // Lets a second tap arrive while the first is on its way.
             await Task.yield()
             if offline { throw URLError(.notConnectedToInternet) }
+            if method == "PUT" && sessionEndsDuringTick { throw AppSession.Failure.stale }
             return method == "GET" ? AppSession.Answer(status: widgets.status, body: widgets.body) : AppSession.Answer(status: tickStatus, body: Data("{}".utf8))
         }
     }
@@ -112,6 +114,13 @@ final class WidgetDataTests: XCTestCase {
         XCTAssertEqual(store.read()?.tickFailed, true)
         server.offline = false
         await WidgetData.refresh(server, store: store)
+        XCTAssertEqual(store.read()?.tickFailed, false)
+
+        // The session ended while the tick was on its way (another server): nothing is asked or written for it.
+        server.log = []
+        server.sessionEndsDuringTick = true
+        await WidgetData.tick("t-plants", server: server, store: store)
+        XCTAssertEqual(server.log.map { $0.prefix(3) }, ["PUT"])
         XCTAssertEqual(store.read()?.tickFailed, false)
     }
 

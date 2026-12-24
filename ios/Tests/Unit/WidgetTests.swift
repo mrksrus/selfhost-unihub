@@ -63,7 +63,7 @@ final class WidgetTests: XCTestCase {
         for change in ["2026-12-24T09:00:00Z", "2026-12-24T23:00:00Z", "2026-12-25T08:00:00Z", "2026-12-25T23:00:00Z", "2026-12-26T10:00:00Z"] {
             XCTAssertTrue(moments.contains(at(change)), change)
         }
-        XCTAssertEqual(snapshot.timeline(.tasks, from: now), [now, at("2026-12-25T08:00:00Z")])
+        XCTAssertEqual(snapshot.timeline(.tasks, from: now), [now, at("2026-12-24T23:00:00Z")])
     }
 
     func testRowsFitTheHeightAndNeverEndOnADaysLine() throws {
@@ -105,8 +105,10 @@ final class WidgetTests: XCTestCase {
     func testAStaleSnapshotSaysHowOldItIs() throws {
         var snapshot = try parsed()
         let made = at("2026-12-24T08:00:00Z")
-        XCTAssertNil(snapshot.note(.tasks, at: at("2026-12-25T07:59:59Z")))
-        XCTAssertEqual(snapshot.note(.tasks, at: at("2026-12-25T08:00:00Z")), .stale(made))
+        XCTAssertNil(snapshot.note(.calendar, at: at("2026-12-25T07:59:59Z")))
+        // The ToDo widget shows the server's "Today" and "Tomorrow", which are wrong from the person's midnight.
+        XCTAssertNil(snapshot.note(.tasks, at: at("2026-12-24T22:59:59Z")))
+        XCTAssertEqual(snapshot.note(.tasks, at: at("2026-12-24T23:00:00Z")), .stale(made))
         XCTAssertEqual(snapshot.note(.calendar, at: at("2026-12-25T08:00:00Z")), .stale(made))
         // With nothing left of its 14 days it shows that one line, and the way into UniHub.
         XCTAssertEqual(snapshot.line(.calendar, at: at("2026-12-27T08:00:00Z")), .outdated(made))

@@ -69,9 +69,17 @@ final class ConnectTests: XCTestCase {
         XCTAssertTrue(text(app, "install: simulator").waitForExistence(timeout: 60))
         XCTAssertFalse(app.alerts.firstMatch.exists)
 
+        // A proxy's 502 while the server restarts is the error screen, and "Try again" loads the page.
+        StubServer.badGatewayOnce = true
+        app.terminate()
+        let restarting = start(reset: false)
+        XCTAssertTrue(restarting.buttons["Try again"].waitForExistence(timeout: 60))
+        restarting.buttons["Try again"].tap()
+        XCTAssertTrue(text(restarting, "bridge: iOS").waitForExistence(timeout: 60))
+
         // The server does not answer at the next start: the error screen, with the way to another server.
         server.stop()
-        app.terminate()
+        restarting.terminate()
         let later = start(reset: false)
         XCTAssertTrue(text(later, "UniHub cannot reach localhost.").waitForExistence(timeout: 60))
         XCTAssertTrue(later.buttons["Try again"].exists)

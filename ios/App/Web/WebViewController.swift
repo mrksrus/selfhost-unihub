@@ -191,7 +191,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     // An attachment the server sends, or a type the web view cannot show, is a download to the file sheet.
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
-        let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
+        let http = response.response as? HTTPURLResponse
+        // A proxy's own page while the server restarts has no colours and no way back: the error screen has "Try again".
+        if response.isForMainFrame, let http, [502, 503, 504].contains(http.statusCode) {
+            showError(retry: http.url)
+            return .cancel
+        }
+        let disposition = http?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         return disposition.lowercased().hasPrefix("attachment") || !response.canShowMIMEType ? .download : .allow
     }
 

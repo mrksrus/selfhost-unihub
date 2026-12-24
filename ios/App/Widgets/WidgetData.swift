@@ -45,8 +45,16 @@ enum WidgetData {
         defer { ticking.remove(id) }
         guard let snapshot = store.read(), snapshot.state == .ready, snapshot.tasks.contains(where: { $0.id == id && $0.canTick }),
               let name = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) else { return }
-        let answer = try? await server.request("PUT", "/api/calendar/events/\(name)/todo-status",
-                                               body: Data(#"{"todo_status":"done"}"#.utf8), type: "application/json")
+        let answer: AppSession.Answer?
+        do {
+            answer = try await server.request("PUT", "/api/calendar/events/\(name)/todo-status",
+                                              body: Data(#"{"todo_status":"done"}"#.utf8), type: "application/json")
+        } catch AppSession.Failure.stale {
+            // The session ended meanwhile (sign-out, another server): its widgets are gone and stay gone.
+            return
+        } catch {
+            answer = nil
+        }
         let done = answer?.status == 200
         if done, var shown = store.read() {
             // Off the list at once: a second tap finds nothing to send, even if the new answer does not come.
