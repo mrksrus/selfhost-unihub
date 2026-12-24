@@ -387,7 +387,12 @@ connection to it, and no Google, Apple or other push service sees anything.
   hide sensitive content on the lock screen (Android's setting, not UniHub's),
   it shows only "New notification" there until unlocked. Channels
   for mail, reminders and events, recordings, and account notices can each be
-  silenced in Android's settings. Tapping one opens its page in the app.
+  silenced in Android's settings. Tapping one opens its page in the app:
+  from 0.44.0, when the page is already signed in and ready, through its
+  router (`window.UniHubOpen`) without a reload, so a running call and
+  unsaved text stay; a page that guards unsaved work (a running recording,
+  an unsaved backup key) first asks whether to leave it. Otherwise the app
+  loads the page's address, as before. A widget's tap takes the same way.
 - **Session.** The connection uses the app's WebView session cookie, like
   [contacts](#contacts-on-the-phone), and its requests keep that session in use,
   so the app stays signed in while notifications are on, up to the longest
@@ -444,6 +449,11 @@ page until it has shown its lock screen, and asks the phone.
   lock setting that names Chat: the page then gives them the setting without
   Chat, so they lock the other modules, and says "Update the UniHub app to
   lock Chat."
+- **Files over the lock.** From 0.44.0 a file for Open with or Share that is
+  ready only after the lock fell due is not handed to another app: the app
+  says "UniHub locked before the file was ready. Unlock and open it again."
+  and keeps no copy. A file that finishes while the app is already in the
+  background no longer postpones the lock.
 - **Notifications** show what the server sent, also while the lock covers
   their module: the person's detail decides ([App lock](APP_LOCK.md#while-unihub-is-locked)).
 - **Contacts sync** keeps working while the device falls short of a required
