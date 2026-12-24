@@ -32,7 +32,7 @@ const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' 
   mail: {
     off: 'Mail is turned off for this person.',
     offByAdmin: 'Your administrator turned Mail off in your UniHub, so I cannot use it.',
-    offInSettings: 'Mail is turned off in your UniHub (Settings › Modules), so I cannot use it.',
+    offInSettings: 'Mail is turned off in your UniHub (Settings › Pages and modules), so I cannot use it.',
     adminNone: 'Your administrator allows AI clients no access to Mail.',
     adminNoneTell: 'Your UniHub administrator does not allow me to use your mail.',
     adminRead: 'Your administrator allows AI clients only to read Mail.',
@@ -46,7 +46,7 @@ const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' 
   contacts: {
     off: 'Contacts is turned off for this person.',
     offByAdmin: 'Your administrator turned Contacts off in your UniHub, so I cannot use it.',
-    offInSettings: 'Contacts is turned off in your UniHub (Settings › Modules), so I cannot use it.',
+    offInSettings: 'Contacts is turned off in your UniHub (Settings › Pages and modules), so I cannot use it.',
     adminNone: 'Your administrator allows AI clients no access to Contacts.',
     adminNoneTell: 'Your UniHub administrator does not allow me to use your contacts.',
     adminRead: 'Your administrator allows AI clients only to read Contacts.',
@@ -60,7 +60,7 @@ const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' 
   calendar: {
     off: 'Calendar and ToDo is turned off for this person.',
     offByAdmin: 'Your administrator turned Calendar and ToDo off in your UniHub, so I cannot use it.',
-    offInSettings: 'Calendar and ToDo is turned off in your UniHub (Settings › Modules), so I cannot use it.',
+    offInSettings: 'Calendar and ToDo is turned off in your UniHub (Settings › Pages and modules), so I cannot use it.',
     adminNone: 'Your administrator allows AI clients no access to Calendar and ToDo.',
     adminNoneTell: 'Your UniHub administrator does not allow me to use your Calendar and ToDo.',
     adminRead: 'Your administrator allows AI clients only to read Calendar and ToDo.',
@@ -74,7 +74,7 @@ const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' 
   recordings: {
     off: 'Recordings is turned off for this person.',
     offByAdmin: 'Your administrator turned Recordings off in your UniHub, so I cannot use it.',
-    offInSettings: 'Recordings is turned off in your UniHub (Settings › Modules), so I cannot use it.',
+    offInSettings: 'Recordings is turned off in your UniHub (Settings › Pages and modules), so I cannot use it.',
     adminNone: 'Your administrator allows AI clients no access to Recordings.',
     adminNoneTell: 'Your UniHub administrator does not allow me to use your recordings.',
     adminRead: 'Your administrator allows AI clients only to read Recordings.',
@@ -496,7 +496,7 @@ async function toolRefusal(caller: AiCaller, module: AiModule, need: 'read' | 'r
   const entry = (await getUserModules(caller.userId)).find(item => item.id === module);
   if (!entry?.enabled) {
     const byPolicy = !!entry?.policy;
-    return { code: 'MODULE_OFF', reason: entry?.policy?.reason ?? text.off, where: byPolicy ? 'your administrator' : 'Settings › Modules',
+    return { code: 'MODULE_OFF', reason: entry?.policy?.reason ?? text.off, where: byPolicy ? 'your administrator' : 'Settings › Pages and modules',
       tell_person: byPolicy ? text.offByAdmin : text.offInSettings };
   }
   const allowed = lower(policies['ai.level'].value, policies[`ai.${module}`].value);
