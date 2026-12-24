@@ -28,7 +28,9 @@
 #
 # UNIHUB_E2E_TLS=1 (the iPhone simulator, tools/e2e/README.md "iPhone"): nginx
 # serves https://localhost:<port> with a certificate of the test CA. The stack
-# also runs on macOS this way, with Homebrew's nginx and MariaDB.
+# also runs on macOS this way, with Homebrew's nginx and MariaDB. There a user
+# may listen below port 1024 only on every address: GreenMail listens on all of
+# them, and the made-up Microsoft, Google and Exchange do not run.
 #
 # Tool locations come from the environment or from
 # ${XDG_CONFIG_HOME:-~/.config}/unihub-e2e/tools.env: UNIHUB_E2E_NGINX,
@@ -64,7 +66,10 @@ WEB_URL=http://127.0.0.1$([ "$WEB_PORT" = 80 ] || echo ":$WEB_PORT")
 APP_CONTAINER=unihub-e2e-app DB_CONTAINER=unihub-e2e-db
 # Implicit TLS on the standard ports (the API uses implicit TLS for SMTP only
 # on 465), so each instance's providers get their own loopback address.
-PROVIDER_HOST=127.0.0.$INSTANCE IMAPS_PORT=993 SMTPS_PORT=465 CALDAV_PORT=5232
+PROVIDER_HOST=127.0.0.$INSTANCE
+MACOS=$([ "$(uname -s)" = Darwin ] && echo 1 || true)
+PROVIDER_LISTEN=$PROVIDER_HOST; [ -z "$MACOS" ] || PROVIDER_LISTEN=0.0.0.0
+IMAPS_PORT=993 SMTPS_PORT=465 CALDAV_PORT=5232
 # The made-up Microsoft (support/microsoft-fake.mjs): sign-in and Graph on HTTPS port 443, IMAP and SMTP fronts.
 MICROSOFT_IMAP_PORT=1993 MICROSOFT_SMTP_PORT=587
 # The made-up Google (support/google-fake.mjs, same process): sign-in on 443, IMAP and SMTP fronts, a CalDAV front to Radicale.
@@ -331,7 +336,7 @@ up() {
   # GreenMail's format is local:password@domain; users.login=email signs in with the whole address.
   for u in $PROVIDER_USERS; do users+="${users:+,}${u%@*}:$PROVIDER_PASSWORD@${u#*@}"; done
   spawn greenmail "$JAVA" -Xmx256m -Dgreenmail.startup.timeout=60000 \
-    -Dgreenmail.hostname=$PROVIDER_HOST -Dgreenmail.users="$users" -Dgreenmail.users.login=email \
+    -Dgreenmail.hostname=$PROVIDER_LISTEN -Dgreenmail.users="$users" -Dgreenmail.users.login=email \
     -Dgreenmail.imaps.port=$IMAPS_PORT -Dgreenmail.smtps.port=$SMTPS_PORT \
     -Dgreenmail.tls.keystore.file="$CA_DIR/server.p12" -Dgreenmail.tls.keystore.password=changeit -Dgreenmail.tls.key.password=changeit \
     -Dgreenmail.api.hostname=127.0.0.1 -Dgreenmail.api.port=$GREENMAIL_API_PORT \
@@ -341,11 +346,13 @@ up() {
   wait_port $GREENMAIL_API_PORT greenmail
   wait_port $CALDAV_PORT radicale "$PROVIDER_HOST"
   # One process for the made-up Microsoft and Google; it reaches Radicale over the test CA.
-  ( eval "$(print_env | sed 's/^/export /')"; export NODE_EXTRA_CA_CERTS=$CA_DIR/ca.pem; spawn microsoft node "$REPO/tools/e2e/support/microsoft-fake.mjs" )
-  wait_port 443 microsoft "$PROVIDER_HOST"
-  wait_port $GOOGLE_CALDAV_PORT microsoft "$PROVIDER_HOST"
-  ( eval "$(print_env | sed 's/^/export /')"; spawn exchange node "$REPO/tools/e2e/support/ews-fake.mjs" )
-  wait_port $EXCHANGE_PORT exchange "$PROVIDER_HOST"
+  if [ -z "$MACOS" ]; then
+    ( eval "$(print_env | sed 's/^/export /')"; export NODE_EXTRA_CA_CERTS=$CA_DIR/ca.pem; spawn microsoft node "$REPO/tools/e2e/support/microsoft-fake.mjs" )
+    wait_port 443 microsoft "$PROVIDER_HOST"
+    wait_port $GOOGLE_CALDAV_PORT microsoft "$PROVIDER_HOST"
+    ( eval "$(print_env | sed 's/^/export /')"; spawn exchange node "$REPO/tools/e2e/support/ews-fake.mjs" )
+    wait_port $EXCHANGE_PORT exchange "$PROVIDER_HOST"
+  fi
 
   if [ -n "$IMAGE" ]; then
     echo "e2e-stack: starting $IMAGE"
