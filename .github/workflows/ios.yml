@@ -48,6 +48,7 @@ jobs:
       - name: Contacts access for the hosted tests
         run: &grant-contacts |
           xcrun simctl privacy "$SIMULATOR_ID" grant contacts io.github.mrksrus.unihub.sideload
+          xcrun simctl help privacy || true
       - name: Unit and UI tests
         run: &run-tests |
           xcodebuild test-without-building -quiet -project ios/UniHub.xcodeproj -scheme UniHub \
