@@ -15,7 +15,7 @@ default language, set by an administrator under Admin › Server settings
 | What | Its language |
 | --- | --- |
 | A page | The person's own choice; else the device's (the first of the browser's languages that is English or German); else the installation's default; else English. |
-| A server answer to a page (refusals, policy reasons, labels) | The person's own choice; with `auto`, the language the page sends in `Accept-Language`. Signed out: the page's, else the installation's default. |
+| A server answer to a page (refusals, policy reasons, labels) | The person's own choice; with `auto`, the language the page sends in `Accept-Language`, else the language a device of theirs last used. Signed out: the page's, else the installation's default. |
 | A push notification or a mail UniHub sends | The person's own choice; with `auto`, the language a device of theirs last used; before any device was seen, the installation's default. |
 | The Android app's own screens and channel names, the iOS app's own screens | The phone's language (or Android's per-app language). |
 
@@ -135,13 +135,14 @@ The other commands of the same script:
   `git diff --numstat` shows as binary.
 - `sync` rewrites the catalogues in a fixed order: keeps every German, adds
   the missing texts (empty) under the area of their first place, drops
-  unused ones. It settles a merge conflict in a catalogue.
-- `compare <base> <paths>` lists the English that changed in wording between
-  a base commit and now; `report` counts texts per area, with `--shared` the
+  unused ones. It settles a merge conflict in a catalogue by keeping both
+  sides; a text the two sides give different German stops it until you choose.
+- `compare <base> <paths>` lists the English that was added, removed or
+  changed in wording between a base commit and now; `report` counts texts per area, with `--shared` the
   short texts used in several places.
 
 The check cannot see a lone lower-case word, a single CamelCase or capitals
-word ("ToDo"), a text that starts with a digit or an abbreviation, or a text
+word ("ToDo"), some texts that start with an abbreviation or a digit, or a text
 under an object key it takes for technical (`value`, `status`, `role`). Look
 at the screen in German ([Interface acceptance](UI_ACCEPTANCE.md#german)):
 English stands out there.

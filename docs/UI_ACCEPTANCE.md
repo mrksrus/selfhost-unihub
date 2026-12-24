@@ -64,7 +64,8 @@ settled state.
 ## German
 
 A changed screen is also looked at in German (Settings › Profile ›
-Language, or `localStorage['unihub-language'] = 'de'` in a fixture), at the
+Language, or `localStorage['unihub-language'] = 'de'` in a fixture; a signed-out
+screen needs a German browser locale, because signing out clears that key), at the
 Phone width and at 360 px, in Dark Default:
 
 - No label, button, tab or value is cut off or squeezed to one word a line;
