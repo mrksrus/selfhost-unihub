@@ -13,6 +13,7 @@ import { PolicyNote } from '@/components/ui/policy-note';
  */
 export function AiLevelsChoice({ ceilings, levels, onChoose, disabled = false, children }: {
   ceilings: Record<AiModule, AiLevel>; levels: Record<AiModule, AiLevel>; onChoose: (module: AiModule, level: AiLevel) => void;
+  /** While a choice saves: further choices are ignored, but the chips stay enabled so keyboard focus stays in the group. */
   disabled?: boolean;
   /** A line under the rows. */
   children?: ReactNode;
@@ -35,8 +36,8 @@ export function AiLevelsChoice({ ceilings, levels, onChoose, disabled = false, c
               <p className="text-sm font-medium">{AI_MODULE_NAMES[module]}</p>
               <ChipGroup label={AI_MODULE_NAMES[module]} className="mx-0 shrink-0 flex-wrap overflow-visible px-0">
                 {AI_LEVELS.map(level => (
-                  <Chip key={level} selected={levels[module] === level} disabled={disabled || aiRank(level) > aiRank(ceilings[module])}
-                    onSelect={() => onChoose(module, level)}>{AI_LEVEL_NAMES[level]}</Chip>
+                  <Chip key={level} selected={levels[module] === level} disabled={aiRank(level) > aiRank(ceilings[module])}
+                    onSelect={() => { if (!disabled) onChoose(module, level); }}>{AI_LEVEL_NAMES[level]}</Chip>
                 ))}
               </ChipGroup>
             </div>
