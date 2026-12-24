@@ -14,18 +14,25 @@ final class AppController: UIViewController {
     private var contacts: ContactsSync?
     // The first page after a start syncs them, once the page has its session.
     private var contactsDue = false
+    // And asks for the widgets' snapshot.
+    private var widgetsDue = false
+    /// The controller of the app's window; nil when iOS started the app without one.
+    private(set) static weak var current: AppController?
     private var leaving = UIBackgroundTaskIdentifier.invalid
 
     override var childForStatusBarStyle: UIViewController? { content }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        // Copies of files and shown notifications belong to the session.
+        // UniHub's default page colour, as on the launch screen, until a page has drawn itself.
+        view.backgroundColor = .black
+        Self.current = self
+        // Copies of files, shown notifications and the widgets' snapshot belong to the session.
         scope.onEveryEnd { [weak self] in
             (self?.content as? WebViewController)?.files.closeSheet()
             FileCopies.removeAll()
             LocalNotifications.shared.sessionEnded()
+            WidgetData.clear()
         }
         LocalNotifications.shared.onTap = { [weak self] server, url in
             guard let web = self?.content as? WebViewController, web.server == server else { return false }
@@ -51,16 +58,19 @@ final class AppController: UIViewController {
         } else {
             (content as? WebViewController)?.cameBack()
             if let contacts { Task { await contacts.sync() } }
+            // After a start the first page asks for them.
+            if let session, Storage.appMode, !widgetsDue { Task { await WidgetData.refresh(session) } }
         }
     }
 
-    /// The app leaves the screen: one sync, given the few seconds iOS allows to finish it.
+    /// The app leaves the screen: the widgets' snapshot and one sync, given the few seconds iOS allows to finish them.
     func left() {
-        guard let contacts, leaving == .invalid else { return }
+        guard let session, let contacts, leaving == .invalid else { return }
         leaving = UIApplication.shared.beginBackgroundTask(withName: "contacts") { [weak self] in
             MainActor.assumeIsolated { self?.endLeaving() }
         }
         Task {
+            await WidgetData.refresh(session)
             await contacts.sync()
             endLeaving()
         }
@@ -88,6 +98,11 @@ final class AppController: UIViewController {
 
     /// A link never switches server by itself: the first server is confirmed, a switch only fills in the connect screen.
     func open(_ url: URL) {
+        // A tap in a widget: its page of the server in use, behind the cover while the lock is due.
+        if let page = WidgetLink.path(url) {
+            if let web = content as? WebViewController, web.server == Storage.server, let target = URL(string: web.server + page) { web.open(target) }
+            return
+        }
         guard let requested = ConnectLink.server(url), requested != Storage.server else { return }
         if let current = Storage.server {
             showConnect(prefill: requested, current: current)
@@ -119,7 +134,7 @@ final class AppController: UIViewController {
         #if DEVICE_CHECK
         model.onDeviceCheck = { [weak self] in self?.showDeviceCheck() }
         #endif
-        show(UIHostingController(rootView: ConnectView(model: model)))
+        show(ShellHost(rootView: ConnectView(model: model)))
         connectModel = model
     }
 
@@ -152,9 +167,15 @@ final class AppController: UIViewController {
             // Signed out, here or elsewhere: what belonged to the session goes.
             if ServerAddress.isSignInPage(url) {
                 self.scope.end()
-            } else if self.contactsDue, let contacts = self.contacts {
+                return
+            }
+            if self.contactsDue, let contacts = self.contacts {
                 self.contactsDue = false
                 Task { await contacts.sync() }
+            }
+            if self.widgetsDue {
+                self.widgetsDue = false
+                Task { await WidgetData.refresh(session) }
             }
         }
         show(web)
@@ -162,6 +183,8 @@ final class AppController: UIViewController {
         contacts = appMode ? ContactsSync(origin: server, server: session, scope: scope) : nil
         web.contacts = contacts
         contactsDue = true
+        widgetsDue = appMode
+        if !appMode { WidgetData.browserMode() }
     }
 
     #if DEVICE_CHECK

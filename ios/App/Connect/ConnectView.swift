@@ -49,51 +49,112 @@ final class ConnectModel: ObservableObject {
 
 struct ConnectView: View {
     @ObservedObject var model: ConnectModel
+    @FocusState private var typing: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Connect to your UniHub server")
-                .font(.title2.bold())
-            if let current = model.current {
-                Text("A link asks UniHub to switch from \(ServerAddress.host(current)) to this server. Nothing changes until you connect.")
+        GeometryReader { space in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Spacer(minLength: 24)
+                    form
+                    // The form sits a little above the middle, clear of the keyboard.
+                    Spacer(minLength: 24)
+                    Spacer(minLength: 0)
+                    footer
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 12)
+                .frame(maxWidth: 440)
+                .frame(maxWidth: .infinity, minHeight: space.size.height)
             }
-            TextField("unihub.example.com", text: $model.address)
-                .textFieldStyle(.roundedBorder)
-                .keyboardType(.URL)
-                .textContentType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.go)
-                .onSubmit { model.submit() }
-                .accessibilityIdentifier("server")
-            if let error = model.error {
-                Text(error)
-                    .foregroundStyle(.red)
-                    .accessibilityIdentifier("connectError")
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background(Palette.page.color.ignoresSafeArea())
+    }
+
+    @ViewBuilder
+    private var form: some View {
+        Image("Mark")
+            .resizable()
+            .frame(width: 56, height: 56)
+            .accessibilityHidden(true)
+        Text("Connect to your UniHub server")
+            .font(.title.bold())
+            .foregroundStyle(Palette.text.color)
+            .padding(.top, 24)
+        if let current = model.current {
+            Text("A link asks UniHub to switch from \(ServerAddress.host(current)) to this server. Nothing changes until you connect.")
+                .font(.subheadline)
+                .foregroundStyle(Palette.text.color)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.card.color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .padding(.top, 20)
+        } else {
+            Text("Enter the address you open UniHub at in your browser.")
+                .font(.subheadline)
+                .foregroundStyle(Palette.muted.color)
+                .padding(.top, 8)
+        }
+        TextField("unihub.example.com", text: $model.address)
+            .textFieldStyle(.plain)
+            .font(.body)
+            .foregroundStyle(Palette.text.color)
+            .tint(Palette.accentText.color)
+            .keyboardType(.URL)
+            .textContentType(.URL)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.go)
+            .onSubmit { model.submit() }
+            .focused($typing)
+            .accessibilityIdentifier("server")
+            .padding(.horizontal, 16)
+            .frame(height: 50)
+            .background(Palette.surface.color, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                if typing { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.ring.color, lineWidth: 1.5) }
             }
-            Button {
-                model.submit()
-            } label: {
-                (model.checking ? Text("Checking…") : Text("Connect"))
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(model.checking)
-            .accessibilityIdentifier("connect")
-            if let current = model.current {
-                Button("Stay with \(ServerAddress.host(current))") { model.onStay(current) }
-                    .accessibilityIdentifier("stay")
-            }
+            .padding(.top, 24)
+        if let error = model.error {
+            Text(error)
+                .font(.subheadline)
+                .foregroundStyle(Palette.destructive.color)
+                .padding(.top, 10)
+                .accessibilityIdentifier("connectError")
+        }
+        Button {
+            model.submit()
+        } label: {
+            model.checking ? Text("Checking…") : Text("Connect")
+        }
+        .buttonStyle(PillButtonStyle())
+        .disabled(model.checking)
+        .padding(.top, 16)
+        .accessibilityIdentifier("connect")
+        if let current = model.current {
+            Button("Stay with \(ServerAddress.host(current))") { model.onStay(current) }
+                .buttonStyle(TextButtonStyle())
+                .padding(.top, 6)
+                .accessibilityIdentifier("stay")
+        }
+    }
+
+    private var footer: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(BuildInfo.summary)
+                .font(.caption)
+                .foregroundStyle(Palette.muted.color)
+                .accessibilityIdentifier("version")
+            Spacer()
             #if DEVICE_CHECK
             Button("Device check") { model.onDeviceCheck() }
+                .font(.footnote)
+                .foregroundStyle(Palette.accentText.color)
+                .frame(minHeight: 44)
                 .accessibilityIdentifier("deviceCheck")
             #endif
-            Spacer()
-            Text(BuildInfo.summary)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("version")
         }
-        .padding(24)
     }
 }

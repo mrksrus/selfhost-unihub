@@ -66,8 +66,6 @@ enum Storage {
 
 /// What this install is: the `install` message's answer, and Settings → App's in the page.
 enum Install {
-    static let appGroup = "group.io.github.mrksrus.unihub.sideload"
-
     /// Fixed at build time by build-ipa.sh; a build that did not go through it runs from Xcode or in the simulator.
     static var channel: String {
         Bundle.main.object(forInfoDictionaryKey: "UniHubChannel") as? String ?? "simulator"
@@ -75,7 +73,7 @@ enum Install {
 
     /// Widgets need the extension (not in the Sideloadly file) and the App Group folder the signature grants.
     static var widgets: Bool {
-        channel != "sideload" && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) != nil
+        channel != "sideload" && WidgetStore.shared.folder != nil
     }
 
     /// When the installed signature runs out (a free Apple ID: after 7 days), from the bundle's profile; nil when unreadable.

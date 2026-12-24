@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%lld open": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld open"
+          }
+        }
+      }
+    },
     "A link asks UniHub to open this server. Connect only if you trust it.": {
       "localizations": {
         "en": {
@@ -21,6 +31,56 @@
         }
       }
     },
+    "All day": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All day"
+          }
+        }
+      }
+    },
+    "Book the train": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book the train"
+          }
+        }
+      }
+    },
+    "Calendar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar"
+          }
+        }
+      }
+    },
+    "Calendar is turned off.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar is turned off."
+          }
+        }
+      }
+    },
+    "Call the plumber": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call the plumber"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "en": {
@@ -37,6 +97,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change server"
+          }
+        }
+      }
+    },
+    "Check your connection. If the server has moved, change its address.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your connection. If the server has moved, change its address."
           }
         }
       }
@@ -91,12 +161,32 @@
         }
       }
     },
+    "Dentist": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dentist"
+          }
+        }
+      }
+    },
     "Device check": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Device check"
+          }
+        }
+      }
+    },
+    "Enter the address you open UniHub at in your browser.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the address you open UniHub at in your browser."
           }
         }
       }
@@ -111,6 +201,86 @@
         }
       }
     },
+    "Event": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event"
+          }
+        }
+      }
+    },
+    "Last updated on %@. Open UniHub to update.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last updated on %@. Open UniHub to update."
+          }
+        }
+      }
+    },
+    "Lunch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lunch"
+          }
+        }
+      }
+    },
+    "Mark a task done": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark a task done"
+          }
+        }
+      }
+    },
+    "Mark done: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark done: %@"
+          }
+        }
+      }
+    },
+    "No open tasks.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No open tasks."
+          }
+        }
+      }
+    },
+    "Nothing in the next 14 days.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing in the next 14 days."
+          }
+        }
+      }
+    },
+    "Nothing today": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing today"
+          }
+        }
+      }
+    },
     "OK": {
       "localizations": {
         "en": {
@@ -121,12 +291,52 @@
         }
       }
     },
-    "Shows that the UniHub widget is installed.": {
+    "Open UniHub": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows that the UniHub widget is installed."
+            "value": "Open UniHub"
+          }
+        }
+      }
+    },
+    "Open UniHub and sign in to see your calendar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open UniHub and sign in to see your calendar."
+          }
+        }
+      }
+    },
+    "Open UniHub and sign in to see your tasks.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open UniHub and sign in to see your tasks."
+          }
+        }
+      }
+    },
+    "Overdue · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overdue · %@"
+          }
+        }
+      }
+    },
+    "Set up two-factor sign-in to see this.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up two-factor sign-in to see this."
           }
         }
       }
@@ -151,22 +361,42 @@
         }
       }
     },
+    "Task": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task"
+          }
+        }
+      }
+    },
+    "Team meeting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Team meeting"
+          }
+        }
+      }
+    },
+    "That task could not be marked done. Open UniHub to check it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That task could not be marked done. Open UniHub to check it."
+          }
+        }
+      }
+    },
     "The UniHub group is gone from this iPhone's contacts. Turn contacts off and on again to make it again.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The UniHub group is gone from this iPhone's contacts. Turn contacts off and on again to make it again."
-          }
-        }
-      }
-    },
-    "The UniHub widget is installed.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The UniHub widget is installed."
           }
         }
       }
@@ -251,12 +481,52 @@
         }
       }
     },
+    "Titles are hidden, as in notifications.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titles are hidden, as in notifications."
+          }
+        }
+      }
+    },
+    "ToDo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ToDo"
+          }
+        }
+      }
+    },
+    "Tomorrow": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomorrow"
+          }
+        }
+      }
+    },
     "Try again": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Try again"
+          }
+        }
+      }
+    },
+    "Turn on the app lock to see this.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on the app lock to see this."
           }
         }
       }
@@ -297,6 +567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "UniHub cannot reach %@."
+          }
+        }
+      }
+    },
+    "UniHub cannot show this now.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UniHub cannot show this now."
           }
         }
       }
@@ -407,6 +687,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Version %1$@, build %2$@."
+          }
+        }
+      }
+    },
+    "Water the plants": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water the plants"
+          }
+        }
+      }
+    },
+    "What is coming in the next 14 days.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What is coming in the next 14 days."
+          }
+        }
+      }
+    },
+    "Widgets need UniHub 0.44 or later on the server.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widgets need UniHub 0.44 or later on the server."
+          }
+        }
+      }
+    },
+    "Your open tasks, ticked off from the Home Screen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your open tasks, ticked off from the Home Screen."
           }
         }
       }
