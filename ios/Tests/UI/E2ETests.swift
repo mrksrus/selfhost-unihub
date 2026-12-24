@@ -1,0 +1,229 @@
+import XCTest
+
+/// The app through the real UniHub pages, against a server on this Mac (tools/e2e/stack.sh with UNIHUB_E2E_TLS, the
+/// ios-e2e job). tools/e2e/ios/helper.mjs does on the Mac what the simulator cannot: Face ID, a look at the App Group
+/// folder and the contacts database, nginx's log, and a second person's browser.
+class E2ECase: XCTestCase {
+    let env = ProcessInfo.processInfo.environment
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    // The values tools/e2e/ios/helper.mjs prepares.
+    static let subject = "Quarterly figures for the iPhone"
+    static let attachment = "iphone-report.pdf"
+    static let passphrase = "synthetic chat passphrase"
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        try XCTSkipIf(env["UNIHUB_E2E_URL"] == nil, "No e2e server: the ios-e2e job runs these")
+    }
+
+    /// A new install that connects to the server and signs in as the administrator.
+    func signedIn() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-reset"]
+        app.launch()
+        let field = app.textFields["server"]
+        XCTAssertTrue(field.waitForExistence(timeout: 60))
+        field.tap()
+        field.typeText(env["UNIHUB_E2E_URL"] ?? "")
+        app.buttons["connect"].tap()
+        let email = app.webViews.textFields.firstMatch
+        XCTAssertTrue(email.waitForExistence(timeout: 90))
+        email.tap()
+        email.typeText("admin@example.com")
+        let password = app.webViews.secureTextFields.firstMatch
+        password.tap()
+        password.typeText("local-dev-admin-password")
+        item(app, "Sign in").tap()
+        XCTAssertTrue(item(app, "More").waitForExistence(timeout: 90))
+        return app
+    }
+
+    /// The first element of the page whose label is `label` (or starts with it).
+    func item(_ app: XCUIApplication, _ label: String, prefix: Bool = false) -> XCUIElement {
+        app.webViews.descendants(matching: .any).matching(NSPredicate(format: prefix ? "label BEGINSWITH %@" : "label == %@", label)).firstMatch
+    }
+
+    func text(_ app: XCUIApplication, _ part: String) -> XCUIElement {
+        app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+
+    func tap(_ app: XCUIApplication, _ label: String, prefix: Bool = false) {
+        let element = item(app, label, prefix: prefix)
+        XCTAssertTrue(element.waitForExistence(timeout: 60), "\(label) is not on the page")
+        element.tap()
+    }
+
+    /// A page of the bottom bar, or of More when it is not in the bar.
+    func go(_ app: XCUIApplication, _ page: String) {
+        let link = app.webViews.links[page].firstMatch
+        if link.exists { link.tap() } else { tap(app, "More"); tap(app, page) }
+    }
+
+    func settings(_ app: XCUIApplication, _ section: String) {
+        go(app, "Settings")
+        tap(app, section)
+    }
+
+    /// A step on the Mac; fails the test when it fails there.
+    @discardableResult
+    func helper(_ step: String) -> [String: Any] {
+        var answer: (Data?, URLResponse?) = (nil, nil)
+        let done = expectation(description: step)
+        URLSession.shared.dataTask(with: URLRequest(url: URL(string: (env["UNIHUB_E2E_HELPER"] ?? "") + step)!, timeoutInterval: 240)) { data, response, _ in
+            answer = (data, response)
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 250)
+        let body = answer.0.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        XCTAssertEqual((answer.1 as? HTTPURLResponse)?.statusCode, 200, "helper \(step): \(body)")
+        return body
+    }
+
+    /// Waits for `check` to hold, asking it again every second.
+    func eventually(_ what: String, timeout: TimeInterval = 60, _ check: () -> Bool) {
+        let end = Date().addingTimeInterval(timeout)
+        while !check() {
+            XCTAssertLessThan(Date(), end, "\(what) did not happen")
+            Thread.sleep(forTimeInterval: 1)
+        }
+    }
+
+    func keep(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+}
+
+final class E2ETests: E2ECase {
+    func testSignInWritesTheWidgetsSnapshotAndSignOutRemovesIt() {
+        let app = signedIn()
+        eventually("the snapshot after sign-in") { helper("/widget")["exists"] as? Bool == true }
+        go(app, "More")
+        tap(app, "Sign out")
+        XCTAssertTrue(app.webViews.secureTextFields.firstMatch.waitForExistence(timeout: 60))
+        eventually("the snapshot gone after sign-out") { helper("/widget")["exists"] as? Bool == false }
+    }
+
+    func testAMailAttachmentOpensInTheFileSheet() {
+        let app = signedIn()
+        go(app, "Mail")
+        let row = text(app, Self.subject)
+        XCTAssertTrue(row.waitForExistence(timeout: 120))
+        row.tap()
+        tap(app, Self.attachment, prefix: true)
+        tap(app, "Open with…")
+        XCTAssertTrue(app.descendants(matching: .any)["file-sheet"].waitForExistence(timeout: 60))
+    }
+
+    func testTheAppLockLocksOnReturnAndFaceIDUnlocksIt() {
+        helper("/face-id/enrol")
+        let app = signedIn()
+        settings(app, "App lock")
+        tap(app, "Whole app", prefix: true)
+        faceID(app) { isOn(item(app, "Whole app", prefix: true)) }
+        // Stricter than the default minute away, so it asks no confirmation.
+        tap(app, "After 1 minute in the background", prefix: true)
+        tap(app, "Every time UniHub opens", prefix: true)
+        XCTAssertTrue(item(app, "Every time UniHub opens", prefix: true).waitForExistence(timeout: 30))
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        let locked = text(app, " is locked")
+        XCTAssertTrue(locked.waitForExistence(timeout: 60))
+        keep("locked")
+        faceID(app) { !locked.exists && item(app, "Whole app", prefix: true).exists }
+    }
+
+    private func isOn(_ radio: XCUIElement) -> Bool {
+        radio.isSelected || (radio.value as? String) == "1" || (radio.value as? NSNumber)?.intValue == 1
+    }
+
+    /// Answers Face ID's prompts with a match until `done` holds: iOS asks first whether UniHub may use Face ID.
+    private func faceID(_ app: XCUIApplication, until done: () -> Bool) {
+        eventually("the Face ID unlock", timeout: 90) {
+            for alert in [app.alerts.firstMatch, springboard.alerts.firstMatch] where alert.buttons["OK"].exists { alert.buttons["OK"].tap() }
+            if done() { return true }
+            helper("/face-id/match")
+            Thread.sleep(forTimeInterval: 2)
+            return done()
+        }
+    }
+
+    func testAChatMessageNotifiesWhileOpenAndItsTapOpensTheChatWithoutAReload() {
+        let app = signedIn()
+        settings(app, "Notifications")
+        let on = text(app, "On for this iPhone")
+        // On a slow simulator iOS's question has come late, and once not at all after the first tap (T2).
+        for _ in 0..<2 where !on.exists {
+            if !springboard.buttons["Allow"].exists { tap(app, "Turn on") }
+            if springboard.buttons["Allow"].waitForExistence(timeout: 60) { springboard.buttons["Allow"].tap() }
+            _ = on.waitForExistence(timeout: 20)
+        }
+        XCTAssertTrue(on.exists)
+
+        go(app, "Chat")
+        for field in [0, 1] {
+            let passphrase = app.webViews.secureTextFields.element(boundBy: field)
+            XCTAssertTrue(passphrase.waitForExistence(timeout: 90))
+            passphrase.tap()
+            passphrase.typeText(Self.passphrase)
+        }
+        tap(app, "Set passphrase and open Chat")
+        XCTAssertTrue(text(app, "No chats yet").waitForExistence(timeout: 120))
+
+        // Not the chat on screen: Mail is.
+        go(app, "Mail")
+        let message = "Lunch at noon, from Alex"
+        helper("/chat?text=" + message.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!)
+        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Alex Example")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 120))
+        let pages = helper("/documents")["count"] as? Int
+        // Tapped where it is: a tap of the element first waits for the app to settle, which can outlast the banner.
+        springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: banner.frame.midX, dy: banner.frame.midY)).tap()
+        XCTAssertTrue(text(app, message).waitForExistence(timeout: 60))
+        XCTAssertEqual(helper("/documents")["count"] as? Int, pages, "the tap loaded the page again")
+        // Whether a picture of the simulator's screen passes through the secure layer that blacks out Chat.
+        keep("chat-screenshot")
+    }
+
+    func testContactsReachThisIPhoneAndRemoveTakesThemOff() {
+        let app = signedIn()
+        settings(app, "Offline reading")
+        tap(app, "Turn on…")
+        tap(app, "Turn on")
+        XCTAssertTrue(text(app, "last synced").waitForExistence(timeout: 120))
+        XCTAssertEqual(helper("/contact")["count"] as? Int, 1)
+
+        tap(app, "Remove…")
+        tap(app, "Remove from this iPhone")
+        XCTAssertTrue(text(app, "Off for this iPhone.").waitForExistence(timeout: 60))
+        XCTAssertEqual(helper("/contact")["count"] as? Int, 0)
+    }
+}
+
+/// The App Store's pictures (the screenshots job, a tag ios-shots-*): the 6.9-inch iPhone with synthetic data.
+final class StoreScreenshots: E2ECase {
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        try XCTSkipIf(env["UNIHUB_SHOTS"] != "1", "Only the screenshots job takes the pictures")
+    }
+
+    func testThePictures() {
+        let app = signedIn()
+        go(app, "Mail")
+        let row = text(app, Self.subject)
+        XCTAssertTrue(row.waitForExistence(timeout: 120))
+        keep("1-mail")
+        row.tap()
+        XCTAssertTrue(item(app, Self.attachment, prefix: true).waitForExistence(timeout: 60))
+        keep("2-message")
+        for (number, page) in ["Calendar", "ToDo", "Contacts"].enumerated() {
+            go(app, page)
+            Thread.sleep(forTimeInterval: 3)
+            keep("\(number + 3)-\(page.lowercased())")
+        }
+    }
+}

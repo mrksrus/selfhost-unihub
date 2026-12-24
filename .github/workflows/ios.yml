@@ -4,9 +4,11 @@ name: iOS app
 on:
   push:
     branches: [ "feat/0.44.0-ios", "ios/**" ]
-    tags: [ "ios-v*" ]
+    tags: [ "ios-v*", "ios-shots-*" ]
   pull_request:
     paths: [ "ios/**", "src/lib/platform.ts", ".github/workflows/ios.yml" ]
+  # Only the dormant TestFlight upload starts by hand.
+  workflow_dispatch:
 
 # A newer push replaces the older run of the same branch or pull request; tags are never cancelled.
 concurrency:
@@ -16,10 +18,16 @@ concurrency:
 permissions:
   contents: read
 
+# The synthetic providers of the e2e stack, pinned as in docker-image.yml.
+env:
+  GREENMAIL_VERSION: 2.1.15
+  GREENMAIL_SHA256: 91d58798698cac357f015365240383b936ced2f2a1a9f7db37d9e3e1a31391b1
+  RADICALE_VERSION: 3.5.10
+
 jobs:
   # Tests on the newest iOS, then one unsigned device build becomes both .ipa files.
   ios:
-    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -156,3 +164,273 @@ jobs:
               --notes "A test build of the UniHub iPhone app. Install UniHub.ipa with Sideloadly. UniHub-full.ipa adds the widget and is experimental: it may not install with a free Apple ID." \
               "${files[@]}"
           fi
+
+  # The web app for the end-to-end runs, with Chat's MLS module: a Linux runner builds both, and Macs are scarce.
+  ios-e2e-web:
+    if: ${{ github.ref == 'refs/heads/feat/0.44.0-ios' || startsWith(github.ref, 'refs/tags/ios-shots-') || (github.event_name == 'pull_request' && (github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'ios-e2e'))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Cache the MLS module's crates
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            crypto/chat-mls/target/
+          key: chat-mls-${{ hashFiles('crypto/chat-mls/Cargo.lock', 'crypto/chat-mls/rust-toolchain.toml') }}
+      - name: Build Chat's MLS module
+        run: |
+          (cd crypto/chat-mls && rustup toolchain install)
+          bash scripts/install-wasm-bindgen.sh "$RUNNER_TEMP/wasm-bindgen"
+          PATH="$RUNNER_TEMP/wasm-bindgen:$PATH" npm run build:crypto
+      - name: Read the image's Node.js version
+        id: node
+        run: &node-version |
+          version="$(grep -E '^FROM ' Dockerfile | tail -n 1 | sed -nE 's/^FROM node:([0-9]+\.[0-9]+\.[0-9]+)-alpine@sha256:[0-9a-f]{64}$/\1/p')"
+          [ -n "$version" ] || { echo 'The Dockerfile final stage must be FROM node:<x.y.z>-alpine@sha256:<digest>.' >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          cache: npm
+      - name: Build the web app
+        run: |
+          npm ci
+          npm --prefix api ci
+          npm run build:workers
+          npx vite build
+      - name: Keep the web app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-e2e-web
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  # The app through the real pages: tools/e2e/stack.sh on this Mac, over HTTPS with a certificate authority made
+  # here and trusted by the simulator, and tools/e2e/ios/helper.mjs for what the simulator cannot do. iOS 26.2: its
+  # simulator starts apps about twice as fast as 27.2's on these runners.
+  ios-e2e:
+    needs: ios-e2e-web
+    if: ${{ github.ref == 'refs/heads/feat/0.44.0-ios' || (github.event_name == 'pull_request' && (github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'ios-e2e'))) }}
+    runs-on: macos-26
+    # About 25 minutes: 10 to set up, 5 to build, 10 for the flows.
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      SIMULATOR: iPhone 17 Pro
+      SIMULATOR_OS: "26.2"
+      TESTS: UniHubUITests/E2ETests
+      UNIHUB_E2E_TLS: "1"
+      UNIHUB_E2E_STATE: ${{ github.workspace }}/.e2e-state
+      UNIHUB_E2E_CA: ${{ github.workspace }}/.e2e-ca
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps: &e2e-steps
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Xcode, SDK and simulator
+        run: *runner-check
+      - name: Read the image's Node.js version
+        id: node
+        run: *node-version
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          cache: npm
+          cache-dependency-path: |
+            api/package-lock.json
+            tools/e2e/package-lock.json
+      - name: Download the web app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-e2e-web
+          path: dist
+      - name: Cache GreenMail
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/unihub-e2e/greenmail
+          key: greenmail-${{ env.GREENMAIL_VERSION }}
+      - name: Install the server's tools
+        run: |
+          brew install --quiet mariadb nginx
+          npm --prefix api ci
+          npm --prefix tools/e2e ci
+          node tools/e2e/node_modules/playwright-core/cli.js install chromium
+          bash scripts/install-test-providers.sh
+          {
+            echo "UNIHUB_E2E_NGINX=$(brew --prefix nginx)/bin/nginx"
+            echo "UNIHUB_E2E_MIME_TYPES=$(brew --prefix)/etc/nginx/mime.types"
+            echo "UNIHUB_DB_HOME=$(brew --prefix mariadb)"
+          } >> "$GITHUB_ENV"
+          # The test certificate authority is made with OpenSSL 3, as on Linux, not with the system's LibreSSL.
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+      # With the App Group, which a simulator build has only when asked: the widgets' snapshot goes into its folder.
+      - name: Build for testing
+        run: |
+          xcodebuild build-for-testing -quiet -project ios/UniHub.xcodeproj -scheme UniHub \
+            -destination "id=$SIMULATOR_ID" -derivedDataPath "$RUNNER_TEMP/tests" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGN_ENTITLEMENTS=Config/Full.entitlements
+      - name: Start the server and the helper
+        run: |
+          tools/e2e/stack.sh up
+          tools/e2e/stack.sh env >> "$GITHUB_ENV"
+          eval "$(tools/e2e/stack.sh env | sed 's/^/export /')"
+          xcrun simctl keychain "$SIMULATOR_ID" add-root-cert "$UNIHUB_E2E_CA"
+          xcrun simctl privacy "$SIMULATOR_ID" grant contacts io.github.mrksrus.unihub.sideload
+          NODE_EXTRA_CA_CERTS="$UNIHUB_E2E_CA" nohup node tools/e2e/ios/helper.mjs > "$RUNNER_TEMP/helper.log" 2>&1 &
+          helper=$!
+          for _ in $(seq 1 90); do grep -q '^helper: ready' "$RUNNER_TEMP/helper.log" && break; kill -0 "$helper" 2>/dev/null || break; sleep 2; done
+          grep '^helper: ready' "$RUNNER_TEMP/helper.log" || { cat "$RUNNER_TEMP/helper.log"; exit 1; }
+      - name: The App Store's look
+        if: ${{ env.SHOTS == '1' }}
+        run: |
+          xcrun simctl ui "$SIMULATOR_ID" appearance dark
+          xcrun simctl status_bar "$SIMULATOR_ID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100
+      - name: End-to-end tests
+        run: |
+          TEST_RUNNER_UNIHUB_E2E_URL="$UNIHUB_E2E_URL" TEST_RUNNER_UNIHUB_E2E_HELPER=https://localhost:8190 TEST_RUNNER_UNIHUB_SHOTS="${SHOTS:-}" \
+            xcodebuild test-without-building -quiet -project ios/UniHub.xcodeproj -scheme UniHub \
+            -destination "id=$SIMULATOR_ID" -derivedDataPath "$RUNNER_TEMP/tests" -only-testing:"$TESTS" \
+            -resultBundlePath "$RUNNER_TEMP/tests.xcresult"
+      - name: Failed tests
+        if: ${{ !cancelled() }}
+        run: *failed-tests
+      - name: The pictures
+        if: ${{ env.SHOTS == '1' }}
+        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/tests.xcresult" --output-path "$RUNNER_TEMP/pictures"
+      - name: Keep the pictures
+        if: ${{ env.SHOTS == '1' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-screenshots
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: error
+      - name: Keep the test results and the server's logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ github.job }}-results
+          path: |
+            ${{ runner.temp }}/tests.xcresult
+            ${{ runner.temp }}/helper.log
+            .e2e-state/log/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Pictures for the App Store: the 6.9-inch iPhone against the e2e server's synthetic data.
+  screenshots:
+    needs: ios-e2e-web
+    if: ${{ startsWith(github.ref, 'refs/tags/ios-shots-') }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      SIMULATOR: iPhone 17 Pro Max
+      SIMULATOR_OS: "26.2"
+      TESTS: UniHubUITests/StoreScreenshots
+      SHOTS: "1"
+      UNIHUB_E2E_TLS: "1"
+      UNIHUB_E2E_STATE: ${{ github.workspace }}/.e2e-state
+      UNIHUB_E2E_CA: ${{ github.workspace }}/.e2e-ca
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps: *e2e-steps
+
+  # Dormant until the Apple account exists: an App Store build uploaded to TestFlight, started by hand. It does
+  # nothing until the environment holds the distribution certificate, a profile for the app and one for the widgets,
+  # and an App Store Connect key. The Store id comes from the environment; the build uses it for the app, the widgets
+  # (<id>.widgets) and the App Group (group.<id>) in place of the Sideloadly ids.
+  testflight:
+    if: ${{ github.event_name == 'workflow_dispatch' && vars.IOS_SIGNING == 'true' }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    environment: apple-release
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      STORE_ID: ${{ secrets.IOS_STORE_ID }}
+      TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+      CERTIFICATE: ${{ secrets.IOS_DISTRIBUTION_P12 }}
+      CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+      APP_PROFILE: ${{ secrets.IOS_APP_PROFILE }}
+      WIDGETS_PROFILE: ${{ secrets.IOS_WIDGETS_PROFILE }}
+      CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+      CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      CONNECT_ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+    steps:
+      - name: Signing material
+        id: material
+        run: |
+          missing=
+          for name in STORE_ID TEAM_ID CERTIFICATE CERTIFICATE_PASSWORD APP_PROFILE WIDGETS_PROFILE CONNECT_KEY CONNECT_KEY_ID CONNECT_ISSUER; do
+            [[ -n "${!name}" ]] || missing+=" $name"
+          done
+          if [[ -n "$missing" ]]; then echo "::notice::No TestFlight upload: apple-release lacks$missing"; echo "ready=false" >> "$GITHUB_OUTPUT"
+          else echo "ready=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Checkout repository
+        if: ${{ steps.material.outputs.ready == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Certificate and profiles
+        if: ${{ steps.material.outputs.ready == 'true' }}
+        run: |
+          keychain="$RUNNER_TEMP/release.keychain-db" password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          base64 --decode <<< "$CERTIFICATE" > "$RUNNER_TEMP/distribution.p12"
+          security import "$RUNNER_TEMP/distribution.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          for kind in APP WIDGETS; do
+            var=${kind}_PROFILE file="$RUNNER_TEMP/$kind.mobileprovision"
+            base64 --decode <<< "${!var}" > "$file"
+            plist=$(security cms -D -i "$file")
+            uuid=$(plutil -extract UUID raw - <<< "$plist") name=$(plutil -extract Name raw - <<< "$plist")
+            for folder in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+              mkdir -p "$folder" && cp "$file" "$folder/$uuid.mobileprovision"
+            done
+            echo "${kind}_PROFILE_NAME=$name" >> "$GITHUB_ENV"
+          done
+          printf '%s' "$CONNECT_KEY" > "$RUNNER_TEMP/connect-key.p8"
+      # Only in this runner's copy: the Store's ids in place of the Sideloadly ones and a profile for each target.
+      - name: The Store's ids
+        if: ${{ steps.material.outputs.ready == 'true' }}
+        run: |
+          sed -i '' -e "s/PRODUCT_BUNDLE_IDENTIFIER = io.github.mrksrus.unihub.sideload.widgets;/PRODUCT_BUNDLE_IDENTIFIER = $STORE_ID.widgets; PROVISIONING_PROFILE_SPECIFIER = \"$WIDGETS_PROFILE_NAME\";/" \
+            -e "s/PRODUCT_BUNDLE_IDENTIFIER = io.github.mrksrus.unihub.sideload;/PRODUCT_BUNDLE_IDENTIFIER = $STORE_ID; PROVISIONING_PROFILE_SPECIFIER = \"$APP_PROFILE_NAME\";/" \
+            ios/UniHub.xcodeproj/project.pbxproj
+          sed -i '' "s/group\.io\.github\.mrksrus\.unihub\.sideload/group.$STORE_ID/" ios/Config/Full.entitlements ios/Shared/WidgetStore.swift
+          ! grep -q 'io.github.mrksrus.unihub.sideload' ios/UniHub.xcodeproj/project.pbxproj ios/Config/Full.entitlements ios/Shared/WidgetStore.swift
+      # Without Device check, which a pre-release has.
+      - name: Archive
+        if: ${{ steps.material.outputs.ready == 'true' }}
+        run: |
+          xcodebuild archive -quiet -project ios/UniHub.xcodeproj -scheme UniHub -configuration Release \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/UniHub.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
+            CODE_SIGN_ENTITLEMENTS=Config/Full.entitlements OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN" \
+            UNIHUB_PRE_RELEASE=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+      - name: Sign and upload to TestFlight
+        if: ${{ steps.material.outputs.ready == 'true' }}
+        run: |
+          options="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert teamID -string "$TEAM_ID" "$options"
+          plutil -insert signingStyle -string manual "$options"
+          plutil -insert provisioningProfiles -json "{\"$STORE_ID\": \"$APP_PROFILE_NAME\", \"$STORE_ID.widgets\": \"$WIDGETS_PROFILE_NAME\"}" "$options"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/UniHub.xcarchive" -exportOptionsPlist "$options" \
+            -exportPath "$RUNNER_TEMP/export" -authenticationKeyPath "$RUNNER_TEMP/connect-key.p8" \
+            -authenticationKeyID "$CONNECT_KEY_ID" -authenticationKeyIssuerID "$CONNECT_ISSUER"
+      - name: Remove the signing material
+        if: ${{ always() && steps.material.outputs.ready == 'true' }}
+        run: |
+          [[ -z "${KEYCHAIN:-}" ]] || security delete-keychain "$KEYCHAIN" || true
+          rm -f -- "${RUNNER_TEMP:?}/distribution.p12" "${RUNNER_TEMP:?}/APP.mobileprovision" "${RUNNER_TEMP:?}/WIDGETS.mobileprovision" "${RUNNER_TEMP:?}/connect-key.p8"

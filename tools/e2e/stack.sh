@@ -26,6 +26,10 @@
 # 127.0.0.1:4000, so only instance 1 runs this way. The providers, the seeds
 # and the test CA stay as below; the API built here only seeds the database.
 #
+# UNIHUB_E2E_TLS=1 (the iPhone simulator, tools/e2e/README.md "iPhone"): nginx
+# serves https://localhost:<port> with a certificate of the test CA. The stack
+# also runs on macOS this way, with Homebrew's nginx and MariaDB.
+#
 # Tool locations come from the environment or from
 # ${XDG_CONFIG_HOME:-~/.config}/unihub-e2e/tools.env: UNIHUB_E2E_NGINX,
 # UNIHUB_E2E_MIME_TYPES (Alpine nginx's mime.types, as in the image),
@@ -47,12 +51,16 @@ GREENMAIL_JAR=${UNIHUB_E2E_GREENMAIL_JAR:-}
 RADICALE=${UNIHUB_E2E_RADICALE:-$(command -v radicale || true)}
 JAVA=${JAVA:-$(command -v java || true)}
 IMAGE=${UNIHUB_E2E_IMAGE:-}
+TLS=${UNIHUB_E2E_TLS:-}
 
 DB_PORT=$((3310 + INSTANCE)) API_PORT=$((4099 + INSTANCE)) WEB_PORT=$((8087 + INSTANCE)) GREENMAIL_API_PORT=$((8184 + INSTANCE))
 if [ -n "$IMAGE" ]; then
   [ "$INSTANCE" = 1 ] || { echo "e2e-stack: UNIHUB_E2E_IMAGE runs instance 1 only (the image's ports are fixed)" >&2; exit 1; }
   API_PORT=4000 WEB_PORT=80
 fi
+[ -z "$TLS" ] || [ -z "$IMAGE" ] || { echo "e2e-stack: UNIHUB_E2E_TLS runs without UNIHUB_E2E_IMAGE only" >&2; exit 1; }
+WEB_URL=http://127.0.0.1$([ "$WEB_PORT" = 80 ] || echo ":$WEB_PORT")
+[ -z "$TLS" ] || WEB_URL=https://localhost:$WEB_PORT
 APP_CONTAINER=unihub-e2e-app DB_CONTAINER=unihub-e2e-db
 # Implicit TLS on the standard ports (the API uses implicit TLS for SMTP only
 # on 465), so each instance's providers get their own loopback address.
@@ -78,7 +86,9 @@ die() { echo "e2e-stack: $*" >&2; exit 1; }
 pidfile() { echo "$STATE/run/$1.pid"; }
 # A pid file holds "pid start-time"; a process only counts as ours when both
 # match, so a pid reused after a crash is never signalled.
-started_at() { sed -E 's/^.*\) //' "/proc/$1/stat" 2>/dev/null | awk '{print $20}'; }
+started_at() {
+  if [ -d /proc ]; then sed -E 's/^.*\) //' "/proc/$1/stat" 2>/dev/null | awk '{print $20}'; else ps -o lstart= -p "$1" 2>/dev/null; fi
+}
 owned_pid() { # name -> pid of our live process, or nothing
   local f pid start; f=$(pidfile "$1")
   [ -f "$f" ] || return 1
@@ -93,7 +103,9 @@ wait_port() { # port name [host]
 spawn() { # name command...
   local name=$1; shift
   alive "$name" && return 0
-  setsid "$@" >"$STATE/log/$name.log" 2>&1 < /dev/null &
+  # macOS has no setsid: there only the process itself is stopped, not a group.
+  if command -v setsid >/dev/null; then setsid "$@" >"$STATE/log/$name.log" 2>&1 < /dev/null &
+  else "$@" >"$STATE/log/$name.log" 2>&1 < /dev/null & fi
   echo "$! $(started_at $!)" > "$(pidfile "$name")"
 }
 stop_one() {
@@ -122,6 +134,15 @@ test_ca() {
   openssl pkcs12 -export -name greenmail -in "$CA_DIR/server.pem" -inkey "$CA_DIR/server.key" \
     -out "$CA_DIR/server.p12" -passout pass:changeit
 }
+# The web server's own certificate for UNIHUB_E2E_TLS: iOS refuses one valid for more than 825 days.
+web_cert() {
+  [ -f "$CA_DIR/web.pem" ] && return 0
+  openssl req -newkey rsa:2048 -nodes -subj "/CN=localhost" -keyout "$CA_DIR/web.key" -out "$CA_DIR/web.csr" 2>/dev/null
+  openssl x509 -req -in "$CA_DIR/web.csr" -CA "$CA_DIR/ca.pem" -CAkey "$CA_DIR/ca.key" -CAcreateserial -days 800 -out "$CA_DIR/web.pem" \
+    -extfile <(printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n') 2>/dev/null
+}
+# Adds the text $2 after the first line of file $3 that starts with $1 (BSD sed has no newline in a replacement).
+add_after() { AT=$1 ADD=$2 awk '{ print } !done && index($0, ENVIRON["AT"]) == 1 { print ENVIRON["ADD"]; done = 1 }' "$3" > "$3.new" && mv "$3.new" "$3"; }
 
 app_env() {
   # Same synthetic values as scripts/local-db.sh dev, so its seed signs in.
@@ -131,7 +152,7 @@ app_env() {
   export BACKUP_MASTER_KEY=local-dev-backup-master-key-not-for-production
   export BOOTSTRAP_ADMIN_EMAIL=admin@example.com BOOTSTRAP_ADMIN_PASSWORD=local-dev-admin-password
   local port=":$WEB_PORT"; [ "$WEB_PORT" = 80 ] && port=
-  export PORT=$API_PORT API_LISTEN_HOST=127.0.0.1 ALLOWED_ORIGINS=http://127.0.0.1$port,http://localhost$port
+  export PORT=$API_PORT API_LISTEN_HOST=127.0.0.1 ALLOWED_ORIGINS=http://127.0.0.1$port,http://localhost$port${TLS:+,$WEB_URL}
   # The real providers' hosts may resolve to private addresses (split DNS), which
   # UniHub refuses unless they are trusted, as an administrator would set them.
   local real_hosts=""
@@ -157,13 +178,22 @@ nginx_config() {
       -e "s|^error_log stderr |error_log $STATE/log/nginx-error.log |" \
       -e "s|access_log /dev/stdout |access_log $STATE/log/nginx-access.log |" \
       -e "s|/var/run/nginx.pid|$STATE/run/nginx-master.pid|" \
-      -e "s|^worker_processes auto;|worker_processes 2;\ndaemon off;|" \
+      -e "s|^worker_processes auto;|worker_processes 2;|" \
+      -e "s|use epoll;||" \
       "$REPO/docker/nginx/nginx.conf" > "$conf/nginx.conf"
-  sed -i "s|^http {|http {\n    client_body_temp_path $conf/temp/body;\n    proxy_temp_path $conf/temp/proxy;\n    fastcgi_temp_path $conf/temp/fastcgi;\n    uwsgi_temp_path $conf/temp/uwsgi;\n    scgi_temp_path $conf/temp/scgi;|" "$conf/nginx.conf"
-  # Test-only: each download ticket request, with whether a Cookie header came
-  # (never its value) and the token's first eight characters, so the Android
-  # tests can show the app fetches tickets without the session (F9).
-  sed -i "s|^http {|http {\n    map \$http_cookie \$e2e_cookie { \"\" absent; default present; }\n    map \$uri \$e2e_ticket { \"~^/api/files/tickets/(?<e2e_token>[A-Za-z0-9_-]{8})\" \$e2e_token; default \"\"; }\n    log_format e2e_tickets '\$time_iso8601 \$request_method ticket=\$e2e_ticket \$status bytes=\$body_bytes_sent range=\"\$http_range\" cookie=\$e2e_cookie';\n    access_log $STATE/log/nginx-tickets.log e2e_tickets if=\$e2e_ticket;|" "$conf/nginx.conf"
+  # Test-only, after the temporary folders: each download ticket request, with
+  # whether a Cookie header came (never its value) and the token's first eight
+  # characters, so the Android tests can show the app fetches tickets without
+  # the session (F9).
+  add_after 'http {' "    client_body_temp_path $conf/temp/body;
+    proxy_temp_path $conf/temp/proxy;
+    fastcgi_temp_path $conf/temp/fastcgi;
+    uwsgi_temp_path $conf/temp/uwsgi;
+    scgi_temp_path $conf/temp/scgi;
+    map \$http_cookie \$e2e_cookie { \"\" absent; default present; }
+    map \$uri \$e2e_ticket { \"~^/api/files/tickets/(?<e2e_token>[A-Za-z0-9_-]{8})\" \$e2e_token; default \"\"; }
+    log_format e2e_tickets '\$time_iso8601 \$request_method ticket=\$e2e_ticket \$status bytes=\$body_bytes_sent range=\"\$http_range\" cookie=\$e2e_cookie';
+    access_log $STATE/log/nginx-tickets.log e2e_tickets if=\$e2e_ticket;" "$conf/nginx.conf"
   local f
   for f in "$REPO/docker/nginx/"*.conf; do # included files, e.g. security-headers.conf
     case "${f##*/}" in nginx.conf|default.conf) ;; *) sed "s|/etc/nginx/|$conf/|g" "$f" > "$conf/${f##*/}" ;; esac
@@ -174,6 +204,13 @@ nginx_config() {
       -e "s|/etc/nginx/|$conf/|g" \
       -e "s|127.0.0.1:4000|127.0.0.1:$API_PORT|g" \
       "$REPO/docker/nginx/default.conf" > "$conf/conf.d/default.conf"
+  if [ -n "$TLS" ]; then
+    web_cert
+    sed -e "s|listen 127.0.0.1:$WEB_PORT;|listen 127.0.0.1:$WEB_PORT ssl;|" "$conf/conf.d/default.conf" > "$conf/conf.d/default.conf.new"
+    mv "$conf/conf.d/default.conf.new" "$conf/conf.d/default.conf"
+    add_after "    listen 127.0.0.1:$WEB_PORT" "    ssl_certificate $CA_DIR/web.pem;
+    ssl_certificate_key $CA_DIR/web.key;" "$conf/conf.d/default.conf"
+  fi
   # The debug Android app, when built, is offered like the image's.
   local apk=$REPO/android/app/build/outputs/apk/debug/app-debug.apk
   # The state folder is per instance, not per checkout: never keep a link to
@@ -319,7 +356,7 @@ up() {
     wait_port $API_PORT api
 
     nginx_config
-    spawn nginx "$NGINX" -p "$STATE/nginx" -c "$STATE/nginx/nginx.conf" -e "$STATE/log/nginx-error.log"
+    spawn nginx "$NGINX" -p "$STATE/nginx" -c "$STATE/nginx/nginx.conf" -e "$STATE/log/nginx-error.log" -g 'daemon off;'
     wait_port $WEB_PORT nginx
   fi
 
@@ -331,7 +368,7 @@ up() {
 print_env() {
   cat <<EOF
 UNIHUB_E2E_INSTANCE=$INSTANCE
-UNIHUB_E2E_URL=http://127.0.0.1$([ "$WEB_PORT" = 80 ] || echo ":$WEB_PORT")
+UNIHUB_E2E_URL=$WEB_URL
 UNIHUB_E2E_STATE=$STATE
 UNIHUB_E2E_PROVIDER_HOST=$PROVIDER_HOST
 UNIHUB_E2E_PROVIDER_PASSWORD=$PROVIDER_PASSWORD
@@ -363,7 +400,7 @@ status() {
     printf '%-10s %s\n' mariadb "$("$REPO/scripts/local-db.sh" status 2>/dev/null | tail -1)"
   fi
   cat <<EOF
-App:        http://127.0.0.1:$WEB_PORT${IMAGE:+ ($IMAGE)}  (admin@example.com, alex@example.com, blair@example.com; password local-dev-admin-password)
+App:        $WEB_URL${IMAGE:+ ($IMAGE)}  (admin@example.com, alex@example.com, blair@example.com; password local-dev-admin-password)
 Providers:  $PROVIDER_HOST IMAPS $IMAPS_PORT, SMTPS $SMTPS_PORT, CalDAV https://$PROVIDER_HOST:$CALDAV_PORT/
             accounts $PROVIDER_USERS (password $PROVIDER_PASSWORD), certificate from the test CA $CA_DIR/ca.pem
 Microsoft:  https://$PROVIDER_HOST (sign-in, Graph), IMAP $MICROSOFT_IMAP_PORT, SMTP $MICROSOFT_SMTP_PORT (README "Microsoft 365")
