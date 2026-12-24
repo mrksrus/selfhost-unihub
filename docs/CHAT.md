@@ -440,8 +440,9 @@ passphrase was chosen or entered. The passphrase never leaves the devices.
   passphrase. The server starts it only while no other chat device of the
   person is signed in. Before it starts it says what is lost: the server
   drops every archive copy sealed to the old key, and the device that starts
-  the new key seals what it holds again under it. Earlier messages stay
-  readable only on that device: the person's other devices delete their chat
+  the new key seals what it holds again under it. Only the earlier
+  messages on that device are kept (a device let in later with the new
+  passphrase reads them too): the person's other devices delete their chat
   store when they next start without a session or sign in, so what they held
   is gone. Messages that device does not hold cannot be read again, by
   anyone. The other people keep their messages.
