@@ -6,13 +6,14 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## Unreleased (0.43.0)
+## 0.43.0 AI access
 
 AI access over MCP: an administrator can let people connect an AI app, such
 as an assistant in the browser or on a phone, to their own mail, contacts,
 Calendar and ToDo and recordings. It is off by default, never reaches chat,
-and every change an app makes is in the Activity log. Database upgrades run
-at start. How it works is in [AI access](docs/AI_ACCESS.md).
+and every change an app makes is in the Activity log. How it works is in
+[AI access](docs/AI_ACCESS.md). One database upgrade. The Android apps need
+no update.
 
 - **Turning it on.** Admin › Policies has an "AI access" group. Turning it
   on needs the Activity log on (which then cannot be turned off while AI
