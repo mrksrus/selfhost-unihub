@@ -52,7 +52,11 @@ export function LogsActivity() {
   });
   const keep = useSessionMutation({
     mutationFn: (days: ActivityRetentionDays) => saveLogSettings({ activity_retention_days: days }),
-    onSuccess: settings => client.setQueryData<LogsSummaryResponse>(logsQueryKeys.summary, current => current && { ...current, settings }),
+    onSuccess: (settings, days) => {
+      const before = client.getQueryData<LogsSummaryResponse>(logsQueryKeys.summary)?.settings.activity_retention_days;
+      client.setQueryData<LogsSummaryResponse>(logsQueryKeys.summary, current => current && { ...current, settings });
+      if (before !== undefined && days < before) toast({ title: 'Saved', description: `Entries older than ${days} days are deleted.` });
+    },
     onError: (error: Error) => toast({ title: 'Could not save', description: error.message, variant: 'destructive' }),
   });
 

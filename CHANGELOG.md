@@ -8,78 +8,65 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## Unreleased (0.43.0)
 
-### Added
+AI access over MCP: an administrator can let people connect an AI app, such
+as an assistant in the browser or on a phone, to their own mail, contacts,
+Calendar and ToDo and recordings. It is off by default, never reaches chat,
+and every change an app makes is in the Activity log. Database upgrades run
+at start. How it works is in [AI access](docs/AI_ACCESS.md).
 
-- AI access over MCP, off by default: an administrator can let people connect
-  an AI client (such as Claude) to their UniHub at `/api/mcp`. UniHub is its
-  own sign-in server for it (OAuth 2.1 with PKCE; the AI client registers
-  itself); a person approves a connection with their password and their
-  second factor and chooses, per module, off, read or read and write, within
-  the levels the administrator allows overall, per module and per group.
-  Chat is never reachable. Turning AI access on needs the Activity log on,
-  and the Activity log cannot be turned off while AI access is on.
-- The screens of AI access. The AI client opens UniHub's Connect page: who
-  asks, each module at off, read or read and write within the
-  administrator's limits, how long the connection lasts, then the password
-  and an authentication code; someone not signed in signs in first and comes
-  back to the request. Settings › AI access (shown while AI access is open to
-  the person, or a connection is left to revoke) lists the connections with
-  Change and Revoke and gives the address to enter in an AI client. Change
-  opens the Connect page's "What it may do" choices for that connection:
-  less access is saved at once, more access needs the password and an
-  authentication code, and no level goes above the administrator's. Admin ›
-  Policies has an "AI access" group: turning it on shows what the
-  organisation must check and asks for the address AI clients reach UniHub
-  at. "May AI assistants send mail and invitations?" offers its three
-  answers with what each means; where the administrator's browser is in a
-  European time zone it adds a note on the EU AI Act (the time zone is read
-  in the browser only). A person's page
-  under Admin › People lists their AI connections with Revoke. Security
-  events can be filtered by "AI assistant" and name connections made,
-  revoked, refused and used; an entry made through an AI names its
-  connection, in the Activity log too.
-- A connection ends when the person or an administrator revokes it, when it
-  expires (at most 90 days by default, set by the administrator), and
-  wherever the person's sessions end (a password change or reset, two-factor
-  authentication turned off or reset, deactivation, "end all devices"); an
-  administration connection also ends when its person stops being an
-  administrator. A shorter "Longest connection" also ends existing
-  connections earlier, and fewer "Connections per person" revoke the ones a
-  person used least recently. Connections made, changed, revoked and
-  refused, and one use entry per connection and hour, are security events; an instance restore clears all
+- **Turning it on.** Admin › Policies has an "AI access" group. Turning it
+  on needs the Activity log on (which then cannot be turned off while AI
+  access is on), shows what the organisation must check first and asks for
+  the address AI apps reach UniHub at. The administrator sets the most a
+  connection may do (Read, or Read and write) and each module's level;
+  groups can only lower them, so a "No AI" group leaves people out. The
+  longest connection (90 days by default) and the connections per person
+  (3) are installation rules; making them stricter also reaches existing
   connections.
-- AI tools for the person's own mail, contacts, Calendar and ToDo and
-  recordings: list, search and read (a message as text, a recording's audio
-  up to 8 MiB), and at read and write create, change, move, flag or set
-  state, move to the bin or Trash, mark contacts as favourites, create
-  calendars and task lists and change their name, colour and whether they
-  show in ToDo, share calendars and task lists, give tasks to people, and
-  change that module's own settings. Each tool takes
-  the same path as the app, so shared calendars and address books follow
-  their permissions. Deleting for good, emptying the bin, Delete data,
-  removing accounts and every security or sign-in setting have no tool.
-  Every change is in the Activity log with the source AI and its connection.
-  The Activity log now also records a contact marked or unmarked as a
-  favourite, and a calendar created or changed, from the app as well.
-- A new installation rule for messages an AI sends: drafts only (a person
-  sends them from UniHub), with UniHub's notice (the default: "An AI
-  assistant sent this message on behalf of …" at the top of the mail, and
-  "[AI assistant for …]" before the title of an outside invitation), or
-  without the notice. A draft the person sends from UniHub carries no notice.
-  Tasks given and shared-calendar changes made through an AI say so in
-  their notification.
-- A person whose groups allow AI clients no module cannot make a
-  connection; registrations allow for hosted assistants that share an
-  address.
-- Administration tools for an AI client, when the administrator turns them
-  on: an administrator's administration connection reads health, people and
-  groups, devices, security events, the Activity log, the app log, security
-  findings and network labels, and can activate or deactivate a person, sign
-  out devices, change group members, acknowledge and review findings and
-  replace a network label, with the same checks as Admin and recorded as the
-  AI's. It never deletes, never changes roles, backups, policies, sign-in
-  methods or invites, and never reaches chat. Text from logs and people comes
-  back as data fields cut to length.
+- **Connecting.** In the AI app, add UniHub as a connector with the address
+  from Settings › AI access. The app opens UniHub's Connect page; a person
+  who is not signed in signs in first and comes back to it. They choose
+  each module at Off, Read or Read and write within the administrator's
+  levels and how long it lasts, then confirm with their password and an
+  authentication code; two-factor authentication is required. UniHub is
+  its own OAuth sign-in server for this (OAuth 2.1 with PKCE; apps register
+  themselves).
+- **Settings › AI access** lists the person's connections with Change and
+  Revoke. Less access is saved at once, more needs the password and a code.
+  It stays listed while a connection is left to revoke. Administrators see
+  and revoke a person's connections under Admin › People.
+- **What an app can do.** List, search and read (a message as text, a
+  recording's audio up to 8 MiB); at Read and write also create, change,
+  move, flag or set state, move to the bin or Trash, mark favourites,
+  create and change calendars and task lists, share them, give tasks to
+  people and change the module's own settings, each through the same checks
+  as the app. Never: chat in any form, deleting for good, emptying the bin,
+  Delete data, removing accounts, or any security or sign-in setting.
+- **Mail an app sends.** A new rule, "May AI assistants send mail and
+  invitations?": drafts only, with UniHub's notice (the default: "An AI
+  assistant sent this message on behalf of …" at the top of the mail and
+  "[AI assistant for …]" before an outside invitation's title), or without
+  it. A draft the person sends from UniHub carries no notice. In a European
+  time zone the rule shows a note on the EU AI Act. Tasks given and shared
+  calendars changed through an app say so in their notification.
+- **Administration tools**, when the administrator allows them: an
+  administrator's administration connection reads health, people and groups,
+  devices, security events, the Activity log, the app log, findings and
+  network labels, and can activate or deactivate a person, sign out
+  devices, change group members, review findings and replace a network
+  label. It never deletes, never changes roles, backups, policies, sign-in
+  methods or invites, and cannot act on its own person.
+- **Ending and recording.** A connection ends on its date, when revoked by
+  the person, an administrator or the app, and wherever the person's
+  sessions end; an administration connection also when its person stops
+  being an administrator. An instance restore brings back no connection.
+  Connections made, changed, revoked, refused and used are security events;
+  Admin › Security › Events and the Activity log filter by the source "AI
+  assistant" and name the connection.
+- **Activity log.** A contact marked or unmarked as a favourite, and a
+  calendar created or changed, are now noted, from the app as well; showing
+  or hiding a calendar is not. A shorter "Keep entries for" in Admin › Logs
+  says that older entries are deleted.
 
 ## 0.42.1
 

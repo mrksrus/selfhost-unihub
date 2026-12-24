@@ -512,7 +512,9 @@ export = {
       if (Object.prototype.hasOwnProperty.call(body, 'is_visible')) {
         await db.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
       }
-      await recordActivity({ module: 'calendar', action: 'changed', itemType: 'calendar', ownerId: userId, itemId: id, resource: { kind: 'calendar', id }, details: { fields: Object.keys(body) } });
+      // Showing, hiding and the primary mark are the person's own view, not a change people the calendar is shared with need to see.
+      const fields = ['name', 'color', 'auto_todo_enabled'].filter(key => has(body, key) && !(key === 'name' && remote));
+      if (fields.length) await recordActivity({ module: 'calendar', action: 'changed', itemType: 'calendar', ownerId: userId, itemId: id, resource: { kind: 'calendar', id }, details: { fields } });
       const [rows] = await db.execute<CalendarRecordRow[]>('SELECT * FROM calendar_calendars WHERE id = ? AND user_id = ? LIMIT 1', [id, userId]);
       if (!remote) return { calendar: serializeCalendarCalendar(rows[0]) };
       const [[view]] = await db.execute<RowDataPacket[]>('SELECT color FROM calendar_views WHERE calendar_id = ? AND user_id = ? AND color IS NOT NULL', [id, userId]);

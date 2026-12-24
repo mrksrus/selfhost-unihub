@@ -32,57 +32,57 @@ const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' 
   mail: {
     off: 'Mail is turned off for this person.',
     offByAdmin: 'Your administrator turned Mail off in your UniHub, so I cannot use it.',
-    offInSettings: 'Mail is turned off in your UniHub (Settings › Modules), so I cannot use it.',
+    offInSettings: 'Mail is turned off in your UniHub (Settings › Pages and modules), so I cannot use it.',
     adminNone: 'Your administrator allows AI clients no access to Mail.',
     adminNoneTell: 'Your UniHub administrator does not allow me to use your mail.',
     adminRead: 'Your administrator allows AI clients only to read Mail.',
     adminReadTell: 'Your UniHub administrator allows me only to read your mail, not to change anything there.',
-    noRead: 'This connection was not allowed to read Mail when it was made.',
-    noReadTell: 'When you connected me to UniHub you did not allow me to read your mail. You can connect me again and allow it.',
-    noChange: 'This connection was not allowed to change Mail when it was made.',
-    noChangeTell: 'When you connected me to UniHub you did not allow me to change your mail. You can connect me again and allow it.',
+    noRead: 'This connection is not allowed to read Mail.',
+    noReadTell: 'My connection to UniHub does not allow me to read your mail. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
+    noChange: 'This connection is not allowed to change Mail.',
+    noChangeTell: 'My connection to UniHub does not allow me to change your mail. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
     aboveLimit: 'You chose more for Mail than your administrator allows. Choose a level the page offers.',
   },
   contacts: {
     off: 'Contacts is turned off for this person.',
     offByAdmin: 'Your administrator turned Contacts off in your UniHub, so I cannot use it.',
-    offInSettings: 'Contacts is turned off in your UniHub (Settings › Modules), so I cannot use it.',
+    offInSettings: 'Contacts is turned off in your UniHub (Settings › Pages and modules), so I cannot use it.',
     adminNone: 'Your administrator allows AI clients no access to Contacts.',
     adminNoneTell: 'Your UniHub administrator does not allow me to use your contacts.',
     adminRead: 'Your administrator allows AI clients only to read Contacts.',
     adminReadTell: 'Your UniHub administrator allows me only to read your contacts, not to change anything there.',
-    noRead: 'This connection was not allowed to read Contacts when it was made.',
-    noReadTell: 'When you connected me to UniHub you did not allow me to read your contacts. You can connect me again and allow it.',
-    noChange: 'This connection was not allowed to change Contacts when it was made.',
-    noChangeTell: 'When you connected me to UniHub you did not allow me to change your contacts. You can connect me again and allow it.',
+    noRead: 'This connection is not allowed to read Contacts.',
+    noReadTell: 'My connection to UniHub does not allow me to read your contacts. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
+    noChange: 'This connection is not allowed to change Contacts.',
+    noChangeTell: 'My connection to UniHub does not allow me to change your contacts. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
     aboveLimit: 'You chose more for Contacts than your administrator allows. Choose a level the page offers.',
   },
   calendar: {
     off: 'Calendar and ToDo is turned off for this person.',
     offByAdmin: 'Your administrator turned Calendar and ToDo off in your UniHub, so I cannot use it.',
-    offInSettings: 'Calendar and ToDo is turned off in your UniHub (Settings › Modules), so I cannot use it.',
+    offInSettings: 'Calendar and ToDo is turned off in your UniHub (Settings › Pages and modules), so I cannot use it.',
     adminNone: 'Your administrator allows AI clients no access to Calendar and ToDo.',
     adminNoneTell: 'Your UniHub administrator does not allow me to use your Calendar and ToDo.',
     adminRead: 'Your administrator allows AI clients only to read Calendar and ToDo.',
     adminReadTell: 'Your UniHub administrator allows me only to read your Calendar and ToDo, not to change anything there.',
-    noRead: 'This connection was not allowed to read Calendar and ToDo when it was made.',
-    noReadTell: 'When you connected me to UniHub you did not allow me to read your Calendar and ToDo. You can connect me again and allow it.',
-    noChange: 'This connection was not allowed to change Calendar and ToDo when it was made.',
-    noChangeTell: 'When you connected me to UniHub you did not allow me to change your Calendar and ToDo. You can connect me again and allow it.',
+    noRead: 'This connection is not allowed to read Calendar and ToDo.',
+    noReadTell: 'My connection to UniHub does not allow me to read your Calendar and ToDo. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
+    noChange: 'This connection is not allowed to change Calendar and ToDo.',
+    noChangeTell: 'My connection to UniHub does not allow me to change your Calendar and ToDo. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
     aboveLimit: 'You chose more for Calendar and ToDo than your administrator allows. Choose a level the page offers.',
   },
   recordings: {
     off: 'Recordings is turned off for this person.',
     offByAdmin: 'Your administrator turned Recordings off in your UniHub, so I cannot use it.',
-    offInSettings: 'Recordings is turned off in your UniHub (Settings › Modules), so I cannot use it.',
+    offInSettings: 'Recordings is turned off in your UniHub (Settings › Pages and modules), so I cannot use it.',
     adminNone: 'Your administrator allows AI clients no access to Recordings.',
     adminNoneTell: 'Your UniHub administrator does not allow me to use your recordings.',
     adminRead: 'Your administrator allows AI clients only to read Recordings.',
     adminReadTell: 'Your UniHub administrator allows me only to read your recordings, not to change anything there.',
-    noRead: 'This connection was not allowed to read Recordings when it was made.',
-    noReadTell: 'When you connected me to UniHub you did not allow me to read your recordings. You can connect me again and allow it.',
-    noChange: 'This connection was not allowed to change Recordings when it was made.',
-    noChangeTell: 'When you connected me to UniHub you did not allow me to change your recordings. You can connect me again and allow it.',
+    noRead: 'This connection is not allowed to read Recordings.',
+    noReadTell: 'My connection to UniHub does not allow me to read your recordings. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
+    noChange: 'This connection is not allowed to change Recordings.',
+    noChangeTell: 'My connection to UniHub does not allow me to change your recordings. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
     aboveLimit: 'You chose more for Recordings than your administrator allows. Choose a level the page offers.',
   },
 };
@@ -496,7 +496,7 @@ async function toolRefusal(caller: AiCaller, module: AiModule, need: 'read' | 'r
   const entry = (await getUserModules(caller.userId)).find(item => item.id === module);
   if (!entry?.enabled) {
     const byPolicy = !!entry?.policy;
-    return { code: 'MODULE_OFF', reason: entry?.policy?.reason ?? text.off, where: byPolicy ? 'your administrator' : 'Settings › Modules',
+    return { code: 'MODULE_OFF', reason: entry?.policy?.reason ?? text.off, where: byPolicy ? 'your administrator' : 'Settings › Pages and modules',
       tell_person: byPolicy ? text.offByAdmin : text.offInSettings };
   }
   const allowed = lower(policies['ai.level'].value, policies[`ai.${module}`].value);
@@ -505,7 +505,7 @@ async function toolRefusal(caller: AiCaller, module: AiModule, need: 'read' | 'r
       tell_person: allowed === 'off' ? text.adminNoneTell : text.adminReadTell };
   }
   if (rank(caller.levels[module] ?? 'off') < rank(need)) {
-    return { code: 'AI_CONNECTION_LIMIT', reason: need === 'read' ? text.noRead : text.noChange, where: 'Settings › AI access (connect again with that permission)',
+    return { code: 'AI_CONNECTION_LIMIT', reason: need === 'read' ? text.noRead : text.noChange, where: 'Settings › AI access (Change on this connection)',
       tell_person: need === 'read' ? text.noReadTell : text.noChangeTell };
   }
   return null;
