@@ -77,10 +77,11 @@ load_env() { [ -f "$ENV_FILE" ] && . "$ENV_FILE"; true; }
 running() { [ -S "$SOCKET" ] && "$DB_HOME/bin/mariadb-admin" --defaults-file="$CNF" -uroot ${ROOT_PW:+-p"$ROOT_PW"} ping >/dev/null 2>&1; }
 # SQL via the API's mysql2 driver, the same driver the app uses; the tarball's
 # command-line client needs system libraries some distributions do not ship.
+# Empty arrays as ${a[@]+"${a[@]}"}: the bash 3.2 of macOS calls a bare "${a[@]}" unbound.
 rootsql() {
   local db=() sql=()
   while [ $# -gt 0 ]; do case "$1" in -e) sql=(-e "$2"); shift 2 ;; *) db=(--database "$1"); shift ;; esac; done
-  LOCAL_MYSQL_SOCKET=$SOCKET LOCAL_MYSQL_PASSWORD=${ROOT_PW:-} node "$REPO/api/scripts/local-sql.cts" "${db[@]}" "${sql[@]}"
+  LOCAL_MYSQL_SOCKET=$SOCKET LOCAL_MYSQL_PASSWORD=${ROOT_PW:-} node "$REPO/api/scripts/local-sql.cts" ${db[@]+"${db[@]}"} ${sql[@]+"${sql[@]}"}
 }
 
 wait_up() {
