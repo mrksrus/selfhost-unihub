@@ -14,6 +14,7 @@ final class ConnectTests: XCTestCase {
     private func start(reset: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = reset ? ["-reset"] : []
+        // Ends the app of the step before, as a restart.
         app.launch()
         // Opening a link may start the app again with the same arguments.
         app.launchArguments = []
@@ -54,7 +55,6 @@ final class ConnectTests: XCTestCase {
         XCTAssertFalse(text(app, "Android").exists)
 
         // The server is kept, and the notice comes only on connecting.
-        app.terminate()
         let again = start(reset: false)
         XCTAssertTrue(text(again, "bridge: none").waitForExistence(timeout: 60))
         XCTAssertFalse(again.alerts.firstMatch.exists)
@@ -71,7 +71,6 @@ final class ConnectTests: XCTestCase {
 
         // A proxy's 502 while the server restarts is the error screen, and "Try again" loads the page.
         StubServer.badGatewayOnce = true
-        app.terminate()
         let restarting = start(reset: false)
         XCTAssertTrue(restarting.buttons["Try again"].waitForExistence(timeout: 60))
         restarting.buttons["Try again"].tap()
@@ -79,7 +78,6 @@ final class ConnectTests: XCTestCase {
 
         // The server does not answer at the next start: the error screen, with the way to another server.
         server.stop()
-        restarting.terminate()
         let later = start(reset: false)
         XCTAssertTrue(text(later, "UniHub cannot reach localhost.").waitForExistence(timeout: 60))
         XCTAssertTrue(later.buttons["Try again"].exists)
@@ -125,7 +123,6 @@ final class ConnectTests: XCTestCase {
         XCTAssertTrue(text(app, "bridge: none").waitForExistence(timeout: 60))
 
         // And after a restart the same server opens.
-        app.terminate()
         XCTAssertTrue(text(start(reset: false), "bridge: none").waitForExistence(timeout: 60))
     }
 }
