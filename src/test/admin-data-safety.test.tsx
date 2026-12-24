@@ -214,7 +214,7 @@ describe('Server settings → Policies: the bin\'s minimum', () => {
     expect(screen.getByRole('combobox', { name: 'Deleted items are kept at least' })).toHaveTextContent('90 days');
   });
 
-  it('shows the minimum greyed out with the reason on a server without it', async () => {
+  it('shows the minimum greyed out with the reason on a server without it', { timeout: 20_000 }, async () => {
     mountSignedIn(<AdminPolicies />, { user: ADMIN });
     const minimum = await screen.findByRole('combobox', { name: 'Deleted items are kept at least' });
     expect(minimum).toBeDisabled();

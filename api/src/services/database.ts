@@ -649,6 +649,52 @@ const MIGRATIONS: readonly Migration[] = [
       await verifyDatabaseInventory(connection, { throughMigration: 42 });
     },
   },
+  {
+    // AI access over MCP (services/ai-access.ts): the AI clients that
+    // registered themselves, and each person's connections with the hashes of
+    // their current tokens. Credentials: an instance restore clears both.
+    id: 43,
+    name: 'ai-access',
+    up: async (connection: PoolConnection) => {
+      const ascii = 'CHARACTER SET ascii COLLATE ascii_bin';
+      await connection.execute(`CREATE TABLE IF NOT EXISTS ai_clients (
+        id CHAR(36) NOT NULL PRIMARY KEY,
+        name VARCHAR(100) NOT NULL,
+        redirect_uris TEXT NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_ai_clients_created (created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+      await connection.execute(`CREATE TABLE IF NOT EXISTS ai_connections (
+        id CHAR(36) NOT NULL PRIMARY KEY,
+        user_id CHAR(36) NOT NULL,
+        client_id CHAR(36) NOT NULL,
+        kind VARCHAR(16) ${ascii} NOT NULL,
+        levels VARCHAR(255) ${ascii} NOT NULL,
+        redirect_uri VARCHAR(512) NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        expires_at DATETIME NOT NULL,
+        revoked_at DATETIME NULL,
+        last_used_at DATETIME NULL,
+        last_ip VARCHAR(45) NULL,
+        use_recorded_at DATETIME NULL,
+        access_hash CHAR(64) ${ascii} NULL,
+        access_expires_at DATETIME NULL,
+        refresh_hash CHAR(64) ${ascii} NULL,
+        previous_refresh_hash CHAR(64) ${ascii} NULL,
+        previous_refresh_until DATETIME NULL,
+        UNIQUE KEY unique_ai_connections_access (access_hash),
+        UNIQUE KEY unique_ai_connections_refresh (refresh_hash),
+        KEY idx_ai_connections_previous (previous_refresh_hash),
+        KEY idx_ai_connections_user (user_id, revoked_at),
+        KEY idx_ai_connections_client (client_id),
+        CONSTRAINT fk_ai_connections_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+        CONSTRAINT fk_ai_connections_client FOREIGN KEY (client_id) REFERENCES ai_clients (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    },
+    verify: async (connection: PoolConnection) => {
+      await verifyDatabaseInventory(connection, { throughMigration: 43 });
+    },
+  },
 ];
 const LATEST_MIGRATION_ID = MIGRATIONS[MIGRATIONS.length - 1].id;
 

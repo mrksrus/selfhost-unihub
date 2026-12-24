@@ -45,6 +45,7 @@ const pageCode = {
   "/groups": () => import("./pages/MyGroupsPage"),
   "/invite": () => import("./pages/InviteAccept"),
   "/reset-password": () => import("./pages/ResetPassword"),
+  "/ai/connect": () => import("./pages/AiConnect"),
 };
 void (pageCode as Record<string, () => Promise<unknown>>)[location.pathname === "/" ? lastStartPath() ?? "" : location.pathname]?.();
 const Auth = lazy(pageCode["/auth"]);
@@ -74,6 +75,7 @@ const AdminCalendars = lazy(pageCode["/admin/calendars"]);
 const MyGroupsPage = lazy(pageCode["/groups"]);
 const InviteAccept = lazy(pageCode["/invite"]);
 const ResetPassword = lazy(pageCode["/reset-password"]);
+const AiConnect = lazy(pageCode["/ai/connect"]);
 const NotFound = lazy(() => import("./pages/NotFound"));
 const AdminUserDetail = lazy(() => import("./pages/AdminUserDetail"));
 const GroupPage = lazy(() => import("./pages/GroupPage"));
@@ -97,6 +99,8 @@ const AuthenticatedApp = () => {
             <Route path="/invite" element={<InviteAccept />} />
             {/* The link of a "Forgot password?" mail: public, its token in the fragment. */}
             <Route path="/reset-password" element={<ResetPassword />} />
+            {/* Where an AI client sends the person to allow it in: alone, and it asks for the sign-in itself. */}
+            <Route path="/ai/connect" element={<AiConnect />} />
             {/* The call alone, outside the shell and its lock screen. */}
             <Route path="/call" element={<CallPage />} />
             <Route element={<AppLayout />}>

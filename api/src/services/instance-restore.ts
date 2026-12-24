@@ -223,8 +223,14 @@ async function clearInstallationState(connection: Connection, run: { id: string;
   // A backup from before 0.30 (upgrade step 27) has neither table.
   const [organisationTables] = await connection.query<RowDataPacket[]>("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('invites', 'login_attempts', 'sign_in_networks', 'backup_restore_jobs')");
   const present = new Set(organisationTables.map(row => String(row.name)));
+  // A backup from before upgrade step 43 has no AI access tables.
+  const [aiTables] = await connection.query<RowDataPacket[]>("SHOW TABLES LIKE 'ai_c%'");
+  const aiPresent = new Set(aiTables.map(row => String(Object.values(row)[0])));
   const statements: [string, ExecuteValues[]][] = [
     ['DELETE FROM sessions', []],
+    // AI connections and the clients they came from are credentials of the old installation.
+    ...(aiPresent.has('ai_connections') ? [['DELETE FROM ai_connections', []] as [string, ExecuteValues[]]] : []),
+    ...(aiPresent.has('ai_clients') ? [['DELETE FROM ai_clients', []] as [string, ExecuteValues[]]] : []),
     // Devices with their settings (F5): every browser and app signs in again
     // and becomes a device of the restored installation.
     ...(devicesTable.length ? [['DELETE FROM devices', []] as [string, ExecuteValues[]]] : []),

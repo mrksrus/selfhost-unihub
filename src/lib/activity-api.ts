@@ -4,6 +4,7 @@
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import { plural } from '@/lib/utils';
+import { connectionRef } from '@/lib/ai-access-api';
 import type { ActivityAction, ActivityEntry, ActivityListResponse, ActivityModule, ActivityResourceKind, ActivitySource } from '../../api/src/contracts/activity';
 
 export type { ActivityEntry, ActivityListResponse, ActivityModule, ActivityResourceKind, ActivitySource } from '../../api/src/contracts/activity';
@@ -39,8 +40,14 @@ export const ACTIVITY_MODULES: Record<ActivityModule, string> = {
   mail: 'Mail', calendar: 'Calendar and ToDo', contacts: 'Contacts', recordings: 'Recordings', chat: 'Chat', settings: 'Settings', data: 'Backups and data',
 };
 export const ACTIVITY_SOURCES: Record<ActivitySource, string> = {
-  web: 'Browser', android: 'Android app', rule: 'Mail rule', sync: 'Seen in sync', job: 'UniHub itself',
+  web: 'Browser', android: 'Android app', ai: 'AI assistant', rule: 'Mail rule', sync: 'Seen in sync', job: 'UniHub itself',
 };
+
+/** Where an entry came from; an AI assistant's names the connection it came through, as the connection lists do. */
+export function activitySource(entry: Pick<ActivityEntry, 'source' | 'details'>) {
+  const connection = entry.source === 'ai' ? entry.details?.connection : null;
+  return typeof connection === 'string' ? `AI assistant (connection ${connectionRef(connection)})` : ACTIVITY_SOURCES[entry.source] ?? entry.source;
+}
 
 // The verb, and what follows the item: "Moved 3 emails to the bin".
 const VERBS: Record<ActivityAction, [string, string?]> = {

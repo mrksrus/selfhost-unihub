@@ -27,6 +27,12 @@ interface CallerProof {
   permission?: Permission;
   /** The stored hash of the password the person entered again; null when the route asks for none. */
   passwordHash?: string | null;
+  /**
+   * An AI client's request: its connection (services/ai-access.ts) stands in
+   * for the session. The consent's password and second factor replace the
+   * per-action administrator password of the admin routes, so passwordHash stays null.
+   */
+  connectionId?: string;
 }
 interface Held { proof: CallerProof; active: boolean }
 
@@ -57,8 +63,14 @@ function outsideCaller<T>(work: () => T): T {
  */
 async function assertCaller(connection: SqlExecutor, proof: CallerProof | null = currentCaller()) {
   if (!proof) return;
-  const [[user]] = await connection.execute<RowDataPacket[]>('SELECT role, is_active, password_hash FROM users WHERE id = ? LOCK IN SHARE MODE', [proof.userId]);
-  if (!user || !Number(user.is_active) || !await lockLiveSession(proof.userId, proof.token, connection)) {
+  const [[user]] = await connection.execute<RowDataPacket[]>('SELECT role, is_active, password_hash, two_factor_enabled FROM users WHERE id = ? LOCK IN SHARE MODE', [proof.userId]);
+  if (proof.connectionId) {
+    const [live] = await connection.execute<RowDataPacket[]>(`SELECT 1 FROM ai_connections WHERE id = ? AND user_id = ? AND revoked_at IS NULL
+      AND expires_at > UTC_TIMESTAMP() LOCK IN SHARE MODE`, [proof.connectionId, proof.userId]);
+    if (!user || !Number(user.is_active) || !Number(user.two_factor_enabled) || !live.length) {
+      throw unauthorized('AI_CONNECTION_ENDED', 'This AI connection has ended; nothing was changed.');
+    }
+  } else if (!user || !Number(user.is_active) || !await lockLiveSession(proof.userId, proof.token, connection)) {
     throw unauthorized('SESSION_ENDED', 'Your session has ended. Sign in again; nothing was changed.');
   }
   if (proof.passwordHash != null && user.password_hash !== proof.passwordHash) {
