@@ -9,6 +9,7 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 ## Unreleased
 
 - Chat: a browser now deletes its chat messages when its session ends, not only at sign-out; signing in again loads them from the server.
+- Sign-in: while UniHub cannot reach its database, a page says the server is unavailable instead of signing out.
 
 ## 0.44.0 iPhone app
 

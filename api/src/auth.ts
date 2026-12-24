@@ -14,6 +14,7 @@ import {
 import { getClientIP } from './security/client-ip';
 import { consumeAuthAttempt as consumeBudget } from './security/login-limits';
 import { log } from './log';
+import { ApiError } from './http/errors';
 import { can } from './security/permissions';
 import type { Permission } from './security/permissions';
 import { endSession, findSession, renewSession } from './services/sessions';
@@ -253,7 +254,8 @@ async function verifyToken(req: AuthRequest, { renew = false } = {}) {
         retries--;
         if (retries === 0) {
           log.error('AUTH', 'Database error in verifyToken', undefined, { error: (dbError as Error).message });
-          return null;
+          // A session that could not be checked has not ended: 503, never the 401 that makes a page delete its data.
+          throw Object.assign(new ApiError(503, 'SESSION_CHECK_FAILED', 'UniHub cannot check your sign-in right now. Try again in a moment.'), { expose: true });
         }
         // Wait a bit before retrying
         await new Promise(resolve => setTimeout(resolve, 100));
@@ -261,6 +263,7 @@ async function verifyToken(req: AuthRequest, { renew = false } = {}) {
     }
     return null;
   } catch (error) {
+    if (error instanceof ApiError) throw error;
     log.error('AUTH', 'Error in verifyToken', undefined, { error: (error as Error).message });
     return null;
   }
