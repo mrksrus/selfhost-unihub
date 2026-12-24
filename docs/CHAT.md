@@ -296,14 +296,21 @@ Security and devices) that enrolled for Chat.
   "Chat", and the sign-out dialog says such a device also leaves the chats.
 - **Signing out** removes the chat device and deletes the browser's chat
   store: messages, picture previews, keys and the history key. A session
-  that only expired keeps both, the device stays in its chats, and signing
-  in again as the same person goes on. A device removed while it was away
-  (above) deletes its store at its next Chat start and waits for the
-  passphrase or an approval like a new device. Another person signing in
-  on that browser deletes the earlier person's store. Firefox before 126 cannot list
-  a site's stores: there the store of the person who signs out is still
-  deleted, but one left by a person whose session only ran out can stay
-  until the site's data is cleared.
+  that ends any other way (it expired, or an administrator set a new
+  password, which ends every session) deletes the store too: when the page
+  starts without a session, and again at every sign-in, the same person's
+  included. Signing in again then starts Chat like a new device: it asks
+  for the chat passphrase or an approval and loads the history from the
+  archive. What the browser held and the archive does not is lost: messages
+  in its outbox not yet sent, and messages it received but had not archived
+  yet (normally archived in the sync that fetched them; until the person
+  answers the passphrase prompt of the post-quantum upgrade below, none
+  are). A device removed while it was away (above) deletes its store at its
+  next Chat start and waits for the passphrase or an approval like a new
+  device. Firefox before 126 cannot list a site's stores: there the stores
+  of the person who signs out and of the person signing in are deleted, and
+  one left by another person whose session ended can stay until the site's
+  data is cleared.
 - **A device that was not in a group** (new, or away while the group was
   made) cannot read that group's messages through MLS. It reads them from
   the archive with the history key, from the passphrase or an approval
@@ -436,7 +443,13 @@ passphrase was chosen or entered. The passphrase never leaves the devices.
 - **Nobody else can read or restore a chat.** There is no recovery key for
   the organisation and no administrator path to a person's messages or
   history. Without the passphrase and without another signed-in device, a
-  lost device means lost history.
+  lost device means lost history. Someone who can sign in as the person
+  (an administrator can set a new password) and starts a new key reads
+  what is written to the person from then on, not what was written before:
+  the server starts a new key only while no other chat device of the
+  person is signed in, and each of those deletes its store before it can
+  sign in again. The person sees it: they were signed out, and the
+  security log records the new password and the new key.
 - **Archive copies are not signed.** A device checks that a copy's message
   and chat ids match the entry it is stored under, and drops it otherwise.
   Someone who can write to the database could still store a made-up copy for
