@@ -281,12 +281,32 @@
         }
       }
     },
+    "UniHub cannot do this on an iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UniHub cannot do this on an iPhone."
+          }
+        }
+      }
+    },
     "UniHub cannot reach %@.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "UniHub cannot reach %@."
+          }
+        }
+      }
+    },
+    "UniHub could not get the file. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UniHub could not get the file. Try again."
           }
         }
       }
@@ -301,12 +321,32 @@
         }
       }
     },
+    "UniHub could not use this lock setting.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UniHub could not use this lock setting."
+          }
+        }
+      }
+    },
     "UniHub did not understand the page. Update UniHub.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "UniHub did not understand the page. Update UniHub."
+          }
+        }
+      }
+    },
+    "UniHub is hidden while the screen is recorded or shown on another screen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UniHub is hidden while the screen is recorded or shown on another screen."
           }
         }
       }
@@ -321,12 +361,42 @@
         }
       }
     },
+    "UniHub opens only files of its own server.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UniHub opens only files of its own server."
+          }
+        }
+      }
+    },
     "UniHub works here as in a browser. Signing in, every page and calls in the page work. The app's own features, such as contacts on this iPhone and widgets, need UniHub 0.44 or later on the server. The iPhone's Settings show this again under Apps, UniHub.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "UniHub works here as in a browser. Signing in, every page and calls in the page work. The app's own features, such as contacts on this iPhone and widgets, need UniHub 0.44 or later on the server. The iPhone's Settings show this again under Apps, UniHub."
+          }
+        }
+      }
+    },
+    "Unlock": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock"
+          }
+        }
+      }
+    },
+    "Unlock UniHub.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock UniHub."
           }
         }
       }

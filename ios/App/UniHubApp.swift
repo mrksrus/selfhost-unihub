@@ -1,4 +1,5 @@
 import UIKit
+import UserNotifications
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -7,6 +8,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         Storage.resetIfAsked()
         #endif
         Storage.excludeFromBackup()
+        FileCopies.prune()
+        // Before launching ends, so a tap that started the app reaches it.
+        UNUserNotificationCenter.current().delegate = LocalNotifications.shared
         return true
     }
 }
@@ -35,7 +39,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         controller?.returnedToForeground()
     }
 
+    func sceneWillResignActive(_ scene: UIScene) {
+        controller?.resignedActive()
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        controller?.becameActive()
+    }
+
     func sceneDidEnterBackground(_ scene: UIScene) {
+        controller?.enteredBackground()
         Storage.excludeFromBackup()
         controller?.left()
     }
