@@ -8,6 +8,8 @@ final class StubServer {
         let body: String
         /// Answered "Not found" when the request carries a cookie: a download ticket is fetched without one.
         var refusesCookies = false
+        /// While held, sent a byte at a time: a file still coming, which the app's fetch does not give up on.
+        var trickles = false
     }
 
     /// Paths whose answer waits until the test lets it through: the page's next step follows what the test has
@@ -15,24 +17,26 @@ final class StubServer {
     final class Gate {
         private let lock = NSLock()
         private var held: Set<String>
-        private var asked: [String: Date] = [:]
+        private var heard: [String: String] = [:]
 
         init(_ held: Set<String>) { self.held = held }
 
         func hold(_ path: String) { lock.lock(); held.insert(path); lock.unlock() }
         func open(_ path: String) { lock.lock(); held.remove(path); lock.unlock() }
 
-        /// Since when the first request for a held path has waited.
-        func waiting(_ path: String) -> Date? {
+        /// The query of the last request for `path`: what the page told the stub.
+        func query(_ path: String) -> String? {
             lock.lock()
             defer { lock.unlock() }
-            return asked[path]
+            return heard[path]
         }
+
+        func forget(_ path: String) { lock.lock(); heard[path] = nil; lock.unlock() }
+        fileprivate func asked(_ path: String, query: String) { lock.lock(); heard[path] = query; lock.unlock() }
 
         fileprivate func isHeld(_ path: String) -> Bool {
             lock.lock()
             defer { lock.unlock() }
-            if held.contains(path), asked[path] == nil { asked[path] = Date() }
             return held.contains(path)
         }
     }
@@ -89,6 +93,7 @@ final class StubServer {
             let head = String(decoding: request[request.startIndex..<end.lowerBound], as: UTF8.self)
             let target = head.split(separator: " ").dropFirst().first.map(String.init) ?? "/"
             let path = target.split(separator: "?").first.map(String.init) ?? target
+            gate.asked(path, query: target.split(separator: "?", maxSplits: 1).dropFirst().first.map(String.init) ?? "")
             let cookie = head.lowercased().contains("\r\ncookie:")
             let page = pages[path].flatMap { $0.refusesCookies && cookie ? nil : $0 }
             let badGateway = path == "/" && StubServer.badGatewayOnce
@@ -98,9 +103,18 @@ final class StubServer {
             let response = "HTTP/1.1 \(status)\r\nContent-Type: \(badGateway ? "text/html" : page?.type ?? "text/plain")\r\n"
                 + "Content-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
             let reply = Data(response.utf8) + body
+            var sent = 0
             func send() {
-                if gate.isHeld(path) { DispatchQueue.global().asyncAfter(deadline: .now() + 0.2, execute: send); return }
-                connection.send(content: reply, completion: .contentProcessed { _ in connection.cancel() })
+                guard gate.isHeld(path) else {
+                    connection.send(content: reply.subdata(in: sent..<reply.count), completion: .contentProcessed { _ in connection.cancel() })
+                    return
+                }
+                let trickles = page?.trickles == true && sent < reply.count - 1
+                if trickles {
+                    connection.send(content: reply.subdata(in: sent..<sent + 1), completion: .contentProcessed { _ in })
+                    sent += 1
+                }
+                DispatchQueue.global().asyncAfter(deadline: .now() + (trickles ? 10 : 0.2), execute: send)
             }
             send()
         }
@@ -114,6 +128,8 @@ extension StubServer {
     /// Held until the test opens them: the page releases the lock's cover, or sends its notification, only after that.
     static let release = "/release"
     static let notify = "/notify"
+    /// The page tells the stub its file line too: the file sheet hides the page from accessibility.
+    static let said = "/said"
 
     /// A 0.44 server whose page drives the native parts: lock, files, notifications. The cover's release, the
     /// notification and the slow file are held until the test opens them.
@@ -122,9 +138,10 @@ extension StubServer {
             "/api/version": Page(type: "application/json", body: #"{"app":"unihub","server":"0.44.0","protocol":1,"features":[],"android":null,"ios":{"minApp":"0.44.0"}}"#),
             "/": Page(type: "text/html; charset=utf-8", body: nativePage),
             ticket: Page(type: "text/plain", body: "A made-up file behind a ticket.", refusesCookies: true),
-            slowTicket: Page(type: "text/plain", body: "A made-up file that comes slowly."),
+            slowTicket: Page(type: "text/plain", body: "A made-up file that comes slowly.", trickles: true),
             release: Page(type: "text/plain", body: "release"),
             notify: Page(type: "text/plain", body: "notify"),
+            said: Page(type: "text/plain", body: "heard"),
         ], held: [release, notify, slowTicket])
     }
 
@@ -139,7 +156,10 @@ extension StubServer {
     <p id="notifications">notifications: off</p><p id="opened">opened: no</p><p id="visible">visible: not yet</p>
     <script>
       var ios = window.UniHubIOS, next = 0, waiting = {};
-      function show(line, text) { document.getElementById(line).textContent = line + ': ' + text; }
+      function show(line, text) {
+        document.getElementById(line).textContent = line + ': ' + text;
+        if (line === 'file') fetch('\(said)?' + encodeURIComponent(text), { cache: 'no-store' });
+      }
       function ask(message, id) {
         return new Promise(function (done) { message.id = id || 'q' + (++next); waiting[message.id] = done; ios.postMessage(JSON.stringify(message)); });
       }
@@ -165,7 +185,6 @@ extension StubServer {
           .then(function (reply) { show('lock', reply.ok ? 'on' : 'refused'); });
       }
       document.getElementById('lockon').onclick = function () { lockOn(['app']); };
-      // The file is asked for at once: a tap of its own can take the simulator longer than the app waits for it.
       document.getElementById('maillock').onclick = function () { lockOn(['mail']).then(function () { byTicket('\(slowTicket)'); }); };
       document.getElementById('chunks').onclick = function () {
         var id = 'f' + (++next);

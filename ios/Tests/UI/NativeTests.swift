@@ -40,23 +40,23 @@ final class NativeTests: XCTestCase {
         app.descendants(matching: .any)["file-sheet"]
     }
 
-    /// The sheet hides the page from accessibility as it comes up: it is awaited first, and the page's answer is
-    /// read once Quick Look is closed.
-    private func fileShown(_ app: XCUIApplication) {
+    /// Taps `button` and waits for its file. The sheet hides the page from accessibility: the page's answer is what
+    /// it told the stub.
+    private func fileShown(_ app: XCUIApplication, tapping button: String) {
+        server?.gate.forget(StubServer.said)
+        tap(app, button)
         XCTAssertTrue(fileSheet(app).waitForExistence(timeout: 60))
-        app.buttons["QLOverlayDoneButtonAccessibilityIdentifier"].tap()
-        XCTAssertTrue(line(app, "file: shown").waitForExistence(timeout: 30))
+        let answer = XCTNSPredicateExpectation(predicate: NSPredicate { [server] _, _ in server?.gate.query(StubServer.said) == "shown" }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [answer], timeout: 30), .completed)
     }
 
     func testFilesReachTheSheet() throws {
         let app = try start(reset: true)
-        tap(app, "file in pieces")
-        fileShown(app)
+        fileShown(app, tapping: "file in pieces")
 
         // A ticket is fetched without the page's cookie (the stub refuses one that has it).
         let again = try start(reset: false)
-        tap(again, "file by ticket")
-        fileShown(again)
+        fileShown(again, tapping: "file by ticket")
     }
 
     func testTheCoverIsUpOnReturnAndThroughAColdStart() throws {
@@ -106,18 +106,14 @@ final class NativeTests: XCTestCase {
         XCTAssertTrue(cover.waitForExistence(timeout: 60))
         server?.gate.open(StubServer.release)
         XCTAssertTrue(cover.waitForNonExistence(timeout: 30))
-        // The page shows its lock screen for Mail and the cover is gone; the file arrives only now, well before
-        // the app's fetch would give up (60 s) and fail for that reason instead.
+        // The page shows its lock screen for Mail and the cover is gone; the file arrives only now.
         XCTAssertTrue(line(app, "file: none").exists)
-        let asked = try XCTUnwrap(server?.gate.waiting(StubServer.slowTicket))
-        XCTAssertLessThan(Date().timeIntervalSince(asked), 45, "Too slow a simulator for this test")
         server?.gate.open(StubServer.slowTicket)
         XCTAssertTrue(line(app, "file: failed").waitForExistence(timeout: 30))
         XCTAssertFalse(fileSheet(app).exists)
 
         // Mail stays locked, and a file of another area asked for now opens.
-        tap(app, "file in pieces")
-        fileShown(app)
+        fileShown(app, tapping: "file in pieces")
     }
 
     func testALocalNotificationIsShownAndTapped() throws {
@@ -134,9 +130,15 @@ final class NativeTests: XCTestCase {
 
         // The page sends it once the stub lets it, while the test already looks for the banner.
         server?.gate.open(StubServer.notify)
-        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Synthetic title")).firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 60))
-        banner.tap()
+        let notification = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Synthetic title")).firstMatch
+        XCTAssertTrue(notification.waitForExistence(timeout: 60))
+        // A banner goes before a slow simulator's tap lands: the notification is tapped where it stays, in
+        // Notification Center.
+        XCTAssertTrue(notification.waitForNonExistence(timeout: 60))
+        let top = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.01))
+        top.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.7)))
+        XCTAssertTrue(notification.waitForExistence(timeout: 30))
+        notification.tap()
         XCTAssertTrue(line(app, "opened: yes").waitForExistence(timeout: 60))
     }
 }
