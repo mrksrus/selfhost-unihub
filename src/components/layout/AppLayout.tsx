@@ -18,6 +18,8 @@ import { usePersistedFlag } from '@/hooks/use-persisted-flag';
 import BottomNav from './BottomNav';
 import GlobalCommandPalette from '@/components/GlobalCommandPalette';
 import { MailPeek } from '@/components/mail/MailPeek';
+import { emitAppEvent } from '@/lib/app-events';
+import { dockMailPeek } from '@/lib/mail-peek';
 import { PreferenceAccent } from '@/components/theme/PreferenceAccent';
 import { PolicyNoticeDialog } from '@/components/policies/PolicyNoticeDialog';
 import { ChatApprovalDialog } from '@/components/chat/ChatApprovalDialog';
@@ -87,10 +89,10 @@ const AppLayout = () => {
   useMailNotifications();
   useRecordingUploadRunner();
   useAppChatNotices();
-  // A tapped notification or widget of the app goes to its page here, once someone is signed in.
+  // A tapped notification or widget of the app goes to its page here, once someone is signed in; the shell's own layers make way for it.
   const navigate = useNavigate();
   const signedIn = !!user;
-  useEffect(() => (signedIn ? onAppOpen(navigate) : undefined), [signedIn, navigate]);
+  useEffect(() => (signedIn ? onAppOpen(path => { dockMailPeek(); emitAppEvent('unihub:app-open'); navigate(path); }) : undefined), [signedIn, navigate]);
   const keptViewReady = useKeptView();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [folded, setFolded] = usePersistedFlag('unihub:sidebar:folded');

@@ -491,7 +491,7 @@ const POLICY_VALUES: Record<string, unknown[]> = {
 const APP_LOCK_EFFECTS: Record<string, string> = {
   'app_lock.required': 'People are asked to turn the app lock on at their next start; until then their devices cannot open the locked parts.',
   'app_lock.max_background': 'Devices set to lock later are asked to shorten the time.',
-  'app_lock.screenshots': 'Applies in the Android app; browsers cannot block screenshots.',
+  'app_lock.screenshots': 'Applies in the Android and iPhone apps; browsers cannot block screenshots. On an iPhone a screenshot is still taken but shows a black page, which may not hold in every iOS version.',
 };
 /** The server's effects of the 0.30 rules the pictures set (settings-registry.ts POLICY_EFFECTS). */
 const ORGANISATION_EFFECTS: Record<string, string> = {

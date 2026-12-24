@@ -5,7 +5,7 @@ import { useModules } from '@/hooks/use-modules';
 import { Button } from '@/components/ui/button';
 import { UniHubMark } from '@/components/app-lock/UniHubMark';
 import { useTurnOnAppLock } from '@/components/app-lock/use-turn-on-app-lock';
-import { areaLabel, describeRequirement, scopeMeeting, shorterRelock, UPDATE_APP_TO_LOCK_CHAT } from '@/components/app-lock/area-names';
+import { areaLabel, describeRequirement, lockWords, scopeMeeting, shorterRelock, UPDATE_APP_TO_LOCK_CHAT } from '@/components/app-lock/area-names';
 import { cn } from '@/lib/utils';
 
 interface AppLockRequiredPromptProps {
@@ -51,9 +51,10 @@ export function AppLockRequiredPrompt({ area, variant }: AppLockRequiredPromptPr
     ? requirement.reason ?? `The app lock is required for ${areaLabel(area, modules)}.`
     : 'The app lock is on for this device, but nothing can unlock it here yet. Set it up again to continue.';
   const detail = requirement ? describeRequirement(requirement, modules) : '';
+  const words = lockWords();
   const method = native
-    ? (lock.method.deviceSecure ? 'You unlock with your fingerprint, face or the phone\'s PIN.' : 'Set a screen lock in Android settings, or use a UniHub PIN.')
-    : lock.method.appUpdateForBiometrics ? 'Update the UniHub app to unlock with your fingerprint. Until then, use a UniHub PIN.' : 'You unlock with a UniHub PIN kept in this browser.';
+    ? (lock.method.deviceSecure ? words.unlocksWith : words.setScreenLockFirst)
+    : lock.method.appUpdateForBiometrics ? 'Update the UniHub app to unlock with your fingerprint. Until then, use a UniHub PIN.' : words.pinKept;
 
   const body = (
     <div className={cn('flex w-full max-w-sm flex-col items-center gap-6 text-center', variant === 'page' ? 'm-auto py-8' : 'mx-auto py-10')}>
