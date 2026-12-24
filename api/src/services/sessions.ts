@@ -3,6 +3,7 @@ import type { SqlExecutor, StoredFlag } from '../types';
 
 import crypto from 'node:crypto';
 import { db } from '../state';
+import { requestOrigin } from '../log';
 
 // The database keeps the SHA-256 of each session token in sessions.token, never
 // the token itself: a copy of the table (a dump, a volume backup) signs no one
@@ -116,8 +117,10 @@ async function endSessionById(userId: string, sessionId: string, executor: SqlEx
   return String(rows[0].token);
 }
 
+// Every caller ends the person's AI connections too: a password change or reset, a 2FA reset, deactivation, "end all devices".
 async function endUserSessions(userId: string, executor: SqlExecutor = db) {
   const [result] = await executor.execute<ResultSetHeader>('DELETE FROM sessions WHERE user_id = ?', [userId]);
+  await (require('./ai-access') as typeof import('./ai-access')).revokeConnections(executor, { userId }, 'sessions_ended', requestOrigin()?.userId ?? null);
   return result.affectedRows;
 }
 

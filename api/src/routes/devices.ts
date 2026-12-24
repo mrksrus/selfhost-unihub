@@ -23,7 +23,7 @@ export = defineRoutes({
     return { ...await adoptDeviceKey(userId, getAuthTokenFromRequest(req), body) } satisfies DeviceKeyResponse;
   } },
   'PUT /api/devices/current/lock': { auth: 'user', module: null, gates: 'exempt', body: { limit: 2048 }, handler: async (req: Request, userId: string, body: unknown) => {
-    return { ...await reportDeviceLock(userId, getAuthTokenFromRequest(req), body) } satisfies CurrentDeviceResponse;
+    return { ...await reportDeviceLock(userId, getAuthTokenFromRequest(req), body, typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : null) } satisfies CurrentDeviceResponse;
   } },
   'POST /api/devices/current/lock-state': { auth: 'user', module: null, gates: 'exempt', body: { limit: 256 }, handler: async (req: Request, userId: string, body: unknown) => {
     return { ...await reportLockState(userId, getAuthTokenFromRequest(req), body) } satisfies DeviceLockStateResponse;

@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useModules } from '@/hooks/use-modules';
+import { usePolicies } from '@/hooks/use-policies';
+import { useAuth } from '@/contexts/useAuth';
+import { useAiAccessShown } from '@/lib/ai-access-api';
 import { useAppLock } from '@/hooks/use-app-lock';
 import { LockScreen } from '@/components/app-lock/LockScreen';
 import { AppLockRequiredPrompt } from '@/components/app-lock/AppLockRequiredPrompt';
@@ -14,6 +17,7 @@ import CalendarSettings from '@/components/settings/CalendarSettings';
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
 import AccountSettings from '@/components/settings/AccountSettings';
 import SecuritySettings from '@/components/settings/SecuritySettings';
+import AiAccessSettings from '@/components/settings/AiAccessSettings';
 import AppLockSettings from '@/components/settings/AppLockSettings';
 import NotificationSettings from '@/components/pwa/NotificationSettings';
 import { NotificationChoices } from '@/components/settings/NotificationChoices';
@@ -42,6 +46,7 @@ const SECTION_VIEWS = {
   appearance: AppearanceSettings,
   account: AccountSettings,
   security: SecuritySettings,
+  'ai-access': AiAccessSettings,
   'app-lock': AppLockSettings,
   notifications: NotificationsSection,
   offline: OfflineSection,
@@ -57,12 +62,14 @@ const SECTION_VIEWS = {
 const Settings = () => {
   const [params] = useSearchParams();
   const { isEnabled } = useModules();
+  const { user } = useAuth();
+  const ai = useAiAccessShown(usePolicies().policies, user);
   const lock = useAppLock();
   const phone = useMediaQuery(PHONE_QUERY);
   // On a phone the list is the page and a section opens from it; wide windows show the list beside the section and start on Profile.
   const section = settingsSectionFrom(params, id => {
     const module = SETTINGS_SECTIONS.find(entry => entry.id === id)?.module;
-    return !module || isEnabled(module);
+    return (!module || isEnabled(module)) && (id !== 'ai-access' || ai);
   }) ?? (phone ? null : 'account');
   const entry = SETTINGS_SECTIONS.find(entry => entry.id === section);
   const label = entry?.label ?? 'Settings';

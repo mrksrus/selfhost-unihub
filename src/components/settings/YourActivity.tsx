@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
-import { ACTIVITY_SOURCES, activityActor, activityQueryKeys, activityWords, fetchOwnActivity, nextActivityPage } from '@/lib/activity-api';
+import { activityActor, activityQueryKeys, activitySource, activityWords, fetchOwnActivity, nextActivityPage } from '@/lib/activity-api';
 import { startSecurityQueryOptions } from '@/lib/security-api';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/page-states';
@@ -37,7 +37,7 @@ export function YourActivity() {
         <SettingsRow key={entry.id} label={activityWords(entry)}
           description={[
             entry.actor && entry.actor.id !== user?.id && `by ${activityActor(entry)}`,
-            ACTIVITY_SOURCES[entry.source] ?? entry.source,
+            activitySource(entry),
             entry.ip_address,
             logTime(entry.created_at),
           ].filter(Boolean).join(' · ')} />

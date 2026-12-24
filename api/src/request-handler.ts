@@ -170,12 +170,13 @@ async function gateRefusal(spec: RouteSpec, req: RouteRequest, routeKey: string,
 // permission, then the gates. Writes the refusal and answers null, or
 // answers the signed-in person (null for a public route without one).
 async function admit(spec: RouteSpec, req: RouteRequest, res: ServerResponse, routeKey: string, url: URL): Promise<{ userId: string | null } | null> {
+  if (spec.auth === 'ai') return admitAi(req, res);
   const userId = (await verifyToken(req, { renew: true })) ?? null;
   if (userId) refreshSessionCookies(req, res);
   // Who and where from, for the security and activity entries of this request.
   const agent = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : null;
   setRequestOrigin({ userId, ip: getClientIP(req), deviceId: userId ? req.sessionDeviceId ?? null : null, userAgent: agent,
-    source: deviceFromUserAgent(agent).kind === 'android' ? 'android' : 'web' });
+    source: deviceFromUserAgent(agent).kind });
   if (!userId && spec.auth !== 'public') {
     res.writeHead(401, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'Unauthorized', status: 401 }));
@@ -204,6 +205,27 @@ async function admit(spec: RouteSpec, req: RouteRequest, res: ServerResponse, ro
     return null;
   }
   return { userId };
+}
+
+// An AI client at /api/mcp: its access token alone, never a session cookie or
+// session token (both answer 401), and none of the session gates: the
+// connection, the person, 2FA, AI access and the policies are checked per
+// call (services/ai-access.ts). A session token is not an access token, and
+// an access token is no session anywhere else.
+async function admitAi(req: RouteRequest, res: ServerResponse): Promise<{ userId: string } | null> {
+  const { aiCaller, bearerChallenge, noteUse } = require('./services/ai-access') as typeof import('./services/ai-access');
+  const ip = getClientIP(req);
+  const caller = await aiCaller(req.headers.authorization);
+  const agent = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : null;
+  setRequestOrigin({ userId: caller?.userId ?? null, ip, deviceId: null, userAgent: agent, source: 'ai', connectionId: caller?.connectionId ?? null });
+  if (!caller) {
+    res.writeHead(401, { 'Content-Type': 'application/json', 'WWW-Authenticate': await bearerChallenge(!!req.headers.authorization) });
+    res.end(JSON.stringify({ error: 'An AI access token is required', status: 401 }));
+    return null;
+  }
+  req.aiCaller = caller;
+  await noteUse(caller, ip).catch(error => log.error('AI', 'Recording an AI connection\'s use failed', error));
+  return { userId: caller.userId };
 }
 
 async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
@@ -299,7 +321,7 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
       body = spooled && ({ path: spooled.filePath, size: spooled.size, contentType,
         mediaType: contentType.split(';')[0].trim().toLowerCase() } satisfies UploadBody);
     } else {
-      body = await parseBody(req, maxBodySize);
+      body = await parseBody(req, maxBodySize, { form: spec.body?.kind === 'form' });
     }
 
     if (body === null) {

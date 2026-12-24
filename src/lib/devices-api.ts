@@ -6,7 +6,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import { isStandaloneDisplay } from '@/lib/install-prompt';
-import { androidApp, describeUserAgent } from '@/lib/platform';
+import { androidApp, describeUserAgent, iosApp } from '@/lib/platform';
 import { DEFAULT_DEVICE_SETTINGS, defaultsResolved } from '@/lib/settings-defaults';
 import type {
   CalendarLayoutsResponse, CurrentDeviceResponse, DeviceBinding, DeviceCalendarLayout, DeviceKind, DeviceKeyRequest, DeviceLockReport, DeviceLockStateRequest, DeviceSummary, DevicesResponse,
@@ -40,9 +40,10 @@ export function deviceKey(): string | null {
   } catch { return null; }
 }
 
-/** How UniHub runs here. The server takes `android` from the app's user agent only. */
+/** How UniHub runs here. The server takes `android` and `ios` from the apps' user agents only. */
 export function deviceKind(): DeviceKind {
   if (androidApp()) return 'android';
+  if (iosApp()) return 'ios';
   return isStandaloneDisplay() ? 'pwa' : 'web';
 }
 
@@ -92,7 +93,7 @@ export async function fetchCalendarLayouts(signal?: AbortSignal): Promise<Device
 /** "UniHub app 0.29.0 on Android", "Firefox on Linux". */
 export function deviceLabel(device: Pick<DeviceSummary, 'kind' | 'app_version' | 'user_agent'>) {
   const label = describeUserAgent(device.user_agent);
-  if (device.kind === 'android' && device.app_version) return label.replace(/^UniHub app\b/, `UniHub app ${device.app_version}`);
+  if ((device.kind === 'android' || device.kind === 'ios') && device.app_version) return label.replace(/^UniHub app\b/, `UniHub app ${device.app_version}`);
   return label;
 }
 

@@ -28,7 +28,8 @@ type Sink = (level: Level, line: string) => void;
 // once the session is known; security and activity entries read it. Work
 // that starts inside a request inherits it, so an entry of a job names its
 // own source instead (never this one).
-interface RequestOrigin { userId: string | null; ip: string | null; deviceId: string | null; userAgent: string | null; source: 'web' | 'android' }
+// An AI client's request (source 'ai') names its connection; security and activity entries carry it in their details.
+interface RequestOrigin { userId: string | null; ip: string | null; deviceId: string | null; userAgent: string | null; source: 'web' | 'android' | 'ios' | 'ai'; connectionId?: string | null }
 const requests = new AsyncLocalStorage<{ requestId: string; origin?: RequestOrigin }>();
 const REQUEST_ID = /^[A-Za-z0-9._-]{8,64}$/;
 let json = process.env.LOG_FORMAT === 'json';

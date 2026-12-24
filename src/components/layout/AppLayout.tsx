@@ -2,12 +2,13 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 're
 import { useQuery } from '@tanstack/react-query';
 import { ServerOff } from 'lucide-react';
 import OfflineBanner from '@/components/offline/OfflineBanner';
-import { Outlet, Navigate, useLocation } from 'react-router-dom';
+import { Outlet, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/useAuth';
 import { useAppLock } from '@/hooks/use-app-lock';
 import { LockScreen } from '@/components/app-lock/LockScreen';
 import { AppLockRequiredPrompt } from '@/components/app-lock/AppLockRequiredPrompt';
 import { useBackgroundNotificationChecks } from '@/hooks/use-background-notification-checks';
+import { useAppChatNotices } from '@/hooks/use-app-chat-notices';
 import { useCalendarNotifications } from '@/hooks/use-calendar-notifications';
 import { useMailNotifications } from '@/hooks/use-mail-notifications';
 import { useRecordingUploadRunner } from '@/hooks/use-recording-uploads';
@@ -22,6 +23,7 @@ import { PolicyNoticeDialog } from '@/components/policies/PolicyNoticeDialog';
 import { ChatApprovalDialog } from '@/components/chat/ChatApprovalDialog';
 import { ChatCallLayer } from '@/components/chat/ChatCallLayer';
 import { beforeChat } from '@/lib/navigation';
+import { onAppOpen } from '@/lib/platform';
 import { TwoFactorReminder, useTwoFactorPrompt } from '@/components/organisation/TwoFactorRequired';
 import { Button } from '@/components/ui/button';
 import { EmptyState, StartingScreen } from '@/components/ui/page-states';
@@ -84,6 +86,11 @@ const AppLayout = () => {
   useCalendarNotifications();
   useMailNotifications();
   useRecordingUploadRunner();
+  useAppChatNotices();
+  // A tapped notification or widget of the app goes to its page here, once someone is signed in.
+  const navigate = useNavigate();
+  const signedIn = !!user;
+  useEffect(() => (signedIn ? onAppOpen(navigate) : undefined), [signedIn, navigate]);
   const keptViewReady = useKeptView();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [folded, setFolded] = usePersistedFlag('unihub:sidebar:folded');

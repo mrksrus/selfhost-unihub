@@ -2,9 +2,9 @@ import type { ServerResponse } from 'node:http';
 import type { RouteRequest } from '../types';
 import type { ServerMailResponse, ServerMailSecurity, ServerMailTestResponse } from '../contracts/server-mail';
 
-import { ALLOWED_ORIGINS } from '../config';
 import { hasPermission } from '../auth';
 import { defineRoutes } from '../http/route';
+import { publicOrigins } from '../http/request';
 import { confirmPassword } from '../security/reauthentication';
 import { encrypt } from '../security/encryption';
 import { normalizeFingerprint } from '../security/mail-certificates';
@@ -20,17 +20,6 @@ import type { StoredServerMail } from '../services/server-mail';
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 type Body = Record<string, unknown> | null;
 
-// The public address mailed links use: one of the server's allowed origins,
-// or its own host when none are set; never read from a later request.
-function publicOrigins(req: Request) {
-  const host = String(req.headers.host || '');
-  return (ALLOWED_ORIGINS.length ? ALLOWED_ORIGINS : [`https://${host}`, `http://${host}`]).filter(value => {
-    try {
-      const url = new URL(value);
-      return url.origin === value && (url.protocol === 'https:' || (url.protocol === 'http:' && url.hostname === 'localhost'));
-    } catch { return false; }
-  });
-}
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 
 const admin = { auth: 'admin', permission: 'server.settings', module: null } as const;

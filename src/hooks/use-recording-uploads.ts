@@ -44,7 +44,7 @@ export function stopRecordingUploads() {
 
 // Notices that a recording is not uploaded yet are stale once it is.
 export async function closeUploadNotices(tags: string[]) {
-  if (!('serviceWorker' in navigator) || !tags.length) return;
+  if (!navigator.serviceWorker || !tags.length) return;
   const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined);
   const notifications = await registration?.getNotifications().catch(() => []) ?? [];
   notifications.filter(notification => tags.includes(notification.tag)).forEach(notification => notification.close());
@@ -52,7 +52,7 @@ export async function closeUploadNotices(tags: string[]) {
 
 async function handOverToServiceWorker(userId: string) {
   const queued = await listStoredRecordings(userId).then(jobs => jobs.some(job => job.state === 'queued'), () => false);
-  if (!queued || !('serviceWorker' in navigator)) return;
+  if (!queued || !navigator.serviceWorker) return;
   const registration = await Promise.race([
     navigator.serviceWorker.ready,
     new Promise<null>(resolve => setTimeout(() => resolve(null), 3000)),

@@ -51,9 +51,10 @@ function boundary(t: import('node:test').TestContext, { userId, role = 'user', a
   return { run, queries };
 }
 
+// /api/mcp takes an AI connection's token instead of a session; its refusals are in ai-access-mysql-integration.test.cts.
 test('every route that is not public answers 401 without a session and never reaches its handler', async (t) => {
   const { run, queries } = boundary(t, { userId: null });
-  const keys = Object.keys(routes).filter(key => routes[key].auth !== 'public');
+  const keys = Object.keys(routes).filter(key => routes[key].auth !== 'public' && routes[key].auth !== 'ai');
   assert.ok(keys.length > 100, 'the complete production table');
   for (const key of keys) {
     const result = await run(key);
@@ -78,20 +79,21 @@ test('every route under /api/admin/ answers 403 to a signed-in user without the 
   assert.ok(recorded.some(sql => sql.includes("INSERT INTO audit_log")), 'the refusal is a security entry');
 });
 
-test('the two live streams and the vCard export are the only routes that own their response', () => {
+test('the two live streams, the vCard export and the MCP endpoint are the only routes that own their response', () => {
   const streaming = Object.keys(routes).filter(key => routes[key].response === 'stream').sort();
-  assert.deepEqual(streaming, ['GET /api/contacts/export', 'GET /api/events', 'GET /api/notifications/android/stream', 'POST /api/contacts/export']);
+  assert.deepEqual(streaming, ['GET /api/contacts/export', 'GET /api/events', 'GET /api/notifications/android/stream', 'POST /api/contacts/export', 'POST /api/mcp']);
   // A WebSocket reaches only these, and only a GET may take one.
   assert.deepEqual(Object.keys(routes).filter(key => routes[key].response === 'upgrade').sort(), ['GET /api/chat/calls/:id/media', 'GET /api/chat/calls/check']);
   assert.throws(() => defineRoutes({ 'POST /api/chat/x': { auth: 'user', module: 'chat', response: 'upgrade', handler: async () => ({}) } }), /only a GET route takes a WebSocket/);
 });
 
-test('the public routes are exactly the ones a client needs before signing in, the password reset, the download ticket and the providers\' sign-in navigations', () => {
+test('the public routes are exactly the ones a client needs before signing in, the password reset, the download ticket, the providers\' sign-in navigations and the AI clients\' OAuth', () => {
   const publicKeys = Object.keys(routes).filter(key => routes[key].auth === 'public').sort();
   assert.deepEqual(publicKeys, [
-    'GET /api/auth/signup-mode', 'GET /api/files/tickets/:token', 'GET /api/oauth/google/callback', 'GET /api/oauth/google/go',
+    'DELETE /api/mcp', 'GET /.well-known/oauth-authorization-server', 'GET /.well-known/oauth-protected-resource', 'GET /.well-known/oauth-protected-resource/api/mcp',
+    'GET /api/auth/signup-mode', 'GET /api/files/tickets/:token', 'GET /api/mcp', 'GET /api/oauth/google/callback', 'GET /api/oauth/google/go',
     'GET /api/oauth/microsoft/callback', 'GET /api/oauth/microsoft/go',
-    'GET /api/version', 'GET /health', 'POST /api/auth/2fa/login', 'POST /api/auth/invite/accept', 'POST /api/auth/invite/check',
+    'GET /api/version', 'GET /health', 'POST /api/ai/oauth/register', 'POST /api/ai/oauth/revoke', 'POST /api/ai/oauth/token', 'POST /api/auth/2fa/login', 'POST /api/auth/invite/accept', 'POST /api/auth/invite/check',
     'POST /api/auth/password-reset/check', 'POST /api/auth/password-reset/complete', 'POST /api/auth/password-reset/request', 'POST /api/auth/signin', 'POST /api/auth/signup',
     'POST /api/oauth/google/go', 'POST /api/oauth/microsoft/go',
   ]);
@@ -116,7 +118,9 @@ test('the production table passes the whole-table invariants, and a table that b
 test('CSRF: sign-in, sign-up and the providers\' sign-in page need no token, exactly the service-worker routes accept the background header', () => {
   const none = Object.keys(routes).filter(key => routes[key].csrf === 'none').sort();
   // A provider's sign-in page is a navigation of a browser that may have no UniHub session; its one-time link stands in.
-  assert.deepEqual(none, ['POST /api/auth/invite/accept', 'POST /api/auth/invite/check', 'POST /api/auth/password-reset/check', 'POST /api/auth/password-reset/complete',
+  // The AI clients' OAuth endpoints are called by those clients, with no UniHub session.
+  assert.deepEqual(none, ['GET /.well-known/oauth-authorization-server', 'GET /.well-known/oauth-protected-resource', 'GET /.well-known/oauth-protected-resource/api/mcp',
+    'POST /api/ai/oauth/register', 'POST /api/ai/oauth/revoke', 'POST /api/ai/oauth/token', 'POST /api/auth/invite/accept', 'POST /api/auth/invite/check', 'POST /api/auth/password-reset/check', 'POST /api/auth/password-reset/complete',
     'POST /api/auth/password-reset/request', 'POST /api/auth/signin', 'POST /api/auth/signup', 'POST /api/oauth/google/go', 'POST /api/oauth/microsoft/go']);
   const header = Object.keys(routes).filter(key => routes[key].csrf === 'background-header').sort();
   assert.deepEqual(header, ['DELETE /api/recordings/uploads/:id', 'POST /api/recordings/uploads/:id/chunk',
@@ -202,7 +206,7 @@ const openGates = (required: string[]) => (sql: string) => {
 
 test('with the whole app required, every signed-in route that is not exempt refuses a device without the lock before its handler', async (t) => {
   const { run, queries } = boundary(t, { userId: 'alex', role: 'owner', answer: openGates(['app']) });
-  const keys = Object.keys(routes).filter(key => routes[key].auth !== 'public' && routes[key].gates !== 'exempt');
+  const keys = Object.keys(routes).filter(key => routes[key].auth !== 'public' && routes[key].auth !== 'ai' && routes[key].gates !== 'exempt');
   assert.ok(keys.length > 100, `${keys.length} locked routes`);
   for (const key of keys) {
     const result = await run(key);
@@ -216,7 +220,7 @@ test('with the whole app required, every signed-in route that is not exempt refu
 
 test('with Mail required, a device without the lock loses the Mail routes and the routes of no module, and keeps the other modules', async (t) => {
   const { run } = boundary(t, { userId: 'alex', role: 'owner', answer: openGates(['mail']) });
-  const locked = (key: string) => routes[key].auth !== 'public' && routes[key].gates !== 'exempt' && (routes[key].module === 'mail' || !routes[key].module);
+  const locked = (key: string) => routes[key].auth !== 'public' && routes[key].auth !== 'ai' && routes[key].gates !== 'exempt' && (routes[key].module === 'mail' || !routes[key].module);
   for (const key of Object.keys(routes).filter(locked)) {
     const result = await run(key);
     assert.deepEqual([result.status, result.body.code, result.body.error], [403, 'APP_LOCK_REQUIRED', 'Your administrator requires the app lock for Mail.'], key);
@@ -261,7 +265,7 @@ const twoFactorGates = (daysAgo: number) => (sql: string) => {
 
 test('after the 2FA grace every signed-in route that is not exempt refuses before its handler, administrators included; during it none does', async (t) => {
   const { run, queries } = boundary(t, { userId: 'alex', role: 'owner', answer: twoFactorGates(8) });
-  const keys = Object.keys(routes).filter(key => routes[key].auth !== 'public' && routes[key].gates !== 'exempt');
+  const keys = Object.keys(routes).filter(key => routes[key].auth !== 'public' && routes[key].auth !== 'ai' && routes[key].gates !== 'exempt');
   for (const key of keys) {
     const result = await run(key);
     assert.deepEqual([result.status, result.body.code, result.body.error], [403, 'TWO_FACTOR_REQUIRED', 'Your administrator requires two-factor authentication.'], key);
@@ -359,6 +363,10 @@ const NOT_DESTRUCTIVE: Readonly<Record<string, string>> = {
   'DELETE /api/admin/smime/certificates': 'credentials; no mail',
   'DELETE /api/admin/smime/issuers/:fingerprint': 'server configuration; no data',
   'DELETE /api/admin/security/labels/:name': 'server configuration: a named list of address ranges; no data',
+  // AI access: a connection is a credential, like a session.
+  'DELETE /api/ai/connections/:id': 'ends an AI connection; no data',
+  'DELETE /api/admin/users/:id/ai-connections/:connectionId': 'ends a person\'s AI connection; no data',
+  'DELETE /api/mcp': 'answers 405: MCP here keeps no sessions to end',
 };
 const removesData = (key: string) => {
   const [method, path] = key.split(' ');

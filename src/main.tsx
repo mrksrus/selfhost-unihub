@@ -15,7 +15,8 @@ import { createPwaUpdateManager } from "./lib/pwa-update";
 import { emitAppEvent, onAppEvent } from "./lib/app-events";
 import { trackVisibleArea } from "./lib/visible-area";
 
-const updates = 'serviceWorker' in navigator ? createPwaUpdateManager({
+// The iPhone app's web view has no service worker (WebKit gives one only to domains fixed in the app); the page starts without one.
+const updates = navigator.serviceWorker ? createPwaUpdateManager({
   serviceWorker: navigator.serviceWorker,
   reload: () => window.location.reload(),
   onAvailable: () => {
@@ -26,7 +27,7 @@ const updates = 'serviceWorker' in navigator ? createPwaUpdateManager({
 }) : undefined;
 
 // Register service worker
-registerSW({
+if (navigator.serviceWorker) registerSW({
   immediate: true,
   onRegisteredSW(swUrl, registration) {
     console.log('[SW] Service Worker registered:', swUrl);

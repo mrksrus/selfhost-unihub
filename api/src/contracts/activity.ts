@@ -2,8 +2,8 @@
 // and background jobs changed. Entries hold ids, counts and folder, calendar
 // or list names, never content. The frontend imports these as types only.
 
-/** Where a change came from: a browser, the Android app, a mail rule, the mail or calendar server seen in sync, a background job. */
-export type ActivitySource = 'web' | 'android' | 'rule' | 'sync' | 'job';
+/** Where a change came from: a browser, the Android app, an AI client's connection, a mail rule, the mail or calendar server seen in sync, a background job. */
+export type ActivitySource = 'web' | 'android' | 'ios' | 'ai' | 'rule' | 'sync' | 'job';
 
 export type ActivityModule = 'mail' | 'calendar' | 'contacts' | 'recordings' | 'chat' | 'settings' | 'data';
 
