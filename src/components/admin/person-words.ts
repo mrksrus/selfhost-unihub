@@ -1,9 +1,11 @@
 import type { Person, Role } from '@/lib/admin-api';
+import { t } from '@/i18n';
+import { formatDate, formatNumber } from '@/i18n/format';
 
 // The words of Server › People, one place for the list, the person page and
 // their dialogs. The stored role 'user' reads "Member".
 
-export const ROLE_LABELS: Record<Role, string> = { owner: 'Owner', admin: 'Administrator', user: 'Member' };
+export const ROLE_LABELS: Record<Role, string> = { owner: t('Owner'), admin: t('Administrator'), user: t('Member') };
 
 export const personName = (person: Pick<Person, 'full_name' | 'email'>) => person.full_name || person.email;
 /** Names the person in a dialog, with the address so that two people of one name stay apart. */
@@ -16,8 +18,10 @@ export const personTarget = (person: Pick<Person, 'full_name' | 'email'>) => per
  */
 export const ROW_LINK = 'rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:inline-block touch:max-w-full touch:py-3 touch:-my-3';
 
-export const formatDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
-export const formatDayTime = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+/** A number with a fixed count of decimals, in the page's language: "3.4", "3,4". */
+export const formatFixed = (value: number, digits = 1) => formatNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
+export const formatDay = (iso: string) => formatDate(new Date(iso), { day: 'numeric', month: 'long' });
+export const formatDayTime = (iso: string) => formatDate(new Date(iso), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 /**
  * How the person signs in, in a few words, and whether it needs the
@@ -25,10 +29,10 @@ export const formatDayTime = (iso: string) => new Date(iso).toLocaleString(undef
  * can use yet, or one the two-factor rule will soon stop.
  */
 export function signInState(person: Person): { text: string; attention: boolean } {
-  if (person.status === 'inactive') return { text: 'Inactive', attention: true };
-  if (person.status === 'invited') return { text: 'Invited', attention: false };
-  if (person.status === 'not_set_up') return { text: 'Not set up', attention: true };
-  if (person.two_factor_enabled) return { text: '2FA on', attention: false };
-  if (person.two_factor_grace_ends_at) return { text: `2FA due by ${formatDay(person.two_factor_grace_ends_at)}`, attention: true };
-  return { text: '2FA off', attention: false };
+  if (person.status === 'inactive') return { text: t('Inactive'), attention: true };
+  if (person.status === 'invited') return { text: t('Invited'), attention: false };
+  if (person.status === 'not_set_up') return { text: t('Not set up'), attention: true };
+  if (person.two_factor_enabled) return { text: t('2FA on'), attention: false };
+  if (person.two_factor_grace_ends_at) return { text: t('2FA due by {day}', { day: formatDay(person.two_factor_grace_ends_at) }), attention: true };
+  return { text: t('2FA off'), attention: false };
 }

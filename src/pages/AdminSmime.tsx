@@ -22,6 +22,7 @@ import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog'
 import { SmimeAccountTable, type AccountLine } from '@/components/admin/SmimeAccountTable';
 import { ROW_LINK } from '@/components/admin/person-words';
 import { cn } from '@/lib/utils';
+import { t, tn } from '@/i18n';
 
 // Server › S/MIME certificates: the organisation's mail servers, .p12 files
 // installed on the mail accounts whose login they name, the accounts that wait
@@ -44,7 +45,7 @@ type Asking =
   | { kind: 'import'; files: SentFile[]; password: string; signByDefault: boolean; skipped: ResultRow[]; retry?: number; confirm?: { rows: number[]; names: string[] } }
   | { kind: 'remove'; certificates: Certificate[]; replaced: string[] }
   | { kind: 'servers'; servers: string[] }
-  | { kind: 'trust'; certificate: string; name: string }
+  | { kind: 'trust'; certificate: string; name: string; fromFile?: boolean }
   | { kind: 'untrust'; issuer: SmimeIssuer };
 type Removal = { removed: number; refused: number; gone: number; chosen: number; without: string[]; older: string[] };
 
@@ -53,12 +54,11 @@ const MAX_FILES = 50;
 const MAX_FILE_BYTES = 90_000;
 const TONES = { success: 'text-success', muted: 'text-muted-foreground', warning: 'text-warning' };
 const FAILED: Record<Asking['kind'], string> = {
-  import: 'Could not install the certificates', remove: 'Could not remove the certificates', servers: 'Could not save the mail servers', trust: 'Could not trust the issuer', untrust: 'Could not remove the issuer',
+  import: t('Could not install the certificates'), remove: t('Could not remove the certificates'), servers: t('Could not save the mail servers'), trust: t('Could not trust the issuer'), untrust: t('Could not remove the issuer'),
 };
 const tooLarge = (file: File): ResultRow => ({ name: file.name, outcome: 'too_large', addresses: [], accounts: [], issuer: null, issuer_trusted: null, not_after: null });
-const count = (number: number, one: string) => `${number} ${number === 1 ? one : `${one}s`}`;
 // Two certificates of one account differ by Replaced and the expiry.
-const certificateWho = (certificate: Certificate) => `${accountWho(certificate)}${certificate.replaced ? ', Replaced' : ''}, ${expiryWords(certificate).text}`;
+const certificateWho = (certificate: Certificate) => [accountWho(certificate), certificate.replaced && t('Replaced'), expiryWords(certificate).text].filter(Boolean).join(', ');
 const host = (value: string | null) => (value ?? '').trim().toLowerCase();
 // The forms keep the reading width; the two tables take the page's.
 const FORM = 'max-w-3xl';
@@ -67,16 +67,17 @@ const FORM = 'max-w-3xl';
 function dialogWords(asking: Asking) {
   switch (asking.kind) {
     case 'import': return asking.confirm
-      ? { title: `Install for ${count(asking.confirm.names.length, 'account')}?`, action: 'Install',
-        description: 'Nothing confirmed that these addresses belong to these accounts: you do. Each account is checked again, and one that is refused stays in the list with the reason.' }
-      : { title: `Install ${count(asking.files.length, 'file')}?`, action: 'Install',
-        description: 'Each certificate is installed on the mail accounts of your mail servers whose login it names; the other accounts that name its address wait for your confirmation. The keys are stored encrypted and are never shown.' };
-    case 'remove': return { title: `Remove ${count(asking.certificates.length, 'certificate')}?`, action: asking.certificates.length === 1 ? 'Remove certificate' : 'Remove certificates', destructive: true,
-      description: 'The keys are deleted from this server at once; the .p12 files are the only other copies. An account that loses the certificate it signs with signs with an older one if it has one, and otherwise no more. Mail encrypted for a removed certificate that arrives later cannot be opened; mail already opened stays readable.' };
-    case 'servers': return { title: 'Save the mail servers?', action: 'Save',
-      description: asking.servers.length ? `From the next import on, certificates install by themselves on accounts that sign in to ${asking.servers.join(', ')}.` : 'No server will be listed: every certificate will wait for your confirmation.' };
-    case 'trust': return { title: 'Trust this issuer?', action: 'Trust issuer', description: `Mail signed with a certificate from ${asking.name} shows as “Signed” on this server from now on.` };
-    case 'untrust': return { title: 'Stop trusting this issuer?', action: 'Remove issuer', destructive: true, description: `Mail signed with a certificate from ${asking.issuer.subject} shows as “sender not confirmed” again.` };
+      ? { title: tn('Install for {count} account?', 'Install for {count} accounts?', asking.confirm.names.length), action: t('Install'),
+        description: t('Nothing confirmed that these addresses belong to these accounts: you do. Each account is checked again, and one that is refused stays in the list with the reason.') }
+      : { title: tn('Install {count} file?', 'Install {count} files?', asking.files.length), action: t('Install'),
+        description: t('Each certificate is installed on the mail accounts of your mail servers whose login it names; the other accounts that name its address wait for your confirmation. The keys are stored encrypted and are never shown.') };
+    case 'remove': return { title: tn('Remove {count} certificate?', 'Remove {count} certificates?', asking.certificates.length), action: asking.certificates.length === 1 ? t('Remove certificate') : t('Remove certificates'), destructive: true,
+      description: t('The keys are deleted from this server at once; the .p12 files are the only other copies. An account that loses the certificate it signs with signs with an older one if it has one, and otherwise no more. Mail encrypted for a removed certificate that arrives later cannot be opened; mail already opened stays readable.') };
+    case 'servers': return { title: t('Save the mail servers?'), action: t('Save'),
+      description: asking.servers.length ? t('From the next import on, certificates install by themselves on accounts that sign in to {servers}.', { servers: asking.servers.join(', ') }) : t('No server will be listed: every certificate will wait for your confirmation.') };
+    case 'trust': return { title: t('Trust this issuer?'), action: t('Trust issuer'), description: asking.fromFile ? t('Mail signed with a certificate from the issuer in {file} shows as “Signed” on this server from now on.', { file: asking.name })
+      : t('Mail signed with a certificate from {name} shows as “Signed” on this server from now on.', { name: asking.name }) };
+    case 'untrust': return { title: t('Stop trusting this issuer?'), action: t('Remove issuer'), destructive: true, description: t('Mail signed with a certificate from {subject} shows as “sender not confirmed” again.', { subject: asking.issuer.subject }) };
   }
 }
 
@@ -132,7 +133,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
       void client.invalidateQueries({ queryKey: smimeAdminQueryOptions.queryKey });
       // The administrator's own accounts may sign now, or no longer.
       void client.invalidateQueries({ queryKey: mailQueryKeys.accounts });
-      if (asking.kind === 'servers') { setServers(asking.servers.join('\n')); toast({ title: 'Mail servers saved' }); return; }
+      if (asking.kind === 'servers') { setServers(asking.servers.join('\n')); toast({ title: t('Mail servers saved') }); return; }
       if (asking.kind === 'remove') {
         const { results: outcomes, accounts } = answer as SmimeRemoveResponse;
         setRemoving(new Set());
@@ -144,7 +145,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
           older: accounts.filter(account => account.signing_certificate_id && asking.replaced.includes(account.signing_certificate_id)).map(accountWho) });
         return;
       }
-      if (asking.kind !== 'import') { toast({ title: asking.kind === 'trust' ? 'Issuer trusted' : 'Issuer removed' }); return; }
+      if (asking.kind !== 'import') { toast({ title: asking.kind === 'trust' ? t('Issuer trusted') : t('Issuer removed') }); return; }
       const imported = answer as SmimeImportResult[];
       const { retry, confirm } = asking;
       if (confirm) {
@@ -173,27 +174,27 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
       if (sent.length) setAsking({ kind: 'import', files: sent, password, signByDefault, skipped });
       else { setResults(skipped); setFiles([]); }
     } catch (error) {
-      toast({ title: 'Could not read the files', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast({ title: t('Could not read the files'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
     }
   };
   const addIssuer = async (file: File | undefined) => {
     if (!file) return;
-    try { setAsking({ kind: 'trust', certificate: await fileBase64(file), name: `the issuer in ${file.name}` }); }
-    catch (error) { toast({ title: 'Could not read the file', description: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
+    try { setAsking({ kind: 'trust', certificate: await fileBase64(file), name: file.name, fromFile: true }); }
+    catch (error) { toast({ title: t('Could not read the file'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' }); }
   };
 
   const listed = [...new Set(servers.split(/[\s,]+/).filter(Boolean).map(entry => entry.toLowerCase()))];
-  const serversProblem = listed.map(mailServerProblem).find(Boolean) ?? (listed.length > 50 ? 'At most 50 mail servers can be listed.' : null);
+  const serversProblem = listed.map(mailServerProblem).find(Boolean) ?? (listed.length > 50 ? t('At most 50 mail servers can be listed.') : null);
 
   // One row per account that waited, across every file of the import; `key` is the file's row and the account.
   const waiting: AccountLine[] = (results ?? []).flatMap((row, index) => row.accounts.filter(account => account.waits).map(account => {
     const open = account.outcome === 'address_not_confirmed';
     const login = row.addresses.includes(host(account.username)), server = (row.servers ?? []).includes(host(account.imap_host));
     const outcome = accountOutcome(account.outcome);
-    return { ...account, key: `${index}:${account.mail_account_id}`, fixed: !open, who: `${accountWho(account)}, from ${row.name}`,
+    return { ...account, key: `${index}:${account.mail_account_id}`, fixed: !open, who: t('{who}, from {file}', { who: accountWho(account), file: row.name }),
       under: <span className="break-all font-mono">{row.name}</span>,
-      loginNote: open && !login ? 'Not the address in the certificate' : undefined, serverNote: open && !server ? 'Not one of your mail servers' : undefined,
-      state: open ? <span className="text-warning">{login && server ? 'Not confirmed: it has not signed in to its mail server yet' : 'Not confirmed'}</span> : <span className={TONES[outcome.tone]}>{outcome.text}</span> };
+      loginNote: open && !login ? t('Not the address in the certificate') : undefined, serverNote: open && !server ? t('Not one of your mail servers') : undefined,
+      state: open ? <span className="text-warning">{login && server ? t('Not confirmed: it has not signed in to its mail server yet') : t('Not confirmed')}</span> : <span className={TONES[outcome.tone]}>{outcome.text}</span> };
   }));
   const installChosen = () => {
     const picked = waiting.filter(line => !line.fixed && confirming.has(line.key));
@@ -209,9 +210,9 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
   const installed: AccountLine[] = shown.map(certificate => {
     const expiry = expiryWords(certificate);
     return { ...certificate, key: certificate.id, who: certificateWho(certificate),
-      note: <>Issued by {certificate.issuer}{certificate.issuer_trusted ? '' : ', which this server does not know'}.{' '}
-        Installed by {certificate.source === 'admin' ? 'an administrator' : 'the person'}.{!certificate.can_sign && ' Cannot sign.'}</>,
-      state: <><span className={expiry.className}>{expiry.text}</span>{certificate.replaced && <span className="block font-medium">Replaced</span>}</> };
+      note: [certificate.issuer_trusted ? t('Issued by {issuer}.', { issuer: certificate.issuer }) : t('Issued by {issuer}, which this server does not know.', { issuer: certificate.issuer }),
+        certificate.source === 'admin' ? t('Installed by an administrator.') : t('Installed by the person.'), !certificate.can_sign && t('Cannot sign.')].filter(Boolean).join(' '),
+      state: <><span className={expiry.className}>{expiry.text}</span>{certificate.replaced && <span className="block font-medium">{t('Replaced')}</span>}</> };
   });
   // A certificate that went meanwhile is no longer chosen.
   const chosen = data.certificates.filter(certificate => removing.has(certificate.id));
@@ -226,48 +227,48 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
   return (
     <>
       <p className="mb-8 max-w-prose text-sm text-muted-foreground">
-        With a certificate, a mail account signs its messages (S/MIME), and recipients see that a message comes from that address and was not changed on the way.{' '}
-        {data.available ? <>This server signs and checks with {data.version}.</> : <span className="text-warning">OpenSSL is not available on this server: nothing can be installed, signed or checked.</span>}
+        {t('With a certificate, a mail account signs its messages (S/MIME), and recipients see that a message comes from that address and was not changed on the way.')}{' '}
+        {data.available ? t('This server signs and checks with {version}.', { version: data.version ?? '' }) : <span className="text-warning">{t('OpenSSL is not available on this server: nothing can be installed, signed or checked.')}</span>}
       </p>
 
-      <SettingsSection className={FORM} title="Organisation mail servers" description="Certificates install by themselves only on accounts that sign in to one of these servers; every other account waits for your confirmation below.">
-        <SettingsRow stack label="Host names, one per line" htmlFor={`${id}-servers`} description={data.mail_servers.length === 0 ? 'No server is listed yet: every certificate waits for your confirmation.' : undefined}>
+      <SettingsSection className={FORM} title={t('Organisation mail servers')} description={t('Certificates install by themselves only on accounts that sign in to one of these servers; every other account waits for your confirmation below.')}>
+        <SettingsRow stack label={t('Host names, one per line')} htmlFor={`${id}-servers`} description={data.mail_servers.length === 0 ? t('No server is listed yet: every certificate waits for your confirmation.') : undefined}>
           <Textarea id={`${id}-servers`} className="min-h-[5.5rem] font-mono sm:max-w-md" spellCheck={false} autoCapitalize="none" placeholder="mail.example.org"
             aria-invalid={serversProblem ? true : undefined} aria-describedby={serversProblem ? `${id}-servers-problem` : undefined} value={servers} onChange={event => setServers(event.target.value)} />
-          <Button variant="outline" className="self-end" disabled={!!serversProblem || listed.join() === data.mail_servers.join()} onClick={() => setAsking({ kind: 'servers', servers: listed })}>Save…</Button>
+          <Button variant="outline" className="self-end" disabled={!!serversProblem || listed.join() === data.mail_servers.join()} onClick={() => setAsking({ kind: 'servers', servers: listed })}>{t('Save…')}</Button>
           {serversProblem && <p id={`${id}-servers-problem`} role="alert" className="w-full text-sm text-destructive">{serversProblem}</p>}
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection className={FORM} title="Install certificates" description="Each .p12 or .pfx file is installed on the mail accounts whose login its certificate names. Installing asks for your password.">
+      <SettingsSection className={FORM} title={t('Install certificates')} description={t('Each .p12 or .pfx file is installed on the mail accounts whose login its certificate names. Installing asks for your password.')}>
         <SettingsBlock>
           <div className="flex flex-wrap items-center gap-3 rounded-field border border-dashed border-input px-3 py-3"
             onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); choose(event.dataTransfer.files); }}>
-            <input ref={picker} type="file" multiple accept=".p12,.pfx,application/x-pkcs12" className="sr-only" tabIndex={-1} aria-label="Certificate files"
+            <input ref={picker} type="file" multiple accept=".p12,.pfx,application/x-pkcs12" className="sr-only" tabIndex={-1} aria-label={t('Certificate files')}
               onChange={event => { choose(event.target.files); event.target.value = ''; }} />
-            <Button type="button" variant="outline" onClick={() => picker.current?.click()}>Choose files…</Button>
+            <Button type="button" variant="outline" onClick={() => picker.current?.click()}>{t('Choose files…')}</Button>
             <p className="min-w-0 flex-1 text-sm text-muted-foreground" role="status">
-              {files.length === 0 ? 'Or drop the files here. Up to 50 at once.'
-                : files.length > MAX_FILES ? <span className="text-destructive">{count(files.length, 'file')} chosen. At most {MAX_FILES} can be installed at once.</span>
-                : <span className="break-words text-foreground">{files.length <= 3 ? files.map(file => file.name).join(', ') : `${count(files.length, 'file')} chosen`}</span>}
+              {files.length === 0 ? t('Or drop the files here. Up to 50 at once.')
+                : files.length > MAX_FILES ? <span className="text-destructive">{tn('{count} file chosen. At most {most} can be installed at once.', '{count} files chosen. At most {most} can be installed at once.', files.length, { most: MAX_FILES })}</span>
+                : <span className="break-words text-foreground">{files.length <= 3 ? files.map(file => file.name).join(', ') : tn('{count} file chosen', '{count} files chosen', files.length)}</span>}
             </p>
           </div>
         </SettingsBlock>
-        <SettingsRow label="Password for all files" htmlFor={`${id}-password`} description="A file with another password can be tried again on its own row afterwards.">
+        <SettingsRow label={t('Password for all files')} htmlFor={`${id}-password`} description={t('A file with another password can be tried again on its own row afterwards.')}>
           <Input id={`${id}-password`} type="password" autoComplete="new-password" className="w-full sm:w-64" value={password} onChange={event => setPassword(event.target.value)} />
         </SettingsRow>
-        <SettingsRow label="Sign new messages by default on these accounts" htmlFor={`${id}-sign`} description="Each person can still switch signing off, for one message or for their account.">
+        <SettingsRow label={t('Sign new messages by default on these accounts')} htmlFor={`${id}-sign`} description={t('Each person can still switch signing off, for one message or for their account.')}>
           <Switch id={`${id}-sign`} checked={signByDefault} onCheckedChange={setSignByDefault} />
         </SettingsRow>
-        <SettingsRow label="Also install expired certificates" htmlFor={`${id}-expired`} description="To open older encrypted mail. They never sign.">
+        <SettingsRow label={t('Also install expired certificates')} htmlFor={`${id}-expired`} description={t('To open older encrypted mail. They never sign.')}>
           <Switch id={`${id}-expired`} checked={installExpired} onCheckedChange={setInstallExpired} />
         </SettingsRow>
         <SettingsBlock className="flex justify-end">
-          <Button onClick={() => void install()} disabled={!data.available || files.length === 0 || files.length > MAX_FILES}>Install…</Button>
+          <Button onClick={() => void install()} disabled={!data.available || files.length === 0 || files.length > MAX_FILES}>{t('Install…')}</Button>
         </SettingsBlock>
         {results && (
           <SettingsBlock>
-            <h3 id={`${id}-results`} className="mb-2 text-sm font-medium">Result</h3>
+            <h3 id={`${id}-results`} className="mb-2 text-sm font-medium">{t('Result')}</h3>
             <ul aria-labelledby={`${id}-results`}>
               {results.map((row, index) => (
                 <li key={index} className="py-3 first:pt-0 last:pb-0">
@@ -278,9 +279,9 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
                       event.preventDefault();
                       setAsking({ kind: 'import', files: [{ name: row.name, data_base64: row.held!, password: retryPasswords[index] ?? '' }], password: '', signByDefault, skipped: [], retry: index });
                     }}>
-                      <Input type="password" autoComplete="new-password" aria-label={`Password for ${row.name}`} placeholder="This file's password" className="w-full sm:w-64"
+                      <Input type="password" autoComplete="new-password" aria-label={t('Password for {name}', { name: row.name })} placeholder={t('This file\'s password')} className="w-full sm:w-64"
                         value={retryPasswords[index] ?? ''} onChange={event => setRetryPasswords(previous => ({ ...previous, [index]: event.target.value }))} />
-                      <Button type="submit" variant="outline" disabled={!retryPasswords[index]}>Try again…</Button>
+                      <Button type="submit" variant="outline" disabled={!retryPasswords[index]}>{t('Try again…')}</Button>
                     </form>
                   )}
                 </li>
@@ -289,63 +290,66 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
           </SettingsBlock>
         )}
         {data.unknown_issuers.map(issuer => (
-          <SettingsRow key={issuer.subject} label={`Issuer not known: ${issuer.subject}`}
-            description={<span className="block max-w-prose">Installed certificates were issued by {issuer.subject}, which this server does not know. Mail signed with them shows as “sender not confirmed” inside this server until you trust it.
-              {!issuer.certificate && ' The files did not carry its certificate: add it under Trusted issuers.'}</span>}>
-            {issuer.certificate && <Button variant="outline" onClick={() => setAsking({ kind: 'trust', certificate: issuer.certificate!, name: issuer.subject })}>Trust this issuer…</Button>}
+          <SettingsRow key={issuer.subject} label={t('Issuer not known: {subject}', { subject: issuer.subject })}
+            description={<span className="block max-w-prose">{issuer.certificate ? t('Installed certificates were issued by {subject}, which this server does not know. Mail signed with them shows as “sender not confirmed” inside this server until you trust it.', { subject: issuer.subject })
+              : t('Installed certificates were issued by {subject}, which this server does not know. Mail signed with them shows as “sender not confirmed” inside this server until you trust it. The files did not carry its certificate: add it under Trusted issuers.', { subject: issuer.subject })}</span>}>
+            {issuer.certificate && <Button variant="outline" onClick={() => setAsking({ kind: 'trust', certificate: issuer.certificate!, name: issuer.subject })}>{t('Trust this issuer…')}</Button>}
           </SettingsRow>
         ))}
       </SettingsSection>
 
       {waiting.length > 0 && (
-        <SettingsSection title="Address not confirmed" description="These accounts name a certificate's address, but nothing confirmed that it is theirs: the login is another address, the mail server is not one of yours, or the account has not signed in yet. Untick the ones that are not right, then install for the rest.">
-          <SmimeAccountTable label="Accounts with an address that is not confirmed" stateHeading="Result" lines={waiting} selected={confirming} onSelect={setConfirming} statusRef={confirmStatus}
-            action={<Button disabled={!data.available || !waiting.some(line => !line.fixed && confirming.has(line.key))} onClick={installChosen}>Install for selected…</Button>} />
+        <SettingsSection title={t('Address not confirmed')} description={t('These accounts name a certificate\'s address, but nothing confirmed that it is theirs: the login is another address, the mail server is not one of yours, or the account has not signed in yet. Untick the ones that are not right, then install for the rest.')}>
+          <SmimeAccountTable label={t('Accounts with an address that is not confirmed')} stateHeading={t('Result')} lines={waiting} selected={confirming} onSelect={setConfirming} statusRef={confirmStatus}
+            action={<Button disabled={!data.available || !waiting.some(line => !line.fixed && confirming.has(line.key))} onClick={installChosen}>{t('Install for selected…')}</Button>} />
         </SettingsSection>
       )}
 
-      <SettingsSection title="Installed certificates" description="Those that have expired or expire soon come first.">
+      <SettingsSection title={t('Installed certificates')} description={t('Those that have expired or expire soon come first.')}>
         {data.certificates.length > 0 && <SettingsBlock className="flex flex-wrap items-center gap-2">
-          <Input type="search" aria-label="Filter certificates" placeholder="Filter by person, address, server or issuer" className="w-full sm:w-80" value={filter} onChange={event => setFilter(event.target.value)} />
-          {toggle('expired', 'Expired')}{toggle('replaced', 'Replaced')}
+          <Input type="search" aria-label={t('Filter certificates')} placeholder={t('Filter by person, address, server or issuer')} className="w-full sm:w-80" value={filter} onChange={event => setFilter(event.target.value)} />
+          {toggle('expired', t('Expired'))}{toggle('replaced', t('Replaced'))}
         </SettingsBlock>}
         {removal && <SettingsBlock>
           <div role="status" className="space-y-1 text-sm">
-            <p>Removed {removal.gone ? `${removal.removed} of ${count(removal.chosen, 'certificate')}; ${removal.gone} ${removal.gone === 1 ? 'was' : 'were'} already gone` : count(removal.removed, 'certificate')}.{removal.refused > 0 && ` ${count(removal.refused, 'certificate')} of an administrator's account stayed: only the owner changes those.`}</p>
-            {removal.without.length > 0 && <p className="break-words text-warning">Without a signing certificate now: {removal.without.join('; ')}.</p>}
-            {removal.older.length > 0 && <p className="break-words text-warning">An older certificate signs again for: {removal.older.join('; ')}.</p>}
+            <p>{removal.gone
+              ? tn('Removed {removed} of {chosen}; {count} was already gone.', 'Removed {removed} of {chosen}; {count} were already gone.', removal.gone, { removed: removal.removed, chosen: tn('{count} certificate', '{count} certificates', removal.chosen) })
+              : tn('Removed {count} certificate.', 'Removed {count} certificates.', removal.removed)}
+              {removal.refused > 0 && ' '}{removal.refused > 0 && tn('{count} certificate of an administrator\'s account stayed: only the owner changes those.', '{count} certificates of an administrator\'s account stayed: only the owner changes those.', removal.refused)}</p>
+            {removal.without.length > 0 && <p className="break-words text-warning">{t('Without a signing certificate now: {accounts}.', { accounts: removal.without.join('; ') })}</p>}
+            {removal.older.length > 0 && <p className="break-words text-warning">{t('An older certificate signs again for: {accounts}.', { accounts: removal.older.join('; ') })}</p>}
           </div>
         </SettingsBlock>}
-        {shown.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{data.certificates.length ? 'No certificate matches.' : 'No certificates yet.'}</p></SettingsBlock>
-          : <SmimeAccountTable label="Installed certificates" stateHeading="Valid until" lines={installed} selected={new Set(chosen.map(certificate => certificate.id))} onSelect={setRemoving} statusRef={removeStatus}
+        {shown.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{data.certificates.length ? t('No certificate matches.') : t('No certificates yet.')}</p></SettingsBlock>
+          : <SmimeAccountTable label={t('Installed certificates')} stateHeading={t('Valid until')} lines={installed} selected={new Set(chosen.map(certificate => certificate.id))} onSelect={setRemoving} statusRef={removeStatus}
             action={<Button variant="outline" className="text-destructive hover:text-destructive" disabled={chosen.length === 0}
-              onClick={() => setAsking({ kind: 'remove', certificates: chosen, replaced: data.certificates.filter(certificate => certificate.replaced).map(certificate => certificate.id) })}>Remove selected…</Button>} />}
+              onClick={() => setAsking({ kind: 'remove', certificates: chosen, replaced: data.certificates.filter(certificate => certificate.replaced).map(certificate => certificate.id) })}>{t('Remove selected…')}</Button>} />}
       </SettingsSection>
 
-      <SettingsSection className={FORM} title="Trusted issuers" description="A signature counts as confirmed when a trusted issuer vouches for the sender's certificate. The public authorities this server already knows need no entry; add your organisation's own or a partner's.">
-        {data.issuers.length === 0 && <SettingsBlock><p className="text-sm text-muted-foreground">None added.</p></SettingsBlock>}
+      <SettingsSection className={FORM} title={t('Trusted issuers')} description={t('A signature counts as confirmed when a trusted issuer vouches for the sender\'s certificate. The public authorities this server already knows need no entry; add your organisation\'s own or a partner\'s.')}>
+        {data.issuers.length === 0 && <SettingsBlock><p className="text-sm text-muted-foreground">{t('None added.')}</p></SettingsBlock>}
         {data.issuers.map(issuer => (
-          <SettingsRow key={issuer.fingerprint256} label={<span className="break-words">{issuer.subject}</span>} description={`Valid until ${certificateDay(issuer.not_after)}. Added on ${certificateDay(issuer.added_at)}.`}>
-            <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => setAsking({ kind: 'untrust', issuer })}>Remove…</Button>
+          <SettingsRow key={issuer.fingerprint256} label={<span className="break-words">{issuer.subject}</span>} description={t('Valid until {until}. Added on {added}.', { until: certificateDay(issuer.not_after), added: certificateDay(issuer.added_at) })}>
+            <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => setAsking({ kind: 'untrust', issuer })}>{t('Remove…')}</Button>
           </SettingsRow>
         ))}
         <SettingsBlock className="flex justify-end">
-          <input ref={issuerPicker} type="file" accept=".pem,.crt,.cer,.der" className="sr-only" tabIndex={-1} aria-label="Issuer certificate file"
+          <input ref={issuerPicker} type="file" accept=".pem,.crt,.cer,.der" className="sr-only" tabIndex={-1} aria-label={t('Issuer certificate file')}
             onChange={event => { void addIssuer(event.target.files?.[0]); event.target.value = ''; }} />
-          <Button variant="outline" onClick={() => issuerPicker.current?.click()}>Add issuer certificate…</Button>
+          <Button variant="outline" onClick={() => issuerPicker.current?.click()}>{t('Add issuer certificate…')}</Button>
         </SettingsBlock>
       </SettingsSection>
 
       <p className="max-w-prose text-sm text-muted-foreground">
-        A key and a certificate in separate files become a .p12 with one command.{' '}
-        <a href={SMIME_GUIDE_URL} target="_blank" rel="noopener noreferrer" className={link}>The administrator's guide</a>
+        {t('A key and a certificate in separate files become a .p12 with one command.')}{' '}
+        <a href={SMIME_GUIDE_URL} target="_blank" rel="noopener noreferrer" className={link}>{t('The administrator\'s guide')}</a>
       </p>
 
       <PasswordConfirmDialog open={asking !== null} onClose={() => setAsking(null)} pending={act.isPending} destructive={words?.destructive}
         title={words?.title ?? ''} description={words?.description ?? ''} actionLabel={words?.action ?? ''}
         onConfirm={current_password => { if (asking) act.mutate({ asking, current_password }); }}
         onCloseAutoFocus={event => { const to = focusAfter.current?.current; focusAfter.current = null; if (to) { event.preventDefault(); to.focus(); } }}>
-        {named && <ul aria-label="Selected accounts" className="max-h-40 overflow-y-auto rounded-field bg-muted px-3 py-2 text-sm">
+        {named && <ul aria-label={t('Selected accounts')} className="max-h-40 overflow-y-auto rounded-field bg-muted px-3 py-2 text-sm">
           {named.map((who, index) => <li key={index} className="break-words">{who}</li>)}
         </ul>}
       </PasswordConfirmDialog>
@@ -358,11 +362,11 @@ const AdminSmime = () => {
   const allowed = can(user, 'users.manage');
   const query = useQuery({ ...smimeAdminQueryOptions, enabled: allowed });
   return (
-    <SettingsShell active="admin-settings" title="S/MIME certificates">
+    <SettingsShell active="admin-settings" title={t('S/MIME certificates')}>
       <PageBody>
-        {!allowed ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p>
-          : query.isLoading ? <LoadingState label="Loading the certificates…" />
-          : query.error || !query.data ? <ErrorState title="Could not load the certificates" error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+        {!allowed ? <p className="text-sm text-muted-foreground">{t('Only administrators can see this page.')}</p>
+          : query.isLoading ? <LoadingState label={t('Loading the certificates…')} />
+          : query.error || !query.data ? <ErrorState title={t('Could not load the certificates')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
           : <Certificates key={user?.id} data={query.data} />}
       </PageBody>
     </SettingsShell>

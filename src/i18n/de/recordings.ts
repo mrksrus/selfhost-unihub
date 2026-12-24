@@ -30,7 +30,6 @@ export default {
   'Could not upload chunk': 'Teil konnte nicht hochgeladen werden',
   'Could not upload the recording': 'Aufnahme konnte nicht hochgeladen werden',
   'Delete recording?': 'Aufnahme löschen?',
-  'Description': 'Beschreibung',
   'Discard anyway': 'Trotzdem verwerfen',
   'Discard anyway?': 'Trotzdem verwerfen?',
   'Discard recording?': 'Aufnahme verwerfen?',

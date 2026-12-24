@@ -30,6 +30,9 @@ Draft, not released.
   calendars) changed by a few pixels. Their English sentences are one text now
   where they were several pieces, which moves letters by a fraction of a pixel;
   the words are the same.
+- Reference pictures: 16 Admin screens in both themes (backups, policies, a
+  group's policies, chat retention, security review, the activity log, server
+  mail, S/MIME, a person) changed by a few pixels for the same reason.
 - Reference pictures: 16 more screens in both themes (a chat's earlier
   messages, the people of a chat, a device that waits for Chat with and without
   its code, the devices list, a mail conversation, pinned folders, a folder's

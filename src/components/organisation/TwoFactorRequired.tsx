@@ -11,6 +11,7 @@ import { UniHubMark } from '@/components/app-lock/UniHubMark';
 import { formatDay } from '@/components/admin/person-words';
 import { TwoFactorSetupDialog } from '@/components/settings/TwoFactorSetupDialog';
 import { Button } from '@/components/ui/button';
+import { t } from '@/i18n';
 
 // Two-factor authentication required by the administrator (0.30). A person
 // without it has 7 days from when the rule first applies to them: until then
@@ -20,7 +21,7 @@ import { Button } from '@/components/ui/button';
 // (GET /api/policies/effective `two_factor`, 403 TWO_FACTOR_REQUIRED); the
 // page only shows them.
 
-const FALLBACK_REASON = 'Your administrator requires two-factor authentication for your account.';
+const FALLBACK_REASON = t('Your administrator requires two-factor authentication for your account.');
 
 /** What applies to the signed-in person: nothing, the reminder (with the day the grace ends, when known) or the prompt. */
 export function useTwoFactorRequirement(): { state: 'none' | 'reminder' | 'required'; graceEndsAt: string | null; reason: string } {
@@ -46,7 +47,7 @@ function useSetup(onOpenChange?: (open: boolean) => void) {
   const start = async () => {
     setStarting(true);
     try { setSetup(await startTwoFactorSetup()); onOpenChange?.(true); }
-    catch (error) { toast({ title: 'Could not start two-factor authentication setup', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' }); }
+    catch (error) { toast({ title: t('Could not start two-factor authentication setup'), description: error instanceof Error ? error.message : t('Unknown error'), variant: 'destructive' }); }
     finally { setStarting(false); }
   };
   // The rule is met: the person's rules and their Security page are read again once the recovery codes are closed.
@@ -69,12 +70,12 @@ export function TwoFactorReminder() {
     <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-muted px-4 py-2 text-sm">
       <ShieldAlert aria-hidden="true" className="h-4 w-4 shrink-0 text-warning" />
       <span className="min-w-0 flex-1 basis-56">
-        Your administrator requires two-factor authentication.
-        <span className="text-muted-foreground"> {graceEndsAt ? `Set it up by ${formatDay(graceEndsAt)}; after that you can only set it up or sign out.` : 'Set it up soon; later you can only set it up or sign out.'}</span>
+        {t('Your administrator requires two-factor authentication.')}
+        <span className="text-muted-foreground"> {graceEndsAt ? t('Set it up by {day}; after that you can only set it up or sign out.', { day: formatDay(graceEndsAt) }) : t('Set it up soon; later you can only set it up or sign out.')}</span>
       </span>
       <div className="flex items-center gap-1 touch:gap-3">
-        <Button size="sm" variant="outline" type="button" onClick={() => void start()} disabled={starting}>{starting && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}Set up now</Button>
-        <Button size="icon-sm" variant="ghost" type="button" aria-label="Close the reminder until the next start" onClick={close}><X aria-hidden="true" /></Button>
+        <Button size="sm" variant="outline" type="button" onClick={() => void start()} disabled={starting}>{starting && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{t('Set up now')}</Button>
+        <Button size="icon-sm" variant="ghost" type="button" aria-label={t('Close the reminder until the next start')} onClick={close}><X aria-hidden="true" /></Button>
       </div>
       {dialog}
     </div>
@@ -93,7 +94,7 @@ export function TwoFactorRequiredPrompt({ reason, graceEndsAt, onSetupOpenChange
   const [signingOut, setSigningOut] = useState(false);
   const leave = async () => { setSigningOut(true); try { await signOut(); } finally { setSigningOut(false); } };
   // The reason under it is the server's sentence, which names the administrator's rule.
-  const title = 'Set up two-factor authentication to continue';
+  const title = t('Set up two-factor authentication to continue');
   return (
     <main aria-label={title} className="flex h-dvh flex-col overflow-y-auto bg-background px-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-[max(1.5rem,env(safe-area-inset-top,0px))]">
       <div className="m-auto flex w-full max-w-sm flex-col items-center gap-6 py-8 text-center">
@@ -101,15 +102,15 @@ export function TwoFactorRequiredPrompt({ reason, graceEndsAt, onSetupOpenChange
         <div className="space-y-2">
           <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
           <p className="text-sm text-muted-foreground">{reason}</p>
-          <p className="text-sm">{graceEndsAt ? `The time to set it up ended on ${formatDay(graceEndsAt)}. ` : ''}Until it is on, you can only set it up or sign out.</p>
-          <p className="text-sm text-muted-foreground">You need an authenticator app on your phone. It shows a new 6-digit code for each sign-in.</p>
+          <p className="text-sm">{graceEndsAt ? t('The time to set it up ended on {day}. Until it is on, you can only set it up or sign out.', { day: formatDay(graceEndsAt) }) : t('Until it is on, you can only set it up or sign out.')}</p>
+          <p className="text-sm text-muted-foreground">{t('You need an authenticator app on your phone. It shows a new 6-digit code for each sign-in.')}</p>
         </div>
         <div className="flex w-full flex-col gap-2">
           <Button onClick={() => void start()} disabled={starting} className="w-full">
-            {starting && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}Set up two-factor authentication
+            {starting && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{t('Set up two-factor authentication')}
           </Button>
           <Button variant="outline" onClick={() => void leave()} disabled={signingOut} className="w-full">
-            {signingOut && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}Sign out
+            {signingOut && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{t('Sign out')}
           </Button>
         </div>
         {dialog}

@@ -10,6 +10,8 @@ import { copyText, saveFile } from '@/lib/platform';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
+import { t } from '@/i18n';
+import { rich } from '@/i18n/rich';
 
 // The backup key, shown once after the administrator's password: show the
 // generated key, or replace it with a new one. Without the key no backup can
@@ -22,14 +24,14 @@ import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog'
 
 const TEXT = {
   reveal: {
-    title: 'Show the backup key?',
-    description: 'The key is shown once, now. Save it outside this server, in a password manager or on paper: without it no backup can be restored, by anyone.',
-    action: 'Show the key',
+    title: t('Show the backup key?'),
+    description: t('The key is shown once, now. Save it outside this server, in a password manager or on paper: without it no backup can be restored, by anyone.'),
+    action: t('Show the key'),
   },
   replace: {
-    title: 'Replace the backup key?',
-    description: 'A new key is made and shown once. Backups made so far still need the current key; the next backup uses the new one.',
-    action: 'Replace the key',
+    title: t('Replace the backup key?'),
+    description: t('A new key is made and shown once. Backups made so far still need the current key; the next backup uses the new one.'),
+    action: t('Replace the key'),
   },
 } as const;
 
@@ -49,7 +51,7 @@ export function BackupKeyDialog({ how, open, onClose, onLost }: { how: 'reveal' 
         const why = error instanceof RevealAlreadyShown ? 'already' : 'uncertain';
         markKeyLost(user?.id, why); onLost(why); onClose(); return;
       }
-      toast({ title: 'The key was not shown', description: error.message, variant: 'destructive' });
+      toast({ title: t('The key was not shown'), description: error.message, variant: 'destructive' });
     },
     onSettled: () => { void client.invalidateQueries({ queryKey: instanceBackupQueryKey }); },
   });
@@ -69,11 +71,11 @@ export function BackupKeyDialog({ how, open, onClose, onLost }: { how: 'reveal' 
     const at = opening.current;
     void work.then(done => { if (at === opening.current) setSaved(current => current || done); });
   };
-  const copy = () => { if (shown) keep(copyText(shown.key).then(copied => { toast({ title: copied ? 'Copied' : 'Could not copy', variant: copied ? undefined : 'destructive' }); return copied; })); };
+  const copy = () => { if (shown) keep(copyText(shown.key).then(copied => { toast({ title: copied ? t('Copied') : t('Could not copy'), variant: copied ? undefined : 'destructive' }); return copied; })); };
   const save = () => {
     if (!shown) return;
-    const blob = new Blob([`UniHub backup key\nFingerprint: ${shown.key_fingerprint}\nKey: ${shown.key}\n`], { type: 'text/plain;charset=utf-8' });
-    keep(saveFile(blob, `unihub-backup-key-${shown.key_fingerprint.slice(0, 8)}.txt`).then(() => true, () => { toast({ title: 'Could not save the file', variant: 'destructive' }); return false; }));
+    const blob = new Blob([t('UniHub backup key\nFingerprint: {fingerprint}\nKey: {key}\n', { fingerprint: shown.key_fingerprint, key: shown.key })], { type: 'text/plain;charset=utf-8' });
+    keep(saveFile(blob, `unihub-backup-key-${shown.key_fingerprint.slice(0, 8)}.txt`).then(() => true, () => { toast({ title: t('Could not save the file'), variant: 'destructive' }); return false; }));
   };
   const text = TEXT[how];
 
@@ -84,22 +86,22 @@ export function BackupKeyDialog({ how, open, onClose, onLost }: { how: 'reveal' 
       <DialogContent onEscapeKeyDown={event => { if (!saved) event.preventDefault(); }} onPointerDownOutside={event => { if (!saved) event.preventDefault(); }}
         onInteractOutside={event => { if (!saved) event.preventDefault(); }}>
         <DialogHeader>
-          <DialogTitle>The backup key</DialogTitle>
-          <DialogDescription>Shown this once. Save it outside this server: without it no backup can be restored, by anyone.</DialogDescription>
+          <DialogTitle>{t('The backup key')}</DialogTitle>
+          <DialogDescription>{t('Shown this once. Save it outside this server: without it no backup can be restored, by anyone.')}</DialogDescription>
         </DialogHeader>
         {shown && <div className="space-y-3">
-          <p className="select-all break-all rounded-field bg-muted p-3 font-mono text-sm" aria-label="Backup key">{shown.key}</p>
-          <p className="text-xs text-muted-foreground">Fingerprint <span className="font-mono">{shortFingerprint(shown.key_fingerprint)}</span>; every backup made with this key carries it.</p>
+          <p className="select-all break-all rounded-field bg-muted p-3 font-mono text-sm" aria-label={t('Backup key')}>{shown.key}</p>
+          <p className="text-xs text-muted-foreground">{rich('Fingerprint <code>{fingerprint}</code>; every backup made with this key carries it.', { code: text => <span className="font-mono">{text}</span> }, { fingerprint: shortFingerprint(shown.key_fingerprint) })}</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={copy}><Copy aria-hidden="true" />Copy</Button>
-            <Button variant="outline" size="sm" onClick={save}><Download aria-hidden="true" />Save as file</Button>
+            <Button variant="outline" size="sm" onClick={copy}><Copy aria-hidden="true" />{t('Copy')}</Button>
+            <Button variant="outline" size="sm" onClick={save}><Download aria-hidden="true" />{t('Save as file')}</Button>
           </div>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1 h-4 w-4 accent-accent" checked={saved} onChange={event => setSaved(event.target.checked)} />
-            <span>I have saved the key.</span>
+            <span>{t('I have saved the key.')}</span>
           </label>
           <div className="flex justify-end">
-            <Button onClick={closeKey} disabled={!saved}>Close</Button>
+            <Button onClick={closeKey} disabled={!saved}>{t('Close')}</Button>
           </div>
         </div>}
       </DialogContent>

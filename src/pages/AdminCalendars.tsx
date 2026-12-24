@@ -16,6 +16,7 @@ import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PageBody } from '@/components/layout/PageShell';
+import { t } from '@/i18n';
 
 // Server › Calendars: the calendars of the organisation and of its groups,
 // which administrators make and manage, and every person's calendar that is
@@ -33,8 +34,8 @@ const AdminCalendars = () => {
   const actions = useSharedCalendarActions();
   const restore = useSessionMutation({
     mutationFn: calendarSharesApi.adminRestore,
-    onSuccess: calendar => { void invalidateCalendarQueries(client); toast({ title: `${calendar.name} restored`, description: 'It is back with its events for everyone it was shared with.' }); },
-    onError: (error: Error) => toast({ title: 'Could not restore the calendar', description: error.message, variant: 'destructive' }),
+    onSuccess: calendar => { void invalidateCalendarQueries(client); toast({ title: t('{name} restored', { name: calendar.name }), description: t('It is back with its events for everyone it was shared with.') }); },
+    onError: (error: Error) => toast({ title: t('Could not restore the calendar'), description: error.message, variant: 'destructive' }),
   });
   const live = calendars.data?.filter(calendar => !calendar.deleted_at) ?? [];
   const shared = live.filter(calendar => calendar.owner_kind !== 'user');
@@ -42,34 +43,34 @@ const AdminCalendars = () => {
   const deleted = calendars.data?.filter(calendar => calendar.deleted_at) ?? [];
 
   return (
-    <SettingsShell active="admin-calendars" title="Calendars">
+    <SettingsShell active="admin-calendars" title={t('Calendars')}>
       <PageBody width="reading">
-        {!can(user, 'calendars.manage') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p>
-          : !calendarOn ? <p className="text-sm text-muted-foreground">Calendar is switched off for your account. Switch it on under Settings › Pages and modules to manage calendars here.</p> : (
+        {!can(user, 'calendars.manage') ? <p className="text-sm text-muted-foreground">{t('Only administrators can see this page.')}</p>
+          : !calendarOn ? <p className="text-sm text-muted-foreground">{t('Calendar is switched off for your account. Switch it on under Settings › Pages and modules to manage calendars here.')}</p> : (
           <>
             <div className="mb-4 flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <h2 className="sr-only">Calendars</h2>
-                <p className="max-w-prose text-sm text-muted-foreground">Calendars of the organisation and of its groups. They belong to nobody in person, so they stay when people leave. A group's calendar is also managed by the group's managers.</p>
+                <h2 className="sr-only">{t('Calendars')}</h2>
+                <p className="max-w-prose text-sm text-muted-foreground">{t('Calendars of the organisation and of its groups. They belong to nobody in person, so they stay when people leave. A group\'s calendar is also managed by the group\'s managers.')}</p>
               </div>
-              <Button onClick={() => actions.open({ action: 'new', groupId: null, groups: groups.data ?? [] })}><Plus aria-hidden="true" />New calendar</Button>
+              <Button onClick={() => actions.open({ action: 'new', groupId: null, groups: groups.data ?? [] })}><Plus aria-hidden="true" />{t('New calendar')}</Button>
             </div>
-            {calendars.isLoading ? <LoadingState label="Loading the calendars…" />
-              : calendars.error ? <ErrorState title="Could not load the calendars" error={calendars.error} onRetry={() => void calendars.refetch()} retrying={calendars.isFetching} />
+            {calendars.isLoading ? <LoadingState label={t('Loading the calendars…')} />
+              : calendars.error ? <ErrorState title={t('Could not load the calendars')} error={calendars.error} onRetry={() => void calendars.refetch()} retrying={calendars.isFetching} />
               : (
                 <>
-                  {shared.length === 0 ? <EmptyState icon={CalendarDays} title="No organisation or group calendars yet" description="Make one for everyone, or for a group whose members plan together." />
-                    : <ul aria-label="Organisation and group calendars" className="mb-10 rounded-card bg-card px-5 py-1.5">{shared.map(calendar => actions.row(calendar, calendarMeta(calendar), { manage: true, admin: true }))}</ul>}
+                  {shared.length === 0 ? <EmptyState icon={CalendarDays} title={t('No organisation or group calendars yet')} description={t('Make one for everyone, or for a group whose members plan together.')} />
+                    : <ul aria-label={t('Organisation and group calendars')} className="mb-10 rounded-card bg-card px-5 py-1.5">{shared.map(calendar => actions.row(calendar, calendarMeta(calendar), { manage: true, admin: true }))}</ul>}
                   {personal.length > 0 && (
-                    <SettingsSection title="Shared by people" description="A person's calendar is listed while it is shared with someone, by its name and numbers; its events stay closed to you. You can hand it to someone else or archive it, and its owner is told.">
-                      <ul aria-label="Calendars shared by people" className="px-3.5">{personal.map(calendar => actions.row(calendar, calendarMeta(calendar), { admin: true }))}</ul>
+                    <SettingsSection title={t('Shared by people')} description={t('A person\'s calendar is listed while it is shared with someone, by its name and numbers; its events stay closed to you. You can hand it to someone else or archive it, and its owner is told.')}>
+                      <ul aria-label={t('Calendars shared by people')} className="px-3.5">{personal.map(calendar => actions.row(calendar, calendarMeta(calendar), { admin: true }))}</ul>
                     </SettingsSection>
                   )}
                   {deleted.length > 0 && (
-                    <SettingsSection title="Deleted" description="Hidden for everyone. A deleted calendar is kept as long as a shared calendar's bin keeps its events, and then deleted for good with them. Restore brings it back with its events and shares.">
+                    <SettingsSection title={t('Deleted')} description={t('Hidden for everyone. A deleted calendar is kept as long as a shared calendar\'s bin keeps its events, and then deleted for good with them. Restore brings it back with its events and shares.')}>
                       {deleted.map(calendar => (
-                        <SettingsRow key={calendar.id} label={calendar.name} description={`${calendarMeta(calendar)}, deleted ${formatDay(calendar.deleted_at!)}`}>
-                          <Button variant="outline" size="sm" disabled={restore.isPending} aria-label={`Restore ${calendar.name}`} onClick={() => restore.mutate(calendar.id)}>Restore</Button>
+                        <SettingsRow key={calendar.id} label={calendar.name} description={t('{meta}, deleted {day}', { meta: calendarMeta(calendar), day: formatDay(calendar.deleted_at!) })}>
+                          <Button variant="outline" size="sm" disabled={restore.isPending} aria-label={t('Restore {name}', { name: calendar.name })} onClick={() => restore.mutate(calendar.id)}>{t('Restore')}</Button>
                         </SettingsRow>
                       ))}
                     </SettingsSection>

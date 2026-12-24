@@ -20,7 +20,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { t } from '@/i18n';
+import { t, tn } from '@/i18n';
 
 // What a group's manager and an administrator do to a calendar no person
 // owns (new, name and colour, share, delete), and an administrator to any
@@ -33,11 +33,10 @@ export type SharedCalendar = Pick<SharedCalendarSummary, 'id' | 'name' | 'color'
 type Open = { action: 'edit' | 'share' | 'delete' | 'hand-over' | 'archive'; calendar: SharedCalendar }
   | { action: 'new'; calendar?: undefined; groupId: string | null; groups?: readonly { id: string; name: string }[] };
 
-const count = (number: number, one: string, many: string) => `${number} ${number === 1 ? one : many}`;
 /** "Group Support, 3 shares, 12 events, archived", as administrators see a calendar. */
 export const calendarMeta = (calendar: SharedCalendarSummary) => [
   calendar.owner_kind === 'group' ? t('Group {name}', { name: calendar.group?.name ?? '' }) : calendar.owner_kind === 'organisation' ? t('Organisation') : calendar.owner?.full_name || calendar.owner?.email,
-  count(calendar.share_count, 'share', 'shares'), count(calendar.event_count, 'event', 'events'), calendar.archived_at && 'archived',
+  tn('{count} share', '{count} shares', calendar.share_count), tn('{count} event', '{count} events', calendar.event_count), calendar.archived_at && t('archived'),
 ].filter(Boolean).join(', ');
 
 /**

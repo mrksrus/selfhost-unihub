@@ -5,7 +5,7 @@ import type {
   PeopleResponse, Person, PersonDevicesResponse, Role, SetManagerRequest, SetupLinkRequest, SetupLinkResponse,
 } from '../../api/src/contracts/organisation';
 import type { AuditKind, NetworkLabelRef } from '../../api/src/contracts/security';
-import type { Language } from '@/i18n';
+import { t, type Language } from '@/i18n';
 export type { AuditKind } from '../../api/src/contracts/security';
 export type {
   AddPersonRequest, AddPersonResponse, GroupSummary, Person, PersonGroup, PersonStatus, Role, SetupLink,
@@ -51,13 +51,13 @@ const personPath = (userId: string, rest = '') => `/admin/users/${encodeURICompo
  */
 export async function addPerson(input: Omit<AddPersonRequest, 'current_password'>, currentPassword: string): Promise<AddPersonResponse> {
   const answer = unwrap(await api.post<AddPersonResponse>('/admin/users', { ...input, current_password: currentPassword } satisfies AddPersonRequest));
-  if (!answer?.user) throw new Error('The server did not answer with the new person.');
+  if (!answer?.user) throw new Error(t('The server did not answer with the new person.'));
   return { user: answer.user, setup_link: answer.setup_link ?? null, mail: answer.mail ?? null };
 }
 /** A new setup link for a person without a password; the earlier one stops working. `mail` also sends it to them, with a note. */
 export async function createSetupLink(userId: string, currentPassword: string, mail: Pick<SetupLinkRequest, 'send_mail' | 'note'> = {}): Promise<SetupLinkResponse> {
   const answer = unwrap(await api.post<SetupLinkResponse>(personPath(userId, '/setup-link'), { ...mail, current_password: currentPassword } satisfies SetupLinkRequest));
-  if (!answer?.setup_link) throw new Error('The server did not answer with a setup link.');
+  if (!answer?.setup_link) throw new Error(t('The server did not answer with a setup link.'));
   return { setup_link: answer.setup_link, mail: answer.mail ?? null };
 }
 export async function revokeSetupLink(userId: string) {
@@ -87,7 +87,7 @@ export async function fetchAdminGroups(signal?: AbortSignal) {
 }
 export async function createGroup(input: GroupInput) {
   const answer = unwrap(await api.post<{ group: GroupSummary }>('/admin/groups', input));
-  if (!answer?.group) throw new Error('The server did not answer with the new group.');
+  if (!answer?.group) throw new Error(t('The server did not answer with the new group.'));
   return answer.group;
 }
 /** Deletes the group, its memberships and its policies (its members may get looser rules); nobody's data. */
@@ -209,111 +209,111 @@ export async function fetchAuditLog(before: string | null, signal?: AbortSignal,
 }
 
 const ACTIONS: Record<string, string> = {
-  'auth.signin': 'Signed in',
-  'auth.signin_failed': 'Failed sign-in',
-  'auth.password_changed': 'Changed their password',
-  'auth.two_factor_enabled': 'Turned on two-factor authentication',
-  'auth.two_factor_disabled': 'Turned off two-factor authentication',
-  'auth.recovery_codes_replaced': 'Created new recovery codes',
-  'auth.session_revoked': 'Signed out another device',
-  'auth.account_deleted': 'Deleted their account',
-  'admin.password_reset': 'Set a new password',
-  'admin.role_changed': 'Changed the role',
-  'admin.two_factor_reset': 'Reset two-factor authentication',
-  'admin.user_activated': 'Activated the account',
-  'admin.user_deactivated': 'Deactivated the account',
-  'admin.user_deleted': 'Deleted the account',
-  'admin.signup_mode_changed': 'Changed sign-up',
-  'admin.default_language_changed': 'Changed the default language',
-  'mail.account_disconnected': 'Disconnected a mail account',
-  'mail.account_purged': 'Removed a mail account and its mail from UniHub',
+  'auth.signin': t('Signed in'),
+  'auth.signin_failed': t('Failed sign-in'),
+  'auth.password_changed': t('Changed their password'),
+  'auth.two_factor_enabled': t('Turned on two-factor authentication'),
+  'auth.two_factor_disabled': t('Turned off two-factor authentication'),
+  'auth.recovery_codes_replaced': t('Created new recovery codes'),
+  'auth.session_revoked': t('Signed out another device'),
+  'auth.account_deleted': t('Deleted their account'),
+  'admin.password_reset': t('Set a new password'),
+  'admin.role_changed': t('Changed the role'),
+  'admin.two_factor_reset': t('Reset two-factor authentication'),
+  'admin.user_activated': t('Activated the account'),
+  'admin.user_deactivated': t('Deactivated the account'),
+  'admin.user_deleted': t('Deleted the account'),
+  'admin.signup_mode_changed': t('Changed sign-up'),
+  'admin.default_language_changed': t('Changed the default language'),
+  'mail.account_disconnected': t('Disconnected a mail account'),
+  'mail.account_purged': t('Removed a mail account and its mail from UniHub'),
   // 0.28: policies, the admin path for a person, the instance backup.
-  'admin.policy_changed': 'Changed a policy',
-  'admin.mail_account_added': 'Added a mail account',
-  'admin.mail_account_changed': 'Changed a mail account',
-  'admin.mail_account_removed': 'Removed a mail account',
-  'admin.mail_account_reset': 'Deleted UniHub\'s copy of a mail account\'s mail',
-  'admin.calendar_account_added': 'Added a calendar account',
-  'admin.calendar_account_changed': 'Changed a calendar account',
-  'admin.calendar_account_removed': 'Removed a calendar account',
-  'admin.backup_deleted': 'Deleted a backup',
-  'admin.bin_emptied': 'Emptied the bin',
-  'admin.bin_item_deleted': 'Deleted an item from the bin for good',
-  'admin.data_cleared': 'Deleted data',
-  'admin.instance_backup_started': 'Started an instance backup',
-  'admin.microsoft_registration_changed': 'Changed the Microsoft 365 registration',
-  'admin.microsoft_registration_removed': 'Removed the Microsoft 365 registration',
-  'admin.google_registration_changed': 'Changed the Google registration',
-  'admin.google_registration_removed': 'Removed the Google registration',
-  'admin.server_mail_changed': 'Changed server mail',
-  'admin.server_mail_removed': 'Removed server mail',
-  'admin.invitation_mailed': 'Mailed a setup link',
+  'admin.policy_changed': t('Changed a policy'),
+  'admin.mail_account_added': t('Added a mail account'),
+  'admin.mail_account_changed': t('Changed a mail account'),
+  'admin.mail_account_removed': t('Removed a mail account'),
+  'admin.mail_account_reset': t('Deleted UniHub\'s copy of a mail account\'s mail'),
+  'admin.calendar_account_added': t('Added a calendar account'),
+  'admin.calendar_account_changed': t('Changed a calendar account'),
+  'admin.calendar_account_removed': t('Removed a calendar account'),
+  'admin.backup_deleted': t('Deleted a backup'),
+  'admin.bin_emptied': t('Emptied the bin'),
+  'admin.bin_item_deleted': t('Deleted an item from the bin for good'),
+  'admin.data_cleared': t('Deleted data'),
+  'admin.instance_backup_started': t('Started an instance backup'),
+  'admin.microsoft_registration_changed': t('Changed the Microsoft 365 registration'),
+  'admin.microsoft_registration_removed': t('Removed the Microsoft 365 registration'),
+  'admin.google_registration_changed': t('Changed the Google registration'),
+  'admin.google_registration_removed': t('Removed the Google registration'),
+  'admin.server_mail_changed': t('Changed server mail'),
+  'admin.server_mail_removed': t('Removed server mail'),
+  'admin.invitation_mailed': t('Mailed a setup link'),
   // Asked on the sign-in page by someone not signed in: the entry names whose password, not who asked.
-  'auth.password_reset_requested': 'Password reset by email requested for',
-  'auth.password_reset_completed': 'Reset their password by email',
-  'admin.smime_import': 'Installed S/MIME certificates',
-  'admin.smime_certificate_removed': 'Removed an S/MIME certificate',
-  'admin.smime_issuer_added': 'Trusted a certificate issuer',
-  'admin.smime_issuer_removed': 'Stopped trusting a certificate issuer',
-  'admin.smime_mail_servers_changed': 'Changed the S/MIME mail servers',
-  'mail.smime_certificate_installed': 'Installed an S/MIME certificate',
-  'mail.smime_certificate_removed': 'Removed an S/MIME certificate',
+  'auth.password_reset_requested': t('Password reset by email requested for'),
+  'auth.password_reset_completed': t('Reset their password by email'),
+  'admin.smime_import': t('Installed S/MIME certificates'),
+  'admin.smime_certificate_removed': t('Removed an S/MIME certificate'),
+  'admin.smime_issuer_added': t('Trusted a certificate issuer'),
+  'admin.smime_issuer_removed': t('Stopped trusting a certificate issuer'),
+  'admin.smime_mail_servers_changed': t('Changed the S/MIME mail servers'),
+  'mail.smime_certificate_installed': t('Installed an S/MIME certificate'),
+  'mail.smime_certificate_removed': t('Removed an S/MIME certificate'),
   // 0.29: devices.
-  'device.removed': 'Signed out another device',
+  'device.removed': t('Signed out another device'),
   // 0.30: people, groups, the owner.
-  'admin.user_created': 'Added the person',
-  'admin.setup_link_created': 'Made a setup link',
-  'admin.setup_link_revoked': 'Revoked the setup link',
-  'auth.setup_completed': 'Set up their account',
-  'owner.transferred': 'Handed over ownership',
-  'admin.device_removed': 'Signed out a device',
-  'admin.devices_ended': 'Signed out every device',
-  'admin.group_created': 'Created a group',
-  'admin.group_deleted': 'Deleted a group',
-  'group.renamed': 'Renamed a group',
-  'group.member_added': 'Added to a group',
-  'group.member_removed': 'Removed from a group',
-  'admin.group_manager_set': 'Changed a group manager',
-  'admin.directory_changed': 'Corrected a directory entry',
+  'admin.user_created': t('Added the person'),
+  'admin.setup_link_created': t('Made a setup link'),
+  'admin.setup_link_revoked': t('Revoked the setup link'),
+  'auth.setup_completed': t('Set up their account'),
+  'owner.transferred': t('Handed over ownership'),
+  'admin.device_removed': t('Signed out a device'),
+  'admin.devices_ended': t('Signed out every device'),
+  'admin.group_created': t('Created a group'),
+  'admin.group_deleted': t('Deleted a group'),
+  'group.renamed': t('Renamed a group'),
+  'group.member_added': t('Added to a group'),
+  'group.member_removed': t('Removed from a group'),
+  'admin.group_manager_set': t('Changed a group manager'),
+  'admin.directory_changed': t('Corrected a directory entry'),
   // A calendar's change of owner.
-  'calendar.handed_over': 'Handed over a calendar as a group manager',
-  'admin.calendar_handed_over': 'Handed over a calendar',
-  'admin.calendar_archived': 'Archived a calendar',
-  'admin.calendar_unarchived': 'Unarchived a calendar',
-  'admin.calendar_binned': 'Deleted a calendar to its owner\'s bin',
-  'admin.chat_retention_applied': 'Started deleting old chat messages without the 24 hours',
-  'admin.address_book_restored': 'Restored a shared address book',
-  'admin.calendar_restored': 'Restored a calendar',
+  'calendar.handed_over': t('Handed over a calendar as a group manager'),
+  'admin.calendar_handed_over': t('Handed over a calendar'),
+  'admin.calendar_archived': t('Archived a calendar'),
+  'admin.calendar_unarchived': t('Unarchived a calendar'),
+  'admin.calendar_binned': t('Deleted a calendar to its owner\'s bin'),
+  'admin.chat_retention_applied': t('Started deleting old chat messages without the 24 hours'),
+  'admin.address_book_restored': t('Restored a shared address book'),
+  'admin.calendar_restored': t('Restored a calendar'),
   // Security and logs.
-  'auth.two_factor_failed': 'Wrong two-factor code',
-  'auth.limit_hit': 'Too many sign-in attempts',
-  'request.csrf_refused': 'Refused a request without its page token',
-  'request.admin_refused': 'Refused an administrator-only request',
-  'auth.sign_in_reported': 'Reported a sign-in as not theirs',
-  'security.finding_reviewed': 'Reviewed a flagged item',
-  'security.findings_acknowledged': 'Acknowledged the flagged items',
-  'security.settings_changed': 'Changed the security checks',
-  'security.label_saved': 'Saved a network label',
-  'security.label_removed': 'Removed a network label',
-  'security.trusted_proxies_changed': 'Changed the trusted proxies',
-  'logs.level_changed': 'Changed the app log level',
-  'logs.settings_changed': 'Changed the log settings',
-  'logs.downloaded': 'Downloaded a day of the app log',
+  'auth.two_factor_failed': t('Wrong two-factor code'),
+  'auth.limit_hit': t('Too many sign-in attempts'),
+  'request.csrf_refused': t('Refused a request without its page token'),
+  'request.admin_refused': t('Refused an administrator-only request'),
+  'auth.sign_in_reported': t('Reported a sign-in as not theirs'),
+  'security.finding_reviewed': t('Reviewed a flagged item'),
+  'security.findings_acknowledged': t('Acknowledged the flagged items'),
+  'security.settings_changed': t('Changed the security checks'),
+  'security.label_saved': t('Saved a network label'),
+  'security.label_removed': t('Removed a network label'),
+  'security.trusted_proxies_changed': t('Changed the trusted proxies'),
+  'logs.level_changed': t('Changed the app log level'),
+  'logs.settings_changed': t('Changed the log settings'),
+  'logs.downloaded': t('Downloaded a day of the app log'),
 };
-const ROLE_NAMES: Record<string, string> = { owner: 'owner', admin: 'admin', user: 'member' };
+const ROLE_NAMES: Record<string, string> = { owner: t('owner'), admin: t('admin'), user: t('member') };
 
 /** What happened, in words; the person acting and the account it concerns are shown beside it. */
 export function auditActionLabel(entry: Pick<AuditEntry, 'action' | 'details'>) {
   const label = ACTIONS[entry.action] ?? entry.action;
-  if (entry.action === 'admin.role_changed' && entry.details?.role) return `${label} to ${ROLE_NAMES[String(entry.details.role)] ?? entry.details.role}`;
-  if (entry.action === 'admin.signup_mode_changed' && entry.details?.mode) return `${label} to ${entry.details.mode}`;
-  if (entry.action === 'admin.default_language_changed' && entry.details?.to) return `${label} to ${entry.details.to === 'de' ? 'Deutsch' : 'English'}`;
+  if (entry.action === 'admin.role_changed' && entry.details?.role) return t('Changed the role to {role}', { role: ROLE_NAMES[String(entry.details.role)] ?? String(entry.details.role) });
+  if (entry.action === 'admin.signup_mode_changed' && entry.details?.mode) return t('Changed sign-up to {mode}', { mode: String(entry.details.mode) });
+  if (entry.action === 'admin.default_language_changed' && entry.details?.to) return t('Changed the default language to {language}', { language: entry.details.to === 'de' ? 'Deutsch' : 'English' }); // i18n-skip: a language's own name
   if (entry.action === 'admin.policy_changed' && entry.details?.key) {
-    const group = entry.details.target && entry.details.target !== 'installation' ? ' for a group' : '';
-    return `${label}${group}: ${entry.details.key} to ${entry.details.to ?? '?'}`;
+    const values = { key: String(entry.details.key), value: String(entry.details.to ?? '?') };
+    return entry.details.target && entry.details.target !== 'installation' ? t('Changed a policy for a group: {key} to {value}', values) : t('Changed a policy: {key} to {value}', values);
   }
   if (entry.action === 'admin.data_cleared' && entry.details?.module) return `${label}: ${entry.details.module}`;
-  if (entry.action === 'admin.invitation_mailed' && entry.details?.sent === false) return 'Could not mail a setup link';
+  if (entry.action === 'admin.invitation_mailed' && entry.details?.sent === false) return t('Could not mail a setup link');
   return label;
 }
 
@@ -360,13 +360,13 @@ export const policyPreviewQueryKey = (scope?: PolicyScope) => [...adminPoliciesQ
  */
 export async function previewTwoFactorPolicy(scope?: PolicyScope, signal?: AbortSignal): Promise<PolicyPreviewResponse['two_factor']> {
   const answer = unwrap(await api.post<PolicyPreviewResponse>('/admin/policies/preview', { group_id: scope?.groupId ?? null } satisfies PolicyPreviewRequest, { signal }));
-  if (!answer?.two_factor) throw new Error('The server did not answer with the preview.');
+  if (!answer?.two_factor) throw new Error(t('The server did not answer with the preview.'));
   return { without: answer.two_factor.without ?? 0, in_grace: answer.two_factor.in_grace ?? [] };
 }
 
 export async function fetchAdminPolicies(signal?: AbortSignal, scope?: PolicyScope): Promise<AdminPoliciesAnswer> {
   const answer = unwrap(await api.get<AdminPoliciesAnswer>(policiesPath(scope), { signal }));
-  if (!answer?.policies) throw new Error('The server did not answer with its policies.');
+  if (!answer?.policies) throw new Error(t('The server did not answer with its policies.'));
   return answer;
 }
 
@@ -381,7 +381,7 @@ export async function saveAdminPolicies(values: Partial<PolicyValues>, currentPa
     values, current_password: currentPassword, ...(binMinimum ? { bin_min_retention: binMinimum } : {}), ...(scope && clear.length ? { clear } : {}),
   };
   const answer = unwrap(await api.put<AdminPoliciesAnswer>(policiesPath(scope), body));
-  if (!answer?.policies) throw new Error('The server did not answer with its policies.');
+  if (!answer?.policies) throw new Error(t('The server did not answer with its policies.'));
   return answer;
 }
 
@@ -393,7 +393,7 @@ export const chatEncryptionQueryKey = ['admin', 'chat-encryption'] as const;
 /** How far the change to post-quantum chat encryption has come: counts and names, never content. */
 export async function fetchChatEncryption(signal?: AbortSignal): Promise<ChatEncryptionResponse> {
   const answer = unwrap(await api.get<ChatEncryptionResponse>('/admin/chat/encryption', { signal }));
-  if (typeof answer?.accounts !== 'number') throw new Error('The server did not answer with the state of the chat encryption.');
+  if (typeof answer?.accounts !== 'number') throw new Error(t('The server did not answer with the state of the chat encryption.'));
   return answer;
 }
 
@@ -408,7 +408,7 @@ export const retentionPreviewQueryKey = (days?: number, scope?: PolicyScope) => 
 export async function fetchRetentionPreview(days?: number, scope?: PolicyScope, signal?: AbortSignal): Promise<RetentionPreview> {
   const query = days ? `?${new URLSearchParams({ days: String(days), ...(scope ? { group_id: scope.groupId } : {}) })}` : '';
   const answer = unwrap(await api.get<RetentionPreview>(`/admin/chat/retention-preview${query}`, { signal }));
-  if (typeof answer?.waiting !== 'number') throw new Error('The server did not answer with the count.');
+  if (typeof answer?.waiting !== 'number') throw new Error(t('The server did not answer with the count.'));
   return answer;
 }
 

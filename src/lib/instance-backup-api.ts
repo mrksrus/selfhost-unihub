@@ -8,6 +8,8 @@ import type {
 } from '../../api/src/contracts/instance-backup';
 import type { FileTicketResponse } from '../../api/src/contracts/files';
 import type { PersonalBackupsRemoveRequest, PersonalBackupsRemoveResponse, PersonalBackupsStatus } from '../../api/src/contracts/export';
+import { t } from '@/i18n';
+import { formatTime } from '@/i18n/format';
 
 export type { InstanceBackupRun, InstanceBackupStatus, InstanceRestoreCandidate, InstanceRestoreStatus } from '../../api/src/contracts/instance-backup';
 export type { PersonalBackupsRemoveResponse, PersonalBackupsStatus } from '../../api/src/contracts/export';
@@ -21,7 +23,7 @@ export const instanceBackupQueryKey = ['admin', 'instance-backup'] as const;
 
 export async function fetchInstanceBackup(signal?: AbortSignal): Promise<InstanceBackupStatus> {
   const status = unwrap(await api.get<InstanceBackupStatus>('/admin/instance-backup', { signal }));
-  if (!status) throw new Error('The server did not answer with the instance backup status.');
+  if (!status) throw new Error(t('The server did not answer with the instance backup status.'));
   return status;
 }
 
@@ -44,19 +46,19 @@ export const INSTANCE_BACKUP_KEEP_MAX = 1000;
  */
 export async function saveInstanceBackupSchedule(schedule: InstanceBackupSchedule, currentPassword: string): Promise<InstanceBackupStatus> {
   const status = unwrap(await api.put<InstanceBackupStatus>('/admin/instance-backup/settings', { ...schedule, current_password: currentPassword } satisfies InstanceBackupSettingsRequest));
-  if (!status) throw new Error('The server did not answer with the instance backup status.');
+  if (!status) throw new Error(t('The server did not answer with the instance backup status.'));
   return status;
 }
 
 /** Why backups are off, in the server's words (services/instance-backup.ts), with what to do. */
 export function backupsOffReason(status: InstanceBackupStatus) {
   switch (status.destination_problem) {
-    case 'not_mounted': return 'Backups are off: /app/uploads is not a mounted volume, so a backup would be lost with the container. Mount storage at /app/uploads (see Installation).';
-    case 'not_writable': return `Backups are off: the server cannot write ${status.destination}. Give the folder to uid 10001.`;
-    case 'missing': return `Backups are off: ${status.destination} does not exist. Is its volume mounted?`;
+    case 'not_mounted': return t('Backups are off: /app/uploads is not a mounted volume, so a backup would be lost with the container. Mount storage at /app/uploads (see Installation).');
+    case 'not_writable': return t('Backups are off: the server cannot write {destination}. Give the folder to uid 10001.', { destination: status.destination });
+    case 'missing': return t('Backups are off: {destination} does not exist. Is its volume mounted?', { destination: status.destination });
   }
-  if (!status.key_source) return 'Backups start when the first run of this installation is over; the key is made then.';
-  return 'Backups are off: the server refused its backup settings. Its log says why.';
+  if (!status.key_source) return t('Backups start when the first run of this installation is over; the key is made then.');
+  return t('Backups are off: the server refused its backup settings. Its log says why.');
 }
 
 /** A kept backup that holds chat history under the old encryption, or was made before that was counted. */
@@ -69,16 +71,16 @@ export async function removeOldChatBackups(currentPassword: string) {
 
 /** Why the server refused to start a run, in the page's words. */
 const REFUSED: Record<string, string> = {
-  INSTANCE_BACKUP_OFF: 'Backups are off: the page says why.',
-  INSTANCE_BACKUP_RUNNING: 'A backup is already running; it shows on the page when it finishes.',
-  INSTANCE_BACKUP_NOT_READY: 'The server is not ready for background work yet. Try again in a moment.',
+  INSTANCE_BACKUP_OFF: t('Backups are off: the page says why.'),
+  INSTANCE_BACKUP_RUNNING: t('A backup is already running; it shows on the page when it finishes.'),
+  INSTANCE_BACKUP_NOT_READY: t('The server is not ready for background work yet. Try again in a moment.'),
 };
 
 /** Starts a run now; the answer is the running run (202). */
 export async function runInstanceBackup() {
   try {
     const answer = unwrap(await api.post<InstanceBackupRunResponse>('/admin/instance-backup/run'));
-    if (!answer?.run) throw new Error('The server did not answer with the started run.');
+    if (!answer?.run) throw new Error(t('The server did not answer with the started run.'));
     return answer.run;
   } catch (error) {
     if (error instanceof ApiError && error.code && REFUSED[error.code]) throw new Error(REFUSED[error.code]);
@@ -86,9 +88,9 @@ export async function runInstanceBackup() {
   }
 }
 
-const post = async <T>(path: string, body: unknown, what: string) => {
+const post = async <T>(path: string, body: unknown, noAnswer: string) => {
   const answer = unwrap(await api.post<T>(path, body));
-  if (!answer) throw new Error(`The server did not answer with ${what}.`);
+  if (!answer) throw new Error(noAnswer);
   return answer;
 };
 
@@ -110,10 +112,10 @@ export function markKeyLost(userId: string | undefined, why: KeyLost | null) {
 
 /** A download ticket for one kept backup, with the administrator's password; the download is in the security log. */
 export const instanceBackupTicket = (runId: string, currentPassword: string) =>
-  post<FileTicketResponse>(`/admin/instance-backup/runs/${encodeURIComponent(runId)}/download`, { current_password: currentPassword } satisfies InstanceBackupDownloadRequest, 'a download');
+  post<FileTicketResponse>(`/admin/instance-backup/runs/${encodeURIComponent(runId)}/download`, { current_password: currentPassword } satisfies InstanceBackupDownloadRequest, t('The server did not answer with a download.'));
 
 /** Removes the note of a failed restore; the answer is the status. */
-export const dismissLastRestore = () => post<InstanceBackupStatus>('/admin/instance-backup/restore/dismiss', {}, 'the instance backup status');
+export const dismissLastRestore = () => post<InstanceBackupStatus>('/admin/instance-backup/restore/dismiss', {}, t('The server did not answer with the instance backup status.'));
 
 // ── The first run: the owner of a new installation starts empty or restores ──
 
@@ -121,7 +123,7 @@ export const firstRunQueryKey = ['admin', 'first-run'] as const;
 export const restoreQueryKey = ['admin', 'instance-backup', 'restore'] as const;
 export const restoreStatus = async (signal?: AbortSignal) => {
   const answer = unwrap(await api.get<InstanceRestoreStatus>('/admin/instance-backup/restore', { signal }));
-  if (!answer) throw new Error('The server did not answer with the restore.');
+  if (!answer) throw new Error(t('The server did not answer with the restore.'));
   return answer;
 };
 /** The restore while it runs, unwrapped: 503 RESTORE_IN_PROGRESS while the installation is replaced, no answer while it restarts. */
@@ -129,9 +131,9 @@ export const pollRestore = () => api.get<InstanceRestoreStatus>('/admin/instance
 /** The server answers again (GET /api/version is public and is answered during a restore too). */
 export const serverAnswers = async () => !(await api.get('/version')).error;
 /** "Start with an empty installation": the first run ends and the server makes its backup key. */
-export const finishFirstRun = () => post<InstanceBackupStatus>('/admin/instance-backup/first-run/done', {}, 'the instance backup status');
+export const finishFirstRun = () => post<InstanceBackupStatus>('/admin/instance-backup/first-run/done', {}, t('The server did not answer with the instance backup status.'));
 /** Checks the whole file with the key, then replaces this installation and restarts (202). */
-export const startRestore = (request: InstanceRestoreRequest) => post<InstanceRestoreStatus>('/admin/instance-backup/restore', request, 'the restore');
+export const startRestore = (request: InstanceRestoreRequest) => post<InstanceRestoreStatus>('/admin/instance-backup/restore', request, t('The server did not answer with the restore.'));
 
 /** "3f9a 12c4": the start of a key's fingerprint, as the pages show it. */
 export const shortFingerprint = (fingerprint: string) => fingerprint.slice(0, 8).replace(/^(.{4})/, '$1 ');
@@ -150,6 +152,7 @@ export async function pastedKeyFingerprint(text: string): Promise<string | null>
     try { bytes = Uint8Array.from(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')), c => c.charCodeAt(0)); } catch { return null; }
   } else return null;
   if (!globalThis.crypto?.subtle) return null;
+  // i18n-skip: hashed with the key, as the server does
   const prefix = new TextEncoder().encode('unihub instance backup key fingerprint v1\0');
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array([...prefix, ...bytes])));
   return [...digest.slice(0, 8)].map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -160,11 +163,11 @@ export async function pastedKeyFingerprint(text: string): Promise<string | null>
 export const personalBackupsQueryKey = ['admin', 'personal-backups'] as const;
 export const personalBackupsStatus = async (signal?: AbortSignal) => {
   const answer = unwrap(await api.get<PersonalBackupsStatus>('/admin/personal-backups', { signal }));
-  if (!answer) throw new Error('The server did not answer with the old personal backups.');
+  if (!answer) throw new Error(t('The server did not answer with the old personal backups.'));
   return answer;
 };
 export const removePersonalBackups = (currentPassword: string) =>
-  post<PersonalBackupsRemoveResponse>('/admin/personal-backups/remove', { current_password: currentPassword } satisfies PersonalBackupsRemoveRequest, 'the removal');
+  post<PersonalBackupsRemoveResponse>('/admin/personal-backups/remove', { current_password: currentPassword } satisfies PersonalBackupsRemoveRequest, t('The server did not answer with the removal.'));
 
 /**
  * The UTC time of day as the administrator's clock shows it, with the zone's
@@ -176,8 +179,8 @@ export function localTimeOf(timeUtc: string, timeZone?: string | null, today = n
   const [hours, minutes] = timeUtc.split(':').map(Number);
   const at = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), hours, minutes));
   try {
-    return at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZoneName: 'short', ...(timeZone ? { timeZone } : {}) });
+    return formatTime(at, { hour: '2-digit', minute: '2-digit', timeZoneName: 'short', ...(timeZone ? { timeZone } : {}) });
   } catch {
-    return at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+    return formatTime(at, { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
   }
 }

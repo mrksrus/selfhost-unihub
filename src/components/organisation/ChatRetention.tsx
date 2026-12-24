@@ -10,6 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 import { formatDayTime } from '@/components/admin/person-words';
+import { t, tn } from '@/i18n';
+import { rich } from '@/i18n/rich';
 
 // "Delete chat messages after" is the one rule whose purpose is to delete.
 // A shorter time is saved only after the administrator saw what it deletes
@@ -17,13 +19,12 @@ import { formatDayTime } from '@/components/admin/person-words';
 // the Policies page shows the change that is pending.
 
 const DAY = 24 * 60 * 60 * 1000;
-const count = (amount: number, one: string) => `${amount} ${one}${amount === 1 ? '' : 's'}`;
 
 const CONSEQUENCES = [
-  'Deleting starts 24 hours after you save. Until then you can undo it on this page, and nothing is deleted.',
-  'A device that is switched off deletes its copies when it is next opened.',
-  'An instance backup made before then still holds the encrypted messages for as long as it is kept.',
-  'This deletes even where people may not delete for good.',
+  t('Deleting starts 24 hours after you save. Until then you can undo it on this page, and nothing is deleted.'),
+  t('A device that is switched off deletes its copies when it is next opened.'),
+  t('An instance backup made before then still holds the encrypted messages for as long as it is kept.'),
+  t('This deletes even where people may not delete for good.'),
 ];
 
 /** In the save dialog, before the password: what the shorter time deletes as the server counts it now, what follows, and the typed word. */
@@ -34,17 +35,17 @@ export function RetentionWarning({ days, preview, typed, onTyped }: { days: numb
     <div className="space-y-4" data-testid="retention-warning">
       <div className="rounded-field bg-destructive/10 px-3 py-2 text-sm">
         <p className="font-medium" aria-live="polite">
-          {preview.isError ? 'Could not count what this deletes.' : !found ? 'Counting what this deletes…'
-            : found.messages + found.files === 0 ? `Nothing is older than ${days} days yet. Messages are deleted as they reach that age.`
-            : `${count(found.messages, 'message')} and ${count(found.files, 'file')} in ${count(found.conversations, 'chat')} are older than ${days} days and will be deleted.`}
+          {preview.isError ? t('Could not count what this deletes.') : !found ? t('Counting what this deletes…')
+            : found.messages + found.files === 0 ? t('Nothing is older than {days} days yet. Messages are deleted as they reach that age.', { days })
+            : t('{messages} and {files} in {chats} are older than {days} days and will be deleted.', { messages: tn('{count} message', '{count} messages', found.messages), files: tn('{count} file', '{count} files', found.files), chats: tn('{count} chat', '{count} chats', found.conversations), days })}
         </p>
-        {preview.isError && <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void preview.refetch()} disabled={preview.isFetching}>Count again</Button>}
+        {preview.isError && <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void preview.refetch()} disabled={preview.isFetching}>{t('Count again')}</Button>}
         <ul className="mt-2 list-disc space-y-1 pl-4 text-muted-foreground">
           {CONSEQUENCES.map(sentence => <li key={sentence}>{sentence}</li>)}
         </ul>
       </div>
       <div className="space-y-2">
-        <Label htmlFor={id}>Type <span className="font-mono text-xs">{RETENTION_WORD}</span> to confirm</Label>
+        <Label htmlFor={id}>{rich('Type <code>{word}</code> to confirm', { code: text => <span className="font-mono text-xs">{text}</span> }, { word: RETENTION_WORD })}</Label>
         <Input id={id} value={typed} onChange={event => onTyped(event.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
       </div>
     </div>
@@ -69,30 +70,30 @@ export function RetentionPending({ pending, saved, onUndo, onApplied }: { pendin
       onApplied();
       void client.invalidateQueries({ queryKey: retentionPreviewQueryKey() });
       const chats = answer?.conversations ?? 0;
-      toast({ title: 'Deleting starts now', description: chats ? `Old messages in ${count(chats, 'chat')} are deleted within the hour.` : 'No chat was waiting.' });
+      toast({ title: t('Deleting starts now'), description: chats ? tn('Old messages in {count} chat are deleted within the hour.', 'Old messages in {count} chats are deleted within the hour.', chats) : t('No chat was waiting.') });
     },
-    onError: (error: Error) => toast({ title: 'Could not start deleting', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not start deleting'), description: error.message, variant: 'destructive' }),
   });
   const waiting = pending?.waiting_from ? pending.waiting : 0;
   if (!waiting && !saved) return null;
   return (
     <div role="status" data-testid="retention-pending" className="mt-2 space-y-2 rounded-field bg-warning/10 px-3 py-2 text-foreground">
       <p>
-        {waiting ? `From ${formatDayTime(pending!.waiting_from!)}, old messages are deleted in ${count(waiting, 'chat')}.`
-          : `From about ${formatDayTime(new Date(saved!.at + DAY).toISOString())}, messages older than ${saved!.days} days are deleted.`}
+        {waiting ? tn('From {when}, old messages are deleted in {count} chat.', 'From {when}, old messages are deleted in {count} chats.', waiting, { when: formatDayTime(pending!.waiting_from!) })
+          : t('From about {when}, messages older than {days} days are deleted.', { when: formatDayTime(new Date(saved!.at + DAY).toISOString()), days: saved!.days })}
         {' '}
         <span className="text-muted-foreground">
-          {saved ? 'Nothing is deleted before then.' : 'Nothing is deleted before then. A longer time set before then keeps what is younger than it; Never keeps everything.'}
+          {saved ? t('Nothing is deleted before then.') : t('Nothing is deleted before then. A longer time set before then keeps what is younger than it; Never keeps everything.')}
         </span>
       </p>
       <div className="flex flex-wrap gap-2">
-        {saved && <Button variant="outline" size="sm" onClick={onUndo}>Undo</Button>}
+        {saved && <Button variant="outline" size="sm" onClick={onUndo}>{t('Undo')}</Button>}
         {/* The owner alone holds this permission; the server refuses an administrator. */}
-        {can(user, 'admins.manage') && <Button variant="outline" size="sm" onClick={() => setApplying(true)}>Apply now…</Button>}
+        {can(user, 'admins.manage') && <Button variant="outline" size="sm" onClick={() => setApplying(true)}>{t('Apply now…')}</Button>}
       </div>
-      <PasswordConfirmDialog open={applying} onClose={() => setApplying(false)} title="Start deleting now?" destructive
-        description="The chats that wait start deleting within the hour instead of after their 24 hours. What is deleted cannot be brought back."
-        actionLabel="Apply now" pending={apply.isPending} onConfirm={password => apply.mutate(password)} />
+      <PasswordConfirmDialog open={applying} onClose={() => setApplying(false)} title={t('Start deleting now?')} destructive
+        description={t('The chats that wait start deleting within the hour instead of after their 24 hours. What is deleted cannot be brought back.')}
+        actionLabel={t('Apply now')} pending={apply.isPending} onConfirm={password => apply.mutate(password)} />
     </div>
   );
 }

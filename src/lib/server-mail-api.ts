@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import type { ServerMailFailure, ServerMailResponse, ServerMailSaveRequest, ServerMailTestResponse } from '../../api/src/contracts/server-mail';
+import { t } from '@/i18n';
 
 export type { InvitationMail, ServerMailResponse, ServerMailSecurity, ServerMailSettings, ServerMailTestResponse } from '../../api/src/contracts/server-mail';
 
@@ -19,13 +20,13 @@ export const testServerMail = async () => unwrap(await api.post<ServerMailTestRe
 
 /** Why the last mail was not sent; the settings keep only the kind. */
 export const SERVER_MAIL_FAILURES: Record<ServerMailFailure, string> = {
-  not_set_up: 'Server mail was not set up.',
-  host_blocked: 'The mail server is not allowed.',
-  tls_untrusted: 'The mail server\'s certificate could not be verified.',
-  auth_failed: 'The mail server refused the user name or password.',
-  refused: 'The mail server refused the mail.',
-  unreachable: 'The mail server could not be reached.',
-  limited: 'Too many mails went to one address within an hour.',
+  not_set_up: t('Server mail was not set up.'),
+  host_blocked: t('The mail server is not allowed.'),
+  tls_untrusted: t('The mail server\'s certificate could not be verified.'),
+  auth_failed: t('The mail server refused the user name or password.'),
+  refused: t('The mail server refused the mail.'),
+  unreachable: t('The mail server could not be reached.'),
+  limited: t('Too many mails went to one address within an hour.'),
 };
 
 /** Whether a setup link is also mailed to the person, and the administrator's note for that mail. */
