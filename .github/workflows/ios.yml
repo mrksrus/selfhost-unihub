@@ -53,8 +53,9 @@ jobs:
           xcodebuild test-without-building -quiet -project ios/UniHub.xcodeproj -scheme UniHub \
             -destination "id=$SIMULATOR_ID" \
             -derivedDataPath "$RUNNER_TEMP/tests" -resultBundlePath "$RUNNER_TEMP/tests.xcresult"
+      # Reading the bundle also writes its database, which the NAS reads without Xcode.
       - name: Failed tests
-        if: failure()
+        if: ${{ !cancelled() }}
         run: &failed-tests |
           [[ -d "$RUNNER_TEMP/tests.xcresult" ]] && xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/tests.xcresult" | jq '.testFailures'
       - name: Device build
@@ -103,7 +104,7 @@ jobs:
       - name: Unit and UI tests
         run: *run-tests
       - name: Failed tests
-        if: failure()
+        if: ${{ !cancelled() }}
         run: *failed-tests
       # Also when green: the pictures the UI tests keep, and the timing of every step.
       - name: Keep the test results
