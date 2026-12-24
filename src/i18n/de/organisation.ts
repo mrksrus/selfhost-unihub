@@ -178,6 +178,7 @@ export default {
   'Policies saved': 'Richtlinien gespeichert',
   'Preselected and locked in the account dialog when set.': 'Ist im Kontodialog vorausgewählt und gesperrt, wenn festgelegt.',
   'Presence': 'Online-Status',
+  'Read [level]': 'Lesen',
   'Read and write': 'Lesen und schreiben',
   'Read receipts': 'Lesebestätigungen',
   'Recordings for AI': 'Aufnahmen für KI',

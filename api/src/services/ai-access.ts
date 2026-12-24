@@ -43,7 +43,7 @@ const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' 
     noReadTell: 'My connection to UniHub does not allow me to read your mail. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
     noChange: 'This connection is not allowed to change Mail.',
     noChangeTell: 'My connection to UniHub does not allow me to change your mail. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
-    aboveLimit: 'You chose more for Mail than your administrator allows. Choose a level the page offers.',
+    aboveLimit: s('You chose more for Mail than your administrator allows. Choose a level the page offers.'),
   },
   contacts: {
     off: 'Contacts is turned off for this person.',
@@ -57,7 +57,7 @@ const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' 
     noReadTell: 'My connection to UniHub does not allow me to read your contacts. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
     noChange: 'This connection is not allowed to change Contacts.',
     noChangeTell: 'My connection to UniHub does not allow me to change your contacts. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
-    aboveLimit: 'You chose more for Contacts than your administrator allows. Choose a level the page offers.',
+    aboveLimit: s('You chose more for Contacts than your administrator allows. Choose a level the page offers.'),
   },
   calendar: {
     off: 'Calendar and ToDo is turned off for this person.',
@@ -71,7 +71,7 @@ const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' 
     noReadTell: 'My connection to UniHub does not allow me to read your Calendar and ToDo. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
     noChange: 'This connection is not allowed to change Calendar and ToDo.',
     noChangeTell: 'My connection to UniHub does not allow me to change your Calendar and ToDo. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
-    aboveLimit: 'You chose more for Calendar and ToDo than your administrator allows. Choose a level the page offers.',
+    aboveLimit: s('You chose more for Calendar and ToDo than your administrator allows. Choose a level the page offers.'),
   },
   recordings: {
     off: 'Recordings is turned off for this person.',
@@ -85,7 +85,7 @@ const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' 
     noReadTell: 'My connection to UniHub does not allow me to read your recordings. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
     noChange: 'This connection is not allowed to change Recordings.',
     noChangeTell: 'My connection to UniHub does not allow me to change your recordings. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
-    aboveLimit: 'You chose more for Recordings than your administrator allows. Choose a level the page offers.',
+    aboveLimit: s('You chose more for Recordings than your administrator allows. Choose a level the page offers.'),
   },
 };
 const LEVELS: readonly AiLevel[] = ['off', 'read', 'read_write'];

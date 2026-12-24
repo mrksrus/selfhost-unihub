@@ -9,7 +9,7 @@ import { can } from '@/lib/permissions';
 import { useModules } from '@/hooks/use-modules';
 import type { EffectivePolicies } from '@/lib/policies-api';
 import type { AiLevel } from '../../api/src/contracts/policies';
-import { t } from '@/i18n';
+import { t, tc } from '@/i18n';
 
 export type { AiLevel };
 export type AiModule = 'mail' | 'contacts' | 'calendar' | 'recordings';
@@ -19,7 +19,7 @@ export type AiLevels = Partial<Record<AiModule, AiLevel>>;
 export const AI_MODULES: readonly AiModule[] = ['mail', 'contacts', 'calendar', 'recordings'];
 export const AI_LEVELS: readonly AiLevel[] = ['off', 'read', 'read_write'];
 export const AI_MODULE_NAMES: Record<AiModule, string> = { mail: t('Mail'), contacts: t('Contacts'), calendar: t('Calendar and ToDo'), recordings: t('Recordings') };
-export const AI_LEVEL_NAMES: Record<AiLevel, string> = { off: t('Off'), read: t('Read'), read_write: t('Read and write') };
+export const AI_LEVEL_NAMES: Record<AiLevel, string> = { off: t('Off'), read: tc('level', 'Read'), read_write: t('Read and write') };
 export const aiRank = (level: AiLevel) => AI_LEVELS.indexOf(level);
 /** What a connection may do in a module, each a whole phrase of its own. */
 const LEVEL_LINES: Record<AiModule, Record<Exclude<AiLevel, 'off'>, string>> = {

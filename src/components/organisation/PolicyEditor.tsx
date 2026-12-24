@@ -19,7 +19,7 @@ import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog'
 import { ROW_LINK, formatDay, formatDayTime, personName } from '@/components/admin/person-words';
 import { cn } from '@/lib/utils';
 import { RetentionPending, RetentionWarning } from '@/components/organisation/ChatRetention';
-import { t, tn } from '@/i18n';
+import { t, tc, tn } from '@/i18n';
 import { rich } from '@/i18n/rich';
 import { AiOutgoingChoice, AiTurnOn } from '@/components/organisation/AiAccessPolicies';
 
@@ -170,7 +170,7 @@ const VALUE_LABELS: Record<string, string> = {
   '30': days(30), '90': days(90), forever: t('Until restored'),
 };
 const ON_OFF = { on: t('On'), off: t('Off') };
-const AI_LEVEL_LABELS = { read_write: t('Read and write'), read: t('Read'), off: t('Off') };
+const AI_LEVEL_LABELS = { read_write: t('Read and write'), read: tc('level', 'Read'), off: t('Off') };
 /** Labels a value has only under one key. */
 const VALUE_LABELS_BY_KEY: Partial<Record<RowKey, Record<string, string>>> = {
   'app_lock.max_background': { none: t('No limit'), '900': minutes(15), '300': minutes(5), '60': minutes(1), '0': t('Every time it opens') },
