@@ -75,8 +75,8 @@ const DIALOGS = {
 
 /** What starting a new key costs, said before it starts. */
 const NEW_KEY_LOSES = [
-  'Earlier messages that none of your signed-in devices still holds cannot be read again, by you or by anyone else.',
-  'Messages still on one of your devices stay there and are saved under the new key.',
+  'Earlier messages that are not on this device cannot be read again, by you or by anyone else.',
+  'Earlier messages stay readable only on this device, saved under the new key. Your other devices lose them when they next sign in.',
   'The people you chat with keep their messages.',
 ];
 

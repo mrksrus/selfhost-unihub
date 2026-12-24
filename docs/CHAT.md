@@ -297,20 +297,22 @@ Security and devices) that enrolled for Chat.
 - **Signing out** removes the chat device and deletes the browser's chat
   store: messages, picture previews, keys and the history key. A session
   that ends any other way (it expired, or an administrator set a new
-  password, which ends every session) deletes the store too: when the page
-  starts without a session, and again at every sign-in, the same person's
-  included. Signing in again then starts Chat like a new device: it asks
-  for the chat passphrase or an approval and loads the history from the
-  archive. What the browser held and the archive does not is lost: messages
-  in its outbox not yet sent, and messages it received but had not archived
-  yet (normally archived in the sync that fetched them; until the person
-  answers the passphrase prompt of the post-quantum upgrade below, none
-  are). A device removed while it was away (above) deletes its store at its
-  next Chat start and waits for the passphrase or an approval like a new
-  device. Firefox before 126 cannot list a site's stores: there the stores
-  of the person who signs out and of the person signing in are deleted, and
-  one left by another person whose session ended can stay until the site's
-  data is cleared.
+  password, which ends every session) deletes the store too. Changing one's
+  own password ends every session of the person as well, so every device
+  empties its store and only the chat passphrase brings the history back.
+  The store goes when the page starts without a session, and again at every
+  sign-in, the same person's included. Signing in again then starts Chat
+  like a new device: it asks for the chat passphrase or an approval and
+  loads the history from the archive. What the browser held and the archive
+  does not is lost: messages in its outbox not yet sent, and messages it
+  received but had not archived yet (normally archived in the sync that
+  fetched them; until the person answers the passphrase prompt of the
+  post-quantum upgrade below, none are). A device removed while it was away
+  (above) deletes its store at its next Chat start and waits for the
+  passphrase or an approval like a new device. Firefox before 126 cannot
+  list a site's stores: there the stores of the person who signs out and of
+  the person signing in are deleted, and one left by another person whose
+  session ended can stay until the site's data is cleared.
 - **A device that was not in a group** (new, or away while the group was
   made) cannot read that group's messages through MLS. It reads them from
   the archive with the history key, from the passphrase or an approval
@@ -435,11 +437,14 @@ passphrase was chosen or entered. The passphrase never leaves the devices.
   so a forgotten one loses nothing while one device still holds the history.
 - **"Start a new key"**, for when the passphrase is forgotten and no device
   holds the history any more, asks for the account password and a new
-  passphrase. Before it starts it says what is lost: the server drops every
-  archive copy sealed to the old key; each device that still holds messages
-  seals them again under the new key; a device that held the old key drops
-  it and asks for the new passphrase. Messages no device holds cannot be read
-  again, by anyone. The other people keep their messages.
+  passphrase. The server starts it only while no other chat device of the
+  person is signed in. Before it starts it says what is lost: the server
+  drops every archive copy sealed to the old key, and the device that starts
+  the new key seals what it holds again under it. Earlier messages stay
+  readable only on that device: the person's other devices delete their chat
+  store when they next start without a session or sign in, so what they held
+  is gone. Messages that device does not hold cannot be read again, by
+  anyone. The other people keep their messages.
 - **Nobody else can read or restore a chat.** There is no recovery key for
   the organisation and no administrator path to a person's messages or
   history. Without the passphrase and without another signed-in device, a

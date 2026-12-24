@@ -147,7 +147,7 @@ export function ChatPassphraseGate({ engine, readiness, onLater, newKeyRefused }
             <p>A new key cannot be started while a device of yours is in Chat: {deviceNames(inChat)}. If one of them is lost, sign it out first.</p>
             <Button asChild variant="outline" size="sm"><Link to={settingsHref('security')}>Settings › Security and devices</Link></Button>
           </> : <>
-            <p>If none does, you can start a new key. Earlier messages that no device of yours holds are then lost.</p>
+            <p>If none does, you can start a new key. Earlier messages are then lost, apart from those on this device.</p>
             <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setDialog('new-key')}>Start a new key…</Button>
           </>}
           </>}

@@ -125,7 +125,7 @@ export default function ChatSettings() {
             {!upgrade && <SettingsRow label="This device does not have your earlier messages" description="Enter the passphrase you chose on another device.">
               <Button asChild variant="outline"><Link to="/chat">Enter passphrase</Link></Button>
             </SettingsRow>}
-            <SettingsRow label="Forgot the passphrase?" description={`Set a new one on a device that ${upgrade ? 'holds your chat history' : 'still shows your chats'}. If none does, start a new key: earlier messages that no device of yours holds are then lost.`}>
+            <SettingsRow label="Forgot the passphrase?" description={`Set a new one on a device that ${upgrade ? 'holds your chat history' : 'still shows your chats'}. If none does, start a new key. Earlier messages are then lost, apart from those on this device.`}>
               <Button variant="outline" onClick={() => setDialog('new-key')}>Start a new key…</Button>
             </SettingsRow>
           </>
