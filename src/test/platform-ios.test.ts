@@ -134,6 +134,12 @@ describe('the page in the iPhone app', () => {
     expect(window.UniHubOpen!('//other.example/x')).toBe(false);
     expect(window.UniHubOpen!('javascript:alert(1)')).toBe(false);
     expect(go.mock.calls).toEqual([['/calendar?event=e1#top']]);
+    // A page guarding unsaved work (a running recording) is left to the app's own page load, which asks first.
+    const guard = (event: Event) => { event.preventDefault(); };
+    window.addEventListener('beforeunload', guard);
+    expect(window.UniHubOpen!('/chat')).toBe(false);
+    window.removeEventListener('beforeunload', guard);
+    expect(go).toHaveBeenCalledTimes(1);
     stop();
     expect(window.UniHubOpen).toBeUndefined();
   });

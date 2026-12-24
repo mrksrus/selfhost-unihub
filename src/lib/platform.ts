@@ -132,6 +132,8 @@ export function onAppOpen(go: (path: string) => void) {
     if (typeof path !== 'string') return false;
     const url = new URL(path, window.location.origin);
     if (url.origin !== window.location.origin) return false;
+    // A page that guards unsaved work (a recording, a backup key) asks first: the app then loads the address itself.
+    if (!window.dispatchEvent(new Event('beforeunload', { cancelable: true }))) return false;
     go(url.pathname + url.search + url.hash);
     return true;
   };

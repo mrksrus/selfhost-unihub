@@ -241,6 +241,22 @@ describe('attachment viewer in the Android app', () => {
     expect(posted.map(message => message.type)).toEqual(['appLock']);
   });
 
+  it('still hands over a file asked for before the viewer was closed', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(`${APP} UniHubBridge/3`);
+    let answer: (value: unknown) => void = () => {};
+    vi.mocked(api.post).mockReturnValue(new Promise(resolve => { answer = resolve; }) as never);
+    show([files.invoice.attachment]);
+    openRow('invoice-4711.pdf');
+    const dialog = await screen.findByRole('dialog', { name: 'invoice-4711.pdf' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Share' }));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await act(async () => { answer({ data: { url: '/api/files/tickets/T0k3n', expires_at: '2026-10-28T10:01:00.000Z', filename: 'invoice-4711.pdf', content_type: 'application/pdf', size: 1200 } }); });
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ type: 'fileAction', action: 'share' });
+    expect(toast).not.toHaveBeenCalled();
+  });
+
   it('keeps Download in an app from before 0.25, whose bridge has no file actions', async () => {
     vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 16; wv) UniHubAndroid/0.24.3 (24003)');
     show([files.invoice.attachment]);

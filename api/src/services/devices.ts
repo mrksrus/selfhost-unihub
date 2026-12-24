@@ -391,7 +391,7 @@ async function reportDeviceLock(userId: string, token: string | null, input: unk
   await db.execute('UPDATE devices SET lock_applied = ?, capabilities = ?, lock_reported_at = UTC_TIMESTAMP() WHERE id = ? AND user_id = ?',
     [applied ? JSON.stringify(applied) : null, JSON.stringify(capabilities), deviceId, userId]);
   // The kind and version are bound at sign-in: an app that stays signed in (one signed in before its server knew
-  // it, an update) is brought up to date here, at every start. A browser's report changes nothing.
+  // it) is brought up to date here, at its next changed lock report. A browser's report changes nothing.
   const agent = deviceFromUserAgent(userAgent);
   if (agent.kind !== 'web') {
     await db.execute('UPDATE devices SET kind = ?, app_version = ?, bridge_level = ?, user_agent = ? WHERE id = ? AND user_id = ?',
