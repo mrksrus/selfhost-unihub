@@ -862,8 +862,8 @@ device of the person can read it (`GET /api/calendar/layouts`).
 
 ### Devices
 
-Each browser profile, installed web app and Android app installation is a
-row in `devices`, and every session and push channel belongs to one
+Each browser profile, installed web app and Android or iPhone app
+installation is a row in `devices` (kind `web`, `pwa`, `android` or `ios`), and every session and push channel belongs to one
 (`sessions.device_id`, `push_subscriptions.device_id`; nullable in 0.29, so
 older pages keep working). Sign-in, sign-up and two-factor sign-in take an
 optional `device: {key, kind}`; the key is 32 random bytes the page keeps,
