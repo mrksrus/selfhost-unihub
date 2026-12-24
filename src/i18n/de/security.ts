@@ -214,7 +214,7 @@ export default {
   '{count} attempt': ['{count} Versuch', '{count} Versuche'],
   '{count} item': ['{count} Eintrag', '{count} Einträge'],
   '{count} line could not be read:': ['{count} Zeile ließ sich nicht lesen:', '{count} Zeilen ließen sich nicht lesen:'],
-  '{count} line from {size} searched, all of {day}.': ['{count} Zeile aus {size} durchsucht, der ganze {day}.', '{count} Zeilen aus {size} durchsucht, der ganze {day}.'],
+  '{count} line from {size} searched, all of {day}.': ['{count} Zeile aus {size} durchsucht, alles vom {day}.', '{count} Zeilen aus {size} durchsucht, alles vom {day}.'],
   '{count} line from {size} searched, all of {from} to {to}.': ['{count} Zeile aus {size} durchsucht, alles von {from} bis {to}.', '{count} Zeilen aus {size} durchsucht, alles von {from} bis {to}.'],
   '{count} line from {size} searched. Older lines are not searched yet.': ['{count} Zeile aus {size} durchsucht. Ältere Zeilen sind noch nicht durchsucht.', '{count} Zeilen aus {size} durchsucht. Ältere Zeilen sind noch nicht durchsucht.'],
   '{count} network': ['{count} Netzwerk', '{count} Netzwerke'],
