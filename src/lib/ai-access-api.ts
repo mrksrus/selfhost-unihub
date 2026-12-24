@@ -18,6 +18,7 @@ export const AI_MODULES: readonly AiModule[] = ['mail', 'contacts', 'calendar', 
 export const AI_LEVELS: readonly AiLevel[] = ['off', 'read', 'read_write'];
 export const AI_MODULE_NAMES: Record<AiModule, string> = { mail: 'Mail', contacts: 'Contacts', calendar: 'Calendar and ToDo', recordings: 'Recordings' };
 export const AI_LEVEL_NAMES: Record<AiLevel, string> = { off: 'Off', read: 'Read', read_write: 'Read and write' };
+export const aiRank = (level: AiLevel) => AI_LEVELS.indexOf(level);
 /** What a connection may do in a module, each a whole phrase of its own. */
 const LEVEL_LINES: Record<AiModule, Record<Exclude<AiLevel, 'off'>, string>> = {
   mail: { read: 'Mail: read', read_write: 'Mail: read and write' },
@@ -62,9 +63,19 @@ export async function approveAuthorizeRequest(search: string, choice: { kind: Ai
   return answer.redirect;
 }
 
+/** The person's connections, and the most any of them may do now (the administrator's levels). */
+export interface AiConnections { connections: AiConnection[]; ceilings: Record<AiModule, AiLevel> }
 export const aiConnectionsQueryKey = ['ai', 'connections'] as const;
-export async function fetchAiConnections(signal?: AbortSignal): Promise<AiConnection[]> {
-  return unwrap(await api.get<{ connections: AiConnection[] }>('/ai/connections', { signal }))?.connections ?? [];
+export async function fetchAiConnections(signal?: AbortSignal): Promise<AiConnections> {
+  const answer = unwrap(await api.get<Partial<AiConnections>>('/ai/connections', { signal }));
+  // Without the server's word nothing can be raised: every level above off stays greyed.
+  return { connections: answer?.connections ?? [], ceilings: answer?.ceilings ?? { mail: 'off', contacts: 'off', calendar: 'off', recordings: 'off' } };
+}
+/** Other levels for the modules named. More than the connection has needs the password and a code; the server answers what it saved. */
+export async function changeAiConnection(id: string, change: { levels: AiLevels; password?: string; code?: string }): Promise<AiLevels> {
+  const answer = unwrap(await api.put<{ levels: AiLevels }>(`/ai/connections/${encodeURIComponent(id)}`, { levels: change.levels, current_password: change.password, code: change.code }));
+  if (!answer?.levels) throw new Error('The server did not answer with what it saved.');
+  return answer.levels;
 }
 export const revokeAiConnection = async (id: string) => unwrap(await api.delete(`/ai/connections/${encodeURIComponent(id)}`));
 
@@ -98,7 +109,7 @@ export function aiAccessOffered(policies: EffectivePolicies, user: Parameters<ty
 /** Whether Settings › AI access is listed: while the person can connect, or still has a connection to revoke. */
 export function useAiAccessShown(policies: EffectivePolicies, user: Parameters<typeof can>[0]) {
   const offered = aiAccessOffered(policies, user);
-  const kept = useQuery({ queryKey: aiConnectionsQueryKey, queryFn: ({ signal }) => fetchAiConnections(signal), enabled: !!user && !offered }).data?.length;
+  const kept = useQuery({ queryKey: aiConnectionsQueryKey, queryFn: ({ signal }) => fetchAiConnections(signal), enabled: !!user && !offered }).data?.connections.length;
   return offered || !!kept;
 }
 

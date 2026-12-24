@@ -299,8 +299,8 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
     } },
   'ai.outgoing': { kind: { type: 'enum', values: ['notice', 'drafts', 'unmarked'] }, default: 'notice', refuses: [],
     reasons: {
-      drafts: 'AI assistants can only prepare drafts; you send them from UniHub.',
-      unmarked: 'Mail and invitations an AI assistant sends for you carry no notice from UniHub.',
+      drafts: 'AI assistants cannot send mail or outside invitations. Check drafts and send them yourself in UniHub.',
+      unmarked: 'UniHub does not add its own notice when an AI assistant sends mail or outside invitations for you.',
     } },
 };
 
@@ -373,9 +373,9 @@ export const POLICY_EFFECTS: Readonly<Partial<Record<PolicyKey | 'bin.min_retent
   'ai.access': 'Needs the Activity log on. Off, every AI connection is refused at its next call; connections stay and work again when it is on.',
   'ai.level': 'Applies at each connection\'s next call; no connection is changed.',
   'ai.admin': 'Off, admin connections are refused at their next call.',
-  'ai.connection_max_days': 'Applies to connections made from now on.',
-  'ai.connections_per_person': 'Applies to connections made from now on; nobody loses one.',
-  'ai.outgoing': 'Applies to the next message an AI assistant sends. Without UniHub\'s notice it can be saved only with a confirmed justification, and the security log names who saved it.',
+  'ai.connection_max_days': 'A shorter time also ends existing connections earlier: each lasts at most this long from the day it was made.',
+  'ai.connections_per_person': 'A lower number also revokes existing connections: a person who has more loses the ones they used least recently.',
+  'ai.outgoing': 'The rule applies to the next send attempt. The security log records who saved the change.',
 };
 
 export { APP_LOCK_AREAS };

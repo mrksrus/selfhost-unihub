@@ -24,11 +24,16 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   and an authentication code; someone not signed in signs in first and comes
   back to the request. Settings › AI access (shown while AI access is open to
   the person, or a connection is left to revoke) lists the connections with
-  Revoke and gives the address to enter in an AI client. Admin › Policies has
-  an "AI access" group: turning it on shows what the organisation answers for
-  and asks for the address AI clients reach UniHub at; "EU recommended
-  settings" lists UniHub's suggested starting values and applies them with
-  the administrator's password after showing what changes. A person's page
+  Change and Revoke and gives the address to enter in an AI client. Change
+  opens the Connect page's "What it may do" choices for that connection:
+  less access is saved at once, more access needs the password and an
+  authentication code, and no level goes above the administrator's. Admin ›
+  Policies has an "AI access" group: turning it on shows what the
+  organisation must check and asks for the address AI clients reach UniHub
+  at. "May AI assistants send mail and invitations?" offers its three
+  answers with what each means; where the administrator's browser is in a
+  European time zone it adds a note on the EU AI Act (the time zone is read
+  in the browser only). A person's page
   under Admin › People lists their AI connections with Revoke. Security
   events can be filtered by "AI assistant" and name connections made,
   revoked, refused and used; an entry made through an AI names its
@@ -38,8 +43,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   wherever the person's sessions end (a password change or reset, two-factor
   authentication turned off or reset, deactivation, "end all devices"); an
   administration connection also ends when its person stops being an
-  administrator. Connections made, revoked and refused, and one use entry per
-  connection and hour, are security events; an instance restore clears all
+  administrator. A shorter "Longest connection" also ends existing
+  connections earlier, and fewer "Connections per person" revoke the ones a
+  person used least recently. Connections made, changed, revoked and
+  refused, and one use entry per connection and hour, are security events; an instance restore clears all
   connections.
 - AI tools for the person's own mail, contacts, Calendar and ToDo and
   recordings: list, search and read (a message as text, a recording's audio
@@ -58,8 +65,7 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   sends them from UniHub), with UniHub's notice (the default: "An AI
   assistant sent this message on behalf of …" at the top of the mail, and
   "[AI assistant for …]" before the title of an outside invitation), or
-  without the notice, which an administrator can save only after confirming
-  a justification. A draft the person sends from UniHub carries no notice.
+  without the notice. A draft the person sends from UniHub carries no notice.
   Tasks given and shared-calendar changes made through an AI say so in
   their notification.
 - A person whose groups allow AI clients no module cannot make a

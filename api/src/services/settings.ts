@@ -1131,17 +1131,16 @@ async function savePolicies(adminId: string, groupId: string | null, input: unkn
       if (!aiOrigin) throw badRequest('AI_ORIGIN_REQUIRED', 'Choose the address AI clients reach UniHub at.');
       await cx.execute("INSERT INTO system_settings (setting_key, setting_value) VALUES ('ai_access_origin', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)", [aiOrigin]);
     }
-    // Sending without UniHub's notice can be legally required to carry one: the administrator confirms a justification.
-    const unmarked = changes.some(change => change.key === 'ai.outgoing' && change.to === 'unmarked');
-    if (unmarked && (input as { ai_unmarked_justified?: unknown } | null)?.ai_unmarked_justified !== true) {
-      throw badRequest('AI_UNMARKED_JUSTIFICATION_REQUIRED', 'A notice that an AI assistant sent a message may be required by law. Confirm that people send the messages themselves, that an equivalent notice is given, or that a documented exception applies, then save again.');
+    // A shorter longest connection and fewer per person reach the connections that exist, with this save.
+    for (const { key, to } of changes) {
+      if (key !== 'ai.connection_max_days' && key !== 'ai.connections_per_person') continue;
+      await (require('./ai-access') as typeof import('./ai-access')).applyConnectionRule(cx, key, Number(to ?? policyEntry(key).default), adminId);
     }
     for (const { key, from, to } of changes) {
       const shown = groupId ? to : to ?? policyEntry(key).default;
       if (from !== undefined && shown !== undefined && sameValue(from, shown)) continue;
       // A group's change names the group; one without a target is Everyone's, as before 0.30.
-      await recordAudit({ action: 'admin.policy_changed', actorId: adminId, req, details: { key, from: plainValue(from), to: plainValue(shown), ...(groupId ? { target: groupId } : {}),
-        ...(key === 'ai.outgoing' && unmarked ? { justified: true } : {}) } }, cx);
+      await recordAudit({ action: 'admin.policy_changed', actorId: adminId, req, details: { key, from: plainValue(from), to: plainValue(shown), ...(groupId ? { target: groupId } : {}) } }, cx);
     }
   }, { actorId: adminId, actorSawRules: true });
   if (updates.some(update => update.key === 'logs.activity')) (require('./activity') as typeof import('./activity')).forgetActivitySwitch();

@@ -3,22 +3,19 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
-import { usePolicies } from '@/hooks/use-policies';
 import { ApiError, hasCode } from '@/lib/api-error';
 import {
-  AI_LEVELS, AI_LEVEL_NAMES, AI_MODULES, AI_MODULE_NAMES, approveAuthorizeRequest, authorizeQueryKey, connectReturnState, fetchAuthorizeRequest,
+  AI_MODULES, aiRank, approveAuthorizeRequest, authorizeQueryKey, connectReturnState, fetchAuthorizeRequest,
   type AiKind, type AiLevel, type AiLevels, type AiModule, type AuthorizeAnswer,
 } from '@/lib/ai-access-api';
 import { useSessionScope } from '@/lib/session-scope';
 import { UniHubMark } from '@/components/app-lock/UniHubMark';
+import { AiIdentityFields, AiLevelsChoice } from '@/components/settings/AiLevelsChoice';
 import { settingsHref } from '@/components/settings/settings-sections';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Chip, ChipGroup } from '@/components/ui/chips';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { ErrorState, LoadingState, StartingScreen } from '@/components/ui/page-states';
-import { PolicyNote } from '@/components/ui/policy-note';
 import { RadioRow } from '@/components/ui/radio';
 
 // /ai/connect?<the AI client's request>: where an AI client sends the person
@@ -29,7 +26,6 @@ import { RadioRow } from '@/components/ui/radio';
 // request stays in the address, and the server checks it again with the
 // answer. The server's refusal is shown as it is, without the form.
 
-const rank = (level: AiLevel) => AI_LEVELS.indexOf(level);
 const REFUSED: Record<string, string> = {
   AI_ACCESS_OFF: 'AI access is not available',
   AI_TWO_FACTOR_REQUIRED: 'Two-factor authentication comes first',
@@ -53,7 +49,6 @@ function Refused({ error }: { error: ApiError }) {
 
 function ConnectForm({ request, search }: { request: AuthorizeAnswer; search: string }) {
   const { user, signOut } = useAuth();
-  const { policies } = usePolicies();
   const scope = useSessionScope();
   const id = useId();
   const [kind, setKind] = useState<AiKind | null>(null);
@@ -72,13 +67,10 @@ function ConnectForm({ request, search }: { request: AuthorizeAnswer; search: st
   // Read where it is allowed, until the person chooses: changing data is their decision.
   const levelOf = (module: AiModule): AiLevel => {
     const level = chosen[module] ?? 'read';
-    return rank(level) > rank(ceilings[module]) ? ceilings[module] : level;
+    return aiRank(level) > aiRank(ceilings[module]) ? ceilings[module] : level;
   };
   const levels = Object.fromEntries(AI_MODULES.map(module => [module, levelOf(module)])) as Record<AiModule, AiLevel>;
   const nothingChosen = shownKind === 'personal' && AI_MODULES.every(module => levels[module] === 'off');
-  // The administrator's sentence for a lowered module; a limit without one (the overall level, a module switched off) is said once.
-  const lockOf = (module: AiModule) => (ceilings[module] === 'read_write' ? undefined : policies[`ai.${module}`].reason ?? undefined);
-  const unexplained = AI_MODULES.some(module => ceilings[module] !== 'read_write' && !lockOf(module));
   const account = user?.full_name ? `${user.full_name} (${user.email})` : user?.email;
 
   const submit = async () => {
@@ -117,10 +109,10 @@ function ConnectForm({ request, search }: { request: AuthorizeAnswer; search: st
       <section aria-label="What connecting means" className="space-y-2 rounded-row bg-warning/10 p-4 text-sm">
         <p className="text-[15px] font-medium leading-snug [overflow-wrap:anywhere]">
           {shownKind === 'admin'
-            ? `An application that calls itself ${client.name} (${client.redirect_host}) can access the administration tools and act on your behalf.`
-            : `An application that calls itself ${client.name} (${client.redirect_host}) can access what you allow below and act on your behalf.`}
+            ? `This app calls itself ${client.name} (${client.redirect_host}). If you connect it, it can use your administration tools and act for you.`
+            : `This app calls itself ${client.name} (${client.redirect_host}). If you connect it, it can use the data you allow below and act for you.`}
         </p>
-        <p className="text-muted-foreground">Changes it makes are in your Activity log. Your administrator can see and revoke this connection. Malicious content may cause unintended actions. Review permissions and revoke access when no longer needed.</p>
+        <p className="text-muted-foreground">Check the address and permissions before you connect. Hidden instructions can trick the app into doing things you did not ask for. Your Activity log shows what it changed. Your administrator can see and revoke this connection. Revoke it in Settings › AI access when you no longer need it.</p>
       </section>
 
       {request.admin_available && (
@@ -134,29 +126,9 @@ function ConnectForm({ request, search }: { request: AuthorizeAnswer; search: st
       )}
 
       {shownKind === 'personal' && (
-        <section aria-labelledby={`${id}-levels`} className="space-y-2.5">
-          <div>
-            <h2 id={`${id}-levels`} className="text-base font-semibold">What it may do</h2>
-            {unexplained && <PolicyNote reason="Greyed levels are not available for your account." />}
-          </div>
-          <div className="rounded-card bg-card p-1.5">
-            {AI_MODULES.map(module => (
-              <div key={module} className="min-h-[52px] px-3.5 py-3">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-                  <p className="text-sm font-medium">{AI_MODULE_NAMES[module]}</p>
-                  <ChipGroup label={AI_MODULE_NAMES[module]} className={`${CHIPS} shrink-0`}>
-                    {AI_LEVELS.map(level => (
-                      <Chip key={level} selected={levels[module] === level} disabled={rank(level) > rank(ceilings[module])}
-                        onSelect={() => setChosen(current => ({ ...current, [module]: level }))}>{AI_LEVEL_NAMES[level]}</Chip>
-                    ))}
-                  </ChipGroup>
-                </div>
-                {lockOf(module) && <PolicyNote reason={lockOf(module)!} className="mt-2" />}
-              </div>
-            ))}
-          </div>
+        <AiLevelsChoice ceilings={ceilings} levels={levels} onChoose={(module, level) => setChosen(current => ({ ...current, [module]: level }))}>
           {nothingChosen && <p className="text-sm text-muted-foreground">Choose at least one module to connect.</p>}
-        </section>
+        </AiLevelsChoice>
       )}
 
       <section aria-labelledby={`${id}-days`} className="space-y-2.5">
@@ -171,15 +143,7 @@ function ConnectForm({ request, search }: { request: AuthorizeAnswer; search: st
 
       <section aria-labelledby={`${id}-you`} className="space-y-4">
         <h2 id={`${id}-you`} className="text-base font-semibold">Confirm it is you</h2>
-        <div className="space-y-2">
-          <Label htmlFor={`${id}-password`}>Password</Label>
-          <Input id={`${id}-password`} type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor={`${id}-code`}>Authentication code</Label>
-          <Input id={`${id}-code`} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={event => setCode(event.target.value)} aria-describedby={`${id}-code-hint`} />
-          <p id={`${id}-code-hint`} className="text-xs text-muted-foreground">From your authenticator app. A code works once: if you just signed in with one, wait for the next.</p>
-        </div>
+        <AiIdentityFields password={password} onPassword={setPassword} code={code} onCode={setCode} />
         <div className="flex items-start gap-3 py-1">
           <Checkbox id={`${id}-understood`} className="mt-0.5" checked={understood} onCheckedChange={checked => setUnderstood(checked === true)} />
           <label htmlFor={`${id}-understood`} className="text-sm">I understand.</label>
