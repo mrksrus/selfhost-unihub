@@ -148,10 +148,11 @@ final class E2ETests: E2ECase {
         // A cold start asks before anything private shows, whatever the time away.
         let again = XCUIApplication()
         again.launch()
-        let locked = text(again, " is locked")
-        XCTAssertTrue(locked.waitForExistence(timeout: 60))
+        // The cover stays up while the page asks for Face ID, and nothing of the page is shown or reachable.
+        XCTAssertTrue(again.staticTexts["lock-cover"].waitForExistence(timeout: 60))
+        XCTAssertFalse(link(again, "More").exists)
         keep("locked")
-        faceID(again) { !locked.exists && link(again, "More").exists }
+        faceID(again) { link(again, "More").exists }
     }
 
     private func isOn(_ radio: XCUIElement) -> Bool {

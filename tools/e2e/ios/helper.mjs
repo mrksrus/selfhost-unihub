@@ -64,7 +64,7 @@ function snapshot() {
 
 function contactCards() {
   // The simulator's own contacts database, and those of its accounts; `cards` says how many it holds at all.
-  const root = path.join(simctl('getenv', simulator, 'HOME'), 'Library', 'AddressBook');
+  const root = path.join(process.env.HOME, 'Library', 'Developer', 'CoreSimulator', 'Devices', simulator, 'data', 'Library', 'AddressBook');
   const files = execFileSync('find', [root, '-name', 'AddressBook-v22.abcddb'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const sum = sql => files.reduce((total, file) => total + Number(execFileSync('sqlite3', [file, sql], { encoding: 'utf8' }).trim()), 0);
   return { count: sum(`SELECT COUNT(*) FROM ZABCDRECORD WHERE ZFIRSTNAME = '${CONTACT.given}' AND ZLASTNAME = '${CONTACT.family}'`),
@@ -110,6 +110,9 @@ async function alexWrites(text) {
     await page.getByLabel(`Message to ${adminUser.full_name}`, { exact: true }).fill(text);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page.getByRole('list', { name: `Messages with ${adminUser.full_name}` }).getByText(text, { exact: true }).waitFor({ timeout: 60_000 });
+    // Shown at once, sent after: the browser stays until the server has it.
+    const chat = new URL(page.url()).searchParams.get('c');
+    await until(async () => (await call('GET', `/api/chat/conversations/${chat}/messages?after=0&limit=50`)).data?.messages?.length > 0, 'the message on the server');
   } finally {
     await browser.close();
   }
