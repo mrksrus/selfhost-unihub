@@ -356,7 +356,7 @@ export const POLICY_EFFECTS: Readonly<Partial<Record<PolicyKey | 'bin.min_retent
   'bin.min_retention': s('Applies while deleting from the bin for good is not allowed; people may keep items longer.'),
   'app_lock.required': s('People are asked to turn the app lock on at their next start; until then their devices cannot open the locked parts.'),
   'app_lock.max_background': s('Devices set to lock later are asked to shorten the time.'),
-  'app_lock.screenshots': s('Applies in the Android app; browsers cannot block screenshots.'),
+  'app_lock.screenshots': s('Applies in the Android and iPhone apps; browsers cannot block screenshots. On an iPhone a screenshot is still taken but shows a black page, which may not hold in every iOS version.'),
   'auth.two_factor': s('People without two-factor authentication have 7 days to set it up; then they can use nothing else until they do.'),
   'auth.password_min_length': s('Applies to passwords set from now on; existing passwords keep working.'),
   'auth.password_reset_email': s('Needs server mail. Forbidden again, links already sent stop working; the second factor is always asked at sign-in.'),

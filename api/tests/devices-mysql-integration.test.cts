@@ -52,6 +52,7 @@ test('devices: binding at sign-in, key adoption, owner-scoped list and removal, 
       laptop: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
       phone: 'Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36 UniHubAndroid/0.29.0 (29000) UniHubBridge/3',
       tablet: 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+      iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 UniHubIOS/0.44.0 (12) UniHubBridge/1',
     };
     // One browser (or app) with its cookies, CSRF token and user agent.
     function client(agent: string) {
@@ -363,6 +364,34 @@ test('devices: binding at sign-in, key adoption, owner-scoped list and removal, 
     await pool.execute("DELETE FROM setting_policies WHERE setting_key = 'policy.app_lock.required'");
     // Reporting no lock clears it.
     assert.equal((await laptop('PUT', '/devices/current/lock', { applied: null, capabilities })).device.lock, null);
+    // A report from the browser leaves the kind the page gave at sign-in.
+    assert.equal((await deviceOf(laptop)).kind, 'web');
+
+    // The iPhone app is known from its user agent, and the server says it knows the app.
+    assert.deepEqual((await laptop('GET', '/version')).ios, { minApp: '0.44.0' });
+    const iphone = client(agents.iphone);
+    await iphone.signIn('alex@example.test', { key: newKey(), kind: 'web' });
+    const alexIphone = await deviceOf(iphone);
+    assert.deepEqual([alexIphone.kind, alexIphone.app_version], ['ios', '0.44.0']);
+    // Signed in while its server took it for a browser, it becomes the app at its next lock report, and only its own device does.
+    const stale = () => pool.execute("UPDATE devices SET kind = 'web', app_version = NULL, bridge_level = NULL WHERE id = ?", [alexIphone.id]);
+    const iphoneRow = async () => (await rows('SELECT kind, app_version, bridge_level FROM devices WHERE id = ?', [alexIphone.id]))[0];
+    const phoneCapabilities = { lock: 'biometric', secure_window: true, recents_hidden: true, device_lock_signal: false };
+    await stale();
+    const blairIphone = client(agents.iphone);
+    await blairIphone.signIn('blair@example.test', { key: newKey(), kind: 'web' });
+    await blairIphone('PUT', '/devices/current/lock', { applied: null, capabilities: phoneCapabilities });
+    assert.equal((await iphoneRow()).kind, 'web', 'another person\'s report');
+    await client(agents.iphone)('PUT', '/devices/current/lock', { applied: null, capabilities: phoneCapabilities }, 401);
+    assert.equal((await iphoneRow()).kind, 'web', 'a stranger\'s report');
+    const refreshed = (await iphone('PUT', '/devices/current/lock', { applied: null, capabilities: phoneCapabilities })).device;
+    assert.deepEqual([refreshed.id, refreshed.kind, refreshed.app_version], [alexIphone.id, 'ios', '0.44.0']);
+    assert.equal(Number((await iphoneRow()).bridge_level), 1);
+    // A session ended elsewhere reports nothing.
+    await stale();
+    await pool.execute('DELETE FROM sessions WHERE device_id = ?', [alexIphone.id]);
+    await iphone('PUT', '/devices/current/lock', { applied: null, capabilities: phoneCapabilities }, 401);
+    assert.equal((await iphoneRow()).kind, 'web', 'a revoked session\'s report');
 
     // --- Last use -------------------------------------------------------------
     // A request through the boundary records the device's use, at most every 5 minutes.

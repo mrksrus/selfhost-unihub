@@ -484,8 +484,11 @@ Everyone) or made by them appear in:
 - **The offline copy** ([Offline](#offline)).
 - **The phone.** Android apps that see the feature `contacts-books` in
   `GET /api/version` read `GET /api/address-books/phone` and each listed
-  book's contacts and photos, and keep them read-only
-  ([Android](ANDROID.md)). The list leaves out what the person switched off
+  book's contacts and photos. On Android the books are read-only and come
+  one way ([Android](ANDROID.md#contacts-on-the-phone)). The iPhone app syncs
+  a book the person may edit both ways and puts back a card of a book they
+  may only read, and of Company, at the next sync; it never deletes a
+  contact in UniHub ([iPhone](IOS.md#contacts-on-the-iphone)). The list leaves out what the person switched off
   with "On my phones" on the book (the user setting
   `contacts_phone_books_off`: book ids and `company`, default empty, unknown
   ids ignored). Under the phone-contacts rule (`contacts.phone_sync`

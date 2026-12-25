@@ -1,6 +1,6 @@
 # UniHub
 
-UniHub is a self-hosted web and Android app for mail, calendars, tasks, contacts, recordings, team chat and voice calls. Connect the mailboxes and calendars you already use, and run UniHub's own shared calendars, task lists, address books and chat on your server. UniHub is a client for your existing mail service, not a mail server.
+UniHub is a self-hosted web, Android and iPhone app for mail, calendars, tasks, contacts, recordings, team chat and voice calls. Connect the mailboxes and calendars you already use, and run UniHub's own shared calendars, task lists, address books and chat on your server. UniHub is a client for your existing mail service, not a mail server.
 
 **[See UniHub in action](https://rus.family/unihub/)** · **[Install on TrueNAS](https://apps.truenas.com/catalog/unihub_community/)** · **[Install with Docker Compose](docs/INSTALLATION.md)**
 
@@ -13,7 +13,7 @@ The product page is the best place to get a feel for the app. It may show an ear
 
 - Mail and calendars from accounts you already have, alongside shared tools that run inside UniHub.
 - End-to-end encrypted UniHub chat and voice calls. **Ordinary mail, calendar and other server data are not end-to-end encrypted.** See [what is protected](docs/ENCRYPTION.md).
-- A browser app for desktop and mobile, and an Android app that can receive notifications directly from your UniHub server. There is no native iOS app today.
+- A browser app for desktop and mobile, an [Android app](docs/ANDROID.md) that can receive notifications directly from your UniHub server, and an [iPhone app](docs/IOS.md) (iOS 26 or later; not in the App Store yet, see the [install guide](docs/IOS.md#install-with-sideloadly)).
 
 [Complete feature reference](docs/FEATURES.md) · [Limitations](docs/LIMITATIONS.md) · [Road to 1.0](docs/ROADMAP.md)
 

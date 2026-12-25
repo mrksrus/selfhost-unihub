@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { PinField } from '@/components/app-lock/PinField';
 import { unlockMessage } from '@/components/app-lock/unlock-message';
 import { t } from '@/i18n';
+import { lockWords } from '@/components/app-lock/area-names';
 
 const PIN = /^\d{6,12}$/;
 
@@ -61,7 +62,7 @@ export function PinDialog({ open, onOpenChange, mode, onDone }: PinDialogProps) 
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{mode === 'change' ? t('Change the UniHub PIN') : t('Set a UniHub PIN')}</DialogTitle>
-          <DialogDescription>{t('6 to 12 digits. It stays in this browser; UniHub asks for it when it locks.')}</DialogDescription>
+          <DialogDescription>{lockWords().pinStays}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4" noValidate>
           {mode === 'change' && (

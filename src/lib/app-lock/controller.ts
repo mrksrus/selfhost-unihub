@@ -23,7 +23,7 @@ import * as devices from '@/lib/devices-api';
 import type { CurrentDeviceResponse } from '@/lib/devices-api';
 import type { StartDevice } from '../../../api/src/contracts/start';
 import { isOfflineMode } from '@/lib/offline';
-import { appLacksNativeLock, deviceLock, type DeviceLock, type DeviceLockEvent, type DeviceLockMethod, type DeviceLockState } from '@/lib/platform';
+import { appLacksNativeLock, deviceLock, iosApp, type DeviceLock, type DeviceLockEvent, type DeviceLockMethod, type DeviceLockState } from '@/lib/platform';
 import { DEFAULT_DEVICE_SETTINGS, defaultsResolved, settingValues } from '@/lib/settings-defaults';
 import { checkPin, deletePin, PIN_PATTERN, pinState, pinSupport, readPin, savePin, type PinCheck } from '@/lib/app-lock/pin';
 import { recentSignIn, signedInInThisPage } from '@/lib/app-lock/session';
@@ -39,7 +39,8 @@ export const CONFIRM_VALID_MS = 60_000;
 // The device's state on the server is read again on return after this long.
 const REFRESH_AFTER_MS = 5 * 60_000;
 
-const WEB_DEVICE_LOCK_REASON = t('Your browser can’t tell when the device locks; UniHub locks after the time above.');
+const WEB_DEVICE_LOCK_REASON = 'Your browser can’t tell when the device locks; UniHub locks after the time above.';
+const IPHONE_DEVICE_LOCK_REASON = 'An iPhone doesn’t tell an app in the background that it locked; UniHub locks after the time above.';
 const NO_PIN: AppLockPinState = { failures: 0, waitUntil: null, attemptsLeft: null };
 
 export type AppLockSnapshot = Omit<AppLockValue, 'locked' | 'unlock' | 'confirm' | 'lockNow' | 'setPin' | 'saveSettings' | 'signOut'> & {
@@ -178,7 +179,7 @@ export class AppLockController {
     };
     const capabilities: AppLockCapabilities = {
       deviceLockSignal: this.lock.capabilities.deviceLockSignal,
-      deviceLockReason: this.lock.capabilities.deviceLockSignal ? null : WEB_DEVICE_LOCK_REASON,
+      deviceLockReason: this.lock.capabilities.deviceLockSignal ? null : iosApp() ? IPHONE_DEVICE_LOCK_REASON : WEB_DEVICE_LOCK_REASON,
       secureWindow: this.lock.capabilities.secureWindow,
     };
     return {

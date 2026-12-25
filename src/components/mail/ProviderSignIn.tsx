@@ -2,7 +2,7 @@ import { useContext } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { can } from '@/lib/permissions';
-import { androidApp } from '@/lib/platform';
+import { opensLinksOutside } from '@/lib/platform';
 import { AuthContext } from '@/contexts/auth-context';
 import { Button } from '@/components/ui/button';
 import type { MailAccount } from '@/lib/mail-api';
@@ -51,7 +51,7 @@ export function ProviderSignInNote({ provider, editor, account, available, conve
           : t('You sign in on {name}\'s page and come back here; UniHub never sees your {name} password. The mailbox is the account you sign in with there.', { name })}
         {/* Google lets a person untick single permissions; without mail's the sign-in is refused. */}
         {provider === 'google' && t(' Leave what Google asks about ticked: mail, and the calendar if you want it here.')}
-        {androidApp() && t(' {name}\'s page opens in your phone\'s browser.', { name })}
+        {opensLinksOutside() && t(' {name}\'s page opens in your phone\'s browser.', { name })}
       </p>}
       {state.phase === 'waiting' && !state.resumed && (
         <p role="status" className="flex items-start gap-2">

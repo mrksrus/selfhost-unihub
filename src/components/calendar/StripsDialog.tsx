@@ -88,7 +88,7 @@ function CopyLayoutDialog({ open, onClose, state }: Omit<Props, 'calendars'>) {
           : (
             <div role="radiogroup" aria-label={t('Devices')} className="max-h-[50vh] space-y-1 overflow-y-auto">
               {devices.map(one => {
-                const Icon = one.kind === 'android' ? Smartphone : Monitor;
+                const Icon = one.kind === 'android' || one.kind === 'ios' ? Smartphone : Monitor;
                 const holds = layoutSummary(one);
                 return (
                   <RadioRow key={one.id} id={`layout-of-${one.id}`} name="layout-device" checked={one.id === device?.id} onChange={() => setPicked(one.id)} rowClassName="items-center"

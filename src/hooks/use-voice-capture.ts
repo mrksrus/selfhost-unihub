@@ -58,9 +58,9 @@ export function useVoiceCapture(onRecorded: (recording: VoiceRecording) => void)
     } catch (error) {
       if (session.current === current) { session.current = null; setState('idle'); }
       const name = (error as { name?: string } | null)?.name;
-      toast({ title: t('Could not start recording'), variant: 'destructive', description: name === 'NotAllowedError' || name === 'SecurityError'
-        ? t('UniHub may not use the microphone. Allow the microphone for this site in the browser, or for the app in Android\'s settings, then try again.')
-        : name === 'NotFoundError' ? t('No microphone was found on this device.') : error instanceof Error ? error.message : t('Microphone access failed') });
+      toast({ title: 'Could not start recording', variant: 'destructive', description: name === 'NotAllowedError' || name === 'SecurityError'
+        ? 'UniHub may not use the microphone. Allow the microphone for this site in the browser, or for the app in the phone\'s settings, then try again.'
+        : name === 'NotFoundError' ? 'No microphone was found on this device.' : error instanceof Error ? error.message : 'Microphone access failed' });
       return;
     }
     const stream = current.stream;

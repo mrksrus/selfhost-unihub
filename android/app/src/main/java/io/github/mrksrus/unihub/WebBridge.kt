@@ -161,8 +161,8 @@ class WebBridge(
     // instead go to Open with or Share: a copy among FileActions' shared
     // copies, deleted as they are, and the same chooser.
 
-    // `copy`: the cached file for "open" or "share", whose session is `token`; null for Downloads.
-    private class OpenFile(val name: String, val mime: String, val uri: Uri?, val stream: OutputStream, val target: String, val copy: File?, val token: Long) {
+    // `copy`: the cached file for "open" or "share", whose session is `token`; null for Downloads. `locked`: AppLock's when it started.
+    private class OpenFile(val name: String, val mime: String, val uri: Uri?, val stream: OutputStream, val target: String, val copy: File?, val token: Long, val locked: Boolean = false) {
         var lastUsed = System.currentTimeMillis()
     }
 
@@ -201,7 +201,7 @@ class WebBridge(
             FileActions.pruneLater(activity)
             val copy = fileActions.newCopy(fileName)
             val stream = try { copy.outputStream() } catch (error: Exception) { copy.parentFile?.deleteRecursively(); throw error }
-            open[id] = OpenFile(fileName, mime, null, stream, target, copy, FileActions.session.current())
+            open[id] = OpenFile(fileName, mime, null, stream, target, copy, FileActions.session.current(), AppLock.locked)
             return true
         }
         val resolver = activity.contentResolver
@@ -235,7 +235,7 @@ class WebBridge(
                 // Signed out while it came: the copy must not outlive the session.
                 if (!FileActions.session.isCurrent(file.token)) throw IllegalStateException("Signed out")
                 val byExtension = SharedFiles.extension(file.name)?.let { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
-                fileActions.offer(file.target, file.copy, SharedFiles.mimeType(null, file.mime, byExtension))
+                fileActions.offer(file.target, file.copy, SharedFiles.mimeType(null, file.mime, byExtension), file.locked)
             } catch (error: Exception) {
                 file.copy.parentFile?.deleteRecursively()
                 throw error

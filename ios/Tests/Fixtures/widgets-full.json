@@ -1,0 +1,22 @@
+{
+  "detail": "full",
+  "agenda": [
+    { "id": "e-conference", "calendar_id": "c-work", "title": "Conference", "start_time": "2026-12-23T08:00:00.000Z", "end_time": "2026-12-24T17:00:00.000Z", "all_day": false, "color": "#a855f7" },
+    { "id": "e-standup", "calendar_id": "c-work", "title": "Stand-up", "start_time": "2026-12-24T08:30:00.000Z", "end_time": "2026-12-24T09:00:00.000Z", "all_day": false, "color": "#3b82f6" },
+    { "id": "e-lunch", "calendar_id": "c-home", "title": "Lunch with Mara", "start_time": "2026-12-24T12:00:00.000Z", "end_time": "2026-12-24T13:00:00.000Z", "all_day": false, "color": "#22c55e" },
+    { "id": "e-dentist", "calendar_id": "c-home", "title": "Dentist", "start_time": "2026-12-24T15:30:00.000Z", "end_time": "2026-12-24T16:15:00.000Z", "all_day": false, "color": "#f59e0b" },
+    { "id": "e-release", "calendar_id": "c-work", "title": "Release day", "start_time": "2026-12-25T00:00:00.000Z", "end_time": "2026-12-25T23:59:59.000Z", "all_day": true, "color": "#a855f7" },
+    { "id": "e-review", "calendar_id": "c-work", "title": "Quarterly review", "start_time": "2026-12-25T10:00:00.000Z", "end_time": "2026-12-25T11:30:00.000Z", "all_day": false, "color": "#3b82f6" },
+    { "id": "e-yoga", "calendar_id": "c-home", "title": "Yoga", "start_time": "2026-12-26T09:00:00.000Z", "end_time": "2026-12-26T10:00:00.000Z", "all_day": false, "color": "not a colour" }
+  ],
+  "tasks": [
+    { "id": "t-invoice", "calendar_id": "c-work", "title": "Send the invoice to Hallberg & Co", "date_text": "Mon 21 Dec", "overdue": true, "can_tick": true },
+    { "id": "t-train", "calendar_id": "c-home", "title": "Book the train to Vienna", "date_text": "Today 14:00", "overdue": false, "can_tick": true },
+    { "id": "t-plants", "calendar_id": "c-home", "title": "Water the plants", "date_text": "Today", "overdue": false, "can_tick": true },
+    { "id": "t-budget", "calendar_id": "c-shared", "title": "Read the shared budget", "date_text": "Wed 30 Dec", "overdue": false, "can_tick": false },
+    { "id": "t-paper", "calendar_id": "c-home", "title": "Order printer paper", "date_text": null, "overdue": false, "can_tick": true }
+  ],
+  "more_tasks": 3,
+  "time_zone": "Europe/Berlin",
+  "generated_at": "2026-12-24T08:00:00.000Z"
+}

@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { iosApp } from '@/lib/platform';
 import { useAppLock, type AppLockArea, type RelockAfter } from '@/hooks/use-app-lock';
 import { useModules } from '@/hooks/use-modules';
 import { usePolicies } from '@/hooks/use-policies';
@@ -14,7 +15,7 @@ import { ADMIN_REASON } from '@/components/settings/setting-policy';
 import { PinDialog } from '@/components/app-lock/PinDialog';
 import { UnlockDialog } from '@/components/app-lock/UnlockDialog';
 import { useTurnOnAppLock } from '@/components/app-lock/use-turn-on-app-lock';
-import { areaLabel, LOCKABLE_MODULES, RELOCK_LABELS, RELOCK_ORDER, relockAllowed, UPDATE_APP_TO_LOCK_CHAT } from '@/components/app-lock/area-names';
+import { areaLabel, LOCKABLE_MODULES, lockWords, RELOCK_LABELS, RELOCK_ORDER, relockAllowed, UPDATE_APP_TO_LOCK_CHAT } from '@/components/app-lock/area-names';
 import { t } from '@/i18n';
 
 // Settings → App lock (0.29, F5/F8). Everything here applies to this device:
@@ -105,12 +106,13 @@ export default function AppLockSettings() {
     change({ app_lock_scope: next });
   };
 
+  const words = lockWords();
   const methodDescription = native
-    ? lock.method.biometric === 'not_enrolled' ? t('No fingerprint or face is set up on this phone: its PIN is used.')
-      : lock.method.biometric === 'available' ? t('Set up on this phone.') : t('The phone\'s screen lock is used.')
+    ? lock.method.biometric === 'not_enrolled' ? words.notEnrolled
+      : lock.method.biometric === 'available' ? words.enrolled : words.screenLock
     : lock.method.pinUnavailable ?? (lock.method.appUpdateForBiometrics
       ? (lock.method.pinSet ? t('Update the UniHub app to unlock with your fingerprint. Until then, use a UniHub PIN, set for this device.') : t('Update the UniHub app to unlock with your fingerprint. Until then, use a UniHub PIN.'))
-      : lock.method.pinSet ? t('Set for this browser.') : t('Not set yet. The PIN stays in this browser.'));
+      : lock.method.pinSet ? words.pinSet : words.pinNotSet);
   const needsScreenLock = !native && lock.capabilities.secureWindow && !lock.method.deviceSecure;
 
   return (
@@ -144,9 +146,9 @@ export default function AppLockSettings() {
         </SettingsRow>
 
         <SettingsRow label={t('Unlock with')} description={<>
-          <span className="block">{native ? t('Fingerprint, face or the phone\'s PIN') : t('UniHub PIN')}</span>
+          <span className="block">{native ? words.ways : t('UniHub PIN')}</span>
           <span className="block">{methodDescription}</span>
-          {needsScreenLock && <span className="block">{t('Set a screen lock in Android settings, or use a UniHub PIN instead.')}</span>}
+          {needsScreenLock && <span className="block">{words.setScreenLock}</span>}
         </>}>
           {!native && (
             <Button variant="outline" disabled={busy || !!lock.method.pinUnavailable} onClick={() => setPinDialog(lock.method.pinSet ? 'change' : 'set')}>
@@ -172,8 +174,8 @@ export default function AppLockSettings() {
             onCheckedChange={checked => change({ app_lock_on_device_lock: checked })} />
         </SettingsRow>
 
-        {lock.screenshotsForbidden && (
-          <SettingsRow label={t('Screenshots')} description={t('Blocked in the UniHub app.')} lock={screenshotsReason} />
+        {lock.screenshotsForbidden && (!iosApp() || lock.capabilities.secureWindow) && (
+          <SettingsRow label={t('Screenshots')} description={words.screenshots} lock={screenshotsReason} />
         )}
 
         <SettingsBlock>

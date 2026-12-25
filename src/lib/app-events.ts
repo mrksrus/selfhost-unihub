@@ -1,3 +1,4 @@
+import type { ChatNotify } from '../../api/src/contracts/chat';
 import type { AppLockRequiredDetails } from '../../api/src/contracts/devices';
 import type { TwoFactorRequiredDetails } from '@/lib/api-error';
 
@@ -12,6 +13,8 @@ import type { TwoFactorRequiredDetails } from '@/lib/api-error';
 export interface AppEvents {
   /** Open the global search and command palette. */
   'unihub:open-search': undefined;
+  /** A tapped notification or widget of the app leads to another page: search and the shortcuts list close. */
+  'unihub:app-open': undefined;
   /** A new app version is installed and waits for this tab to refresh. */
   'unihub:update-available': undefined;
   /** This tab asks the waiting app version to take over. */
@@ -40,6 +43,8 @@ export interface AppEvents {
   'unihub:chat-device': undefined;
   /** The live stream said a call of this person started, was answered or ended, or the other end posted a signal (the call's id). */
   'unihub:chat-call': string;
+  /** The chat engine opened a new message from someone else that the person has not read; `chat` is a group chat's name. */
+  'unihub:chat-message': { conversation_id: string; sender: string; chat: string | null; mentioned: boolean; notify: ChatNotify; created_at: string };
   /** The live stream said a chat partner came online or left. */
   'unihub:chat-presence': { user_id: string; online: boolean };
   /** The Android app came back to the front (MainActivity.onResume): what Android's settings allow may have changed meanwhile. */

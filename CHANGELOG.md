@@ -39,6 +39,51 @@ Draft, not released.
   Move, a Google, an Exchange and a Microsoft mailbox on a phone, mail signing)
   changed by 24 to 405 pixels for the same reason.
 
+## 0.44.0 iPhone app
+
+The iPhone app: UniHub on iOS 26 or later, around the same web pages as the
+Android app, installed with Sideloadly until it is in the App Store. How to
+install it and what it can do are in [iPhone app](docs/IOS.md). No database
+upgrade. The Android apps need an update for the lock fix and for
+notifications that open without a reload; older apps in the window keep
+working.
+
+- **The iPhone app.** Connect to your server and sign in as in the browser.
+  With a 0.44 server it locks with Face ID, Touch ID or the passcode, shows a
+  black page in a screenshot where the administrator forbids screenshots and
+  always in Chat, opens, shares and saves files through the iPhone's own
+  sheet, keeps your contacts in the iPhone's contacts both ways (nothing done
+  on the iPhone deletes a contact in UniHub), and shows chat notifications and
+  rings calls while it is open. `UniHub-full.ipa` adds Calendar and ToDo
+  widgets and is experimental. With an older server the app works as a
+  browser and says so.
+- **Not on the iPhone yet:** notifications and ringing while the app is
+  closed. Add UniHub to the Home Screen from Safari for notifications while
+  it is closed; it is a second install with its own sign-in.
+- **The server** announces the iPhone app in `GET /api/version`
+  (`ios.minApp`), lists it in Settings › Security › Devices as an iPhone app
+  and its requests as "iPhone app" in the Activity and security logs.
+  A device's kind and app version are now also brought up to date at its next
+  changed lock report, not only at sign-in.
+- **On an iPhone's Safari**, the install card and Settings › Offline reading ›
+  Install offer the iPhone app with the install guide and **Open in app**,
+  and the steps to add UniHub to the Home Screen.
+- **Inside the iPhone app**, Settings › Offline reading shows what this
+  install can do and when it expires, and **Contacts on this iPhone**;
+  Settings › Notifications, Settings › App lock and Settings › Chat speak of
+  the iPhone.
+- **A tapped notification or widget** opens its page without reloading UniHub
+  when the page is ready, in the Android app too, so a running call and
+  unsaved text stay. On a page with unsaved work (a running recording, an
+  unsaved backup key) it asks first whether to leave.
+- **A Mail attachment** asked for in the Android or iPhone app whose download
+  arrives after the lock fell due, with Mail or the whole app locked, is no
+  longer handed over.
+- **Android app:** a file for Open with or Share that is ready only after the
+  lock fell due no longer opens over the lock.
+- **Shared address books:** "On my phones" now says it applies to the UniHub
+  apps; on Android the books stay read-only.
+
 ## 0.43.0 AI access
 
 AI access over MCP: an administrator can let people connect an AI app, such

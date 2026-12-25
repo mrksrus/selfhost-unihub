@@ -63,5 +63,8 @@ export function versionInfo(dir = DOWNLOADS_DIR) {
     minApp: MIN_APP,
     features: FEATURES,
     android: cache.get(dir) ?? null,
+    // The iPhone app (ios/) uses its bridge only with a server that says this; it outlives several servers, so
+    // `minApp` is raised by hand, expand first, then contract.
+    ios: { minApp: '0.44.0' },
   };
 }

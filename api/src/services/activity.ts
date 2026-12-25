@@ -36,8 +36,8 @@ interface Activity {
   from?: string | null;
   to?: string | null;
   resource?: { kind: ActivityResourceKind; id: string } | null;
-  /** A worker's own source; never 'web', 'android' or 'ai', which only the request context gives. */
-  source?: Exclude<ActivitySource, 'web' | 'android' | 'ai'>;
+  /** A worker's own source; never 'web', 'android', 'ios' or 'ai', which only the request context gives. */
+  source?: Exclude<ActivitySource, 'web' | 'android' | 'ios' | 'ai'>;
   details?: Record<string, DetailValue> | null;
 }
 
@@ -133,7 +133,7 @@ interface ActivityQuery {
 
 const MODULES: readonly ActivityModule[] = ['mail', 'calendar', 'contacts', 'recordings', 'chat', 'settings', 'data'];
 const ACTIONS: readonly ActivityAction[] = ['created', 'changed', 'moved', 'binned', 'deleted', 'restored', 'sent', 'wrote', 'call_started', 'shared', 'unshared', 'permission_changed'];
-const SOURCES: readonly ActivitySource[] = ['web', 'android', 'ai', 'rule', 'sync', 'job'];
+const SOURCES: readonly ActivitySource[] = ['web', 'android', 'ios', 'ai', 'rule', 'sync', 'job'];
 const ID = /^[A-Za-z0-9._:@-]{1,64}$/;
 
 const json = (value: unknown) => (typeof value === 'string' ? JSON.parse(value) : value ?? null);
@@ -260,7 +260,7 @@ async function pruneActivity(retentionDays: number) {
 /** People who binned, deleted or moved at least `threshold` items themselves since `since`. */
 async function massChangers(since: Date, until: Date, threshold: number): Promise<{ userId: string; items: number; first: Date }[]> {
   const [rows] = await db.execute<RowDataPacket[]>(`SELECT actor_id, SUM(item_count) AS items, MIN(created_at) AS first FROM activity_log
-    WHERE created_at >= ? AND created_at <= ? AND actor_id IS NOT NULL AND source IN ('web', 'android', 'ai') AND action IN ('binned', 'deleted', 'moved') AND module <> 'settings'
+    WHERE created_at >= ? AND created_at <= ? AND actor_id IS NOT NULL AND source IN ('web', 'android', 'ios', 'ai') AND action IN ('binned', 'deleted', 'moved') AND module <> 'settings'
     GROUP BY actor_id HAVING items >= ?`, [since, until, threshold]);
   return rows.map(row => ({ userId: String(row.actor_id), items: Number(row.items), first: new Date(row.first) }));
 }

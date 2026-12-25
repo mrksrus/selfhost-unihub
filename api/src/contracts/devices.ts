@@ -10,8 +10,8 @@
 import type { DeviceSettingValues, ResolvedSettings } from './settings';
 import type { Allowance } from './policies';
 
-/** How UniHub runs on the device. `android` is taken from the app's user agent only. */
-export type DeviceKind = 'web' | 'pwa' | 'android';
+/** How UniHub runs on the device. `android` and `ios` are taken from the apps' user agents only. */
+export type DeviceKind = 'web' | 'pwa' | 'android' | 'ios';
 
 /** What can lock UniHub on the device: the phone's biometrics, the phone's own PIN, or a UniHub PIN kept on the device. */
 export type LockMethod = 'biometric' | 'device_credential' | 'pin';
@@ -54,7 +54,7 @@ export interface DeviceSummary {
   /** The device this request came from. */
   current: boolean;
   kind: DeviceKind;
-  /** The Android app's version; null in a browser. */
+  /** The Android or iPhone app's version; null in a browser. */
   app_version: string | null;
   /** The latest session's user agent, for the label. */
   user_agent: string | null;

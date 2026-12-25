@@ -208,4 +208,28 @@ class AppLockClockTest {
         assertEquals(50_000L, clock.awayNow(60_000))
         assertNull(unlocked().awayNow(60_000))
     }
+
+    @Test
+    fun aFileReadyAfterTheAppLockedIsNotHandedOver() {
+        val clock = unlocked()
+        assertTrue("ready while still shown", clock.mayHandOver(2_000, lockedThen = false))
+        clock.stopped(10_000, false)
+        assertTrue("away, not yet due", clock.mayHandOver(40_000, lockedThen = false))
+        assertFalse("due while away", clock.mayHandOver(80_000, lockedThen = false))
+        clock.returned(90_000)
+        assertFalse("locked on return", clock.mayHandOver(90_000, lockedThen = false))
+        assertFalse("the whole app was locked", clock.mayHandOver(90_000, lockedThen = true))
+
+        // Some modules locked when it was asked for: the page let it be asked for.
+        val modules = AppLockClock(config(scope = setOf("mail")))
+        assertTrue(modules.mayHandOver(1_000, lockedThen = true))
+        assertFalse(modules.mayHandOver(1_000, lockedThen = false))
+        assertTrue(AppLockClock(AppLockClock.Config.OFF).mayHandOver(1_000, lockedThen = false))
+
+        // A file handed over after the person left does not postpone the lock.
+        val away = unlocked()
+        away.stopped(10_000, false)
+        away.handOff(40_000)
+        assertTrue(away.returned(80_000))
+    }
 }
