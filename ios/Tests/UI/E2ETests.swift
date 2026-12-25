@@ -158,7 +158,9 @@ final class E2ETests: E2ECase {
         helper("/face-id/enrol")
         let app = signedIn()
         settings(app, "App lock")
-        tap(app, "Whole app", prefix: true)
+        // Once the page knows the app's unlock method: before that, a tap of the choice can come to nothing.
+        XCTAssertTrue(text(app, "Set up on this iPhone.").waitForExistence(timeout: 60))
+        tap(app, "Whole app")
         faceID(app) { isOn(item(app, "Whole app", prefix: true)) }
 
         // A cold start asks before anything private shows, whatever the time away.
@@ -212,11 +214,12 @@ final class E2ETests: E2ECase {
         go(app, "Mail")
         XCTAssertTrue(mailRow(app).waitForExistence(timeout: 60))
         XCTAssertGreaterThan(brightest(), 60, "Mail shows in a screenshot")
+        // Counted before: the banner shows for only a few seconds.
+        let pages = helper("/documents")["count"] as? Int
         let message = "Lunch at noon, from Alex"
         helper("/chat?text=" + message.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!)
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Alex Example")).firstMatch
         XCTAssertTrue(banner.waitForExistence(timeout: 120))
-        let pages = helper("/documents")["count"] as? Int
         // The banner itself, where it is when tapped: SpringBoard settles at once, unlike the app.
         banner.tap()
         XCTAssertTrue(text(app, message).waitForExistence(timeout: 60))
