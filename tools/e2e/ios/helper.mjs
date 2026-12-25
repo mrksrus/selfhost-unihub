@@ -63,11 +63,12 @@ function snapshot() {
 }
 
 function contactCards() {
-  // The simulator's own contacts database, and those of its accounts.
+  // The simulator's own contacts database, and those of its accounts; `cards` says how many it holds at all.
   const root = path.join(simctl('getenv', simulator, 'HOME'), 'Library', 'AddressBook');
   const files = execFileSync('find', [root, '-name', 'AddressBook-v22.abcddb'], { encoding: 'utf8' }).split('\n').filter(Boolean);
-  return files.reduce((sum, file) => sum + Number(execFileSync('sqlite3', [file,
-    `SELECT COUNT(*) FROM ZABCDRECORD WHERE ZFIRSTNAME = '${CONTACT.given}' AND ZLASTNAME = '${CONTACT.family}'`], { encoding: 'utf8' }).trim()), 0);
+  const sum = sql => files.reduce((total, file) => total + Number(execFileSync('sqlite3', [file, sql], { encoding: 'utf8' }).trim()), 0);
+  return { count: sum(`SELECT COUNT(*) FROM ZABCDRECORD WHERE ZFIRSTNAME = '${CONTACT.given}' AND ZLASTNAME = '${CONTACT.family}'`),
+    cards: sum('SELECT COUNT(*) FROM ZABCDRECORD WHERE ZFIRSTNAME IS NOT NULL OR ZLASTNAME IS NOT NULL'), files: files.length };
 }
 
 function documents() {
@@ -122,7 +123,7 @@ const routes = {
   },
   '/face-id/match': () => { simctl('spawn', simulator, 'notifyutil', '-p', 'com.apple.BiometricKit_Sim.pearl.match'); return {}; },
   '/widget': () => ({ exists: snapshot() }),
-  '/contact': () => ({ count: contactCards() }),
+  '/contact': () => contactCards(),
   '/documents': () => ({ count: documents() }),
   '/chat': async query => { await alexWrites(query.get('text')); return {}; },
 };

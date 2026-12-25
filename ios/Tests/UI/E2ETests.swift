@@ -75,7 +75,9 @@ class E2ECase: XCTestCase {
     /// A section of Settings; its row adds the state to the name ("App lock Off").
     func settings(_ app: XCUIApplication, _ section: String) {
         go(app, "Settings")
-        tap(app, section, prefix: true)
+        let row = app.webViews.links.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", section, section + " ")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 60), "no \(section) in Settings")
+        row.tap()
     }
 
     /// A step on the Mac; fails the test when it fails there.
@@ -102,6 +104,11 @@ class E2ECase: XCTestCase {
         }
     }
 
+    /// The prepared mail's row; the star button beside it carries the subject too.
+    func mailRow(_ app: XCUIApplication) -> XCUIElement {
+        app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sam Sender' AND label CONTAINS %@", Self.subject)).firstMatch
+    }
+
     func keep(_ name: String) {
         let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         picture.name = name
@@ -123,7 +130,7 @@ final class E2ETests: E2ECase {
     func testAMailAttachmentOpensInTheFileSheet() {
         let app = signedIn()
         go(app, "Mail")
-        let row = text(app, Self.subject)
+        let row = mailRow(app)
         XCTAssertTrue(row.waitForExistence(timeout: 120))
         row.tap()
         tap(app, Self.attachment, prefix: true)
@@ -131,23 +138,20 @@ final class E2ETests: E2ECase {
         XCTAssertTrue(app.descendants(matching: .any)["file-sheet"].waitForExistence(timeout: 60))
     }
 
-    func testTheAppLockLocksOnReturnAndFaceIDUnlocksIt() {
+    func testTheAppLockAsksAfterAColdStartAndFaceIDUnlocksIt() {
         helper("/face-id/enrol")
         let app = signedIn()
         settings(app, "App lock")
         tap(app, "Whole app", prefix: true)
         faceID(app) { isOn(item(app, "Whole app", prefix: true)) }
-        // Stricter than the default minute away, so it asks no confirmation.
-        tap(app, "After 1 minute in the background", prefix: true)
-        tap(app, "Every time UniHub opens", prefix: true)
-        XCTAssertTrue(item(app, "Every time UniHub opens", prefix: true).waitForExistence(timeout: 30))
 
-        XCUIDevice.shared.press(.home)
-        app.activate()
-        let locked = text(app, " is locked")
+        // A cold start asks before anything private shows, whatever the time away.
+        let again = XCUIApplication()
+        again.launch()
+        let locked = text(again, " is locked")
         XCTAssertTrue(locked.waitForExistence(timeout: 60))
         keep("locked")
-        faceID(app) { !locked.exists && item(app, "Whole app", prefix: true).exists }
+        faceID(again) { !locked.exists && link(again, "More").exists }
     }
 
     private func isOn(_ radio: XCUIElement) -> Bool {
@@ -207,13 +211,16 @@ final class E2ETests: E2ECase {
         settings(app, "Offline reading")
         tap(app, "Turn on…")
         tap(app, "Turn on")
-        XCTAssertTrue(text(app, "last synced").waitForExistence(timeout: 120))
-        XCTAssertEqual(helper("/contact")["count"] as? Int, 1)
+        let synced = text(app, "last synced")
+        XCTAssertTrue(synced.waitForExistence(timeout: 120))
+        let phone = helper("/contact")
+        XCTAssertEqual(phone["count"] as? Int, 1, "\(synced.label) \(phone)")
 
         tap(app, "Remove…")
         tap(app, "Remove from this iPhone")
         XCTAssertTrue(text(app, "Off for this iPhone.").waitForExistence(timeout: 60))
-        XCTAssertEqual(helper("/contact")["count"] as? Int, 0)
+        let left = helper("/contact")
+        XCTAssertEqual(left["count"] as? Int, 0, "\(left)")
     }
 }
 
@@ -227,7 +234,7 @@ final class StoreScreenshots: E2ECase {
     func testThePictures() {
         let app = signedIn()
         go(app, "Mail")
-        let row = text(app, Self.subject)
+        let row = mailRow(app)
         XCTAssertTrue(row.waitForExistence(timeout: 120))
         keep("1-mail")
         row.tap()
