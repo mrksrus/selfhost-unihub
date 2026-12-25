@@ -155,7 +155,6 @@ final class E2ETests: E2ECase {
     }
 
     func testTheAppLockAsksAfterAColdStartAndFaceIDUnlocksIt() {
-        helper("/face-id/enrol")
         let app = signedIn()
         settings(app, "App lock")
         // Once the page knows the app's unlock method: before that, a tap of the choice can come to nothing.

@@ -283,6 +283,9 @@ jobs:
           eval "$(tools/e2e/stack.sh env | sed 's/^/export /')"
           xcrun simctl keychain "$SIMULATOR_ID" add-root-cert "$UNIHUB_E2E_CA"
           xcrun simctl privacy "$SIMULATOR_ID" grant contacts io.github.mrksrus.unihub.sideload
+          # Face ID enrolled long before the app asks; a test sends only the match (helper.mjs).
+          xcrun simctl spawn "$SIMULATOR_ID" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
+          xcrun simctl spawn "$SIMULATOR_ID" notifyutil -p com.apple.BiometricKit.enrollmentChanged
           NODE_EXTRA_CA_CERTS="$UNIHUB_E2E_CA" nohup node tools/e2e/ios/helper.mjs > "$RUNNER_TEMP/helper.log" 2>&1 &
           helper=$!
           for _ in $(seq 1 90); do grep -q '^helper: ready' "$RUNNER_TEMP/helper.log" && break; kill -0 "$helper" 2>/dev/null || break; sleep 2; done

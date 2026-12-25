@@ -287,10 +287,14 @@ Store's pictures the same way. They need a Mac with Xcode:
   first in `PATH`.
 - `ios/helper.mjs`, started with the stack's environment, `SIMULATOR_ID` and
   `NODE_EXTRA_CA_CERTS`. It prepares a mailed PDF and a contact for the
-  administrator, then does for the tests what the simulator cannot: Face ID
-  enrolment and a match, a look at the App Group folder and at the
-  simulator's contacts database, the number of pages nginx served, and Alex
-  writing in Chat from a Chromium of Alex's own.
+  administrator, then does for the tests what the simulator cannot: a Face ID
+  match, a look at the App Group folder and at the simulator's contacts
+  (`Library/AddressBook/AddressBook.sqlitedb`), the number of pages nginx
+  served the app, and Alex writing in Chat from a Chromium of Alex's own.
+- Face ID enrolled before the tests (`simctl spawn <udid> notifyutil` with
+  `com.apple.BiometricKit.enrollmentChanged`), and contacts access granted
+  with `simctl privacy`; notifications cannot be granted, so the test answers
+  iOS's question.
 - The test runner gets `UNIHUB_E2E_URL` and `UNIHUB_E2E_HELPER` through
   `TEST_RUNNER_`-prefixed variables of `xcodebuild test-without-building`.
 

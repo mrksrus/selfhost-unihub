@@ -3,7 +3,7 @@
 // prepares the stack's synthetic data once, then answers the test over HTTPS
 // with the stack's web certificate, which the simulator trusts:
 //
-//   /face-id/enrol, /face-id/match   the simulator's Face ID
+//   /face-id/match                   a face the simulator's Face ID matches (enrolled by the ios-e2e job)
 //   /widget                          whether the widgets' snapshot is in the App Group folder
 //   /contact                         how many cards of the prepared contact the simulator's contacts hold
 //   /documents                       how many pages nginx has served (a reload is one more)
@@ -73,9 +73,9 @@ function contactCards() {
 }
 
 function documents() {
-  // A page is any path nginx serves that is no API call and no file (the app's own routes, such as /chat).
+  // A page the app loaded: any path nginx served it that is no API call and no file (the app's routes, such as /chat).
   const log = fs.readFileSync(path.join(env('UNIHUB_E2E_STATE'), 'log', 'nginx-access.log'), 'utf8');
-  return [...log.matchAll(/"GET (\/[^ ]*) HTTP/g)].filter(([, page]) => !page.startsWith('/api/') && !/\.[A-Za-z0-9]+$/.test(page)).length;
+  return [...log.split('\n').filter(line => line.includes('UniHubIOS/')).join('\n').matchAll(/"GET (\/[^ ]*) HTTP/g)].filter(([, page]) => !page.startsWith('/api/') && !/\.[A-Za-z0-9]+$/.test(page)).length;
 }
 
 // ── Alex, in a browser of Alex's own: Chat set up, then a message to the administrator ──
@@ -120,11 +120,6 @@ async function alexWrites(text) {
 }
 
 const routes = {
-  '/face-id/enrol': () => {
-    simctl('spawn', simulator, 'notifyutil', '-s', 'com.apple.BiometricKit.enrollmentChanged', '1');
-    simctl('spawn', simulator, 'notifyutil', '-p', 'com.apple.BiometricKit.enrollmentChanged');
-    return {};
-  },
   '/face-id/match': () => { simctl('spawn', simulator, 'notifyutil', '-p', 'com.apple.BiometricKit_Sim.pearl.match'); return {}; },
   '/widget': () => ({ exists: snapshot() }),
   '/contact': () => contactCards(),
