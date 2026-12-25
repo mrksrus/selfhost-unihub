@@ -17,18 +17,21 @@ class E2ECase: XCTestCase {
         try XCTSkipIf(env["UNIHUB_E2E_URL"] == nil, "No e2e server: the ios-e2e job runs these")
     }
 
-    /// A new install that connects to the server and signs in as the administrator.
-    func signedIn() -> XCUIApplication {
+    /// The app signed in as the administrator: a new install (`reset`) connects first; otherwise the app keeps the
+    /// server and the session of the test before, as after a restart, and signs in only when that one signed out.
+    func signedIn(reset: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-reset"]
+        app.launchArguments = reset ? ["-reset"] : []
         app.launch()
-        let field = app.textFields["server"]
-        XCTAssertTrue(field.waitForExistence(timeout: 60))
-        field.tap()
-        field.typeText(env["UNIHUB_E2E_URL"] ?? "")
-        app.buttons["connect"].tap()
-        let email = app.webViews.textFields.firstMatch
-        XCTAssertTrue(email.waitForExistence(timeout: 90))
+        let field = app.textFields["server"], email = app.webViews.textFields.firstMatch, more = link(app, "More")
+        eventually("the first screen", timeout: 90) { field.exists || email.exists || more.exists }
+        if field.exists {
+            field.tap()
+            field.typeText(env["UNIHUB_E2E_URL"] ?? "")
+            app.buttons["connect"].tap()
+            XCTAssertTrue(email.waitForExistence(timeout: 90))
+        }
+        if more.exists { return app }
         email.tap()
         email.typeText("admin@example.com")
         let password = app.webViews.secureTextFields.firstMatch
@@ -69,9 +72,10 @@ class E2ECase: XCTestCase {
         link(app, page).tap()
     }
 
+    /// A section of Settings; its row adds the state to the name ("App lock Off").
     func settings(_ app: XCUIApplication, _ section: String) {
         go(app, "Settings")
-        tap(app, section)
+        tap(app, section, prefix: true)
     }
 
     /// A step on the Mac; fails the test when it fails there.
@@ -108,7 +112,7 @@ class E2ECase: XCTestCase {
 
 final class E2ETests: E2ECase {
     func testSignInWritesTheWidgetsSnapshotAndSignOutRemovesIt() {
-        let app = signedIn()
+        let app = signedIn(reset: true)
         eventually("the snapshot after sign-in") { helper("/widget")["exists"] as? Bool == true }
         go(app, "More")
         tap(app, "Sign out")
@@ -174,13 +178,13 @@ final class E2ETests: E2ECase {
         XCTAssertTrue(on.exists)
 
         go(app, "Chat")
-        for field in [0, 1] {
+        // Return sends the form: the keyboard covers its button.
+        for (field, typed) in [Self.passphrase, Self.passphrase + "\n"].enumerated() {
             let passphrase = app.webViews.secureTextFields.element(boundBy: field)
             XCTAssertTrue(passphrase.waitForExistence(timeout: 90))
             passphrase.tap()
-            passphrase.typeText(Self.passphrase)
+            passphrase.typeText(typed)
         }
-        tap(app, "Set passphrase and open Chat")
         XCTAssertTrue(text(app, "No chats yet").waitForExistence(timeout: 120))
 
         // Not the chat on screen: Mail is.
