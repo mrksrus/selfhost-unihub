@@ -1,0 +1,5 @@
+// The build number is the CI run number; build-ipa.sh's caller passes it.
+MARKETING_VERSION = 0.44.0
+CURRENT_PROJECT_VERSION = 1
+// YES in pre-releases: the build has the Device check. The release pull request sets NO.
+UNIHUB_PRE_RELEASE = NO

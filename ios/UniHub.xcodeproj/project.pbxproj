@@ -1,0 +1,436 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0A1000000000000000000050 /* UniHubWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0A1000000000000000000021 /* UniHubWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		0A1000000000000000000060 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A1000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0A1000000000000000000031;
+			remoteInfo = UniHubWidgets;
+		};
+		0A1000000000000000000061 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A1000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0A1000000000000000000030;
+			remoteInfo = UniHub;
+		};
+		0A1000000000000000000062 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A1000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0A1000000000000000000030;
+			remoteInfo = UniHub;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		0A1000000000000000000043 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				0A1000000000000000000050 /* UniHubWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0A1000000000000000000006 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		0A1000000000000000000020 /* UniHub.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = UniHub.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A1000000000000000000021 /* UniHubWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = UniHubWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A1000000000000000000022 /* UniHubTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = UniHubTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A1000000000000000000023 /* UniHubUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = UniHubUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		0A1000000000000000000010 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		0A1000000000000000000011 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+		0A1000000000000000000012 /* Strings */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Strings; sourceTree = "<group>"; };
+		0A1000000000000000000013 /* Widgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Widgets; sourceTree = "<group>"; };
+		0A1000000000000000000014 /* Unit */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Unit; sourceTree = "<group>"; };
+		0A1000000000000000000015 /* UI */ = {isa = PBXFileSystemSynchronizedRootGroup; path = UI; sourceTree = "<group>"; };
+		0A1000000000000000000016 /* Fixtures */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Fixtures; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0A1000000000000000000041 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		0A1000000000000000000045 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		0A1000000000000000000048 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		0A100000000000000000004B /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0A1000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				0A1000000000000000000004 /* Config */,
+				0A1000000000000000000010 /* App */,
+				0A1000000000000000000011 /* Shared */,
+				0A1000000000000000000013 /* Widgets */,
+				0A1000000000000000000012 /* Strings */,
+				0A1000000000000000000005 /* Tests */,
+				0A1000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		0A1000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				0A1000000000000000000020 /* UniHub.app */,
+				0A1000000000000000000021 /* UniHubWidgets.appex */,
+				0A1000000000000000000022 /* UniHubTests.xctest */,
+				0A1000000000000000000023 /* UniHubUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		0A1000000000000000000004 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				0A1000000000000000000006 /* Base.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		0A1000000000000000000005 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				0A1000000000000000000014 /* Unit */,
+				0A1000000000000000000015 /* UI */,
+				0A1000000000000000000016 /* Fixtures */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0A1000000000000000000030 /* UniHub */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0A1000000000000000000081 /* Build configuration list for PBXNativeTarget "UniHub" */;
+			buildPhases = (
+				0A1000000000000000000040 /* Sources */,
+				0A1000000000000000000041 /* Frameworks */,
+				0A1000000000000000000042 /* Resources */,
+				0A1000000000000000000043 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0A1000000000000000000070 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0A1000000000000000000010 /* App */,
+				0A1000000000000000000011 /* Shared */,
+				0A1000000000000000000012 /* Strings */,
+			);
+			name = UniHub;
+			productName = UniHub;
+			productReference = 0A1000000000000000000020 /* UniHub.app */;
+			productType = "com.apple.product-type.application";
+		};
+		0A1000000000000000000031 /* UniHubWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0A1000000000000000000082 /* Build configuration list for PBXNativeTarget "UniHubWidgets" */;
+			buildPhases = (
+				0A1000000000000000000044 /* Sources */,
+				0A1000000000000000000045 /* Frameworks */,
+				0A1000000000000000000046 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0A1000000000000000000013 /* Widgets */,
+				0A1000000000000000000011 /* Shared */,
+				0A1000000000000000000012 /* Strings */,
+			);
+			name = UniHubWidgets;
+			productName = UniHubWidgets;
+			productReference = 0A1000000000000000000021 /* UniHubWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		0A1000000000000000000032 /* UniHubTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0A1000000000000000000083 /* Build configuration list for PBXNativeTarget "UniHubTests" */;
+			buildPhases = (
+				0A1000000000000000000047 /* Sources */,
+				0A1000000000000000000048 /* Frameworks */,
+				0A1000000000000000000049 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0A1000000000000000000071 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0A1000000000000000000014 /* Unit */,
+				0A1000000000000000000016 /* Fixtures */,
+			);
+			name = UniHubTests;
+			productName = UniHubTests;
+			productReference = 0A1000000000000000000022 /* UniHubTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		0A1000000000000000000033 /* UniHubUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0A1000000000000000000084 /* Build configuration list for PBXNativeTarget "UniHubUITests" */;
+			buildPhases = (
+				0A100000000000000000004A /* Sources */,
+				0A100000000000000000004B /* Frameworks */,
+				0A100000000000000000004C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0A1000000000000000000072 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0A1000000000000000000015 /* UI */,
+				0A1000000000000000000016 /* Fixtures */,
+			);
+			name = UniHubUITests;
+			productName = UniHubUITests;
+			productReference = 0A1000000000000000000023 /* UniHubUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		0A1000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2620;
+				LastUpgradeCheck = 2620;
+				TargetAttributes = {
+					0A1000000000000000000030 = {CreatedOnToolsVersion = 26.2; };
+					0A1000000000000000000031 = {CreatedOnToolsVersion = 26.2; };
+					0A1000000000000000000032 = {CreatedOnToolsVersion = 26.2; TestTargetID = 0A1000000000000000000030; };
+					0A1000000000000000000033 = {CreatedOnToolsVersion = 26.2; TestTargetID = 0A1000000000000000000030; };
+				};
+			};
+			buildConfigurationList = 0A1000000000000000000080 /* Build configuration list for PBXProject "UniHub" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 0A1000000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 0A1000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0A1000000000000000000030 /* UniHub */,
+				0A1000000000000000000031 /* UniHubWidgets */,
+				0A1000000000000000000032 /* UniHubTests */,
+				0A1000000000000000000033 /* UniHubUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0A1000000000000000000042 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		0A1000000000000000000046 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		0A1000000000000000000049 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		0A100000000000000000004C /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0A1000000000000000000040 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		0A1000000000000000000044 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		0A1000000000000000000047 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		0A100000000000000000004A /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0A1000000000000000000070 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0A1000000000000000000031 /* UniHubWidgets */;
+			targetProxy = 0A1000000000000000000060 /* PBXContainerItemProxy */;
+		};
+		0A1000000000000000000071 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0A1000000000000000000030 /* UniHub */;
+			targetProxy = 0A1000000000000000000061 /* PBXContainerItemProxy */;
+		};
+		0A1000000000000000000072 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0A1000000000000000000030 /* UniHub */;
+			targetProxy = 0A1000000000000000000062 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0A1000000000000000000090 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0A1000000000000000000006 /* Base.xcconfig */;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		0A1000000000000000000091 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0A1000000000000000000006 /* Base.xcconfig */;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		0A1000000000000000000092 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = Config/App-Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.mrksrus.unihub.sideload;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		0A1000000000000000000093 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = Config/App-Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.mrksrus.unihub.sideload;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		0A1000000000000000000094 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = Config/Widgets-Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.mrksrus.unihub.sideload.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		0A1000000000000000000095 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = Config/Widgets-Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.mrksrus.unihub.sideload.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		0A1000000000000000000096 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/UniHub.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/UniHub";
+			};
+			name = Debug;
+		};
+		0A1000000000000000000097 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/UniHub.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/UniHub";
+			};
+			name = Release;
+		};
+		0A1000000000000000000098 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = UniHub;
+			};
+			name = Debug;
+		};
+		0A1000000000000000000099 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = UniHub;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0A1000000000000000000080 /* Build configuration list for PBXProject "UniHub" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0A1000000000000000000090 /* Debug */,
+				0A1000000000000000000091 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0A1000000000000000000081 /* Build configuration list for PBXNativeTarget "UniHub" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0A1000000000000000000092 /* Debug */,
+				0A1000000000000000000093 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0A1000000000000000000082 /* Build configuration list for PBXNativeTarget "UniHubWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0A1000000000000000000094 /* Debug */,
+				0A1000000000000000000095 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0A1000000000000000000083 /* Build configuration list for PBXNativeTarget "UniHubTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0A1000000000000000000096 /* Debug */,
+				0A1000000000000000000097 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0A1000000000000000000084 /* Build configuration list for PBXNativeTarget "UniHubUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0A1000000000000000000098 /* Debug */,
+				0A1000000000000000000099 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 0A1000000000000000000001 /* Project object */;
+}

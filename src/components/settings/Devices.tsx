@@ -17,7 +17,7 @@ import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settin
 import { describeScope } from '@/components/app-lock/area-names';
 import type { ModulePreference } from '@/lib/modules';
 
-export const DEVICE_KIND_ICONS: Record<DeviceKind, LucideIcon> = { web: Globe, pwa: AppWindow, android: Smartphone };
+export const DEVICE_KIND_ICONS: Record<DeviceKind, LucideIcon> = { web: Globe, pwa: AppWindow, android: Smartphone, ios: Smartphone };
 const METHOD_WORDS: Record<LockMethod, string> = { biometric: 'fingerprint or face', device_credential: 'the phone\'s PIN', pin: 'UniHub PIN' };
 
 /** "App lock: fingerprint or face, Mail and Contacts" or "App lock off". */

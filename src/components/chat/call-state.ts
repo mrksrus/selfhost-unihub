@@ -11,8 +11,8 @@ import { useUserSettings } from '@/hooks/use-settings';
 import type { CallCause, CallView, ChatCalls } from '@/lib/chat/call';
 import type { ChatGroupSummary } from '@/lib/chat/types';
 import { playCallSound } from '@/lib/chat/call-sound';
-import { androidApp, appPlacesGroupCalls, callSupport, placeCallInApp } from '@/lib/platform';
-import { clock } from '@/components/chat/chat-state';
+import { androidApp, appNotify, appPlacesGroupCalls, callSupport, iosApp, placeCallInApp } from '@/lib/platform';
+import { chatHref, clock } from '@/components/chat/chat-state';
 
 /** Who can be called: a colleague by their account, with what a chat knows of them. */
 export interface CallPerson { user_id?: string | null; name: string; can_write?: boolean; reason?: string | null }
@@ -24,6 +24,9 @@ export interface CallChat { conversation_id: string; name: string; call: ChatGro
 // Kept per signed-in person: the next account in this tab has rules of its own.
 const forbidden = new Map<string, string>();
 const refusal = (ownId: string | undefined, userId: string) => `${ownId}:${userId}`;
+
+// The ringing call already shown as a notification in the iPhone app. Kept here, not in the call layer: that mounts again when the whole-app lock opens or closes.
+let notified: string | null = null;
 
 /**
  * Calling a colleague, or starting or joining a group chat's call, from here:
@@ -62,7 +65,9 @@ export function useCallTo(target: CallPerson | CallChat | undefined): { reason: 
 }
 
 const CLOSES_AFTER_MS = 3000;
-const ALLOW_MICROPHONE = androidApp() ? 'Allow it under Android settings › Apps › UniHub › Permissions.' : 'Allow it with the icon beside the address, or in your browser\'s settings for this site.';
+const ALLOW_MICROPHONE = androidApp() ? 'Allow it under Android settings › Apps › UniHub › Permissions.'
+  : iosApp() ? 'Allow it in the iPhone\'s Settings, under Apps, UniHub, Microphone.'
+  : 'Allow it with the icon beside the address, or in your browser\'s settings for this site.';
 
 /** Why a call could not go through UniHub either; without the name (Chat is locked here) it names no one. */
 const CAUSES: Record<CallCause, (name: string | null) => string> = {
@@ -151,6 +156,14 @@ export function useCallScreen(held: { calls: ChatCalls; call: CallView | null } 
     } catch { /* The dialog and the title remain. */ }
     return () => { document.title = before; notice?.close(); };
   }, [ringing, title, quiet, ringer]);
+  // In the iPhone app, which has no browser notifications: once per ringing call, a local one that opens its chat.
+  const ringingId = ringing ? call?.id ?? null : null;
+  const ringingChat = call?.conversation_id ?? null;
+  useEffect(() => {
+    if (!ringingId || notified === ringingId) return;
+    notified = ringingId;
+    appNotify({ title: quiet || !ringer ? 'Incoming call' : `${ringer} is calling`, body: '', url: ringingChat ? chatHref(ringingChat) : '/chat', thread: `call:${ringingId}` });
+  }, [ringingId, ringingChat, quiet, ringer]);
   useEffect(() => {
     if (!call) return;
     if (call.state === 'active') setConnectedId(call.id);

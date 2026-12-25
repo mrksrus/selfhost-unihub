@@ -1,8 +1,8 @@
 // The device boundary. Everything that works differently in the browser and in
-// the Android app (android/) goes through this module or the wrappers it names
-// below, so features never check which platform they run on. Each function has
-// a web implementation and, where it differs, an Android one (or an explicit
-// "not available").
+// the Android app (android/) or the iPhone app (ios/) goes through this module
+// or the wrappers it names below, so features never check which platform they
+// run on. Each function has a web implementation and, where it differs, an
+// Android or iPhone one (or an explicit "not available").
 //
 // Already wrapped elsewhere, one place each:
 // - browser notifications, push subscription and service worker messages:
@@ -29,7 +29,7 @@ interface AndroidBridge {
   addEventListener?(type: 'message', listener: (event: { data: string }) => void): void;
   removeEventListener?(type: 'message', listener: (event: { data: string }) => void): void;
 }
-declare global { interface Window { UniHubAndroid?: AndroidBridge; UniHubBack?: () => boolean } }
+declare global { interface Window { UniHubAndroid?: AndroidBridge; UniHubIOS?: AndroidBridge; UniHubBack?: () => boolean; UniHubOpen?: (path: string) => boolean } }
 
 export interface AndroidApp { versionName: string; versionCode: number }
 
@@ -64,8 +64,48 @@ export function canInstallAndroidApp(userAgent = typeof navigator === 'undefined
   return /Android/i.test(userAgent) && !androidApp(userAgent);
 }
 
+// ── The iPhone app ────────────────────────────────────────────────
+// The app adds "UniHubIOS/<version> (<build>) UniHubBridge/<level>" to the user
+// agent and gives the server's own main frame a `UniHubIOS` object of the same
+// shape (ios/App/Web/Bridge.swift), only on a server that says `ios` in GET
+// /api/version. Its messages are Android's; every function here decides for
+// the iPhone by name, so no Android-only path (the APK, version codes, calls
+// held by the app) runs there.
+
+export interface IosApp { version: string; build: number }
+
+/** The iPhone app this page runs in, or null elsewhere. */
+export function iosApp(userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent): IosApp | null {
+  const match = /UniHubIOS\/([\w.-]+) \((\d+)\)/.exec(userAgent);
+  return match ? { version: match[1], build: Number(match[2]) } : null;
+}
+
+/** The messages the iPhone app understands (Bridge.level): 1 is every one below. 0 outside the app. */
+export function iosBridgeLevel(userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent) {
+  if (!iosApp(userAgent)) return 0;
+  const match = /UniHubBridge\/(\d+)/.exec(userAgent);
+  return match ? Number(match[1]) : 0;
+}
+
+// Absent while the app shows the page as a browser (a server it took for one before 0.44).
+const iosBridge = () => (iosBridgeLevel() >= 1 ? window.UniHubIOS : undefined);
+
+/** The iPhone app showing this page as a browser would: nothing here can reach the app. */
+export const iosAppAsBrowser = () => !!iosApp() && !iosBridge();
+
+/** A browser on an iPhone, where the iPhone app and the Home Screen web app can be installed (not the app itself). */
+export function canInstallIosApp(userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent) {
+  return /iPhone/.test(userAgent) && !iosApp(userAgent);
+}
+
+/** Opens the iPhone app from the browser and connects it to this server (unihub://connect, ios/App/Connect/ServerAddress.swift); the app asks before it switches. */
+export const openInIosAppHref = (origin = window.location.origin) => `unihub://connect?server=${encodeURIComponent(origin)}`;
+
+/** The bridge of the app this page runs in, for the messages both apps take. */
+const appBridge = () => (androidApp() ? window.UniHubAndroid : iosBridge());
+
 function postToApp(message: Record<string, unknown>) {
-  const bridge = androidApp() ? window.UniHubAndroid : undefined;
+  const bridge = appBridge();
   if (!bridge) return false;
   bridge.postMessage(JSON.stringify(message));
   return true;
@@ -92,6 +132,29 @@ export function systemBack() {
 }
 if (typeof window !== 'undefined') window.UniHubBack = systemBack;
 
+const LEAVE_PAGE = 'Leave this page? What is not saved yet may be lost.';
+
+/**
+ * A tapped notification or widget of the app opens its page of this server
+ * here, through the router, while a signed-in page is shown: a running call
+ * and unsaved text stay. The app loads the address itself when nothing
+ * answers true (a cold start, the sign-in page); a person who chooses to stay
+ * on a guarded page is answered true as well. `go` is the router's.
+ */
+export function onAppOpen(go: (path: string) => void) {
+  const open = (path: unknown) => {
+    if (typeof path !== 'string') return false;
+    const url = new URL(path, window.location.origin);
+    if (url.origin !== window.location.origin) return false;
+    // A page that guards unsaved work (a recording, a backup key) is asked about here: the iPhone app's own page load asks nothing, and a reload would end a running call.
+    if (!window.dispatchEvent(new Event('beforeunload', { cancelable: true })) && !window.confirm(LEAVE_PAGE)) return true;
+    go(url.pathname + url.search + url.hash);
+    return true;
+  };
+  window.UniHubOpen = open;
+  return () => { if (window.UniHubOpen === open) delete window.UniHubOpen; };
+}
+
 /** One tick of the phone's touch feedback, in the Android app; apps that do not know the message ignore it, and a browser has none. */
 export const hapticTick = () => { postToApp({ type: 'haptic' }); };
 
@@ -114,6 +177,9 @@ export function openExternal(url: string) {
   return postToApp({ type: 'openExternal', url });
 }
 
+/** Whether a link out of UniHub opens in the phone's browser (`openExternal`), as in both apps. */
+export const opensLinksOutside = () => !!appBridge();
+
 /** In the Android app: forget this server and show the connect screen. */
 export function changeAppServer() {
   postToApp({ type: 'changeServer' });
@@ -129,9 +195,9 @@ export function showThemeInApp(dark: boolean, background: string) {
  * device. Rejects when the file could not be handed over.
  */
 export async function saveFile(blob: Blob, filename: string) {
-  const bridge = androidApp() ? window.UniHubAndroid : undefined;
+  const bridge = appBridge();
   if (bridge) {
-    // A WebView cannot download blob: URLs; the app writes the file to Downloads.
+    // A WebView cannot download blob: URLs; the app writes the file to Downloads (Android) or offers its file sheet (iPhone).
     await sendFileToApp(bridge, blob, filename);
     return;
   }
@@ -222,7 +288,7 @@ export function handCallToApp(id: string, event: 'ring' | 'end', name: string) {
 
 /** In an app that takes calls: the app places the call to a person or a group chat (it asks for the microphone first) and opens its call screen. */
 export function placeCallInApp(target: { user_id: string } | { conversation_id: string }, name: string) {
-  postToApp({ type: 'call', action: 'place', ...('user_id' in target ? { userId: target.user_id } : { conversationId: target.conversation_id }), name });
+  if (androidApp()) postToApp({ type: 'call', action: 'place', ...('user_id' in target ? { userId: target.user_id } : { conversationId: target.conversation_id }), name });
 }
 
 /** Where a call's sound plays and is picked up in the Android app. */
@@ -320,8 +386,8 @@ export const FILE_HAND_OVER_BRIDGE_LEVEL = 4;
 
 export type AppHandOver = 'open' | 'share';
 
-/** Whether the Android app takes a file made in the page to Open with and Share; older apps only save it. */
-export const appHandsOverFiles = () => appBridgeLevel() >= FILE_HAND_OVER_BRIDGE_LEVEL && !!window.UniHubAndroid;
+/** Whether the app takes a file made in the page to Open with and Share; older Android apps only save it. */
+export const appHandsOverFiles = () => (appBridgeLevel() >= FILE_HAND_OVER_BRIDGE_LEVEL && !!window.UniHubAndroid) || !!iosBridge();
 
 /**
  * Hands data made in the page (a decrypted chat file) to Android's Open with
@@ -330,7 +396,7 @@ export const appHandsOverFiles = () => appBridgeLevel() >= FILE_HAND_OVER_BRIDGE
  */
 export async function handOverFile(blob: Blob, filename: string, target: AppHandOver) {
   if (!appHandsOverFiles()) throw new Error('Update the app to open or share files.');
-  await sendFileToApp(window.UniHubAndroid!, blob, filename, target);
+  await sendFileToApp(appBridge()!, blob, filename, target);
 }
 
 async function sendFileToApp(bridge: AndroidBridge, blob: Blob, filename: string, target: 'save' | AppHandOver = 'save') {
@@ -386,10 +452,14 @@ export interface AppNotifications {
 // Turning on and the background question wait for Android's dialogs.
 const DIALOG_REPLY_TIMEOUT_MS = 120_000;
 
-/** Native notifications of the Android app, or null in a browser or in an app older than 0.22.1. */
+/**
+ * Native notifications of the Android app, or of the iPhone app (only while it
+ * is open; it has no `background`), or null in a browser or in an Android app
+ * older than 0.22.1.
+ */
 export function appNotifications(): AppNotifications | null {
   const app = androidApp();
-  const bridge = app && app.versionCode >= APP_NOTIFICATIONS_MIN_VERSION_CODE ? window.UniHubAndroid : undefined;
+  const bridge = app ? (app.versionCode >= APP_NOTIFICATIONS_MIN_VERSION_CODE ? window.UniHubAndroid : undefined) : iosBridge();
   if (!bridge) return null;
   const ask = async (action: 'status' | 'enable' | 'disable' | 'background', timeoutMs?: number) => {
     const reply = await askApp(bridge, { type: 'notifications', id: crypto.randomUUID(), action }, { timeoutMs, failure: 'The app did not answer. Try again.' });
@@ -417,6 +487,77 @@ export function appWithoutBridge() {
 export function appNeedsUpdateForNotifications() {
   const app = androidApp();
   return !!app && app.versionCode < APP_NOTIFICATIONS_MIN_VERSION_CODE;
+}
+
+/**
+ * In the iPhone app: shows what the page has to say (a chat message, a ringing
+ * call) as a local notification; its tap opens `url` through the lock. The app
+ * shows it only while the page turned notifications on. Nothing elsewhere.
+ */
+export function appNotify(notice: { title: string; body: string; url: string; thread: string }) {
+  iosBridge()?.postMessage(JSON.stringify({ type: 'notify', ...notice, url: new URL(notice.url, window.location.href).href }));
+}
+
+// ── Only in the iPhone app: the install, contacts on the phone ─────
+
+export interface AppInstall {
+  channel: 'sideload' | 'full' | 'store' | 'simulator';
+  /** When the installed signature runs out (a free Apple ID: 7 days); null when it does not or the app cannot tell. */
+  expires: string | null;
+  /** The widget extension and its App Group are there. */
+  widgets: boolean;
+}
+
+const CHANNELS = new Set(['sideload', 'full', 'store', 'simulator']);
+
+/** What this iPhone install is (`install`), or null elsewhere and without an answer. */
+export async function appInstall(): Promise<AppInstall | null> {
+  const bridge = iosBridge();
+  if (!bridge) return null;
+  const reply = await askApp(bridge, { type: 'install', id: crypto.randomUUID(), action: 'info' }, { timeoutMs: 10_000, failure: 'The app did not answer.' }).catch(() => null);
+  if (!reply || !CHANNELS.has(reply.channel as string)) return null;
+  return { channel: reply.channel as AppInstall['channel'], expires: typeof reply.expires === 'string' ? reply.expires : null, widgets: reply.widgets === true };
+}
+
+export interface AppContactsState {
+  /** Synced for this server and person on this iPhone. */
+  enabled: boolean;
+  access: 'full' | 'limited' | 'undecided' | 'denied';
+  /** UniHub's cards on the phone. */
+  count: number;
+  lastSync: string | null;
+  /** Why the last sync stopped, and the app's sentence for it; null when it did not. */
+  problem: string | null;
+  message: string | null;
+}
+
+export interface AppContacts {
+  status(): Promise<AppContactsState>;
+  /** Asks iOS for access if needed and syncs both ways; may take as long as iOS's question. */
+  enable(): Promise<AppContactsState>;
+  /** Stops syncing; the phone keeps its copies. */
+  disable(): Promise<AppContactsState>;
+  /** Stops syncing and deletes UniHub's cards from the phone only. */
+  remove(): Promise<AppContactsState>;
+}
+
+const ACCESS = new Set(['full', 'limited', 'undecided', 'denied']);
+
+/** Contacts on this iPhone (`contacts`), or null elsewhere: the Android app offers its own from its settings. */
+export function appContacts(): AppContacts | null {
+  const bridge = iosBridge();
+  if (!bridge) return null;
+  const ask = async (action: 'status' | 'enable' | 'disable' | 'remove') => {
+    const reply = await askApp(bridge, { type: 'contacts', id: crypto.randomUUID(), action }, { timeoutMs: DIALOG_REPLY_TIMEOUT_MS, failure: 'The app did not answer. Try again.' });
+    const state = reply.state as Partial<Record<keyof AppContactsState, unknown>> | undefined;
+    if (!state || typeof state !== 'object' || typeof state.enabled !== 'boolean') throw new Error('The app sent an unexpected answer. Update the app and try again.');
+    return {
+      enabled: state.enabled, access: ACCESS.has(state.access as string) ? state.access as AppContactsState['access'] : 'denied',
+      count: typeof state.count === 'number' ? state.count : 0, lastSync: typeof state.lastSync === 'string' ? state.lastSync : null,
+      problem: typeof state.problem === 'string' ? state.problem : null, message: typeof state.message === 'string' ? state.message : null,
+    };
+  };
+  return { status: () => ask('status'), enable: () => ask('enable'), disable: () => ask('disable'), remove: () => ask('remove') };
 }
 
 function readNotificationState(value: unknown): AppNotificationState {
@@ -520,11 +661,12 @@ export interface DeviceLock {
 let webLock: DeviceLock | null = null;
 let nativeLock: { bridge: AndroidBridge; lock: DeviceLock } | null = null;
 
-/** The app lock of this device: the Android app's from bridge level 3, otherwise the page's own. */
+/** The app lock of this device: the Android app's from bridge level 3, the iPhone app's, otherwise the page's own. */
 export function deviceLock(): DeviceLock {
-  const bridge = appBridgeLevel() >= APP_LOCK_BRIDGE_LEVEL ? window.UniHubAndroid : undefined;
+  const bridge = appBridgeLevel() >= APP_LOCK_BRIDGE_LEVEL ? window.UniHubAndroid : iosBridge();
   if (bridge) {
-    if (nativeLock?.bridge !== bridge) nativeLock = { bridge, lock: createNativeDeviceLock(bridge) };
+    // iOS tells only a running app that the phone locked, and a hidden app is suspended within seconds.
+    if (nativeLock?.bridge !== bridge) nativeLock = { bridge, lock: createNativeDeviceLock(bridge, bridge === window.UniHubIOS ? { secureWindow: true, hideRecents: true, deviceLockSignal: false } : undefined) };
     return nativeLock.lock;
   }
   webLock ??= createWebDeviceLock();
@@ -541,12 +683,12 @@ export function appLacksNativeLock() {
 const APP_LOCK_PROMPT_TIMEOUT_MS = 5 * 60_000;
 const APP_LOCK_TIMEOUT_MS = 10_000;
 
-function createNativeDeviceLock(bridge: AndroidBridge): DeviceLock {
+function createNativeDeviceLock(bridge: AndroidBridge, known?: DeviceLockCapabilities): DeviceLock {
   const ask = (action: string, fields: Record<string, unknown> = {}, timeoutMs = APP_LOCK_TIMEOUT_MS) =>
     askApp(bridge, { type: 'appLock', id: crypto.randomUUID(), action, ...fields }, { timeoutMs, failure: 'The app did not answer. Try again.' });
   // Until the app answers: what every app with bridge level 3 can do; the
   // recents picture can be hidden from Android 13 only.
-  const capabilities: DeviceLockCapabilities = { secureWindow: true, hideRecents: false, deviceLockSignal: true };
+  const capabilities: DeviceLockCapabilities = known ?? { secureWindow: true, hideRecents: false, deviceLockSignal: true };
   const readCapabilities = (value: unknown) => {
     if (!value || typeof value !== 'object') return;
     const reported = value as Partial<Record<keyof DeviceLockCapabilities, unknown>>;
@@ -610,7 +752,7 @@ function createNativeDeviceLock(bridge: AndroidBridge): DeviceLock {
 // ── Describing a device ──────────────────────────────────────────
 
 const BROWSERS: [RegExp, string][] = [
-  [/UniHubAndroid\//, 'UniHub app'], [/Edg\//, 'Edge'], [/OPR\//, 'Opera'], [/Firefox\//, 'Firefox'],
+  [/UniHubAndroid\/|UniHubIOS\//, 'UniHub app'], [/Edg\//, 'Edge'], [/OPR\//, 'Opera'], [/Firefox\//, 'Firefox'],
   [/Chrome\//, 'Chrome'], [/Safari\//, 'Safari'],
 ];
 const SYSTEMS: [RegExp, string][] = [
@@ -642,9 +784,9 @@ export interface AppFileActions {
 // The app downloads the whole file before it answers.
 const FILE_ACTION_TIMEOUT_MS = 10 * 60_000;
 
-/** The Android app's file actions, or null in a browser and in apps before 0.25. */
+/** The app's file actions, or null in a browser and in Android apps before 0.25. */
 export function appFileActions(): AppFileActions | null {
-  const bridge = appBridgeLevel() >= 2 ? window.UniHubAndroid : undefined;
+  const bridge = appBridgeLevel() >= 2 ? window.UniHubAndroid : iosBridge();
   if (!bridge) return null;
   return {
     run: async (action, file) => {

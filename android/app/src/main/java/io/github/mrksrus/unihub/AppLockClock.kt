@@ -90,7 +90,8 @@ class AppLockClock(config: Config = Config.OFF) {
 
     /** The app opens one of its hand-off screens now. */
     fun handOff(now: Long) {
-        handOffAt = now
+        // A file finishing while the person is already away is no hand-off: it must not postpone the lock.
+        if (stoppedAt == null && screenOffAt == null) handOffAt = now
     }
 
     /** The hand-off screen answered (the unlock prompt's result) while the app may not have stopped at all. */
@@ -132,6 +133,18 @@ class AppLockClock(config: Config = Config.OFF) {
     /** The page locked itself ("Lock now", a sign-out). */
     fun lockNow() {
         if (config.on) locked = true
+    }
+
+    /**
+     * Whether a file asked for while the app was [lockedThen] may go to another
+     * app now. Not when the lock came, or fell due away, since it was asked
+     * for, and never while the whole app is locked. A lock of some modules
+     * that was already up lets it through: the page let it be asked for, and
+     * the app does not know the file's module.
+     */
+    fun mayHandOver(now: Long, lockedThen: Boolean): Boolean {
+        if (!locked && !away(now).due) return true
+        return lockedThen && Config.APP !in config.scope
     }
 
     /** How long the app has been away now (null while shown and nothing is pending). */

@@ -36,3 +36,12 @@ test('[B-21] a cold start shows one start screen, then the mail, never "No mail 
   expect(beforeMail.filter((text) => text === 'Loading…'), 'no bare "Loading…" screen').toEqual([]);
   expect(beforeMail.some((text) => text.includes('Opening UniHub…'))).toBe(true);
 });
+
+// The iPhone app's web view has no service worker (WebKit gives one only to domains an app fixes when it is
+// built), while `serviceWorker` may still be named on the navigator: the page starts all the same.
+test('a page without a service worker starts and opens the mail', { session: 'admin', timeout: 180_000 }, async ({ app, browser }) => {
+  await onlyOn(browser, 'phone');
+  await browser.addInitScript(() => Object.defineProperty(Navigator.prototype, 'serviceWorker', { configurable: true, get: () => undefined }));
+  await app.open('/');
+  await expect(browser.locator('ul[aria-label^="Inbox"] li').first()).toBeVisible({ timeout: 60_000 });
+});

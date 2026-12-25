@@ -56,6 +56,36 @@ afterEach(() => {
   delete window.UniHubAndroid;
 });
 
+describe('notifications in the iPhone app', () => {
+  const IPHONE_APP = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 UniHubIOS/0.44.0 (12) UniHubBridge/1';
+  const iphone = () => { const app = fakeApp(); window.UniHubIOS = window.UniHubAndroid; delete window.UniHubAndroid; return app; };
+  afterEach(() => { delete window.UniHubIOS; });
+
+  it('says they come only while UniHub is open, and offers no test the server could not send', async () => {
+    useUserAgent(IPHONE_APP);
+    const app = iphone();
+    mount();
+    await app.reply(app.sent[0], { ok: true, state: off });
+    expect(screen.getByText('Off for this iPhone.')).toBeInTheDocument();
+    expect(screen.getByText(/shows notifications only while it is open/)).toBeInTheDocument();
+    expect(screen.queryByText(/also while UniHub is closed/)).not.toBeInTheDocument();
+    fireEvent.click(turnOn());
+    await app.reply(app.last(), { ok: true, state: { ...on, endpoint: null } });
+    expect(screen.getByText('On for this iPhone, while UniHub is open.')).toBeInTheDocument();
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Turn off']);
+    expect(api.get).not.toHaveBeenCalled();
+  });
+
+  it('shows no button while iOS refuses notifications: only its settings can change that', async () => {
+    useUserAgent(IPHONE_APP);
+    const app = iphone();
+    mount();
+    await app.reply(app.sent[0], { ok: true, state: { ...off, permission: 'denied' } });
+    expect(screen.getByText(/Allow them in Settings, under Apps, UniHub, Notifications/)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
 describe('notifications in the Android app', () => {
   it('turns notifications on through the app and shows the server’s view of this phone', async () => {
     useUserAgent(APP_WITH_NOTIFICATIONS);
@@ -192,9 +222,9 @@ describe('notifications in the Android app', () => {
   it('keeps the browser path in a browser', () => {
     useUserAgent(DESKTOP);
     mount();
-    // jsdom has no Push API, so the browser path reports the unsupported state and does not talk to any app.
+    // jsdom has no Push API, so the browser path reports the unsupported state, with no button that could never work, and does not talk to any app.
     expect(screen.getByText(/browser that supports notifications/)).toBeInTheDocument();
-    expect(turnOn()).toBeDisabled();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByText(/3 weeks/)).toBeInTheDocument();
   });
 

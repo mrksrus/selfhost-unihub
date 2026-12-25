@@ -862,8 +862,8 @@ device of the person can read it (`GET /api/calendar/layouts`).
 
 ### Devices
 
-Each browser profile, installed web app and Android app installation is a
-row in `devices`, and every session and push channel belongs to one
+Each browser profile, installed web app and Android or iPhone app
+installation is a row in `devices` (kind `web`, `pwa`, `android` or `ios`), and every session and push channel belongs to one
 (`sessions.device_id`, `push_subscriptions.device_id`; nullable in 0.29, so
 older pages keep working). Sign-in, sign-up and two-factor sign-in take an
 optional `device: {key, kind}`; the key is 32 random bytes the page keeps,
@@ -931,7 +931,7 @@ that request reads them.
 | `accounts.admin_manage` | `available` | nothing: the administrator's path is always there |
 | `app_lock.required` | nothing, `app`, or a list of modules (`mail`, `contacts`, `calendar`, `recordings`, `chat`) | using the listed parts on a device that does not lock them ([App lock](APP_LOCK.md#required-by-the-administrator)); a floor of the device setting `app_lock_scope` |
 | `app_lock.max_background` | `none`, `900`, `300`, `60`, `0` (seconds) | a longer **Ask again** (`app_lock_relock_after`) while a lock is required |
-| `app_lock.screenshots` | `allowed`, `forbidden` | screenshots in the Android app (a secure window); Chat blocks them in any case |
+| `app_lock.screenshots` | `allowed`, `forbidden` | screenshots in the Android app (a secure window) and in the iPhone app (a screenshot shows a black page, [iPhone app](IOS.md)); Chat blocks them in any case |
 | `auth.two_factor` | `optional`, `required` | using UniHub without 2FA after a 7-day grace, and turning 2FA off ([Sign-in policies](#sign-in-policies)) |
 | `auth.password_min_length` | `12`, `14`, `16`, `20` | a shorter new password; existing passwords keep working |
 | `auth.password_reset_email` | `forbidden`, `allowed` | resetting a forgotten password through a mailed link: off until an administrator allows it, and only with server mail; it is never in the rules list, so allowing it shows no notice ([Sign-in policies](#sign-in-policies)) |
@@ -945,7 +945,7 @@ that request reads them.
 | `calendar.reach` | `own_groups`, `organisation` | sharing a calendar or task list with a person who shares no organisation group with the member (`own_groups`, the default), and so giving them tasks, which needs a person to see the list; administrators share with anyone; groups still need membership and Everyone an administrator. Admin › Policies has it in the group "Calendar and ToDo". It applies to shares and assignments made from now on; nobody loses a calendar or a task ([Calendar](CALENDAR.md#team-tasks-assigning-projects-and-boards)) |
 | `pages.music` | `allowed`, `forbidden` | the Music page alone; recordings keep working |
 | `notifications.detail` | `full`, `sender`, `none` | more detail than that in notifications: the floor of each mail account's `notify_detail` and of `chat_notification_detail` (a chat notification never carries the message's text at any value); `none` also floors reminders (a reminder has no sender, so `sender` leaves them full) |
-| `contacts.phone_sync` | `allowed`, `forbidden` | UniHub contacts in the Android app's phone contacts: the app's contacts sync is told Contacts is off (`403 MODULE_DISABLED` with the policy), so the phone removes them at its next sync; they stay in UniHub, and changes made on the phone since its last sync are lost |
+| `contacts.phone_sync` | `allowed`, `forbidden` | UniHub contacts in the phone's own contacts, in the Android and the iPhone app: the app's contacts sync is told Contacts is off (`403 MODULE_DISABLED` with the policy), so the phone removes them at its next sync ([iPhone app](IOS.md#contacts-on-the-iphone)); they stay in UniHub, and changes made on the phone since its last sync are lost |
 | `contacts.directory` | `organisation`, `own_groups` | seeing people in the company directory who share no organisation group with the person (`own_groups`; default `organisation`): under Contacts › Company, in the search, as suggested recipients, in "Also in", in the offline copy and in the phone's contacts, which drop them at their next sync. A person in no group sees only themselves; administrators (`users.read`) see everyone. Admin › Policies has it as "Company directory shows" in the group "Contacts". Nothing is deleted, and whom a person may add or share with stays with `chat.reach` and `calendar.reach` ([Contacts](CONTACTS.md#the-company-directory)) |
 | `offline.copies` | `allowed`, `forbidden` | new offline copies (`GET /api/offline/snapshot`); each browser and app deletes its own copy when it next reads the rules online, and one that never comes online keeps it; the sealed [last view](OFFLINE.md#the-last-view-on-the-device) is not an offline copy and stays, since it cannot be read offline or after sign-out (deleting a copy clears it once; the next start keeps it again) |
 | `ai.access`, `ai.level`, `ai.mail`, `ai.contacts`, `ai.calendar`, `ai.recordings`, `ai.outgoing`, `ai.admin`, `ai.connection_max_days`, `ai.connections_per_person` | see [AI access](AI_ACCESS.md#turning-it-on) | AI apps connecting and what they may do, which mail they may send; `ai.access` needs `logs.activity` on |

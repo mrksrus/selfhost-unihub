@@ -75,7 +75,7 @@ function loadSharp(): SharpModule {
 const sharp = (input?: Buffer, options?: SharpOptions): Sharp => loadSharp()(input, options);
 
 type PhotoSize = 'full' | 'thumb';
-type PhotoSource = 'upload' | 'import' | 'android' | 'merge' | 'restore';
+type PhotoSource = 'upload' | 'import' | 'android' | 'ios' | 'merge' | 'restore';
 
 interface ConvertedPhoto {
   full: Buffer;

@@ -38,6 +38,7 @@ class FileActions(private val activity: Activity, private val origin: String) {
     /** Runs one action; `done` gets null when Android took it over, or the text to show. */
     fun run(action: String, url: String, name: String, mime: String, done: (String?) -> Unit) {
         val token = session.current()
+        val locked = AppLock.locked
         if (action !in ACTIONS || !ServerAddress.sameOrigin(origin, url) || !SharedFiles.isTicket(origin, url)) {
             done(activity.getString(R.string.files_refused))
             return
@@ -47,7 +48,7 @@ class FileActions(private val activity: Activity, private val origin: String) {
             pruneLater(activity)
             worker.execute {
                 val error = try {
-                    if (action == "save") save(url, fileName, mime) else share(action, url, fileName, mime, token)
+                    if (action == "save") save(url, fileName, mime) else share(action, url, fileName, mime, token, locked)
                     null
                 } catch (problem: Problem) {
                     problem.message
@@ -106,7 +107,7 @@ class FileActions(private val activity: Activity, private val origin: String) {
         }
     }
 
-    private fun share(action: String, url: String, name: String, mime: String, token: Long) {
+    private fun share(action: String, url: String, name: String, mime: String, token: Long, locked: Boolean) {
         if (!session.isCurrent(token)) throw Problem(activity.getString(R.string.files_failed))
         val file = newCopy(name)
         val type = try {
@@ -121,15 +122,17 @@ class FileActions(private val activity: Activity, private val origin: String) {
             file.parentFile?.deleteRecursively()
             throw error
         }
-        offer(action, file, type)
+        offer(action, file, type, locked)
     }
 
     /**
      * Hands a finished copy (newCopy) to Android's chooser: "open" or
      * "share", read-only, for the app the person picks. UniHub declares no
-     * activity for files, so the chooser never lists UniHub itself.
+     * activity for files, so the chooser never lists UniHub itself. [lockedThen]:
+     * whether the app was locked when the file was asked for; a file that is
+     * ready after the app locked is deleted instead (AppLock.mayHandOver).
      */
-    fun offer(action: String, file: File, given: String) {
+    fun offer(action: String, file: File, given: String, lockedThen: Boolean) {
         val type = if (action == "open") SharedFiles.openType(given) else given
         val name = file.name
         val uri = FileProvider.getUriForFile(activity, authority(activity), file)
@@ -147,6 +150,11 @@ class FileActions(private val activity: Activity, private val origin: String) {
         val title = activity.getString(if (action == "open") R.string.files_open_with else R.string.files_share)
         activity.runOnUiThread {
             if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+            if (!AppLock.mayHandOver(lockedThen)) {
+                file.parentFile?.deleteRecursively()
+                Toast.makeText(activity, R.string.files_locked, Toast.LENGTH_LONG).show()
+                return@runOnUiThread
+            }
             try {
                 // Android's sheet and the app chosen there are no time away (AppLock).
                 AppLock.handOff()

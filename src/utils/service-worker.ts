@@ -11,7 +11,7 @@ let identityGeneration = 0;
 let registrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
 
 export async function initServiceWorker(): Promise<ServiceWorkerRegistration | null> {
-  if (!('serviceWorker' in navigator) || !window.isSecureContext) return null;
+  if (!navigator.serviceWorker || !window.isSecureContext) return null;
   if (!messageListenerAttached) {
     navigator.serviceWorker.addEventListener('message', event => {
       if (event.data?.type === 'NOTIFICATION_DATA_CHANGED') {
