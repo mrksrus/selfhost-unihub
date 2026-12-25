@@ -261,6 +261,16 @@
         }
       }
     },
+    "No shared data": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No shared data"
+          }
+        }
+      }
+    },
     "Nothing in the next 14 days.": {
       "localizations": {
         "en": {
@@ -337,6 +347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Set up two-factor sign-in to see this."
+          }
+        }
+      }
+    },
+    "Shared data available": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared data available"
           }
         }
       }

@@ -274,6 +274,7 @@ or TestFlight app needs none of this.
 | UniHub: "UniHub could not reach this server" | Check the connection and the address. For a server on your local network, allow UniHub under Settings → Privacy & Security → Local Network. A server with a certificate the iPhone does not trust cannot be reached ([below](#what-the-server-needs)). |
 | UniHub: "This server needs a newer UniHub app" | The server is newer than the app allows: install the newest `.ipa`. |
 | UniHub: "This server is older than 0.44" | Not an error: the app works as a browser until the server is updated ([below](#browser-mode-and-app-mode)). |
+| A widget says "Open UniHub and sign in" although UniHub is signed in | Open UniHub once, then look at **Widgets** in the iPhone's Settings → Apps → UniHub. "No shared data" means the install's signature has no App Group, so the widgets cannot read what the app writes. "Shared data available" means the app has the group; report it with the widget's text. |
 
 ## Browser mode and app mode
 

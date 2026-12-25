@@ -4,8 +4,7 @@ import Foundation
 /// The snapshot's file in the App Group folder: the one thing the app and the widget extension share.
 /// An install without the group (the Sideloadly file) has no folder, and so no widgets.
 struct WidgetStore {
-    static let appGroup = "group.io.github.mrksrus.unihub.sideload"
-    static let shared = WidgetStore(folder: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
+    static let shared = WidgetStore(folder: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.current)?
         .appendingPathComponent("Widgets", isDirectory: true))
 
     let folder: URL?
