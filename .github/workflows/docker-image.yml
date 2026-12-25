@@ -27,19 +27,21 @@ concurrency:
 # The image is built once (build) and pushed to the registry under a run tag,
 # candidate-run-<run>-<attempt>; every test job pulls exactly that digest.
 # Only when every test job passed does publish give the digest its lasting
-# tags (no rebuild): candidate-<tree> on a pull request, or latest, the
+# tags (no rebuild): candidate-<content> on a pull request, or latest, the
 # version and the commit when publishing. Test jobs run side by side on
 # standard runners; nothing large passes between jobs except through the
 # registry.
 jobs:
   # A release publishes what a pull request already tested. A pull request
-  # from this repository keeps its tested image as candidate-<tree> (the git
-  # tree of the tested merge). A push to main or a release tag with exactly
-  # that content only adds its tags to that image: no rebuild, no second test
-  # run. Without such an image (a direct push, or main moved after the test)
-  # the jobs below build and test it here before publishing.
+  # from this repository keeps its tested image as candidate-<content> (the
+  # tested merge's files without docs/ and ios/, scripts/image-content.sh). A
+  # push to main or a release tag with exactly that content only adds its tags
+  # to that image: no rebuild, no second test run. A pull request with that
+  # content (a change only to docs/ or ios/) builds and tests nothing. Without
+  # such an image (a direct push, or main moved after the test) the jobs below
+  # build and test it here before publishing.
   promote:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -82,7 +84,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tree="$(git rev-parse 'HEAD^{tree}')"
+          tree="$(bash scripts/image-content.sh)"
           candidate="$REGISTRY/$IMAGE_NAME:candidate-$tree"
           if ! digest="$(docker buildx imagetools inspect "$candidate" --format '{{.Manifest.Digest}}' 2>/dev/null)" || [ -z "$digest" ]; then
             echo "No tested image for this content ($candidate); the full build and tests run."
@@ -102,7 +104,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           {
             echo "### Publishing the tested image"
-            echo "- Content (git tree): \`$tree\`"
+            echo "- Content (scripts/image-content.sh): \`$tree\`"
             echo "- Image: \`$REGISTRY/$IMAGE_NAME@$digest\`"
             if [ -n "$run" ]; then
               echo "- Tested in: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${run%%/*} (attempt ${run##*/})"
@@ -112,7 +114,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the image a pull request tested
-        if: steps.candidate.outputs.found == 'true'
+        if: github.event_name == 'push' && steps.candidate.outputs.found == 'true'
         env:
           IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
           DIGEST: ${{ steps.candidate.outputs.digest }}
@@ -128,13 +130,13 @@ jobs:
 
       # Read back from the registry: a lost or wrong release tag fails here, never silently.
       - name: Verify the published tags
-        if: steps.candidate.outputs.found == 'true'
+        if: github.event_name == 'push' && steps.candidate.outputs.found == 'true'
         env:
           IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.candidate.outputs.digest }}
         run: bash scripts/verify-image-tags.sh "$IMAGE" <<< "$IMAGE_TAGS"
 
-  # Pull requests and manual runs skip promote; a push builds and tests only
+  # Manual runs skip promote; a push or pull request builds and tests only
   # when no tested image exists for its content (or promote could not look).
   # Every job below states its condition: a skipped promote would otherwise
   # skip them all.
@@ -438,14 +440,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # Under a tag of this run only: nothing finds it as tested until publish
-      # below adds candidate-<tree> or the release tags. prune-candidates.yml
+      # below adds candidate-<content> or the release tags. prune-candidates.yml
       # deletes it after 30 days unless a release adopted it.
       - name: Push the image under test
         id: push
         env:
           CAN_PUSH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
-          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "tree=$(bash scripts/image-content.sh)" >> "$GITHUB_OUTPUT"
           if [ "$CAN_PUSH" != true ]; then
             echo "A pull request from a fork cannot push; each test job builds this commit itself."
             echo "image=" >> "$GITHUB_OUTPUT"

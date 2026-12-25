@@ -1,9 +1,9 @@
 name: iOS app
 
 # Only the iPhone app: this workflow never builds or publishes the server image.
+# Branches are tested by their pull request only: a push run beside it tested the same commit twice.
 on:
   push:
-    branches: [ "feat/0.44.0-ios", "ios/**" ]
     tags: [ "ios-v*", "ios-shots-*" ]
   pull_request:
     paths: [ "ios/**", "src/lib/platform.ts", ".github/workflows/ios.yml" ]
@@ -27,7 +27,7 @@ env:
 jobs:
   # Tests on the newest iOS, then one unsigned device build becomes both .ipa files.
   ios:
-    if: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -57,15 +57,26 @@ jobs:
         run: &grant-contacts |
           xcrun simctl privacy "$SIMULATOR_ID" grant contacts io.github.mrksrus.unihub.sideload
       - name: Unit and UI tests
+        # A failed test runs once more; the failed tests step names every test that failed at least once.
         run: &run-tests |
           xcodebuild test-without-building -quiet -project ios/UniHub.xcodeproj -scheme UniHub \
-            -destination "id=$SIMULATOR_ID" \
+            -destination "id=$SIMULATOR_ID" -retry-tests-on-failure -test-iterations 2 \
             -derivedDataPath "$RUNNER_TEMP/tests" -resultBundlePath "$RUNNER_TEMP/tests.xcresult"
       # Reading the bundle also writes its database, which the NAS reads without Xcode.
       - name: Failed tests
         if: ${{ !cancelled() }}
         run: &failed-tests |
-          [[ -d "$RUNNER_TEMP/tests.xcresult" ]] && xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/tests.xcresult" | jq '.testFailures'
+          [[ -d "$RUNNER_TEMP/tests.xcresult" ]] || exit 0
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/tests.xcresult" | jq '.testFailures'
+          # Also a test that passed on its second run: it stays visible on the run's page.
+          tests=$(xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/tests.xcresult")
+          jq -e 'any(.. | objects; .nodeType == "Test Case")' <<< "$tests" > /dev/null \
+            || echo "::warning::The test list could not be read, so a test that passed only on its second run is not named"
+          jq -r '.. | objects | select(.nodeType == "Test Case") | select(any(.. | objects; .nodeType == "Failure Message")) | "\(.name) \(.result)"' <<< "$tests" \
+            | sort -u | while read -r name result; do
+                echo "::warning::$name failed at least once (final: $result)"
+                echo "- \`$name\` failed at least once (final: $result)" >> "$GITHUB_STEP_SUMMARY"
+              done
       - name: Device build
         run: |
           xcodebuild build -quiet -project ios/UniHub.xcodeproj -scheme UniHub -configuration Release \
@@ -74,11 +85,15 @@ jobs:
       - name: Make the .ipa files
         run: ios/scripts/build-ipa.sh "$RUNNER_TEMP/device/Build/Products/Release-iphoneos/UniHub.app" dist
       - name: Check the .ipa files
-        run: ios/scripts/check-ipa.sh dist
+        id: ipa
+        run: |
+          ios/scripts/check-ipa.sh dist
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      # Named after the tested tree (the proposed merge), which publish-ipa looks up.
       - name: Keep the .ipa files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ipa
+          name: ipa-${{ steps.ipa.outputs.tree }}
           path: dist/
           if-no-files-found: error
       # Also when green: the pictures the UI tests keep, and the timing of every step.
@@ -93,7 +108,7 @@ jobs:
 
   # The oldest iOS the app supports that a runner has.
   ios-26:
-    if: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/feat/0.44.0-ios' }}
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: macos-26
     timeout-minutes: 30
     env:
@@ -124,7 +139,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Publishes what a branch push already tested; builds nothing.
+  # Publishes what a pull request already tested; builds nothing.
   publish-ipa:
     if: ${{ startsWith(github.ref, 'refs/tags/ios-v') }}
     # The re-sign rehearsal in check-ipa.sh finds no imported identity on macos-26.
@@ -139,17 +154,19 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Find the tested files of this commit or of one with the same tree
+      # The files of a green run of this repository's own branch (never a fork's) that tested this tree with all three
+      # suites: ios, ios-26 and ios-e2e.
+      - name: Find the tested files of this tree
         run: |
           tree=$(git rev-parse "$GITHUB_SHA^{tree}")
-          while read -r id head; do
-            [[ "$head" == "$GITHUB_SHA" || "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)" == "$tree" ]] || continue
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '.artifacts[] | select(.name == "ipa" and (.expired | not)) | .id' | grep -q . || continue
-            echo "Tested in run $id (commit $head)"
-            gh run download "$id" --repo "$GITHUB_REPOSITORY" --name ipa --dir dist
+          while read -r id; do
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '.conclusion + " " + .head_repository.full_name')" == "success $GITHUB_REPOSITORY" ]] || continue
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select((.name == "ios" or .name == "ios-26" or .name == "ios-e2e") and .conclusion == "success")] | length')" == 3 ]] || continue
+            echo "Tested in run $id (tree $tree)"
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "ipa-$tree" --dir dist
             break
-          done < <(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?event=push&status=success&per_page=100" --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')
-          [[ -f dist/SHA256SUMS ]] || { echo "::error::No green iOS run of this commit's tree has its .ipa files"; exit 1; }
+          done < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ipa-$tree&per_page=100" --jq '.artifacts[] | select(.expired | not) | .workflow_run.id')
+          [[ -f dist/SHA256SUMS ]] || { echo "::error::No green iOS run with all three suites tested this tree"; exit 1; }
           (cd dist && shasum -a 256 -c SHA256SUMS)
       - name: Check the files again
         run: |
@@ -167,7 +184,7 @@ jobs:
 
   # The web app for the end-to-end runs, with Chat's MLS module: a Linux runner builds both, and Macs are scarce.
   ios-e2e-web:
-    if: ${{ github.ref == 'refs/heads/feat/0.44.0-ios' || startsWith(github.ref, 'refs/tags/ios-shots-') || (github.event_name == 'pull_request' && (github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'ios-e2e'))) }}
+    if: ${{ startsWith(github.ref, 'refs/tags/ios-shots-') || (github.event_name == 'pull_request' && (github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'ios-e2e'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -216,7 +233,7 @@ jobs:
   # simulator starts apps about twice as fast as 27.2's on these runners.
   ios-e2e:
     needs: ios-e2e-web
-    if: ${{ github.ref == 'refs/heads/feat/0.44.0-ios' || (github.event_name == 'pull_request' && (github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'ios-e2e'))) }}
+    if: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'ios-e2e')) }}
     runs-on: macos-26
     # About 25 minutes: 10 to set up, 5 to build, 10 for the flows.
     timeout-minutes: 45

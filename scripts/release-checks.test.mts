@@ -15,6 +15,31 @@ import { compareVersions, previousReleases } from './published-image.mts';
 import { DESTRUCTIVE_IMAP, imapCommandReader, imapResultReader } from './test-providers.mts';
 import { coreView, seededMailProblems, seedMessage, type RawEntry, type ViewSession } from './upgrade-view.mts';
 
+test('the image content key leaves out docs/ and ios/, but not the fixtures the web tests read', () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'image-content-'));
+  const git = (...args: string[]) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).stdout.trim();
+  const key = () => spawnSync('bash', [path.join(import.meta.dirname, 'image-content.sh')], { cwd: repo, encoding: 'utf8' }).stdout.trim();
+  const commit = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+    fs.writeFileSync(path.join(repo, file), text);
+    git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', file);
+    return key();
+  };
+  try {
+    git('init', '-q');
+    const first = commit('src/a.ts', 'a');
+    assert.match(first, /^[0-9a-f]{40}$/);
+    assert.equal(commit('docs/IOS.md', 'guide'), first);
+    assert.equal(commit('ios/App/A.swift', 'swift'), first);
+    const fixture = commit('ios/Tests/Fixtures/bridge-messages.json', '{}');
+    assert.notEqual(fixture, first);
+    assert.notEqual(commit('README.md', 'readme'), fixture);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 const lines = (...parts: string[]) => Buffer.from(parts.join(''), 'latin1');
 
 test('the IMAP log reads command names and sign-ins, never arguments or message bytes', () => {
