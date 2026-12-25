@@ -157,7 +157,7 @@ extension StubServer {
     <body><h1>Native parts</h1>
     <button id="lockon">lock on</button> <button id="maillock">mail lock, slow file</button>
     <button id="chunks">file in pieces</button> <button id="ticket">file by ticket</button>
-    <button id="notifyon">notifications on</button>
+    <button id="notifyon">notifications on</button> <button id="change">change server</button>
     <p id="state">state: asking</p><p id="lock">lock: off</p><p id="event">event: none</p><p id="file">file: none</p>
     <p id="notifications">notifications: off</p><p id="opened">opened: no</p><p id="visible">visible: not yet</p>
     <script>
@@ -206,6 +206,7 @@ extension StubServer {
         ask({ type: 'fileAction', action: 'open', url: location.origin + path, name: 'ticket.txt', mime: 'text/plain' })
           .then(function (reply) { show('file', reply.ok ? 'shown' : 'failed ' + reply.error); });
       }
+      document.getElementById('change').onclick = function () { ios.postMessage(JSON.stringify({ type: 'changeServer' })); };
       document.getElementById('ticket').onclick = function () { byTicket('\(ticket)'); };
       var notifying = false;
       document.getElementById('notifyon').onclick = function () {

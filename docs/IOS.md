@@ -80,9 +80,8 @@ There is nothing to switch on beforehand: the Developer Mode switch of
 ### 1. Download the file and check it
 
 1. Open the [releases page](https://github.com/mrksrus/selfhost-unihub/releases),
-   open the "UniHub for iPhone" entry of your UniHub version (tag
-   `ios-v<version>`, for example `ios-v0.44.0`; test builds end in `-b1`,
-   `-b2` …) and
+   open the release of your UniHub version (for example `v0.44.0`; the
+   "UniHub for iPhone …" entries are test builds) and
    download `UniHub.ipa` (or `UniHub-full.ipa`) and `SHA256SUMS` into one
    folder.
 2. Check that the file arrived unchanged. The line for your file in

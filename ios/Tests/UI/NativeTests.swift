@@ -95,6 +95,20 @@ final class NativeTests: XCTestCase {
         XCTAssertTrue(line(again, "state: due true").exists)
     }
 
+    func testBackFromTheConnectScreenTheLockIsDue() throws {
+        let app = try start(reset: true)
+        tap(app, "lock on")
+        XCTAssertTrue(line(app, "lock: on").waitForExistence(timeout: 10))
+        tap(app, "change server")
+        XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 60))
+        app.buttons["connect"].tap()
+        let cover = app.staticTexts["lock-cover"]
+        XCTAssertTrue(cover.waitForExistence(timeout: 60))
+        server?.gate.open(StubServer.release)
+        XCTAssertTrue(cover.waitForNonExistence(timeout: 30))
+        XCTAssertTrue(line(app, "state: due true").exists)
+    }
+
     func testTheFileStillComingWhenMailLocksIsNotShown() throws {
         let app = try start(reset: true)
         tap(app, "mail lock, slow file")

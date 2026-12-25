@@ -124,6 +124,8 @@ final class AppController: UIViewController {
     // MARK: Screens
 
     private func showConnect(prefill: String? = nil, current: String? = nil) {
+        // Time on this screen is not measured, so every way back to a page asks again.
+        AppLock.shared.lockNow()
         let address = prefill.map { $0.hasPrefix("https://") ? String($0.dropFirst("https://".count)) : $0 } ?? ""
         let model = ConnectModel(address: address, current: current)
         model.onConnect = { [weak self, weak model] origin, result in
