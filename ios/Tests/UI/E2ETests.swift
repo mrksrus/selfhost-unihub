@@ -199,8 +199,9 @@ final class E2ETests: E2ECase {
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Alex Example")).firstMatch
         XCTAssertTrue(banner.waitForExistence(timeout: 120))
         let pages = helper("/documents")["count"] as? Int
-        // Tapped where it is: a tap of the element first waits for the app to settle, which can outlast the banner.
-        springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: banner.frame.midX, dy: banner.frame.midY)).tap()
+        // The banner itself, where it is when tapped: SpringBoard settles at once, unlike the app.
+        banner.tap()
+        keep("after-the-tap")
         XCTAssertTrue(text(app, message).waitForExistence(timeout: 60))
         XCTAssertEqual(helper("/documents")["count"] as? Int, pages, "the tap loaded the page again")
         // Whether a picture of the simulator's screen passes through the secure layer that blacks out Chat.

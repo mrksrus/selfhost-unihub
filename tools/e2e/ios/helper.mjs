@@ -63,12 +63,12 @@ function snapshot() {
 }
 
 function contactCards() {
-  // The simulator's own contacts database, and those of its accounts; `cards` says how many it holds at all.
-  const root = path.join(process.env.HOME, 'Library', 'Developer', 'CoreSimulator', 'Devices', simulator, 'data', 'Library', 'AddressBook');
-  const files = execFileSync('find', [root, '-name', 'AddressBook-v22.abcddb'], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  // The simulator's contacts databases (its own and its accounts'); `cards` says how many cards they hold at all.
+  const data = path.join(process.env.HOME, 'Library', 'Developer', 'CoreSimulator', 'Devices', simulator, 'data');
+  const files = execFileSync('find', [data, '-name', '*.abcddb'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const sum = sql => files.reduce((total, file) => total + Number(execFileSync('sqlite3', [file, sql], { encoding: 'utf8' }).trim()), 0);
   return { count: sum(`SELECT COUNT(*) FROM ZABCDRECORD WHERE ZFIRSTNAME = '${CONTACT.given}' AND ZLASTNAME = '${CONTACT.family}'`),
-    cards: sum('SELECT COUNT(*) FROM ZABCDRECORD WHERE ZFIRSTNAME IS NOT NULL OR ZLASTNAME IS NOT NULL'), files: files.length };
+    cards: sum('SELECT COUNT(*) FROM ZABCDRECORD WHERE ZFIRSTNAME IS NOT NULL OR ZLASTNAME IS NOT NULL'), files: files.map(file => path.relative(data, file)) };
 }
 
 function documents() {
