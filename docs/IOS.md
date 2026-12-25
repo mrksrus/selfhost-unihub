@@ -45,6 +45,11 @@ Take **`UniHub.ipa`** unless you want to try the widgets. Both files carry
 the same app with the same bundle ID, so one can later be installed over the
 other and the app keeps its data.
 
+With a free Apple ID, Sideloadly may install `UniHub-full.ipa` without its
+App Group. **Widgets** in the iPhone's Settings → Apps → UniHub then says "No
+shared data", and the widgets cannot show anything
+([When something goes wrong](#when-something-goes-wrong)).
+
 The pre-release builds are published as "UniHub for iPhone" with a build
 number, such as 0.44.0-b5; a release attaches the same three files to its release page. A pre-release
 build also has **Device check** on its connect screen: a page bundled in the
@@ -68,6 +73,9 @@ looks different, the wording on it wins.
   Apple with this Apple ID and its password, so you may prefer a second Apple
   ID made only for installing apps.
 - Your UniHub server's address, reachable over HTTPS.
+
+There is nothing to switch on beforehand: the Developer Mode switch of
+[step 6](#6-turn-on-developer-mode) appears only after the first install.
 
 ### 1. Download the file and check it
 
