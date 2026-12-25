@@ -70,7 +70,8 @@ function contactCards() {
   const files = execFileSync('find', [data, '-name', '*.abcddb'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const sum = sql => files.reduce((total, file) => total + Number(execFileSync('sqlite3', [file, sql], { encoding: 'utf8' }).trim()), 0);
   return { count: sum(`SELECT COUNT(*) FROM ZABCDRECORD WHERE ZFIRSTNAME = '${CONTACT.given}' AND ZLASTNAME = '${CONTACT.family}'`),
-    cards: sum('SELECT COUNT(*) FROM ZABCDRECORD WHERE ZFIRSTNAME IS NOT NULL OR ZLASTNAME IS NOT NULL'), files: files.map(file => path.relative(data, file)) };
+    cards: sum('SELECT COUNT(*) FROM ZABCDRECORD WHERE ZFIRSTNAME IS NOT NULL OR ZLASTNAME IS NOT NULL'), files: files.map(file => path.relative(data, file)),
+    near: execFileSync('find', [data, '-maxdepth', '9', '(', '-iname', '*addressbook*', '-o', '-iname', '*contacts*', ')'], { encoding: 'utf8' }).split('\n').filter(Boolean).slice(0, 40).map(file => path.relative(data, file)) };
 }
 
 function documents() {
