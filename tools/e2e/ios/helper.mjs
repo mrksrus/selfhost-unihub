@@ -63,15 +63,13 @@ function snapshot() {
 }
 
 function contactCards() {
-  // The simulator's contacts databases (its own and its accounts'); `cards` says how many cards they hold at all.
-  // The device's data folder, from the app's own container (…/data/Containers/Data/Application/<id>).
+  // The simulator's contacts (Library/AddressBook/AddressBook.sqlitedb, the ABPerson table), in the device's data
+  // folder, found from the app's own container (…/data/Containers/Data/Application/<id>); `cards` counts them all.
   const app = simctl('get_app_container', simulator, APP, 'data');
-  const data = app.slice(0, app.indexOf('/Containers/'));
-  const files = execFileSync('find', [data, '-name', '*.abcddb'], { encoding: 'utf8' }).split('\n').filter(Boolean);
-  const sum = sql => files.reduce((total, file) => total + Number(execFileSync('sqlite3', [file, sql], { encoding: 'utf8' }).trim()), 0);
-  return { count: sum(`SELECT COUNT(*) FROM ZABCDRECORD WHERE ZFIRSTNAME = '${CONTACT.given}' AND ZLASTNAME = '${CONTACT.family}'`),
-    cards: sum('SELECT COUNT(*) FROM ZABCDRECORD WHERE ZFIRSTNAME IS NOT NULL OR ZLASTNAME IS NOT NULL'), files: files.map(file => path.relative(data, file)),
-    near: execFileSync('find', [data, '-maxdepth', '9', '(', '-iname', '*addressbook*', '-o', '-iname', '*contacts*', ')'], { encoding: 'utf8' }).split('\n').filter(Boolean).slice(0, 40).map(file => path.relative(data, file)) };
+  const db = path.join(app.slice(0, app.indexOf('/Containers/')), 'Library', 'AddressBook', 'AddressBook.sqlitedb');
+  const ask = sql => Number(execFileSync('sqlite3', [db, sql], { encoding: 'utf8' }).trim());
+  return { count: ask(`SELECT COUNT(*) FROM ABPerson WHERE First = '${CONTACT.given}' AND Last = '${CONTACT.family}'`),
+    cards: ask('SELECT COUNT(*) FROM ABPerson') };
 }
 
 function documents() {
