@@ -257,16 +257,17 @@ final class StoreScreenshots: E2ECase {
     func testThePictures() {
         let app = signedIn()
         go(app, "Mail")
-        let row = mailRow(app)
-        XCTAssertTrue(row.waitForExistence(timeout: 120))
+        XCTAssertTrue(mailRow(app).waitForExistence(timeout: 120))
         keep("1-mail")
-        row.tap()
-        XCTAssertTrue(item(app, Self.attachment, prefix: true).waitForExistence(timeout: 60))
-        keep("2-message")
         for (number, page) in ["Calendar", "ToDo", "Contacts"].enumerated() {
             go(app, page)
             Thread.sleep(forTimeInterval: 3)
-            keep("\(number + 3)-\(page.lowercased())")
+            keep("\(number + 2)-\(page.lowercased())")
         }
+        // Last: an open message covers the bottom bar.
+        go(app, "Mail")
+        mailRow(app).tap()
+        XCTAssertTrue(item(app, Self.attachment, prefix: true).waitForExistence(timeout: 60))
+        keep("5-message")
     }
 }
