@@ -12,13 +12,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
+import { t, tn } from '@/i18n';
+import { formatDate } from '@/i18n/format';
 
-const when = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const counted = (count: number) => `${count} contact${count === 1 ? '' : 's'}`;
+const when = (value: string) => formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' });
 
 function describe(state: AppContactsState) {
-  if (!state.enabled) return state.count ? `Off. ${counted(state.count)} from UniHub ${state.count === 1 ? 'is' : 'are'} still on this iPhone.` : 'Off for this iPhone.';
-  return state.lastSync ? `On. ${counted(state.count)} on this iPhone, last synced ${when(state.lastSync)}.` : 'On. Not synced yet.';
+  if (!state.enabled) return state.count ? tn('Off. {count} contact from UniHub is still on this iPhone.', 'Off. {count} contacts from UniHub are still on this iPhone.', state.count) : t('Off for this iPhone.');
+  return state.lastSync ? tn('On. {count} contact on this iPhone, last synced {when}.', 'On. {count} contacts on this iPhone, last synced {when}.', state.count, { when: when(state.lastSync) }) : t('On. Not synced yet.');
 }
 
 /**
@@ -53,40 +54,40 @@ export default function IphoneContactsSettings() {
 
   return (
     <>
-      <SettingsSection title="Contacts on this iPhone" description="Your UniHub contacts in this iPhone’s own contacts, in a group named UniHub. They sync when you open UniHub and when you leave it.">
-        <SettingsRow label="Sync with this iPhone" description={state ? describe(state) : status.error ? 'Not available right now.' : 'Checking…'} lock={rule.lock}>
+      <SettingsSection title={t('Contacts on this iPhone')} description={t('Your UniHub contacts in this iPhone’s own contacts, in a group named UniHub. They sync when you open UniHub and when you leave it.')}>
+        <SettingsRow label={t('Sync with this iPhone')} description={state ? describe(state) : status.error ? t('Not available right now.') : t('Checking…')} lock={rule.lock}>
           {state && !rule.lock && (state.enabled
-            ? <Button variant="outline" disabled={busy} onClick={() => run('disable')}>{spinner}Turn off</Button>
-            : <Button disabled={busy} onClick={() => setAsking('enable')}>{spinner}Turn on…</Button>)}
+            ? <Button variant="outline" disabled={busy} onClick={() => run('disable')}>{spinner}{t('Turn off')}</Button>
+            : <Button disabled={busy} onClick={() => setAsking('enable')}>{spinner}{t('Turn on…')}</Button>)}
         </SettingsRow>
         {state && (state.enabled || state.count > 0) && (
-          <SettingsRow label="Remove UniHub’s contacts from this iPhone" description="Deletes them from this iPhone’s contacts and stops the sync. They stay in UniHub.">
-            <Button variant="outline" className="text-destructive hover:text-destructive" disabled={busy} onClick={() => setAsking('remove')}>Remove…</Button>
+          <SettingsRow label={t('Remove UniHub’s contacts from this iPhone')} description={t('Deletes them from this iPhone’s contacts and stops the sync. They stay in UniHub.')}>
+            <Button variant="outline" className="text-destructive hover:text-destructive" disabled={busy} onClick={() => setAsking('remove')}>{t('Remove…')}</Button>
           </SettingsRow>
         )}
         {problem && <SettingsBlock><p role="status" className="text-sm text-destructive">{problem}</p></SettingsBlock>}
         <SettingsBlock>
-          <p className="max-w-prose text-xs text-muted-foreground">Turning this off leaves the contacts on the iPhone. Signing out of UniHub removes them from the iPhone; deleting the app does not. Which address books reach your phones is chosen in Contacts, with “On my phones” at each book.</p>
+          <p className="max-w-prose text-xs text-muted-foreground">{t('Turning this off leaves the contacts on the iPhone. Signing out of UniHub removes them from the iPhone; deleting the app does not. Which address books reach your phones is chosen in Contacts, with “On my phones” at each book.')}</p>
         </SettingsBlock>
       </SettingsSection>
 
       <AlertDialog open={asking === 'enable'} onOpenChange={open => { if (!open) setAsking(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Put your UniHub contacts on this iPhone?</AlertDialogTitle>
+            <AlertDialogTitle>{t('Put your UniHub contacts on this iPhone?')}</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2 text-left">
-                <p>They go into a group named UniHub in this iPhone’s default contacts account. If that account is iCloud, they also reach your other Apple devices.</p>
-                <p>Someone who is already in your contacts may then appear twice. UniHub leaves the contacts you already have as they are.</p>
-                <p>What you change in the UniHub group on the iPhone is saved to UniHub. A contact you delete there stays in UniHub and comes back to the iPhone.</p>
-                <p>If you delete the UniHub app, these contacts stay on the iPhone. To take them off, remove them here first.</p>
-                <p>The iPhone asks next whether UniHub may use your contacts. It needs full access.</p>
+                <p>{t('They go into a group named UniHub in this iPhone’s default contacts account. If that account is iCloud, they also reach your other Apple devices.')}</p>
+                <p>{t('Someone who is already in your contacts may then appear twice. UniHub leaves the contacts you already have as they are.')}</p>
+                <p>{t('What you change in the UniHub group on the iPhone is saved to UniHub. A contact you delete there stays in UniHub and comes back to the iPhone.')}</p>
+                <p>{t('If you delete the UniHub app, these contacts stay on the iPhone. To take them off, remove them here first.')}</p>
+                <p>{t('The iPhone asks next whether UniHub may use your contacts. It needs full access.')}</p>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => run('enable')}>Turn on</AlertDialogAction>
+            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => run('enable')}>{t('Turn on')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -94,14 +95,14 @@ export default function IphoneContactsSettings() {
       <AlertDialog open={asking === 'remove'} onOpenChange={open => { if (!open) setAsking(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove UniHub’s contacts from this iPhone?</AlertDialogTitle>
+            <AlertDialogTitle>{t('Remove UniHub’s contacts from this iPhone?')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {state?.count ? `${counted(state.count)} ${state.count === 1 ? 'is' : 'are'} deleted from this iPhone’s contacts, and the sync stops.` : 'The sync stops.'} Nothing is deleted in UniHub. The contacts you had before stay. If this iPhone keeps its contacts in iCloud, UniHub’s contacts also leave your other Apple devices.
+              {state?.count ? tn('{count} contact is deleted from this iPhone’s contacts, and the sync stops.', '{count} contacts are deleted from this iPhone’s contacts, and the sync stops.', state.count) : t('The sync stops.')} {t('Nothing is deleted in UniHub. The contacts you had before stay. If this iPhone keeps its contacts in iCloud, UniHub’s contacts also leave your other Apple devices.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => run('remove')}>Remove from this iPhone</AlertDialogAction>
+            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
+            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => run('remove')}>{t('Remove from this iPhone')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

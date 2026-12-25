@@ -196,7 +196,7 @@ function ViewerContent({ attachments, initialId }: { attachments: EmailAttachmen
     try {
       const ticket = await createFileTicket({ kind: 'mail-attachment', id: attachment.id });
       // A ticket that came late (a stalled network) after the lock fell due: the app hands over what the page asks for while it is locked.
-      if (mailLock.current && (await deviceLock().state()).due) throw new Error('UniHub is locked. Unlock it and try again.');
+      if (mailLock.current && (await deviceLock().state()).due) throw new Error(t('UniHub is locked. Unlock it and try again.'));
       await appFiles.run(action, { url: ticket.url, name: ticket.filename || attachment.filename || 'attachment', type: ticket.content_type });
     } catch (error) {
       toast({ title: action === 'save' ? t('Could not save the file') : t('Could not hand over the file'), description: error instanceof Error && error.message ? error.message : t('Try again.'), variant: 'destructive' });

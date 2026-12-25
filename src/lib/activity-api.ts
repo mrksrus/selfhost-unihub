@@ -40,7 +40,7 @@ export const ACTIVITY_MODULES: Record<ActivityModule, string> = {
   mail: t('Mail'), calendar: t('Calendar and ToDo'), contacts: t('Contacts'), recordings: t('Recordings'), chat: t('Chat'), settings: t('Settings'), data: t('Backups and data'),
 };
 export const ACTIVITY_SOURCES: Record<ActivitySource, string> = {
-  web: 'Browser', android: 'Android app', ios: 'iPhone app', ai: 'AI assistant', rule: 'Mail rule', sync: 'Seen in sync', job: 'UniHub itself',
+  web: t('Browser'), android: t('Android app'), ios: t('iPhone app'), ai: t('AI assistant'), rule: t('Mail rule'), sync: t('Seen in sync'), job: t('UniHub itself'),
 };
 
 /** Where an entry came from; an AI assistant's names the connection it came through, as the connection lists do. */

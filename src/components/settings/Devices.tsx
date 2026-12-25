@@ -19,7 +19,7 @@ import { t } from '@/i18n';
 import { formatPattern } from '@/i18n/format';
 
 export const DEVICE_KIND_ICONS: Record<DeviceKind, LucideIcon> = { web: Globe, pwa: AppWindow, android: Smartphone, ios: Smartphone };
-const METHOD_WORDS: Record<LockMethod, string> = { biometric: 'fingerprint or face', device_credential: 'the phone\'s PIN', pin: 'UniHub PIN' };
+const METHOD_WORDS: Record<LockMethod, string> = { biometric: t('fingerprint or face'), device_credential: t('the phone\'s PIN'), pin: t('UniHub PIN') };
 
 /** "App lock: fingerprint or face, Mail and Contacts" or "App lock off". */
 export function describeDeviceLock(lock: DeviceSummary['lock'], modules: readonly ModulePreference[]) {

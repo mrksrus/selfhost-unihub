@@ -39,8 +39,8 @@ export const CONFIRM_VALID_MS = 60_000;
 // The device's state on the server is read again on return after this long.
 const REFRESH_AFTER_MS = 5 * 60_000;
 
-const WEB_DEVICE_LOCK_REASON = 'Your browser can’t tell when the device locks; UniHub locks after the time above.';
-const IPHONE_DEVICE_LOCK_REASON = 'An iPhone doesn’t tell an app in the background that it locked; UniHub locks after the time above.';
+const WEB_DEVICE_LOCK_REASON = t('Your browser can’t tell when the device locks; UniHub locks after the time above.');
+const IPHONE_DEVICE_LOCK_REASON = t('An iPhone doesn’t tell an app in the background that it locked; UniHub locks after the time above.');
 const NO_PIN: AppLockPinState = { failures: 0, waitUntil: null, attemptsLeft: null };
 
 export type AppLockSnapshot = Omit<AppLockValue, 'locked' | 'unlock' | 'confirm' | 'lockNow' | 'setPin' | 'saveSettings' | 'signOut'> & {

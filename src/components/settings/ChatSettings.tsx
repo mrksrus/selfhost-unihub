@@ -37,7 +37,7 @@ const CALL_SETUP: Record<CallSetupCheck['id'], { label: string; description: str
   notifications: { label: t('Notifications'), description: t('While the app is closed, calls ring on this phone only while UniHub\'s notifications are on.') },
   background: { label: t('Allow in background'), description: t('The phone rings reliably while it sleeps.') },
 };
-const SCREENSHOTS = 'A browser cannot block screenshots. The Android app blocks them while Chat is open, and in the iPhone app a screenshot of Chat shows a black page.';
+const SCREENSHOTS = t('A browser cannot block screenshots. The Android app blocks them while Chat is open, and in the iPhone app a screenshot of Chat shows a black page.');
 
 /**
  * Settings › Chat: what others see of the person (presence, read receipts),
@@ -90,11 +90,11 @@ export default function ChatSettings() {
         <SettingsRow label={t('Files up to {size} MB', { size: policies['chat.attachment_max_mb'].value })} description={t('The largest file or voice message you can send in a chat.')} />
       </SettingsSection>
 
-      <SettingsSection title="Calls">
-        <SettingsRow label="Voice calls with a colleague" lock={policyLock(policies['chat.calls'])}
-          description={<span className="block max-w-prose">Call from your chat with them or from their entry in Contacts. A call you miss stays in the chat. The sound is encrypted between the two devices and is not kept anywhere.</span>} />
-        {appNeedsUpdateForCalls() && <SettingsBlock><p className="text-sm">Update the UniHub app to get calls while it is closed.</p></SettingsBlock>}
-        {iosApp() && <SettingsBlock><p className="text-sm">Calls ring on this iPhone only while UniHub is open.</p></SettingsBlock>}
+      <SettingsSection title={t('Calls')}>
+        <SettingsRow label={t('Voice calls with a colleague')} lock={policyLock(policies['chat.calls'])}
+          description={<span className="block max-w-prose">{t('Call from your chat with them or from their entry in Contacts. A call you miss stays in the chat. The sound is encrypted between the two devices and is not kept anywhere.')}</span>} />
+        {appNeedsUpdateForCalls() && <SettingsBlock><p className="text-sm">{t('Update the UniHub app to get calls while it is closed.')}</p></SettingsBlock>}
+        {iosApp() && <SettingsBlock><p className="text-sm">{t('Calls ring on this iPhone only while UniHub is open.')}</p></SettingsBlock>}
       </SettingsSection>
 
       {setup && (

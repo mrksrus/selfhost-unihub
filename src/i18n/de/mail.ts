@@ -784,6 +784,7 @@ export default {
   'Undo: rename {label} back': 'Rückgängig: {label} zurückbenennen',
   'UniHub copies mail and never changes the server.': 'UniHub kopiert E-Mails und ändert den Server nie.',
   'UniHub could not update its own copy yet. Delete the folder again to finish.': 'UniHub konnte seine eigene Kopie noch nicht aktualisieren. Lösche den Ordner erneut, um abzuschließen.',
+  'UniHub is locked. Unlock it and try again.': '',
   'UniHub keeps checking whether it arrived. No need to do it again.': 'UniHub prüft weiter, ob es angekommen ist. Du musst es nicht noch einmal tun.',
   'UniHub now follows the server for this account.': 'UniHub folgt für dieses Konto jetzt dem Server.',
   'UniHub will follow the server for <a>{address}</a>. Nothing changes on the server.': 'UniHub folgt für <a>{address}</a> dem Server. Auf dem Server ändert sich nichts.',

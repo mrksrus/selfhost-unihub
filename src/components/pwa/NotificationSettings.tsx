@@ -63,19 +63,19 @@ function AppWithoutBridge() {
 // The words of the card in each app. The iPhone app has no connection of its own: it shows what the open page tells it.
 const ANDROID_WORDS = {
   section: SECTION_DESCRIPTION,
-  on: (connected: boolean): string => (connected ? 'On for this device, connected.' : 'On for this device, not connected yet.'),
-  off: 'Off for this device.',
-  blockedOn: 'On, but blocked by Android. Allow notifications for UniHub in Android’s settings.',
-  blocked: 'Blocked by Android. Allow notifications for UniHub in Android’s settings, then turn them on here.',
-  note: 'While notifications are on, the app stays connected to this server and keeps you signed in here. Android shows a quiet ongoing notification for the connection; it can be hidden in Android’s notification settings.',
+  on: (connected: boolean): string => (connected ? t('On for this device, connected.') : t('On for this device, not connected yet.')),
+  off: t('Off for this device.'),
+  blockedOn: t('On, but blocked by Android. Allow notifications for UniHub in Android’s settings.'),
+  blocked: t('Blocked by Android. Allow notifications for UniHub in Android’s settings, then turn them on here.'),
+  note: t('While notifications are on, the app stays connected to this server and keeps you signed in here. Android shows a quiet ongoing notification for the connection; it can be hidden in Android’s notification settings.'),
 };
 const IPHONE_WORDS: typeof ANDROID_WORDS = {
-  section: 'Chat messages and calls, while UniHub is open on this iPhone.',
-  on: () => 'On for this iPhone, while UniHub is open.',
-  off: 'Off for this iPhone.',
-  blockedOn: 'The iPhone does not allow notifications for UniHub. Allow them in Settings, under Apps, UniHub, Notifications.',
-  blocked: 'The iPhone does not allow notifications for UniHub. Allow them in Settings, under Apps, UniHub, Notifications, then come back here.',
-  note: 'The iPhone app shows notifications only while it is open. To get them while it is closed, add UniHub to the Home Screen from Safari and turn notifications on there. That is a second install with its own sign-in.',
+  section: t('Chat messages and calls, while UniHub is open on this iPhone.'),
+  on: () => t('On for this iPhone, while UniHub is open.'),
+  off: t('Off for this iPhone.'),
+  blockedOn: t('The iPhone does not allow notifications for UniHub. Allow them in Settings, under Apps, UniHub, Notifications.'),
+  blocked: t('The iPhone does not allow notifications for UniHub. Allow them in Settings, under Apps, UniHub, Notifications, then come back here.'),
+  note: t('The iPhone app shows notifications only while it is open. To get them while it is closed, add UniHub to the Home Screen from Safari and turn notifications on there. That is a second install with its own sign-in.'),
 };
 
 /**
@@ -178,7 +178,7 @@ function AppNotificationSettings({ app }: { app: AppNotifications }) {
   };
 
   const enabled = state?.enabled === true;
-  const description = !state ? (message ? 'Not available right now.' : 'Checking…')
+  const description = !state ? (message ? t('Not available right now.') : t('Checking…'))
     : state.permission === 'denied' ? (enabled ? words.blockedOn : words.blocked)
     : enabled ? words.on(state.connected)
     : words.off;
@@ -186,10 +186,10 @@ function AppNotificationSettings({ app }: { app: AppNotifications }) {
   // On the iPhone a refused permission can only be changed in iOS's settings: "Turn on" would do nothing.
   const refused = iphone && !enabled && state?.permission === 'denied';
   return <SettingsSection title={SECTION_TITLE} description={words.section}>
-    <SettingsRow label={iphone ? 'This iPhone' : 'This device'} description={description}>
-      {enabled && !iphone && <Button variant="outline" disabled={busy || !endpoint} onClick={test}>Send a test</Button>}
+    <SettingsRow label={iphone ? t('This iPhone') : t('This device')} description={description}>
+      {enabled && !iphone && <Button variant="outline" disabled={busy || !endpoint} onClick={test}>{t('Send a test')}</Button>}
       {!refused && <Button onClick={enabled ? disable : enable} disabled={busy || !state} variant={enabled ? 'outline' : 'default'}>
-        {busy && <Loader2 aria-hidden="true" className="animate-spin" />}{enabled ? 'Turn off' : 'Turn on'}
+        {busy && <Loader2 aria-hidden="true" className="animate-spin" />}{enabled ? t('Turn off') : t('Turn on')}
       </Button>}
     </SettingsRow>
     {enabled && state.background === 'restricted' && <SettingsRow label={t('In the background')} description={t('Android may pause the connection while the app is not open, so notifications can arrive late or not at all.')}>
@@ -253,10 +253,10 @@ function BrowserNotificationSettings() {
     : permission === 'denied' ? t('Notifications are blocked. Allow them in your browser or device settings, then turn them on here.')
     : enabled ? t('On for this device.') : t('Off for this device.');
   return <SettingsSection title={SECTION_TITLE} description={SECTION_DESCRIPTION}>
-    <SettingsRow label="This device" description={state}>
-      {enabled && <Button variant="outline" disabled={busy} onClick={test}>Send a test</Button>}
+    <SettingsRow label={t('This device')} description={state}>
+      {enabled && <Button variant="outline" disabled={busy} onClick={test}>{t('Send a test')}</Button>}
       {supported && <Button onClick={enabled ? disable : enable} disabled={busy || (!enabled && permission === 'denied')} variant={enabled ? 'outline' : 'default'}>
-        {busy && <Loader2 aria-hidden="true" className="animate-spin" />}{enabled ? 'Turn off' : 'Turn on'}
+        {busy && <Loader2 aria-hidden="true" className="animate-spin" />}{enabled ? t('Turn off') : t('Turn on')}
       </Button>}
     </SettingsRow>
     {(enabled || message) && <SettingsBlock className="space-y-2">

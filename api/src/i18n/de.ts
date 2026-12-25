@@ -118,7 +118,7 @@ export default {
   'Applies at each connection\'s next call; no connection is changed.': 'Gilt ab dem nächsten Aufruf jeder Verbindung; keine Verbindung wird geändert.',
   'Applies at once; nobody sees presence unless both people have it on.': 'Gilt sofort; den Online-Status sieht niemand, solange ihn nicht beide Personen eingeschaltet haben.',
   'Applies at once; with receipts off, neither person sees that a message was read.': 'Gilt sofort; sind Lesebestätigungen aus, sieht keine der beiden Personen, dass eine Nachricht gelesen wurde.',
-  'Applies in the Android app; browsers cannot block screenshots.': 'Gilt in der Android-App; Browser können Screenshots nicht verhindern.',
+  'Applies in the Android and iPhone apps; browsers cannot block screenshots. On an iPhone a screenshot is still taken but shows a black page, which may not hold in every iOS version.': '',
   'Applies to calls started from now on; a call going on is not ended. Nobody can call these people, and they can call nobody.': 'Gilt für Anrufe, die ab jetzt begonnen werden; ein laufender Anruf wird nicht beendet. Niemand kann diese Personen anrufen, und sie können niemanden anrufen.',
   'Applies to existing sessions too: an older one signs out at its next use. Nothing is deleted.': 'Gilt auch für bestehende Anmeldungen: Eine ältere wird bei der nächsten Verwendung abgemeldet. Es wird nichts gelöscht.',
   'Applies to files sent from now on; files already sent stay.': 'Gilt für Dateien, die ab jetzt gesendet werden; bereits gesendete Dateien bleiben.',

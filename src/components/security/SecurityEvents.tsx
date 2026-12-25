@@ -14,8 +14,8 @@ import { personName } from '@/components/admin/person-words';
 import { LogTable, logTime } from '@/components/security/LogTable';
 import { t } from '@/i18n';
 
-const KINDS: [AuditKind, string][] = [['signins', 'Sign-ins'], ['failed', 'Failed'], ['account', 'Account changes'], ['administration', 'Administration']];
-const SOURCES = { web: 'Browser', android: 'Android app', ios: 'iPhone app', ai: 'AI assistant' } as const;
+const KINDS: [AuditKind, string][] = [['signins', t('Sign-ins')], ['failed', t('Failed')], ['account', t('Account changes')], ['administration', t('Administration')]];
+const SOURCES = { web: t('Browser'), android: t('Android app'), ios: t('iPhone app'), ai: 'AI assistant' } as const;
 const ALL = 'all';
 
 const person = (who: NonNullable<AuditEntry['actor']>) => who.email ?? t('Deleted account');

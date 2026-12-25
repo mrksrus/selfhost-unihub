@@ -51,9 +51,9 @@ const InstallPrompt = () => {
   };
 
   if (view === 'hidden' || (view === 'offer' && !webAvailable && !android && !iphone)) return null;
-  const steps = view === 'android' && android ? { title: 'Android app', body: <AndroidInstallSteps download={android} onDownload={() => { offered = false; markInstalled(); }} /> }
-    : view === 'iphone' ? { title: 'iPhone app', body: <IosAppSteps onOpen={() => { offered = false; markInstalled(); }} /> }
-    : view === 'home-screen' ? { title: 'Add to Home Screen', body: <HomeScreenSteps /> } : null;
+  const steps = view === 'android' && android ? { title: t('Android app'), body: <AndroidInstallSteps download={android} onDownload={() => { offered = false; markInstalled(); }} /> }
+    : view === 'iphone' ? { title: t('iPhone app'), body: <IosAppSteps onOpen={() => { offered = false; markInstalled(); }} /> }
+    : view === 'home-screen' ? { title: t('Add to Home Screen'), body: <HomeScreenSteps /> } : null;
 
   return (
     <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-4 right-4 z-50 md:bottom-5 md:left-auto md:right-5 md:w-[360px]">
@@ -66,7 +66,7 @@ const InstallPrompt = () => {
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-sm font-medium text-card-foreground">{steps.title}</p>
-                <Button size="icon-xs" variant="ghost" className="-mr-1 -mt-1" onClick={close} aria-label="Close">
+                <Button size="icon-xs" variant="ghost" className="-mr-1 -mt-1" onClick={close} aria-label={t('Close')}>
                   <X className="h-4 w-4" />
                 </Button>
               </div>
@@ -76,7 +76,7 @@ const InstallPrompt = () => {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-card-foreground">{t('Install UniHub')}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {iphone ? 'Use it like an app on this iPhone.' : android ? 'Use it like an app on this phone.' : 'Add it to this device for quicker access.'}
+                {iphone ? t('Use it like an app on this iPhone.') : android ? t('Use it like an app on this phone.') : t('Add it to this device for quicker access.')}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {android && (
@@ -89,9 +89,9 @@ const InstallPrompt = () => {
                   <>
                     <Button size="sm" onClick={() => setView('iphone')}>
                       <Smartphone className="h-4 w-4" />
-                      iPhone app
+                      {t('iPhone app')}
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => setView('home-screen')}>Home Screen</Button>
+                    <Button size="sm" variant="outline" onClick={() => setView('home-screen')}>{t('Home Screen')}</Button>
                   </>
                 )}
                 {webAvailable && (
@@ -101,7 +101,7 @@ const InstallPrompt = () => {
                   </Button>
                 )}
                 <Button size="sm" variant={iphone || (android && webAvailable) ? 'ghost' : 'outline'} onClick={handleLater}>
-                  Later
+                  {t('Later')}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={handleNo}>
                   {t('No')}

@@ -133,7 +133,7 @@ export function systemBack() {
 }
 if (typeof window !== 'undefined') window.UniHubBack = systemBack;
 
-const LEAVE_PAGE = 'Leave this page? What is not saved yet may be lost.';
+const LEAVE_PAGE = t('Leave this page? What is not saved yet may be lost.');
 
 /**
  * A tapped notification or widget of the app opens its page of this server
@@ -515,7 +515,7 @@ const CHANNELS = new Set(['sideload', 'full', 'store', 'simulator']);
 export async function appInstall(): Promise<AppInstall | null> {
   const bridge = iosBridge();
   if (!bridge) return null;
-  const reply = await askApp(bridge, { type: 'install', id: crypto.randomUUID(), action: 'info' }, { timeoutMs: 10_000, failure: 'The app did not answer.' }).catch(() => null);
+  const reply = await askApp(bridge, { type: 'install', id: crypto.randomUUID(), action: 'info' }, { timeoutMs: 10_000, failure: t('The app did not answer.') }).catch(() => null);
   if (!reply || !CHANNELS.has(reply.channel as string)) return null;
   return { channel: reply.channel as AppInstall['channel'], expires: typeof reply.expires === 'string' ? reply.expires : null, widgets: reply.widgets === true };
 }
@@ -549,9 +549,9 @@ export function appContacts(): AppContacts | null {
   const bridge = iosBridge();
   if (!bridge) return null;
   const ask = async (action: 'status' | 'enable' | 'disable' | 'remove') => {
-    const reply = await askApp(bridge, { type: 'contacts', id: crypto.randomUUID(), action }, { timeoutMs: DIALOG_REPLY_TIMEOUT_MS, failure: 'The app did not answer. Try again.' });
+    const reply = await askApp(bridge, { type: 'contacts', id: crypto.randomUUID(), action }, { timeoutMs: DIALOG_REPLY_TIMEOUT_MS, failure: t('The app did not answer. Try again.') });
     const state = reply.state as Partial<Record<keyof AppContactsState, unknown>> | undefined;
-    if (!state || typeof state !== 'object' || typeof state.enabled !== 'boolean') throw new Error('The app sent an unexpected answer. Update the app and try again.');
+    if (!state || typeof state !== 'object' || typeof state.enabled !== 'boolean') throw new Error(t('The app sent an unexpected answer. Update the app and try again.'));
     return {
       enabled: state.enabled, access: ACCESS.has(state.access as string) ? state.access as AppContactsState['access'] : 'denied',
       count: typeof state.count === 'number' ? state.count : 0, lastSync: typeof state.lastSync === 'string' ? state.lastSync : null,
