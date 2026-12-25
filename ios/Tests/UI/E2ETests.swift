@@ -160,6 +160,9 @@ final class E2ETests: E2ECase {
         // Once the page knows the app's unlock method: before that, a tap of the choice can come to nothing.
         XCTAssertTrue(text(app, "Set up on this iPhone.").waitForExistence(timeout: 60))
         tap(app, "Whole app")
+        // Saved only after a Face ID match.
+        Thread.sleep(forTimeInterval: 5)
+        XCTAssertFalse(isOn(item(app, "Whole app", prefix: true)))
         faceID(app) { isOn(item(app, "Whole app", prefix: true)) }
 
         // A cold start asks before anything private shows, whatever the time away.
@@ -167,7 +170,7 @@ final class E2ETests: E2ECase {
         again.launch()
         // The cover stays up while the page asks for Face ID, and nothing of the page is shown or reachable.
         XCTAssertTrue(again.staticTexts["lock-cover"].waitForExistence(timeout: 60))
-        XCTAssertFalse(link(again, "More").exists)
+        XCTAssertFalse(link(again, "More").waitForExistence(timeout: 15))
         keep("locked")
         faceID(again) { link(again, "More").exists }
     }
@@ -230,6 +233,7 @@ final class E2ETests: E2ECase {
 
     func testContactsReachThisIPhoneAndRemoveTakesThemOff() {
         let app = signedIn()
+        let own = helper("/contact")["cards"] as? Int
         settings(app, "Offline reading")
         tap(app, "Turn on…")
         tap(app, "Turn on")
@@ -243,6 +247,7 @@ final class E2ETests: E2ECase {
         XCTAssertTrue(text(app, "Off for this iPhone.").waitForExistence(timeout: 60))
         let left = helper("/contact")
         XCTAssertEqual(left["count"] as? Int, 0, "\(left)")
+        XCTAssertEqual(left["cards"] as? Int, own, "the iPhone's own cards stay")
     }
 }
 
