@@ -1,0 +1,376 @@
+diff --git a/.github/workflows/ios.yml b/.github/workflows/ios.yml
+index fe6ee4b5..92ea89a7 100644
+--- a/.github/workflows/ios.yml
++++ b/.github/workflows/ios.yml
+@@ -3,10 +3,10 @@ name: iOS app
+ # Only the iPhone app: this workflow never builds or publishes the server image.
+ on:
+   push:
+-    branches: [ "feat/0.44.0-ios", "ios/**" ]
++    # Push the final reviewed tree here only when a publishable IPA is needed.
++    branches: [ "ios/candidate/**" ]
+     tags: [ "ios-v*", "ios-shots-*" ]
+   pull_request:
+-    paths: [ "ios/**", "src/lib/platform.ts", ".github/workflows/ios.yml" ]
+   # Only the dormant TestFlight upload starts by hand.
+   workflow_dispatch:
+
+@@ -25,9 +25,41 @@ env:
+   RADICALE_VERSION: 3.5.10
+
+ jobs:
++  # Check the whole merge diff on Linux. A workflow path filter can miss files on a large PR.
++  scope:
++    if: github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/ios-v'))
++    runs-on: ubuntu-latest
++    timeout-minutes: 5
++    outputs:
++      native: ${{ steps.checks.outputs.native }}
++      e2e: ${{ steps.checks.outputs.e2e }}
++    steps:
++      - name: Checkout the proposed merge and its parents
++        if: github.event_name == 'pull_request'
++        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          fetch-depth: 2
++          persist-credentials: false
++      - name: Select iPhone checks
++        id: checks
++        shell: bash
++        env:
++          FULL: ${{ contains(github.event.pull_request.labels.*.name, 'ios-e2e') }}
++        run: |
++          if [[ "$GITHUB_REF" == refs/tags/ios-shots-* ]]; then
++            echo "native=false" >> "$GITHUB_OUTPUT"
++            echo "e2e=true" >> "$GITHUB_OUTPUT"
++          elif [[ "$GITHUB_EVENT_NAME" == push || "$FULL" == true ]]; then
++            echo "native=true" >> "$GITHUB_OUTPUT"
++            echo "e2e=true" >> "$GITHUB_OUTPUT"
++          else
++            git diff --name-only --no-renames -z HEAD^1 HEAD | bash scripts/ios-checks.sh >> "$GITHUB_OUTPUT"
++          fi
++
+   # Tests on the newest iOS, then one unsigned device build becomes both .ipa files.
+   ios:
+-    if: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
++    needs: scope
++    if: needs.scope.outputs.native == 'true'
+     runs-on: xcode-27
+     timeout-minutes: 45
+     env:
+@@ -93,7 +125,8 @@ jobs:
+
+   # The oldest iOS the app supports that a runner has.
+   ios-26:
+-    if: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/feat/0.44.0-ios' }}
++    needs: scope
++    if: needs.scope.outputs.native == 'true'
+     runs-on: macos-26
+     timeout-minutes: 30
+     env:
+@@ -126,7 +159,7 @@ jobs:
+
+   # Publishes what a branch push already tested; builds nothing.
+   publish-ipa:
+-    if: ${{ startsWith(github.ref, 'refs/tags/ios-v') }}
++    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/ios-v')
+     # The re-sign rehearsal in check-ipa.sh finds no imported identity on macos-26.
+     runs-on: xcode-27
+     timeout-minutes: 15
+@@ -167,7 +200,8 @@ jobs:
+
+   # The web app for the end-to-end runs, with Chat's MLS module: a Linux runner builds both, and Macs are scarce.
+   ios-e2e-web:
+-    if: ${{ github.ref == 'refs/heads/feat/0.44.0-ios' || startsWith(github.ref, 'refs/tags/ios-shots-') || (github.event_name == 'pull_request' && (github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'ios-e2e'))) }}
++    needs: scope
++    if: needs.scope.outputs.e2e == 'true'
+     runs-on: ubuntu-latest
+     timeout-minutes: 25
+     steps:
+@@ -216,7 +250,7 @@ jobs:
+   # simulator starts apps about twice as fast as 27.2's on these runners.
+   ios-e2e:
+     needs: ios-e2e-web
+-    if: ${{ github.ref == 'refs/heads/feat/0.44.0-ios' || (github.event_name == 'pull_request' && (github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'ios-e2e'))) }}
++    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+     runs-on: macos-26
+     # About 25 minutes: 10 to set up, 5 to build, 10 for the flows.
+     timeout-minutes: 45
+diff --git a/docs/IOS.md b/docs/IOS.md
+index c00d64d0..1a03da84 100644
+--- a/docs/IOS.md
++++ b/docs/IOS.md
+@@ -619,15 +619,17 @@ to work on it. The project in `ios/UniHub.xcodeproj` uses folders that Xcode
+ keeps in step by itself, so a new Swift file needs no change to the project
+ file.
+
+-- **`ios`** (pushes to `feat/0.44.0-ios` and `ios/**`, pull requests that
+-  touch `ios/`, `src/lib/platform.ts` or the workflow) runs the unit and UI
+-  tests on the newest iOS simulator, builds the app for devices once, makes
+-  both files with `ios/scripts/build-ipa.sh` and checks them with
++- **`scope`** selects the checks for each pull request. Pushes to
++  `ios/candidate/**` run all three suites for a publishable build.
++- **`ios`** runs the unit and UI tests on the newest iOS simulator,
++  builds the app for devices once, makes both files with
++  `ios/scripts/build-ipa.sh` and checks them with
+   `ios/scripts/check-ipa.sh` (contents, Info.plist, no signature or
+   entitlement in `UniHub.ipa`, the one App Group entitlement and a re-signing
+   rehearsal for `UniHub-full.ipa`). The two files and `SHA256SUMS` are the
+   run's artifact `ipa`.
+ - **`ios-26`** runs the same tests on an iOS 26 simulator.
++- **`ios-e2e`** tests the app against the web pages and server on the runner.
+ - **`publish-ipa`** (a tag `ios-v*` only) builds nothing: it takes the `ipa`
+   artifact of a green push run of the tagged commit, or of one with the same
+   tree, checks the checksums and the files again and publishes them, as a
+diff --git a/docs/RELEASE_CONTRACT.md b/docs/RELEASE_CONTRACT.md
+index 96d8d11f..6a2536cb 100644
+--- a/docs/RELEASE_CONTRACT.md
++++ b/docs/RELEASE_CONTRACT.md
+@@ -459,11 +459,19 @@ as working.
+ The iPhone app has its own workflow, `.github/workflows/ios.yml`, which never
+ builds or publishes the server image ([iPhone app](IOS.md#building)).
+
++On a pull request, `scope` reads the whole proposed merge on Linux, including
++both paths of a rename. Changes confined to `docs/` or `android/` need no Mac.
++Web, server, worker, build and test-stack changes need the real pages on
++`main`. Native files, the bridge, the version handshake, `package.json`, the
++iOS workflow and its selector, and unclassified inputs also need both
++native suites. The `ios-e2e` label requests all checks on any target on the
++next PR run. A failed `scope` check blocks acceptance.
++
+ | Job | Runs on | Proves |
+ | --- | --- | --- |
+-| `ios` | pushes to the version branch and `ios/**`, pull requests that touch `ios/`, `src/lib/platform.ts` or the workflow | Unit and UI tests on the newest iOS simulator; one device build made into `UniHub.ipa` and `UniHub-full.ipa`; `ios/scripts/check-ipa.sh` on both. The files and `SHA256SUMS` are the artifact `ipa` |
+-| `ios-26` | pushes to the version branch, pull requests | The same tests on the oldest supported iOS (26) |
+-| `ios-e2e` | pushes to the version branch; pull requests into `main` and pull requests labelled `ios-e2e`, each only when they touch `ios/`, `src/lib/platform.ts` or the workflow (a label starts nothing until the next push) | The app in the iOS 26 simulator through the real pages of a server on the runner ([tools/e2e](../tools/e2e/README.md#iphone-app-tests)): connect and sign in, the widgets' snapshot gone at sign-out, a mailed attachment in the file sheet, the app lock and its Face ID unlock, a chat notification while open and its tap without a reload, Chat black in a screenshot while Mail is not, contacts onto the iPhone and off again |
++| `ios` | native pull requests, labelled pull requests and candidate pushes | Unit and UI tests on the newest iOS simulator; one device build made into `UniHub.ipa` and `UniHub-full.ipa`; `ios/scripts/check-ipa.sh` on both. The files and `SHA256SUMS` are the artifact `ipa` |
++| `ios-26` | same as `ios` | The same tests on the oldest supported iOS (26) |
++| `ios-e2e` | affected pull requests into `main`, labelled pull requests and candidate pushes | The app in the iOS 26 simulator through the real pages of a server on the runner ([tools/e2e](../tools/e2e/README.md#iphone-app-tests)): connect and sign in, the widgets' snapshot gone at sign-out, a mailed attachment in the file sheet, the app lock and its Face ID unlock, a chat notification while open and its tap without a reload, Chat black in a screenshot while Mail is not, contacts onto the iPhone and off again |
+ | `screenshots` | a tag `ios-shots-*` only | The App Store's pictures on the 6.9-inch iPhone with synthetic data, as the artifact `ios-screenshots` |
+ | `testflight` | by hand only, with `vars.IOS_SIGNING` set to `true`, in the environment `apple-release` | An App Store build uploaded to TestFlight. It does nothing until the environment holds the distribution certificate, a profile for the app and one for the widgets, and an App Store Connect key |
+ | `publish-ipa` | a tag `ios-v*` only | Builds nothing: takes the `ipa` artifact of a green push run of `ios` for the tagged commit or one with the same tree, checks the checksums and runs `check-ipa.sh` again, then publishes the three files |
+@@ -472,10 +480,12 @@ A release with the iPhone app needs:
+
+ - `ios`, `ios-26` and `ios-e2e` green on the release pull request's head, and a push run
+   that is green as a whole (`ios`, `ios-26` and `ios-e2e`) for a commit with the same
+-  tree as the tag. The push trigger names only `feat/0.44.0-ios` and
+-  `ios/**`, so a later version branch must be added to it (the version
+-  branch's last push, when nothing reached `main` after it). Without one,
+-  `publish-ipa` fails and publishes nothing.
++  tree as the tag. After review, push that exact commit to a dedicated
++  `ios/candidate/<build>` branch for the full run and its IPA artifact. Use
++  a fresh name for each build. Do the same for a pre-release. Ordinary
++  feature pushes no longer produce publishable files. If the tree changes,
++  test the new tree before tagging. Without a matching green push and its
++  files, `publish-ipa` fails and publishes nothing.
+ - The release build settings: `UNIHUB_PRE_RELEASE = NO` and
+   `MARKETING_VERSION` equal to `package.json`'s version in
+   `ios/Config/Version.xcconfig`. On a tag `ios-v<version>`, `check-ipa.sh
+diff --git a/ios/Tests/UI/ConnectTests.swift b/ios/Tests/UI/ConnectTests.swift
+index 9dee2076..7a333ea7 100644
+--- a/ios/Tests/UI/ConnectTests.swift
++++ b/ios/Tests/UI/ConnectTests.swift
+@@ -1,5 +1,17 @@
+ import XCTest
+
++extension XCUIApplication {
++    func connectToServer(_ origin: String) {
++        let field = textFields["server"]
++        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 60), "Server field is not ready")
++        field.tap()
++        // The alert can still be dismissing. With a hardware keyboard there may be no on-screen keyboard.
++        if !keyboards.firstMatch.waitForExistence(timeout: 3) { field.tap() }
++        field.typeText(origin)
++        buttons["connect"].tap()
++    }
++}
++
+ final class ConnectTests: XCTestCase {
+     private var server: StubServer?
+
+@@ -33,19 +45,11 @@ final class ConnectTests: XCTestCase {
+         add(picture)
+     }
+
+-    private func connect(_ app: XCUIApplication, to origin: String) {
+-        let field = app.textFields["server"]
+-        XCTAssertTrue(field.waitForExistence(timeout: 60))
+-        field.tap()
+-        field.typeText(origin)
+-        app.buttons["connect"].tap()
+-    }
+-
+     func testAServerBefore044IsABrowserAndSaysSo() throws {
+         let server = try StubServer.uniHub(ios: false)
+         self.server = server
+         let app = start()
+-        connect(app, to: server.origin)
++        app.connectToServer(server.origin)
+         let notice = app.alerts.firstMatch
+         XCTAssertTrue(notice.waitForExistence(timeout: 60))
+         XCTAssertTrue(notice.staticTexts["This server is older than 0.44"].exists)
+@@ -64,7 +68,7 @@ final class ConnectTests: XCTestCase {
+         let server = try StubServer.uniHub(ios: true)
+         self.server = server
+         let app = start()
+-        connect(app, to: server.origin)
++        app.connectToServer(server.origin)
+         XCTAssertTrue(text(app, "bridge: iOS, iOS user agent").waitForExistence(timeout: 60))
+         XCTAssertTrue(text(app, "install: simulator").waitForExistence(timeout: 60))
+         XCTAssertFalse(app.alerts.firstMatch.exists)
+@@ -90,7 +94,7 @@ final class ConnectTests: XCTestCase {
+         let app = start()
+         XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 60))
+         keep(app, "connect")
+-        connect(app, to: "http://unihub.example.com")
++        app.connectToServer("http://unihub.example.com")
+         XCTAssertTrue(text(app, "It must use HTTPS").waitForExistence(timeout: 60))
+         keep(app, "connect-error")
+     }
+@@ -111,7 +115,7 @@ final class ConnectTests: XCTestCase {
+         XCTAssertFalse(text(app, "bridge:").exists)
+
+         // With a server in use, it only fills in the connect screen; staying keeps the server.
+-        connect(app, to: server.origin)
++        app.connectToServer(server.origin)
+         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 60))
+         app.alerts.firstMatch.buttons["OK"].tap()
+         XCTAssertTrue(text(app, "bridge: none").waitForExistence(timeout: 60))
+diff --git a/ios/Tests/UI/E2ETests.swift b/ios/Tests/UI/E2ETests.swift
+index edef1244..6209dbfd 100644
+--- a/ios/Tests/UI/E2ETests.swift
++++ b/ios/Tests/UI/E2ETests.swift
+@@ -27,9 +27,7 @@ class E2ECase: XCTestCase {
+         let field = app.textFields["server"], email = app.webViews.textFields.firstMatch, more = link(app, "More")
+         eventually("the first screen", timeout: 90) { field.exists || email.exists || more.exists }
+         if field.exists {
+-            field.tap()
+-            field.typeText(env["UNIHUB_E2E_URL"] ?? "")
+-            app.buttons["connect"].tap()
++            app.connectToServer(env["UNIHUB_E2E_URL"] ?? "")
+             XCTAssertTrue(email.waitForExistence(timeout: 90))
+         }
+         if more.exists { return app }
+@@ -200,7 +198,7 @@ final class E2ETests: E2ECase {
+             if springboard.buttons["Allow"].waitForExistence(timeout: 60) { springboard.buttons["Allow"].tap() }
+             _ = on.waitForExistence(timeout: 20)
+         }
+-        XCTAssertTrue(on.exists)
++        XCTAssertTrue(on.exists, "Notifications never turned on in Settings")
+
+         go(app, "Chat")
+         // Return sends the form: the keyboard covers its button.
+@@ -221,10 +219,10 @@ final class E2ETests: E2ECase {
+         let message = "Lunch at noon, from Alex"
+         helper("/chat?text=" + message.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!)
+         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Alex Example")).firstMatch
+-        XCTAssertTrue(banner.waitForExistence(timeout: 120))
++        XCTAssertTrue(banner.waitForExistence(timeout: 120), "No chat banner in SpringBoard")
+         // The banner itself, where it is when tapped: SpringBoard settles at once, unlike the app.
+         banner.tap()
+-        XCTAssertTrue(text(app, message).waitForExistence(timeout: 60))
++        XCTAssertTrue(text(app, message).waitForExistence(timeout: 60), "The banner tap did not open the message")
+         XCTAssertEqual(helper("/documents")["count"] as? Int, pages, "the tap loaded the page again")
+         // Chat is always in the secure layer: a screenshot shows a black page (on a real iPhone too, row 44-04).
+         XCTAssertLessThan(brightest(), 16, "Chat is black in a screenshot")
+diff --git a/ios/Tests/UI/NativeTests.swift b/ios/Tests/UI/NativeTests.swift
+index 4189c24d..ed33e939 100644
+--- a/ios/Tests/UI/NativeTests.swift
++++ b/ios/Tests/UI/NativeTests.swift
+@@ -18,11 +18,7 @@ final class NativeTests: XCTestCase {
+         app.launchArguments = reset ? ["-reset"] : []
+         app.launch()
+         if reset, let server {
+-            let field = app.textFields["server"]
+-            XCTAssertTrue(field.waitForExistence(timeout: 30))
+-            field.tap()
+-            field.typeText(server.origin)
+-            app.buttons["connect"].tap()
++            app.connectToServer(server.origin)
+         }
+         XCTAssertTrue(line(app, "state: due").waitForExistence(timeout: 60))
+         return app
+@@ -140,15 +136,15 @@ final class NativeTests: XCTestCase {
+             if allow.waitForExistence(timeout: 60) { allow.tap() }
+             _ = on.waitForExistence(timeout: 20)
+         }
+-        XCTAssertTrue(on.exists)
++        XCTAssertTrue(on.exists, "The stub never reported notification permission")
+
+         // The page sends it once the stub lets it, while the test already looks for the banner.
+         server?.gate.open(StubServer.notify)
+         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Synthetic title")).firstMatch
+-        XCTAssertTrue(banner.waitForExistence(timeout: 60))
++        XCTAssertTrue(banner.waitForExistence(timeout: 60), "No notification banner in SpringBoard")
+         // Tapped where it is: a tap of the element first waits for the app to settle, which can outlast the banner.
+         let middle = CGVector(dx: banner.frame.midX, dy: banner.frame.midY)
+         springboard.coordinate(withNormalizedOffset: .zero).withOffset(middle).tap()
+-        XCTAssertTrue(line(app, "opened: yes").waitForExistence(timeout: 60))
++        XCTAssertTrue(line(app, "opened: yes").waitForExistence(timeout: 60), "The page did not receive the banner tap")
+     }
+ }
+diff --git a/scripts/ios-checks.sh b/scripts/ios-checks.sh
+new file mode 100644
+index 00000000..aabc9126
+--- /dev/null
++++ b/scripts/ios-checks.sh
+@@ -0,0 +1,24 @@
++#!/usr/bin/env bash
++# Read both sides of renames as NUL-separated paths. Unknown inputs get full coverage.
++set -euo pipefail
++
++native=false
++shared=false
++while IFS= read -r -d '' file; do
++  case "$file" in
++    ios/*|src/lib/platform.ts|api/src/services/app-version.ts|scripts/ios-checks.sh|.github/workflows/ios.yml|package.json) native=true ;;
++    android/*|docs/*|.agents/*|.github/dependabot.yml|.github/workflows/docker-image.yml|.github/workflows/prune-candidates.yml) ;;
++    src/*|api/*|workers/*|public/*|crypto/*|docker/*|tools/e2e/*|scripts/*) shared=true ;;
++    Dockerfile|index.html|package-lock.json|vite.config.ts|tailwind.config.ts|postcss.config.mts|tsconfig*.json) shared=true ;;
++    *.md) ;;
++    *) native=true ;;
++  esac
++done
++
++# Part PRs can request the complete suite with the ios-e2e label in the workflow.
++e2e=false
++if [[ "$GITHUB_BASE_REF" == main && ( "$native" == true || "$shared" == true ) ]]; then
++  e2e=true
++fi
++echo "native=$native"
++echo "e2e=$e2e"
+diff --git a/scripts/release-checks.test.mts b/scripts/release-checks.test.mts
+index ced43ba6..cf21e4dd 100644
+--- a/scripts/release-checks.test.mts
++++ b/scripts/release-checks.test.mts
+@@ -15,6 +15,30 @@ import { compareVersions, previousReleases } from './published-image.mts';
+ import { DESTRUCTIVE_IMAP, imapCommandReader, imapResultReader } from './test-providers.mts';
+ import { coreView, seededMailProblems, seedMessage, type RawEntry, type ViewSession } from './upgrade-view.mts';
+
++test('iPhone checks cover the proposed merge and reserve the Macs for affected code', () => {
++  const checks = (files: string[], base = 'main') => {
++    const run = spawnSync('bash', [path.join(import.meta.dirname, 'ios-checks.sh')], {
++      env: { ...process.env, GITHUB_BASE_REF: base }, input: files.map(file => file + '\0').join(''), encoding: 'utf8',
++    });
++    assert.equal(run.status, 0, run.stderr);
++    return run.stdout;
++  };
++  const full = 'native=true\ne2e=true\n';
++  const skip = 'native=false\ne2e=false\n';
++  const docs = ['docs/IOS.md', 'README.md', 'android/app/src/main/AndroidManifest.xml'];
++  assert.equal(checks(docs), skip);
++  for (const file of ['ios/App/Connect/ConnectView.swift', 'src/lib/platform.ts', 'api/src/services/app-version.ts',
++    'package.json', '.github/workflows/ios.yml', 'scripts/ios-checks.sh', 'new-dependency']) {
++    assert.equal(checks([file, ...docs]), full, file);
++  }
++  for (const file of ['src/App.tsx', 'api/src/auth.ts', 'public/icon.png', 'public/help.md', 'workers/sw-custom.ts', 'docker/mariadb/schema.sql',
++    'crypto/chat-mls/Cargo.lock', 'scripts/install-test-providers.sh', 'tools/e2e/ios/helper.mjs', 'Dockerfile', 'package-lock.json']) {
++    assert.equal(checks([...docs, file]), 'native=false\ne2e=true\n', file);
++  }
++  assert.equal(checks(['ios/Tests/UI/NativeTests.swift'], 'feat/part'), 'native=true\ne2e=false\n');
++  assert.equal(checks(['docs/a\nb.md', 'api/server.ts', 'ios/Config/Version.xcconfig']), full);
++});
++
+ const lines = (...parts: string[]) => Buffer.from(parts.join(''), 'latin1');
+
+ test('the IMAP log reads command names and sign-ins, never arguments or message bytes', () => {
