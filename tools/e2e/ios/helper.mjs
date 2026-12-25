@@ -64,7 +64,9 @@ function snapshot() {
 
 function contactCards() {
   // The simulator's contacts databases (its own and its accounts'); `cards` says how many cards they hold at all.
-  const data = path.join(process.env.HOME, 'Library', 'Developer', 'CoreSimulator', 'Devices', simulator, 'data');
+  // The device's data folder, from the app's own container (…/data/Containers/Data/Application/<id>).
+  const app = simctl('get_app_container', simulator, APP, 'data');
+  const data = app.slice(0, app.indexOf('/Containers/'));
   const files = execFileSync('find', [data, '-name', '*.abcddb'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const sum = sql => files.reduce((total, file) => total + Number(execFileSync('sqlite3', [file, sql], { encoding: 'utf8' }).trim()), 0);
   return { count: sum(`SELECT COUNT(*) FROM ZABCDRECORD WHERE ZFIRSTNAME = '${CONTACT.given}' AND ZLASTNAME = '${CONTACT.family}'`),
