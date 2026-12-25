@@ -94,7 +94,8 @@ export async function fetchCalendarLayouts(signal?: AbortSignal): Promise<Device
 /** "UniHub app 0.29.0 on Android", "Firefox on Linux". */
 export function deviceLabel(device: Pick<DeviceSummary, 'kind' | 'app_version' | 'user_agent'>) {
   const label = describeUserAgent(device.user_agent);
-  if ((device.kind === 'android' || device.kind === 'ios') && device.app_version) return label.replace(/^UniHub app\b/, `UniHub app ${device.app_version}`);
+  const app = t('UniHub app');
+  if ((device.kind === 'android' || device.kind === 'ios') && device.app_version && label.startsWith(app)) return `${app} ${device.app_version}${label.slice(app.length)}`;
   return label;
 }
 
