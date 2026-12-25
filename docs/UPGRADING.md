@@ -5,6 +5,21 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.44.0 iPhone app
+
+No database upgrade. What changed is in the
+[changelog](../CHANGELOG.md#0440-iphone-app).
+
+- **iPhone app.** Its own features (the Face ID lock, black screenshots,
+  contacts on the iPhone, the widgets) need the server on 0.44.0 or later;
+  an app connected to an older server works as a browser and says so
+  ([iPhone app](IOS.md#browser-mode-and-app-mode)). Installing it is in
+  [iPhone app](IOS.md#install-with-sideloadly).
+- **Android app.** Update it for the lock fix and for notifications that
+  open without a reload; the earlier apps keep working. The app window is now 0.44.0 back to 0.42.0; the 0.41.1 app leaves
+  it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.43.0 AI access
 
 One database upgrade (step 43), run at start. What changed is in the

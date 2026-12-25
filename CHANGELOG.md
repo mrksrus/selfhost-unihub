@@ -6,13 +6,14 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## Unreleased
+## 0.44.0 iPhone app
 
 The iPhone app: UniHub on iOS 26 or later, around the same web pages as the
 Android app, installed with Sideloadly until it is in the App Store. How to
 install it and what it can do are in [iPhone app](docs/IOS.md). No database
-upgrade. Update the Android app to get its changes; older apps in the window
-keep working.
+upgrade. The Android apps need an update for the lock fix and for
+notifications that open without a reload; older apps in the window keep
+working.
 
 - **The iPhone app.** Connect to your server and sign in as in the browser.
   With a 0.44 server it locks with Face ID, Touch ID or the passcode, shows a
