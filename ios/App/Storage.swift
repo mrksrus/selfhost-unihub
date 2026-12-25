@@ -1,7 +1,7 @@
 import Foundation
 import WebKit
 
-/// What the app keeps between starts. Settings.bundle shows `server` and `mode`, and sets `changeServer`.
+/// What the app keeps between starts. Settings.bundle shows `server`, `mode` and `widgets`, and sets `changeServer`.
 enum Storage {
     private static let defaults = UserDefaults.standard
 
@@ -28,6 +28,12 @@ enum Storage {
         guard defaults.bool(forKey: "changeServer") else { return false }
         defaults.set(false, forKey: "changeServer")
         return true
+    }
+
+    /// Settings.bundle's "Widgets" line, so an install shows whether the signature gave it the widgets' folder.
+    static func noteWidgets() {
+        let shared = Install.widgets
+        defaults.set(shared ? String(localized: "Shared data available") : String(localized: "No shared data"), forKey: "widgets")
     }
 
     static func forgetServer() {

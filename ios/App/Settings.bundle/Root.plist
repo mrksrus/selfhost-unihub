@@ -47,6 +47,16 @@
 		</dict>
 		<dict>
 			<key>Type</key>
+			<string>PSTitleValueSpecifier</string>
+			<key>Title</key>
+			<string>Widgets</string>
+			<key>Key</key>
+			<string>widgets</string>
+			<key>DefaultValue</key>
+			<string></string>
+		</dict>
+		<dict>
+			<key>Type</key>
 			<string>PSGroupSpecifier</string>
 			<key>FooterText</key>
 			<string>The next time UniHub opens, it shows the connect screen. The sign-in to this server stays until you connect to another one.</string>

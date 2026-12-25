@@ -16,6 +16,35 @@ final class InstallTests: XCTestCase {
         XCTAssertNil(Install.expiry(ofProfile: nil))
     }
 
+    func testTheAppGroupComesFromTheProfile() {
+        func profile(_ groups: String) -> Data {
+            var data = Data([0x30, 0x82, 0xFF, 0x00])
+            data.append(Data("""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0"><dict><key>Entitlements</key><dict>
+            <key>application-identifier</key><string>ABCDE12345.example.app</string>\(groups)
+            </dict></dict></plist>
+            """.utf8))
+            data.append(Data([0xA0, 0x00, 0xFE]))
+            return data
+        }
+        func groups(_ names: String...) -> String {
+            "<key>com.apple.security.application-groups</key><array>" + names.map { "<string>\($0)</string>" }.joined() + "</array>"
+        }
+        // A re-signed install: the group under another name, preferred over one of another app.
+        XCTAssertEqual(AppGroup.group(ofProfile: profile(groups("group.example.other", AppGroup.fixed + ".ABCDE12345"))), AppGroup.fixed + ".ABCDE12345")
+        XCTAssertEqual(AppGroup.group(ofProfile: profile(groups("group.example.renamed"))), "group.example.renamed")
+        XCTAssertEqual(AppGroup.group(ofProfile: profile(groups(AppGroup.fixed))), AppGroup.fixed)
+        XCTAssertEqual(AppGroup.group(ofProfile: profile(groups(AppGroup.fixed + ".ABCDE12345", AppGroup.fixed))), AppGroup.fixed)
+        // No group granted, or no profile (the simulator): the fixed name.
+        XCTAssertNil(AppGroup.group(ofProfile: profile("")))
+        XCTAssertNil(AppGroup.group(ofProfile: profile(groups())))
+        XCTAssertNil(AppGroup.group(ofProfile: Data("<plist></plist>".utf8)))
+        XCTAssertNil(AppGroup.group(ofProfile: nil))
+        XCTAssertEqual(AppGroup.current, AppGroup.fixed)
+    }
+
     func testABuildOutsideBuildIpaIsTheSimulators() {
         XCTAssertEqual(Install.channel, "simulator")
         XCTAssertEqual(Install.info()["channel"] as? String, "simulator")

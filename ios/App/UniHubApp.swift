@@ -8,6 +8,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         Storage.resetIfAsked()
         #endif
         Storage.excludeFromBackup()
+        Storage.noteWidgets()
         FileCopies.prune()
         // Before launching ends, so a tap that started the app reaches it.
         UNUserNotificationCenter.current().delegate = LocalNotifications.shared
