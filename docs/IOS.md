@@ -595,6 +595,15 @@ only after the apps that need the old behaviour are gone (add first, remove
 later), because the App Store app will have to outlive several servers.
 Rules for the handshake are in `api/src/services/app-version.ts`.
 
+## Language
+
+The app's own screens (connecting, the lock, the widgets and UniHub in the
+iPhone's Settings) follow the iPhone's language: German on an iPhone set to
+German, else English. The page follows Settings › Profile › Language as in a
+browser; with "Same as this device" it takes the iPhone's language too, since
+the web view reports only the languages the app has texts in. Where the texts
+live is in [Languages](LOCALISATION.md).
+
 ## Limits
 
 - Notifications and calls only while UniHub is open; no mail or calendar
@@ -609,7 +618,7 @@ Rules for the handshake are in `api/src/services/app-version.ts`.
 - No widgets in `UniHub.ipa`; `UniHub-full.ipa` is experimental.
 - UniHub cannot be the iPhone's mail app, and nothing can be shared into it
   from other apps.
-- iPhone only, iOS 26 or later; the native screens are in English.
+- iPhone only, iOS 26 or later.
 - With a free Apple ID: 7 days per install, and refreshing needs the computer.
 
 ## Building
