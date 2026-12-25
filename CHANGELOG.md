@@ -17,7 +17,8 @@ Draft, not released.
   and UniHub's own mails follow each person's language.
   Dates, times and numbers follow the language. What people and providers
   wrote (names, subjects, folders) stays as it is. The Android app's own
-  screens and notification channels follow the phone's language
+  screens and notification channels, and the iPhone app's own screens and
+  its page in the iPhone's Settings, follow the phone's language
   ([Languages](docs/LOCALISATION.md)).
 - No database upgrade and nothing to do when upgrading: a device set to German
   shows UniHub in German from its next start, every other device stays
@@ -38,6 +39,8 @@ Draft, not released.
   its code, the devices list, a mail conversation, pinned folders, a folder's
   Move, a Google, an Exchange and a Microsoft mailbox on a phone, mail signing)
   changed by 24 to 405 pixels for the same reason.
+- Reference pictures: a shared book's share dialog in both themes, where the
+  iPhone app's text for "On my phones" meets the one-text sentences.
 
 ## 0.44.0 iPhone app
 
