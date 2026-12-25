@@ -33,8 +33,8 @@ class E2ECase: XCTestCase {
         email.typeText("admin@example.com")
         let password = app.webViews.secureTextFields.firstMatch
         password.tap()
-        password.typeText("local-dev-admin-password")
-        item(app, "Sign in").tap()
+        // Return sends the form: a tap of "Sign in" may hit the tab of that name above it.
+        password.typeText("local-dev-admin-password\n")
         XCTAssertTrue(item(app, "More").waitForExistence(timeout: 90))
         return app
     }
