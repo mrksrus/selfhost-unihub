@@ -35,7 +35,7 @@ class E2ECase: XCTestCase {
         password.tap()
         // Return sends the form: a tap of "Sign in" may hit the tab of that name above it.
         password.typeText("local-dev-admin-password\n")
-        XCTAssertTrue(item(app, "More").waitForExistence(timeout: 90))
+        XCTAssertTrue(link(app, "More").waitForExistence(timeout: 90))
         return app
     }
 
@@ -45,7 +45,7 @@ class E2ECase: XCTestCase {
     }
 
     func text(_ app: XCUIApplication, _ part: String) -> XCUIElement {
-        app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+        app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
     }
 
     func tap(_ app: XCUIApplication, _ label: String, prefix: Bool = false) {
@@ -54,10 +54,19 @@ class E2ECase: XCTestCase {
         element.tap()
     }
 
+    /// A link to a page; the bottom bar adds a count to the name ("Mail, 27 unread").
+    func link(_ app: XCUIApplication, _ page: String) -> XCUIElement {
+        app.webViews.links.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", page, page + ", ")).firstMatch
+    }
+
     /// A page of the bottom bar, or of More when it is not in the bar.
     func go(_ app: XCUIApplication, _ page: String) {
-        let link = app.webViews.links[page].firstMatch
-        if link.exists { link.tap() } else { tap(app, "More"); tap(app, page) }
+        if !link(app, page).exists {
+            XCTAssertTrue(link(app, "More").waitForExistence(timeout: 60))
+            link(app, "More").tap()
+        }
+        XCTAssertTrue(link(app, page).waitForExistence(timeout: 60), "no link to \(page)")
+        link(app, page).tap()
     }
 
     func settings(_ app: XCUIApplication, _ section: String) {
