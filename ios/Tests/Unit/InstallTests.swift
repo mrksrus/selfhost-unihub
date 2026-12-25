@@ -36,6 +36,7 @@ final class InstallTests: XCTestCase {
         XCTAssertEqual(AppGroup.group(ofProfile: profile(groups("group.example.other", AppGroup.fixed + ".ABCDE12345"))), AppGroup.fixed + ".ABCDE12345")
         XCTAssertEqual(AppGroup.group(ofProfile: profile(groups("group.example.renamed"))), "group.example.renamed")
         XCTAssertEqual(AppGroup.group(ofProfile: profile(groups(AppGroup.fixed))), AppGroup.fixed)
+        XCTAssertEqual(AppGroup.group(ofProfile: profile(groups(AppGroup.fixed + ".ABCDE12345", AppGroup.fixed))), AppGroup.fixed)
         // No group granted, or no profile (the simulator): the fixed name.
         XCTAssertNil(AppGroup.group(ofProfile: profile("")))
         XCTAssertNil(AppGroup.group(ofProfile: profile(groups())))

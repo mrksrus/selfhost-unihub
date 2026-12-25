@@ -8,7 +8,7 @@ enum AppGroup {
     static let current = group(ofProfile: Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision")
         .flatMap { try? Data(contentsOf: $0) }) ?? fixed
 
-    /// The profile's group that starts with the fixed name, else its first; nil when it grants none.
+    /// The fixed group if the profile grants it, else one that starts with it, else its first; nil when it grants none.
     static func group(ofProfile data: Data?) -> String? {
         // The profile is a signed message around a plain XML property list.
         guard let data, let start = data.range(of: Data("<?xml".utf8)),
@@ -16,6 +16,6 @@ enum AppGroup {
               let plist = try? PropertyListSerialization.propertyList(from: data[start.lowerBound..<end.upperBound], format: nil) as? [String: Any],
               let groups = (plist["Entitlements"] as? [String: Any])?["com.apple.security.application-groups"] as? [String]
         else { return nil }
-        return groups.first { $0.hasPrefix(fixed) } ?? groups.first
+        return groups.contains(fixed) ? fixed : groups.first { $0.hasPrefix(fixed) } ?? groups.first
     }
 }

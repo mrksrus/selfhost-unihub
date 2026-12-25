@@ -32,7 +32,7 @@ enum Storage {
 
     /// Settings.bundle's "Widgets" line, so an install shows whether the signature gave it the widgets' folder.
     static func noteWidgets() {
-        let shared = WidgetStore.shared.folder != nil
+        let shared = widgets
         defaults.set(shared ? String(localized: "Shared data available") : String(localized: "No shared data"), forKey: "widgets")
     }
 
