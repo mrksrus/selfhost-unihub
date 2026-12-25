@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// The app through the real UniHub pages, against a server on this Mac (tools/e2e/stack.sh with UNIHUB_E2E_TLS, the
@@ -104,6 +105,21 @@ class E2ECase: XCTestCase {
         }
     }
 
+    /// The brightest pixel of a screenshot between the status bar and the home indicator, 0 to 255, on a small copy.
+    func brightest() -> Int {
+        guard let screen = XCUIScreen.main.screenshot().image.cgImage,
+              let body = screen.cropping(to: CGRect(x: 0, y: screen.height / 10, width: screen.width, height: screen.height * 8 / 10)) else { return 255 }
+        let width = 100, height = 200
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn: Void? = pixels.withUnsafeMutableBytes { bytes in
+            CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(body, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        guard drawn != nil else { return 255 }
+        return stride(from: 0, to: pixels.count, by: 4).map { Int(max(pixels[$0], pixels[$0 + 1], pixels[$0 + 2])) }.max() ?? 255
+    }
+
     /// The prepared mail's row; the star button beside it carries the subject too.
     func mailRow(_ app: XCUIApplication) -> XCUIElement {
         app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sam Sender' AND label CONTAINS %@", Self.subject)).firstMatch
@@ -192,8 +208,10 @@ final class E2ETests: E2ECase {
         }
         XCTAssertTrue(text(app, "No chats yet").waitForExistence(timeout: 120))
 
-        // Not the chat on screen: Mail is.
+        // Not the chat on screen: Mail is, and a screenshot shows it.
         go(app, "Mail")
+        XCTAssertTrue(mailRow(app).waitForExistence(timeout: 60))
+        XCTAssertGreaterThan(brightest(), 60, "Mail shows in a screenshot")
         let message = "Lunch at noon, from Alex"
         helper("/chat?text=" + message.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!)
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Alex Example")).firstMatch
@@ -201,10 +219,10 @@ final class E2ETests: E2ECase {
         let pages = helper("/documents")["count"] as? Int
         // The banner itself, where it is when tapped: SpringBoard settles at once, unlike the app.
         banner.tap()
-        keep("after-the-tap")
         XCTAssertTrue(text(app, message).waitForExistence(timeout: 60))
         XCTAssertEqual(helper("/documents")["count"] as? Int, pages, "the tap loaded the page again")
-        // Whether a picture of the simulator's screen passes through the secure layer that blacks out Chat.
+        // Chat is always in the secure layer: a screenshot shows a black page (on a real iPhone too, row 44-04).
+        XCTAssertLessThan(brightest(), 16, "Chat is black in a screenshot")
         keep("chat-screenshot")
     }
 
