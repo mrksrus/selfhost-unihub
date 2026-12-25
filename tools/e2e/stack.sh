@@ -178,8 +178,9 @@ nginx_config() {
   # The image's own files, with container paths swapped for local ones.
   local conf=$STATE/nginx
   mkdir -p "$conf/conf.d" "$conf/temp" "$STATE/downloads"
-  sed -e "s|/etc/nginx/mime.types|$MIME_TYPES|" \
-      -e "s|/etc/nginx/|$conf/|g" \
+  # A copy: Homebrew's own path holds etc/nginx/, which the next line would rewrite.
+  cp "$MIME_TYPES" "$conf/mime.types"
+  sed -e "s|/etc/nginx/|$conf/|g" \
       -e "s|^error_log stderr |error_log $STATE/log/nginx-error.log |" \
       -e "s|access_log /dev/stdout |access_log $STATE/log/nginx-access.log |" \
       -e "s|/var/run/nginx.pid|$STATE/run/nginx-master.pid|" \
