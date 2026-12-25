@@ -47,10 +47,11 @@
 - **Inside the organisation, no outside sync is needed:** local calendars and
   task lists, shared with people and groups, the company directory, shared
   address books and groups work within UniHub.
-- **iOS has no app.** The web app works in Safari and, added to the Home
-  Screen, gets notifications through Apple's push service (encrypted for the
-  device), but without the Android app's independent notifications, phone
-  contacts or fingerprint lock.
+- **The iPhone app shows notifications and rings calls only while it is
+  open**, and it is installed with Sideloadly, not from the App Store. The web
+  app added to the Home Screen from Safari gets notifications while closed
+  through Apple's push service (encrypted for the device). See
+  [iPhone app](IOS.md#limits).
 - **One application container.** Several API replicas are not supported.
   Sign-up has no email verification, two-factor authentication is TOTP with
   recovery codes (no passkeys), and browser notifications are not guaranteed

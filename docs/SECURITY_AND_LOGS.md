@@ -226,7 +226,7 @@ entry with the count and the first 500 ids.
 
 | Source | Means |
 | --- | --- |
-| `web`, `android` | The person in a browser or the Android app, or an administrator acting for them |
+| `web`, `android`, `ios` | The person in a browser, the Android app or the iPhone app ("iPhone app", also its contacts sync), or an administrator acting for them |
 | `ai` | An AI app the person connected, with the connection ([AI access](AI_ACCESS.md#logging)) |
 | `sync` | The mail or calendar server, seen in sync: another mail client moved or deleted mail, a calendar server deleted an event |
 | `job` | UniHub itself: the sync window, mail kept as archived, deletion at the mail provider, a scheduled send, a snooze's return, the bin's purge |

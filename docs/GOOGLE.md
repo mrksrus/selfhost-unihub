@@ -39,8 +39,8 @@ owner can sign in.
 
 **Where the sign-in runs.** This holds for every provider a mailbox signs in
 at, Google and Microsoft 365. A browser and the
-installed web app leave for the provider in the same tab. The Android app
-opens the provider's page in the phone's browser and waits; installed apps
+installed web app leave for the provider in the same tab. The Android and
+iPhone apps open the provider's page in the phone's browser and wait; installed apps
 need no update. A browser without the person's UniHub session first shows a
 UniHub page that names the UniHub account (name and address) the mailbox
 will be connected to, with **Continue to Google**; one signed in as another

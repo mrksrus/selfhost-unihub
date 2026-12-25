@@ -90,6 +90,17 @@ export function iosBridgeLevel(userAgent = typeof navigator === 'undefined' ? ''
 // Absent while the app shows the page as a browser (a server it took for one before 0.44).
 const iosBridge = () => (iosBridgeLevel() >= 1 ? window.UniHubIOS : undefined);
 
+/** The iPhone app showing this page as a browser would: nothing here can reach the app. */
+export const iosAppAsBrowser = () => !!iosApp() && !iosBridge();
+
+/** A browser on an iPhone, where the iPhone app and the Home Screen web app can be installed (not the app itself). */
+export function canInstallIosApp(userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent) {
+  return /iPhone/.test(userAgent) && !iosApp(userAgent);
+}
+
+/** Opens the iPhone app from the browser and connects it to this server (unihub://connect, ios/App/Connect/ServerAddress.swift); the app asks before it switches. */
+export const openInIosAppHref = (origin = window.location.origin) => `unihub://connect?server=${encodeURIComponent(origin)}`;
+
 /** The bridge of the app this page runs in, for the messages both apps take. */
 const appBridge = () => (androidApp() ? window.UniHubAndroid : iosBridge());
 
@@ -121,19 +132,22 @@ export function systemBack() {
 }
 if (typeof window !== 'undefined') window.UniHubBack = systemBack;
 
+const LEAVE_PAGE = 'Leave this page? What is not saved yet may be lost.';
+
 /**
  * A tapped notification or widget of the app opens its page of this server
  * here, through the router, while a signed-in page is shown: a running call
  * and unsaved text stay. The app loads the address itself when nothing
- * answers true (a cold start, the sign-in page). `go` is the router's.
+ * answers true (a cold start, the sign-in page); a person who chooses to stay
+ * on a guarded page is answered true as well. `go` is the router's.
  */
 export function onAppOpen(go: (path: string) => void) {
   const open = (path: unknown) => {
     if (typeof path !== 'string') return false;
     const url = new URL(path, window.location.origin);
     if (url.origin !== window.location.origin) return false;
-    // A page that guards unsaved work (a recording, a backup key) asks first: the app then loads the address itself.
-    if (!window.dispatchEvent(new Event('beforeunload', { cancelable: true }))) return false;
+    // A page that guards unsaved work (a recording, a backup key) is asked about here: the iPhone app's own page load asks nothing, and a reload would end a running call.
+    if (!window.dispatchEvent(new Event('beforeunload', { cancelable: true })) && !window.confirm(LEAVE_PAGE)) return true;
     go(url.pathname + url.search + url.hash);
     return true;
   };
@@ -162,6 +176,9 @@ export function openInAndroidAppHref(apkUrl: string, origin = window.location.or
 export function openExternal(url: string) {
   return postToApp({ type: 'openExternal', url });
 }
+
+/** Whether a link out of UniHub opens in the phone's browser (`openExternal`), as in both apps. */
+export const opensLinksOutside = () => !!appBridge();
 
 /** In the Android app: forget this server and show the connect screen. */
 export function changeAppServer() {

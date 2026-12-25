@@ -988,7 +988,7 @@ for (const theme of THEMES) {
           await page.route('**/api/admin/policies', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(POLICIES_ADMIN_APP_LOCK) }));
           await open('/admin/policies');
           await expect(page.getByRole('combobox', { name: 'App lock required' })).toHaveText('Chosen modules');
-          await page.getByRole('combobox', { name: 'Screenshots in the Android app' }).scrollIntoViewIfNeeded();
+          await page.getByRole('combobox', { name: 'Screenshots in the apps' }).scrollIntoViewIfNeeded();
           await settle();
           await expectBaseline(page, `admin-policies-app-lock-wide-${theme}.png`);
         });

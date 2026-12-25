@@ -2,8 +2,8 @@
 
 From 0.29.0, UniHub can ask for a fingerprint, a face, the phone's PIN or a
 UniHub PIN before it shows what you chose to lock. The lock belongs to the
-device: each browser profile, installed web app and Android app installation
-has its own, set in **Settings → App lock**. An administrator can require it.
+device: each browser profile, installed web app and Android or iPhone app
+installation has its own, set in **Settings → App lock**. An administrator can require it.
 
 The lock stops someone who picks up an unlocked phone or an open laptop. It is
 not encryption and does not protect the server: read [Limits](#limits) before
@@ -16,13 +16,16 @@ relying on it.
   Chat; Calendar and ToDo lock together, as do Recordings and Music).
 - **Unlock with:** in the Android app, a fingerprint or face (Android's
   BiometricPrompt) with the phone's PIN, pattern or password as the
-  alternative. In a browser or the installed web app, a **UniHub PIN** of 6 to
-  12 digits. A phone without a screen lock uses a UniHub PIN in the app too,
+  alternative. In the iPhone app, Face ID or Touch ID with the iPhone's
+  passcode as the alternative ([iPhone app](IOS.md#app-lock-and-screenshots)).
+  In a browser or the installed web app, a **UniHub PIN** of 6 to
+  12 digits. A phone without a screen lock or passcode uses a UniHub PIN in the app too,
   and Settings says how to set a screen lock instead.
 - **Ask again:** every time UniHub opens, or after 1, 5 or 15 minutes in the
   background.
 - **Also when the phone is locked** (Android app): UniHub locks as soon as the
-  screen turns off, whatever the time above.
+  screen turns off, whatever the time above. The iPhone app cannot offer it:
+  iOS does not tell an app in the background that the iPhone locked.
 
 Turning the lock on asks for the chosen unlock once, so a PIN or finger that
 does not work is noticed at once. Weakening it (Off, fewer modules, a longer
@@ -48,10 +51,16 @@ and the Settings row says so.
   asks for the unlock before its page opens.
 - **The recent-apps picture is hidden** in the Android app: the app covers
   the page with the UniHub mark whenever it goes to the background with the
-  lock on, and from Android 13 it also turns the recents screenshot off.
+  lock on, and from Android 13 it also turns the recents screenshot off. The
+  iPhone app covers the page the same way before the app switcher takes its
+  picture.
 - **Screenshots** can be blocked by the administrator: the Android app's window
   is then secure (FLAG_SECURE), also with the lock off. Whatever the policy,
   the Android app (0.33 or later) keeps its window secure while Chat is open.
+  In the iPhone app (in app mode, with a 0.44 server) a screenshot is taken
+  but shows a black page, under the same rule and always in Chat, and a
+  screen recording shows the cover; this rests on behaviour Apple does not
+  document and may not hold in every iOS version.
   Browsers cannot block screenshots.
 - **A call rings over the lock** and can be answered there, with the
   caller's name as your Chat detail allows. Answering does not unlock: only
@@ -91,7 +100,7 @@ or for a group:
 | --- | --- | --- |
 | `app_lock.required` | nothing, the whole app, or chosen modules | the least each device must lock |
 | `app_lock.max_background` | no limit, 15, 5 or 1 minutes, every time | the longest **Ask again** a device may choose |
-| `app_lock.screenshots` | allowed, forbidden | screenshots in the Android app |
+| `app_lock.screenshots` | allowed, forbidden | screenshots in the Android app; a black page in the iPhone app |
 
 The first two are floors of each device's own choice: Settings shows the
 required modules checked and greyed with the administrator's reason, and the
@@ -126,11 +135,11 @@ any such answer.
   above applies); and uploading a recording that exists only on the device.
   The list is pinned with a reason per route in
   `api/tests/routes-policy.test.cts`.
-- The Android app's **contacts sync** keeps working while the device is short,
+- The Android and iPhone apps' **contacts sync** keeps working while the device is short,
   and only it: the routes that sync uses (listing, adding, changing and
   deleting a contact and its photo, and reading the address books on the
   phone) are open to requests with the header `X-Background-Sync: 1`, which
-  the app's sync sends and the page never does. Every other contacts route
+  the apps' sync sends and the page never does. Every other contacts route
   stays locked.
   Apps before 0.29 would otherwise skip a refused contact rather than wait.
 
@@ -141,7 +150,11 @@ Signing in names the device by a random key the page keeps in local storage
 (the server stores only its hash), so a new sign-in in the same browser joins
 its device. **Settings → Security → Devices** lists the person's devices with
 a live session: the kind, browser or app version, last use, the lock it
-reports and whether it gets notifications. **Sign out** on another device ends
+reports and whether it gets notifications. An app's kind (`android`, `ios`),
+version and bridge level come from its user agent, at sign-in and again at
+its next changed lock report, not at every start: an app updated without a
+new sign-in can show its old version until its lock report changes.
+**Sign out** on another device ends
 its sessions and push channels and removes it; the security log records it.
 A device without a session that was last used more than 30 days ago is
 removed.
@@ -161,7 +174,7 @@ out.
 - **The web PIN is client-side only.** It is a PBKDF2 hash in this browser's
   IndexedDB; the server never sees it and counts no tries. Someone with access
   to the browser's storage or developer tools can get past it. In the Android
-  app, the phone's own lock is checked by Android.
+  and iPhone apps, the phone's own lock is checked by the phone.
 - **The lock is not encryption.** The offline copy, the PIN and the lock's
   records sit in the browser's storage as before; encryption at rest is the
   device's job (a phone or disk encrypted by its own lock).

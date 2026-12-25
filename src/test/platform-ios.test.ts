@@ -134,12 +134,17 @@ describe('the page in the iPhone app', () => {
     expect(window.UniHubOpen!('//other.example/x')).toBe(false);
     expect(window.UniHubOpen!('javascript:alert(1)')).toBe(false);
     expect(go.mock.calls).toEqual([['/calendar?event=e1#top']]);
-    // A page guarding unsaved work (a running recording) is left to the app's own page load, which asks first.
+    // A page guarding unsaved work (a running recording) asks here: staying is an answer too, so the app never reloads the page and ends a call.
     const guard = (event: Event) => { event.preventDefault(); };
     window.addEventListener('beforeunload', guard);
-    expect(window.UniHubOpen!('/chat')).toBe(false);
-    window.removeEventListener('beforeunload', guard);
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    expect(window.UniHubOpen!('/chat')).toBe(true);
     expect(go).toHaveBeenCalledTimes(1);
+    ask.mockReturnValue(true);
+    expect(window.UniHubOpen!('/chat')).toBe(true);
+    expect(go).toHaveBeenLastCalledWith('/chat');
+    window.removeEventListener('beforeunload', guard);
+    expect(ask).toHaveBeenCalledTimes(2);
     stop();
     expect(window.UniHubOpen).toBeUndefined();
   });
