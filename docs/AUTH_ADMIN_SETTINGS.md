@@ -199,7 +199,8 @@ included ([Add person](#add-person-and-setup-links)).
    setup link they have not used) cannot sign in
 4. rejects inactive users
 5. if 2FA is enabled, returns `requires2fa` and a challenge token
-6. otherwise creates a session and sets auth/CSRF cookies
+6. otherwise creates a session, sets auth/CSRF cookies and answers the person
+   with their own `language` (the 2FA sign-in below answers the same)
 
 `POST /api/auth/2fa/login` consumes the challenge token and accepts either a
 TOTP code or a recovery code. Challenge consumption, recovery-code removal and
@@ -332,7 +333,7 @@ Then sign in with the password and set up 2FA again.
 | POST | `/api/auth/signin` | Sign in |
 | POST | `/api/auth/signout` | Delete current session and clear cookies |
 | GET | `/api/auth/me` | Return current user (with `permissions`, the permissions of their role, and `manages_groups`) and existing CSRF token, issuing one if missing or malformed |
-| GET | `/api/start` | What a page needs before its first screen, in one request: the answers of `/api/auth/me` (user and CSRF token, the same way), `/api/modules`, `/api/policies/effective`, `/api/settings/values` and `/api/devices/current`, plus `device.keyed`, `device.reported` and the kept view's `view_key` ([How a start runs](ARCHITECTURE.md#how-a-start-runs)); 401 without a session; open under a required app lock or two-factor set-up |
+| GET | `/api/start` | What a page needs before its first screen, in one request: the answers of `/api/auth/me` (user and CSRF token, the same way), `/api/modules`, `/api/policies/effective`, `/api/settings/values` and `/api/devices/current`, plus `device.keyed`, `device.reported`, the kept view's `view_key` and `default_language`, the installation's default language ([How a start runs](ARCHITECTURE.md#how-a-start-runs)); 401 without a session; open under a required app lock or two-factor set-up |
 | PUT | `/api/auth/password` | Change password, delete all sessions, clear cookies |
 | PUT | `/api/auth/profile` | Update full name and timezone |
 | GET | `/api/auth/sessions` | List the user's live sessions (device, address, last use, which one is current) |

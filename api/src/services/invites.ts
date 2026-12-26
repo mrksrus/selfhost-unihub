@@ -11,9 +11,9 @@ import { can } from '../security/permissions';
 import { getAllowedOriginForRequest } from '../http/request';
 import { recordAudit, recordAuditAfter } from './audit';
 import { deliver, invitationMail } from './server-mail';
-import { requestLanguage, userLanguage } from '../i18n/language';
+import { currentLanguage, requestLanguage, userLanguage } from '../i18n/language';
 import { assertCaller } from './caller-proof';
-import { acknowledgeAtSignup, getEffectivePolicies } from './settings';
+import { acknowledgeAtSignup, getEffectivePolicies, policiesIn } from './settings';
 import { withTransaction } from './transactions';
 import { utcIso as iso } from './sql';
 import { msg, s, trMaybe } from '../i18n';
@@ -167,7 +167,8 @@ async function personOfLink(token: unknown, executor: SqlExecutor, { lock = fals
 /** POST /api/auth/invite/check: who the link is for and the rules that will apply to them. */
 async function checkInvite(input: unknown): Promise<InviteCheckResponse> {
   const person = await personOfLink((input as { token?: unknown } | null)?.token, db);
-  const { rules, revision } = await getEffectivePolicies(person.userId);
+  // In the reader's language; the revision and what accepting confirms stay those of the English rules.
+  const { rules, revision } = policiesIn(await currentLanguage(), await getEffectivePolicies(person.userId));
   return { email: person.email, full_name: person.fullName, expires_at: iso(person.expiresAt), data_rules: rules, rules_revision: revision };
 }
 

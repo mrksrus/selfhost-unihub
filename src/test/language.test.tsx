@@ -1,4 +1,6 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import 'fake-indexeddb/auto';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useContext, type ContextType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountSignedIn, OWNER, stubBrowserApis } from './helpers/data-safety';
 
@@ -9,7 +11,12 @@ import { mountSignedIn, OWNER, stubBrowserApis } from './helpers/data-safety';
 const state = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: state.toast }), clearToasts: vi.fn() }));
 vi.mock('@/contexts/useAuth', () => ({ useAuth: () => ({ user: OWNER, isOffline: false, setUser: vi.fn() }) }));
-vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
+vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn(), setCsrfToken: vi.fn() } }));
+vi.mock('@/utils/service-worker', () => ({ resetBackgroundNotificationState: vi.fn(async () => {}), revokeDevicePushSubscription: vi.fn(async () => {}) }));
+vi.mock('@/lib/offline', () => ({
+  clearOfflineData: vi.fn(async () => {}), loadOfflineSession: vi.fn(async () => null), offlineOwner: vi.fn(() => null),
+  setOfflineAccount: vi.fn(), setOfflineMode: vi.fn(), isOfflineMode: vi.fn(() => false), readOfflineResponse: vi.fn(async () => null),
+}));
 
 const reload = vi.fn();
 const location = window.location;
@@ -58,6 +65,69 @@ describe('at the start of a page', () => {
     const { languageAnswered } = await import('@/i18n');
     languageAnswered('signup-mode', { fallback: 'de' });
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the session provider', () => {
+  const person = { id: 'person-1', email: 'casey@example.com' };
+  const startAnswer = (own: string, fallback: string) => ({ data: { user: person, csrfToken: 'token', settings: { language: { value: own } }, default_language: fallback } });
+  // The page as AuthProvider runs it, with the i18n module of this page load.
+  async function mountAuth(answers: unknown[]) {
+    const { api } = await import('@/lib/api');
+    const get = vi.mocked(api.get);
+    get.mockReset();
+    for (const answer of answers) get.mockResolvedValueOnce(answer as never);
+    const { AuthProvider } = await import('@/contexts/AuthContext');
+    const { AuthContext } = await import('@/contexts/auth-context');
+    const auth: { current?: ContextType<typeof AuthContext> } = {};
+    const Probe = () => { auth.current = useContext(AuthContext); return null; };
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() => expect(auth.current?.loading).toBe(false));
+    return { api, auth };
+  }
+
+  it('a start answer brings a changed installation default to a device that stays signed in, reloading once', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR']);
+    localStorage.setItem('unihub-language-default', 'en');
+    await mountAuth([startAnswer('auto', 'de')]);
+    expect(localStorage.getItem('unihub-language-default')).toBe('de');
+    expect(reload).toHaveBeenCalledTimes(1);
+    // The page after that reload gets the same answer and stays.
+    cleanup();
+    vi.resetModules();
+    expect((await import('@/i18n')).language).toBe('de');
+    await mountAuth([startAnswer('auto', 'de')]);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('a sign-in brings the person\'s own language to a page still in the previous person\'s', { timeout: 20_000 }, async () => {
+    localStorage.setItem('unihub-language', 'de');
+    const { api, auth } = await mountAuth([startAnswer('de', 'en'), { error: 'Unauthorized', status: 401 }]);
+    expect(reload).not.toHaveBeenCalled();
+    // The session ends in the open tab: the second start answer only stores.
+    act(() => window.dispatchEvent(new Event('unihub:session-expired')));
+    await waitFor(() => expect(auth.current?.user).toBeNull());
+    expect(reload).not.toHaveBeenCalled();
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { user: { ...person, id: 'person-2' }, csrfToken: 'token', language: 'auto' } } as never);
+    await act(async () => { await auth.current!.signIn('blair@example.com', 'synthetic-password'); });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('unihub-language')).toBeNull();
+  });
+
+  it('a sign-in in the page\'s language reloads nothing', async () => {
+    const { api, auth } = await mountAuth([{ error: 'Unauthorized', status: 401 }]);
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { user: person, csrfToken: 'token', language: 'en' } } as never);
+    await act(async () => { await auth.current!.signIn('casey@example.com', 'synthetic-password'); });
+    expect(localStorage.getItem('unihub-language')).toBe('en');
+    expect(reload).not.toHaveBeenCalled();
+  });
+  it('a sign-out the server did not confirm forgets the person\'s language without reloading', { timeout: 20_000 }, async () => {
+    localStorage.setItem('unihub-language', 'de');
+    const { api, auth } = await mountAuth([startAnswer('de', 'en')]);
+    vi.mocked(api.post).mockImplementation(async (path: string) => (path === '/auth/signout' ? { error: 'Network error' } : { data: {} }) as never);
+    await act(async () => { await auth.current!.signOut(); });
+    expect(localStorage.getItem('unihub-language')).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 
