@@ -142,7 +142,8 @@ export = defineRoutes({
       return { signup_mode: await getSignupMode(), data_rules, rules_revision,
         password_reset: await passwordResetOffered(), language: await getDefaultLanguage() };
     } catch {
-      return { signup_mode: 'disabled', data_rules: [], password_reset: false, language: 'en' };
+      // No language: a page keeps the one it has rather than switch to English.
+      return { signup_mode: 'disabled', data_rules: [], password_reset: false };
     }
   } },
 
