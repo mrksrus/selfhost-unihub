@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Decides whether a candidate-<tree> image may be published without building
+# Decides whether a candidate-<content> image may be published without building
 # and testing it again (.github/workflows/docker-image.yml, promote). The tag
 # alone proves nothing: a publish that failed after writing it would leave it
 # behind. The image's io.github.mrksrus.unihub.tested-run label names the run

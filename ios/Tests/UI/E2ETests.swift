@@ -222,8 +222,9 @@ final class E2ETests: E2ECase {
         helper("/chat?text=" + message.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!)
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Alex Example")).firstMatch
         XCTAssertTrue(banner.waitForExistence(timeout: 120))
-        // The banner itself, where it is when tapped: SpringBoard settles at once, unlike the app.
-        banner.tap()
+        // Tapped where it is, as in NativeTests: an element tap first waits for idle, and the banner can be gone by then.
+        let middle = CGVector(dx: banner.frame.midX, dy: banner.frame.midY)
+        springboard.coordinate(withNormalizedOffset: .zero).withOffset(middle).tap()
         XCTAssertTrue(text(app, message).waitForExistence(timeout: 60))
         XCTAssertEqual(helper("/documents")["count"] as? Int, pages, "the tap loaded the page again")
         // Chat is always in the secure layer: a screenshot shows a black page (on a real iPhone too, row 44-04).

@@ -8,6 +8,12 @@ dist
 supabase
 data
 docker/mariadb
+# Not in the image (scripts/image-content.sh); the web tests share the iPhone app's fixtures.
+docs
+ios/*
+!ios/Tests
+ios/Tests/*
+!ios/Tests/Fixtures
 *.md
 *.local
 !licenses/LICENSING.md
