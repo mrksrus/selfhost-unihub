@@ -34,7 +34,7 @@
       "version": "0.44.1",
       "apk": {
         "versionCode": 44001,
-        "sha256": null,
+        "sha256": "247b32c8e8f3d04ea2e7b91bc94a86f3b1183c30717928770bf7442a12586b2c",
         "signing": "release"
       },
       "shell": "supported"
