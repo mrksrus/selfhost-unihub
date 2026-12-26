@@ -406,7 +406,8 @@ class MainActivity : Activity() {
                 compose?.let { path ->
                     when {
                         isSignInPage(url) -> composeAfterSignIn = true
-                        url != null && Uri.parse(url).getQueryParameter("action") == "compose" -> Unit
+                        // The page itself brings the composer back after signing in.
+                        url != null && Uri.parse(url).getQueryParameter("action") == "compose" -> composeAfterSignIn = false
                         composeAfterSignIn -> {
                             composeAfterSignIn = false
                             view.loadUrl(server + path)

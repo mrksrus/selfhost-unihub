@@ -10,10 +10,10 @@ const choices = { mailto: 'Open the device mail app', internal: 'Write in UniHub
 test('[24-09] a preference follows the account to another device, not to another person', { session: 'alex', tags: ['smoke'] }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop', 'android-app');
   await app.open('/settings');
-  // Start from the default, so the change is visible whatever an earlier run left.
+  // Start from the device's mail app, so the change is visible whatever an earlier run left.
   await setSettings(browser, { email_link_behavior: 'mailto' });
   const blair = await signIn('blair');
-  ok(await blair('PUT', '/api/settings/values', { values: { email_link_behavior: 'mailto' } }), 'blair default');
+  ok(await blair('PUT', '/api/settings/values', { values: { email_link_behavior: 'mailto' } }), 'blair starts the same');
   try {
     await app.open('/settings?section=mail');
     const control = screen.getByLabel('Email addresses', { exact: true });
@@ -36,6 +36,6 @@ test('[24-09] a preference follows the account to another device, not to another
     const { settings } = ok(await blair<{ settings: Record<string, { value: unknown }> }>('GET', '/api/settings/values'), 'blair settings');
     expect(settings.email_link_behavior.value, 'another person keeps their own value').toBe('mailto');
   } finally {
-    await setSettings(browser, { email_link_behavior: 'mailto' });
+    await setSettings(browser, { email_link_behavior: 'internal' });
   }
 });

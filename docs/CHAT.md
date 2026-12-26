@@ -529,7 +529,8 @@ starts one.
 ## Messages
 
 - **Text and files.** Text up to 8,000 characters, plain with line breaks;
-  web addresses show as links. A message can carry up to ten files (below),
+  web and email addresses show as links; an email address opens like any
+  [email link](PWA.md#email-links). A message can carry up to ten files (below),
   or be files alone. One 1:1 chat per pair of people: starting it again
   opens the same one. A 1:1 chat is started with **Message** on a
   colleague's entry in Contacts › Company, or on one of your contacts whose
@@ -1119,7 +1120,8 @@ is in [Android](ANDROID.md#calls).
   "former colleague" mark after a reload; the name stays.
 - **Browsers.** Chat needs WebAssembly and a browser that honours
   `'wasm-unsafe-eval'` in the security policy (Chrome and Edge 97, Firefox
-  114, Safari 16 or later; Firefox 114 for the module worker Chat runs in). Where WebAssembly is switched off (an iPhone in
+  114, Safari 16.4 or later; Firefox 114 for the module worker Chat runs in).
+  Where WebAssembly is switched off (an iPhone in
   Lockdown Mode, some hardened settings), the page says "Chat needs
   WebAssembly, which this browser has switched off." The module is about
   half a megabyte compressed and is fetched only by a signed-in page with

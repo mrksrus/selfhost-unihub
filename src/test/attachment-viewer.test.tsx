@@ -1,11 +1,12 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { saveFile } from '@/lib/platform';
 import { AppLockContext, NO_APP_LOCK } from '@/hooks/use-app-lock';
 import type { Email, EmailAttachment } from '@/lib/mail-api';
 import { MailMessageView } from '@/components/mail/MailMessageView';
+import { mountSignedIn } from '@/test/helpers/data-safety';
 
 const pdf = vi.hoisted(() => ({ getDocument: vi.fn() }));
 const toast = vi.hoisted(() => vi.fn());
@@ -38,7 +39,7 @@ const email = (attachments: EmailAttachment[]): Email => ({
 
 function show(attachments: EmailAttachment[], lock = NO_APP_LOCK) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(<QueryClientProvider client={client}><AppLockContext.Provider value={lock}><MailMessageView email={email(attachments)} timezone="UTC" /></AppLockContext.Provider></QueryClientProvider>);
+  mountSignedIn(<AppLockContext.Provider value={lock}><MailMessageView email={email(attachments)} timezone="UTC" /></AppLockContext.Provider>, { client });
 }
 const openRow = (filename: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${filename.replace('.', '\\.')}`) }));
 

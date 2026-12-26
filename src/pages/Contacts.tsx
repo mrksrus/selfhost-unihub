@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BookUser, Building2, Download, Plus, Search, Upload, Users, X } from 'lucide-react';
 import { contactsQueryOptions, contactName, duplicatesQueryOptions, mergesQueryOptions, type Contact, type DuplicateGroup } from '@/lib/contacts-api';
 import { CONTACT_VIEWS, filterContacts, inContactView, isContactView, LIST_VIEWS, type ContactView } from '@/lib/contact-views';
-import { selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
+import { useEmailLink } from '@/hooks/use-email-link';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useContactActions } from '@/hooks/use-contact-actions';
 import { useAddressBooks, useBookContacts } from '@/hooks/use-address-books';
@@ -47,7 +47,6 @@ type Confirm = { title: string; description: string; action: string; destructive
 
 const Contacts = () => {
   const navigate = useNavigate();
-  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const actions = useContactActions();
   const client = useQueryClient();
@@ -79,7 +78,7 @@ const Contacts = () => {
   const mergesQuery = useQuery({ ...mergesQueryOptions, enabled: secondary });
   // The first page's count; with older pages the panel shows the newest page's count (the bin view says there is more).
   const binQuery = useInfiniteQuery({ ...binQueryOptions('contacts'), enabled: secondary });
-  const { data: emailLinkBehavior } = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('email_link_behavior') });
+  const emailLink = useEmailLink();
   const allContacts = useMemo(() => contactsQuery.data ?? [], [contactsQuery.data]);
   const contacts = useMemo(() => filterContacts(allContacts, LIST_VIEWS.includes(view) ? view : 'all', debouncedSearch), [allContacts, view, debouncedSearch]);
   const active = !bookId && activeId ? allContacts.find(contact => contact.id === activeId) ?? null : null;
@@ -200,8 +199,8 @@ const Contacts = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  const emailInUniHub = emailLinkBehavior === 'internal'
-    ? (address: string) => navigate(`/mail?${new URLSearchParams({ action: 'compose', to: address, returnTo: `${location.pathname}${location.search}` })}`)
+  const emailInUniHub = emailLink
+    ? (address: string) => navigate(emailLink(`mailto:${encodeURIComponent(address)}`)!)
     : undefined;
 
   // The floating action belongs to the lists of contacts; the duplicates, the merges and the bin have buttons of their own under it.

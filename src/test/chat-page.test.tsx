@@ -634,14 +634,44 @@ describe('message text', () => {
   it('marks "@name" for the people a message mentions, the longest name first', () => {
     const [alex, alexander] = [{ name: 'Alex' }, { name: 'Alex Example' }];
     expect(textParts('@Alex Example and @Alex, not @Alexa or mail@Alex.example', [alex, alexander])).toEqual([
-      { text: '@Alex Example', mention: alexander }, { text: ' and ' }, { text: '@Alex', mention: alex }, { text: ', not @Alexa or mail' }, { text: '@Alex' }, { text: '.example' },
+      { text: '@Alex Example', mention: alexander }, { text: ' and ' }, { text: '@Alex', mention: alex }, { text: ', not @Alexa or ' }, { text: 'mail@Alex.example', href: 'mailto:mail@Alex.example' },
     ]);
   });
 
-  it('links web addresses only', () => {
+  it('links web and email addresses only', () => {
     expect(textParts('See https://intranet.example.com/rota/june. Not javascript:alert(1) or data:text/html,x')).toEqual([
       { text: 'See ' }, { text: 'https://intranet.example.com/rota/june', href: 'https://intranet.example.com/rota/june' }, { text: '. Not javascript:alert(1) or data:text/html,x' },
     ]);
     expect(textParts('https://example.com')).toEqual([{ text: 'https://example.com', href: 'https://example.com' }]);
+    expect(textParts('Ask ada@example.org, or mailto:ben@example.org?subject=Hi.')).toEqual([
+      { text: 'Ask ' }, { text: 'ada@example.org', href: 'mailto:ada@example.org' }, { text: ', or ' }, { text: 'mailto:ben@example.org?subject=Hi', href: 'mailto:ben@example.org?subject=Hi' }, { text: '.' },
+    ]);
+  });
+
+  it('reads a crafted long message in linear time, so a chat partner cannot freeze the chat', () => {
+    // Every message is split on each render; a scan from every character of a long run took hundreds of milliseconds.
+    for (const text of ['a'.repeat(8000), '.'.repeat(8000), `a@${'a-'.repeat(3998)}`]) {
+      const started = performance.now();
+      expect(textParts(text)).toHaveLength(1);
+      expect(performance.now() - started).toBeLessThan(100);
+    }
+  });
+
+  it('still loads where a lookbehind cannot be compiled, and links web addresses there', async () => {
+    // Safari before 16.4: the module loads with every page, so a pattern it cannot compile would blank the whole app.
+    const Real = RegExp;
+    vi.stubGlobal('RegExp', function (source: string, flags?: string) {
+      if (String(source).includes('(?<')) throw new SyntaxError('Invalid regular expression: invalid group specifier name');
+      return new Real(source, flags);
+    });
+    vi.resetModules();
+    try {
+      const { textParts: oldSafari } = await import('@/components/chat/chat-state');
+      expect(oldSafari('See https://example.com/a or ada@example.com.')).toEqual([
+        { text: 'See ' }, { text: 'https://example.com/a', href: 'https://example.com/a' }, { text: ' or ada@example.com.' }]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 });

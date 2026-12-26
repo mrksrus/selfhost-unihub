@@ -53,7 +53,7 @@ const SNOOZE_CHOICES =['1h', '3h', 'tomorrow', '1d', '2d', 'next_week', '1w', '2
 
 export const SETTINGS = {
   user: {
-    email_link_behavior: { scope: 'user', kind: { type: 'enum', values: ['mailto', 'internal'] }, default: 'mailto' },
+    email_link_behavior: { scope: 'user', kind: { type: 'enum', values: ['mailto', 'internal'] }, default: 'internal' },
     default_start_page: { scope: 'user', kind: { type: 'enum', values: ['mail', 'calendar', 'todo', 'contacts', 'recordings', 'music', 'chat', 'dashboard'] }, default: 'mail' },
     default_mail_account_id: { scope: 'user', kind: { type: 'reference', target: 'mail_account' }, default: '' },
     accent_color: { scope: 'user', kind: { type: 'enum', values: ['blue', 'indigo', 'violet', 'pink', 'teal', 'green'] }, default: 'blue' },

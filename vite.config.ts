@@ -152,6 +152,8 @@ export default defineConfig(() => ({
           { src: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
         ],
         categories: ["productivity", "utilities"],
+        // The installed web app as the computer's email app: the composer page the Android app opens (docs/PWA.md, Email links).
+        protocol_handlers: [{ protocol: "mailto", url: "/mail?action=compose&mailto=%s" }],
         shortcuts: [
           {
             name: "Contacts",

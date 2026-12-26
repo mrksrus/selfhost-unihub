@@ -89,18 +89,29 @@ export function deliveryLabel({ delivery, read_by: readBy }: ChatThreadMessage) 
 /** A length in minutes and seconds: of a voice message, or of the recording so far. */
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-const LINK = /(https?:\/\/[^\s<>"]+[^\s<>".,:;!?)\]}'])/g;
+// Web addresses, mailto links and plain email addresses; a link does not end in the sentence's punctuation.
+// An address starts only where a word starts, so a long run without "@" is scanned once, not from every character.
+// Built at run time: Safari before 16.4 cannot compile the lookbehind, and this module loads with every page.
+const LINK = (() => {
+  const web = String.raw`https?:\/\/[^\s<>"]+[^\s<>".,:;!?)\]}']|mailto:[^\s<>"]+[^\s<>".,:;!?)\]}']`;
+  try {
+    return new RegExp(String.raw`(${web}|(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)`, 'gu');
+  } catch {
+    return new RegExp(`(${web})`, 'gu');
+  }
+})();
 
 /**
- * A message's text in pieces: plain text, the web addresses in it, and
- * "@name" for each of `people`. Nothing else becomes a link or a mention.
+ * A message's text in pieces: plain text, the web and email addresses in it
+ * (an email address as a mailto link), and "@name" for each of `people`.
+ * Nothing else becomes a link or a mention.
  */
 export function textParts<P extends { name: string }>(text: string, people: P[] = []): { text: string; href?: string; mention?: P }[] {
   // The longest name first: "@Alex Example" is not a mention of an "Alex" who is in the chat too.
   const names = people.map(person => person.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length);
   const mention = names.length ? new RegExp(`(@(?:${names.join('|')}))(?![\\p{L}\\p{N}])`, 'gu') : null;
   // split() with one capture group puts the addresses, and then the mentions, at the odd places.
-  return text.split(LINK).flatMap<{ text: string; href?: string; mention?: P }>((part, index) => (index % 2 ? [{ text: part, href: part }]
+  return text.split(LINK).flatMap<{ text: string; href?: string; mention?: P }>((part, index) => (index % 2 ? [{ text: part, href: /^(?:https?|mailto):/i.test(part) ? part : `mailto:${part}` }]
     : !mention ? [{ text: part }]
     // Not inside a word: the "@" of a mail address mentions nobody.
     : part.split(mention).map((piece, at, pieces) => (at % 2 && !/[\p{L}\p{N}]$/u.test(pieces[at - 1]) ? { text: piece, mention: people.find(person => piece === `@${person.name}`) } : { text: piece }))))

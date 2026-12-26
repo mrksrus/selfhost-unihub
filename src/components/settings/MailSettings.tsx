@@ -6,6 +6,7 @@ import { useUserSettings } from '@/hooks/use-settings';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
 import { useModules } from '@/hooks/use-modules';
 import { useToast } from '@/hooks/use-toast';
+import { androidApp, iosApp } from '@/lib/platform';
 import { mailQueryKeys, type MailAccount } from '@/lib/mail-api';
 import { createMailTemplate, deleteMailTemplate, fetchMailTemplates, mailTemplatesKey, saveMailSignature, updateMailTemplate, type MailTemplate, type MailTemplateRequest } from '@/lib/mail-essentials-api';
 import { htmlToPlainText } from '@/lib/compose-body';
@@ -48,6 +49,27 @@ const COMPOSE_FEATURES: { key: 'compose_templates' | 'compose_scheduled_send' | 
   { key: 'compose_scheduled_send', label: t('Send later'), description: t('Send a message at a chosen time.') },
   { key: 'compose_format_switch', label: t('Format switch'), description: t('Change a message between formatted and plain text while writing.') },
 ];
+
+/** Makes UniHub the browser's email app, where the browser lets a website be one (not Safari). */
+function MailHandlerRow() {
+  const { toast } = useToast();
+  if (typeof navigator.registerProtocolHandler !== 'function') {
+    return <SettingsRow label={t('Email links on other websites')} description={t('This browser cannot open email links from other websites in UniHub.')} />;
+  }
+  const register = () => {
+    try {
+      // The composer page the Android app opens for an email link; signed out, signing in comes first.
+      navigator.registerProtocolHandler('mailto', `${window.location.origin}/mail?action=compose&mailto=%s`);
+    } catch (error) {
+      toast({ title: t('UniHub could not become this browser’s email app'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+    }
+  };
+  return (
+    <SettingsRow label={t('Email links on other websites')} description={t('Make UniHub this browser’s email app, so email links elsewhere open its composer. The browser asks you to confirm.')}>
+      <Button type="button" variant="outline" onClick={register}>{t('Use UniHub')}</Button>
+    </SettingsRow>
+  );
+}
 
 const activeSenders = (accounts: MailAccount[] | undefined) => (accounts ?? []).filter(account => account.is_active && !account.disconnected_at);
 
@@ -104,6 +126,7 @@ export default function MailSettings() {
             </SelectContent>
           </Select>
         </SettingsRow>
+        {!androidApp() && !iosApp() && <MailHandlerRow />}
       </SettingsSection>
 
       <SettingsSection title={t('Optional compose features')} description={t('Each one changes the composer only while it is switched on here.')}>

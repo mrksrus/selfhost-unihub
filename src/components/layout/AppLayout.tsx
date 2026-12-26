@@ -108,7 +108,8 @@ const AppLayout = () => {
   if (loading) return <StartingScreen />;
 
   if (!user) {
-    return <Navigate to="/auth" replace />;
+    // An email link's composer opens once signed in.
+    return <Navigate to="/auth" replace state={new URLSearchParams(search).get('action') === 'compose' ? { next: pathname + search } : undefined} />;
   }
 
   // Until this device's lock state is known, no private view and no lock screen either.

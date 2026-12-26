@@ -558,5 +558,6 @@ book's page offers what the person's permission allows and says why
 otherwise. The mail composer suggests every email of every contact, the
 preferred one first, then those of Company and the shared books.
 
-`email_link_behavior` decides whether email links open the system mail
-client (`mailto`) or UniHub's composer (`internal`).
+`email_link_behavior` decides whether email links open UniHub's composer
+(`internal`, the default) or the device's mail app (`mailto`); see
+[Email links](PWA.md#email-links).

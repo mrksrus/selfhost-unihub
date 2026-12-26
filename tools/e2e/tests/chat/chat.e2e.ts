@@ -1,7 +1,8 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { runId, stack } from '../support/env.ts';
-import { ok, signIn } from '../support/api.ts';
+import { addMailAccount, ok, signIn } from '../support/api.ts';
+import { createProviderMailbox } from '../support/mail.ts';
 import { onlyOn } from '../support/ui.ts';
 import { setRules, type Effective } from '../organisation/organisation-helpers.ts';
 import { chatWithHook, choosePassphrase, confirmRules, cookiesOf, escape, keepScreen, removePeople, secondBrowser, shows, twoPeople } from './chat-helpers.ts';
@@ -10,7 +11,7 @@ import { chatWithHook, choosePassphrase, confirmRules, cookiesOf, escape, keepSc
 // engine, the MLS module and the server. Alex is in the test's browser, Blair
 // in a second one.
 
-test('two people write to each other: read marks, an edit and a delete reach both, delete is greyed under the rule, the unread count clears', { timeout: 480_000 }, async ({ app, screen, browser }) => {
+test('two people write to each other: read marks, an edit and a delete reach both, delete is greyed under the rule, the unread count clears, an email address opens the composer', { timeout: 480_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop');
   const run = runId();
   const [alex, blair] = await twoPeople();
@@ -97,6 +98,21 @@ test('two people write to each other: read marks, an edit and a delete reach bot
     await shows(blairMessages.getByText('Message deleted', { exact: true }));
     expect(await blairMessages.getByText(edited, { exact: true }).count(), 'the text is gone on Blair\'s side').toBe(0);
     await expect(alexMessages.getByText(answer, { exact: true })).toBeVisible();
+
+    // An email address in a message is a link: UniHub's composer for Alex, who
+    // has a mail account; the device's mail app for Blair, who has none.
+    const address = `cy.${run}@example.org`;
+    const alexMailbox = `alex-${run}@mail.test`;
+    await createProviderMailbox(alexMailbox);
+    await addMailAccount(browser, alexMailbox);
+    await blairThread.getByRole('textbox', { name: `Message to ${alex.name}` }).fill(`Write to ${address} today`);
+    await blairThread.getByRole('button', { name: 'Send', exact: true }).click();
+    await shows(blairMessages.getByRole('link', { name: address, exact: true }));
+    expect(await blairMessages.getByRole('link', { name: address, exact: true }).getAttribute('href')).toBe(`mailto:${address}`);
+    await browser.reload();
+    await alexMessages.getByRole('link', address).tap();
+    await expect(browser).toHaveURL(/\/mail/);
+    await expect(screen.getByRole('combobox', 'To')).toHaveValue(address);
     passed = true;
   } finally {
     if (!passed) await keepScreen(page, 'blair');

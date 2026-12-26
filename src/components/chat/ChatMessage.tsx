@@ -1,4 +1,5 @@
 import { MoreHorizontal } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { ChatEngine, ChatThreadFile, ChatThreadMessage } from '@/lib/chat/types';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -40,10 +41,12 @@ interface Props {
   onRetry: () => void;
   /** Where the focus goes when the menu closes; the thread sends it to the composer after Reply and Edit. */
   onMenuCloseAutoFocus: (event: Event) => void;
+  /** UniHub's composer page for an email link (useEmailLink); without it the link opens the device's mail app. */
+  emailLink?: ((link: string) => string | null) | null;
 }
 
 /** One message: its bubble, what happened to it on the way, and its menu. */
-export function ChatMessage({ engine, message, found, onOpenFile, turn, named, avatar, mentions, showDelivery, canWrite, deleteLock, quotedOwn, onReply, onEdit, onDelete, onRetry, onMenuCloseAutoFocus }: Props) {
+export function ChatMessage({ engine, message, found, onOpenFile, turn, named, avatar, mentions, showDelivery, canWrite, deleteLock, quotedOwn, onReply, onEdit, onDelete, onRetry, onMenuCloseAutoFocus, emailLink }: Props) {
   const mine = message.from_me;
   const gone = message.deleted || message.text === null;
   const time = messageTime(message.created_at);
@@ -59,6 +62,7 @@ export function ChatMessage({ engine, message, found, onOpenFile, turn, named, a
   const status = onItsWay ?? (showDelivery ? deliveryLabel(message) : null);
   // "Read by 3 of 7" opens the names.
   const readers = !onItsWay && showDelivery ? message.read_by : null;
+  const linkClass = cn('rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:-my-3 touch:py-3', !mine && 'text-accent');
 
   return (
     <li id={`chat-message-${message.id}`} className={cn('relative flex flex-col py-0.5', mine ? 'items-end' : 'items-start', turn && 'pt-2.5', avatar && !mine && 'pl-9')}>
@@ -85,8 +89,11 @@ export function ChatMessage({ engine, message, found, onOpenFile, turn, named, a
               {textParts(message.text!, mentions).map((part, index) => part.mention
                 ? part.mention.me ? <mark key={index} className={cn('rounded-sm px-1 font-medium', mine ? 'bg-primary-foreground text-primary' : 'bg-accent text-accent-foreground')}>{part.text}</mark>
                   : <span key={index} className={mine ? 'font-semibold' : 'font-medium text-accent'}>{part.text}</span>
-                : part.href
-                ? <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" className={cn('rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:-my-3 touch:py-3', !mine && 'text-accent')}>{part.text}</a>
+                : part.href ? (() => {
+                  const compose = part.href.startsWith('mailto:') ? emailLink?.(part.href) : null;
+                  return compose ? <Link key={index} to={compose} className={linkClass}>{part.text}</Link>
+                    : <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" className={linkClass}>{part.text}</a>;
+                })()
                 : part.text)}
             </p>}
           </>}
