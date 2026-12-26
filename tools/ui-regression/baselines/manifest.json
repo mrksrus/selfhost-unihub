@@ -1271,11 +1271,11 @@
       "bytes": 179200
     },
     "settings-mail-swipe-phone-dark.png": {
-      "sha256": "67e9d545bab2f5cc9b666478ce13179ea145a714daab5eec55e11ebccddf0c18",
-      "bytes": 50804
+      "sha256": "d247388431fa65b9773e7cabf870fffd5ba01489f53a01fdce17e7ad2f68807a",
+      "bytes": 50799
     },
     "settings-mail-swipe-phone-light.png": {
-      "sha256": "f63a11282752267d0277bcc48eb37c71e5d51e65b223b21d52a9474e05c0dc99",
+      "sha256": "e8f86a569a7963c04c2d600d657019386145caf56d9c5074a6e8ef6163095be2",
       "bytes": 51689
     },
     "settings-pages-wide-dark.png": {
@@ -6770,6 +6770,46 @@
         "event-contribute-phone-light.png",
         "event-repeat-phone-dark.png",
         "event-repeat-phone-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-26T15:45:00.000Z",
+      "reason": "0.47.2 email links: the new row 'Email links on other websites' in Settings › Mail, below 0.47.0's Send delay, shifts the swipe section by under a pixel (4 antialiased pixels); new content within the accepted design, replaced under P-27 with CI's actual pictures of run 51966724399",
+      "source": {
+        "commit": "99244ebd01883c19f5528a8e0282f4d68c0888d2",
+        "branch": "feat/0.47.2-email-links",
+        "dirty": false,
+        "digest": "3920e4b52c4fe74b400db882097c0fde6caf06617932a40956dedfb183558f1f"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.13.1",
+        "ci": true
+      },
+      "added": [],
+      "changed": [
+        "settings-mail-swipe-phone-dark.png",
+        "settings-mail-swipe-phone-light.png"
       ],
       "removed": []
     }
