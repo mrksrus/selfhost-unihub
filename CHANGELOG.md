@@ -6,10 +6,11 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## 0.47.5 (unreleased)
+## 0.47.5 Sharing into UniHub
 
 Share to UniHub from other apps, in the Android app and in the installed
-web app. The Android app needs this version for it.
+web app. The Android app needs this version for it; older apps keep
+working without it. No database upgrade. The iPhone app needs no update.
 
 - Text, links and files shared to "UniHub" open a new email with the text
   as its start, a shared subject as its subject and the files attached.
