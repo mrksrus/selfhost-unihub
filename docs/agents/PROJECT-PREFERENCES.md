@@ -281,9 +281,9 @@ Evidence: `api/src/services/ai-access.ts`, `api/src/services/mcp.ts`,
 tests `api/tests/ai-access-mysql-integration.test.cts`,
 `tools/e2e/tests/ai/ai-access.e2e.ts`.
 
-#### P-95 Event lengths are quick buttons under the date fields
+#### P-96 Event lengths are quick buttons under the date fields
 
-Accepted by the maintainer for 0.47.1. Being built in 0.47.1; not
+Accepted by the maintainer on 2026-12-23 for 0.47.1. Being built in 0.47.1; not
 yet runtime-tested.
 
 Event lengths are quick buttons under the date fields: 15 min, 30 min, 1 h,

@@ -401,7 +401,7 @@ export default {
   'Send a message at a chosen time.': 'Sendet eine Nachricht zu einem gewählten Zeitpunkt.',
   'Send delay': 'Sendeverzögerung',
   'Send from': 'Senden von',
-  'Send waits this long before the message goes out, so you can undo it. Until then it waits in Drafts. While Mail’s background work is off, Send sends at once.': 'Nach „Senden“ wartet die Nachricht so lange, bevor sie hinausgeht, damit du das Senden rückgängig machen kannst. Bis dahin liegt sie in den Entwürfen. Solange die Arbeit im Hintergrund für E-Mail aus ist, wird sofort gesendet.',
+  'Send waits this long before the message goes out, so you can undo it. Until then it waits in Drafts. While Mail’s background work is off, Send sends at once.': 'Nach „Senden“ wartet die Nachricht so lange, bevor sie verschickt wird, damit du das Senden rückgängig machen kannst. Bis dahin liegt sie in den Entwürfen. Solange die Arbeit im Hintergrund für E-Mail aus ist, wird sofort gesendet.',
   'Sender and subject': 'Absender und Betreff',
   'Sender only': 'Nur Absender',
   'Sender rules': 'Absenderregeln',
