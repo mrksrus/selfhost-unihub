@@ -6,6 +6,17 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.44.2
+
+Repository layout only: nothing changes in the app. No database upgrade. The
+Android and iPhone apps need no update.
+
+- The security policy is now [.github/SECURITY.md](.github/SECURITY.md), the
+  licensing in [licenses/](licenses/LICENSING.md) and the project decisions
+  in [docs/agents/](docs/agents/PROJECT-PREFERENCES.md); two unused files
+  are gone. The image keeps the licence files in `/app/licenses/` under
+  their old names.
+
 ## 0.44.1
 
 Chat and sign-in fixes. No database upgrade. The Android and iPhone apps

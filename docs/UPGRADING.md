@@ -5,6 +5,13 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.44.2
+
+No database upgrade and nothing to do. What changed is in the
+[changelog](../CHANGELOG.md#0442). The Android app window is now 0.44.2 back
+to 0.43.0; the 0.42.1 app leaves it. The minimum app stays 0.39.2
+([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.44.1
 
 No database upgrade. What changed is in the
