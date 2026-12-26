@@ -72,7 +72,7 @@ jobs:
           tests=$(xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/tests.xcresult")
           jq -e 'any(.. | objects; .nodeType == "Test Case")' <<< "$tests" > /dev/null \
             || echo "::warning::The test list could not be read, so a test that passed only on its second run is not named"
-          jq -r '.. | objects | select(.nodeType == "Test Case") | select(any(.. | objects; .nodeType == "Failure Message")) | "\(.name) \(.result)"' <<< "$tests" \
+          jq -r '.. | objects | select(.nodeType == "Test Case" and .result != "Skipped") | select(any(.. | objects; .nodeType == "Failure Message")) | "\(.name) \(.result)"' <<< "$tests" \
             | sort -u | while read -r name result; do
                 echo "::warning::$name failed at least once (final: $result)"
                 echo "- \`$name\` failed at least once (final: $result)" >> "$GITHUB_STEP_SUMMARY"

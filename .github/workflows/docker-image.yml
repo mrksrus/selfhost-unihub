@@ -103,7 +103,7 @@ jobs:
             echo "run=$run"
           } >> "$GITHUB_OUTPUT"
           {
-            echo "### Publishing the tested image"
+            if [ "$GITHUB_EVENT_NAME" = pull_request ]; then echo "### Already tested: nothing is built or tested again"; else echo "### Publishing the tested image"; fi
             echo "- Content (scripts/image-content.sh): \`$tree\`"
             echo "- Image: \`$REGISTRY/$IMAGE_NAME@$digest\`"
             if [ -n "$run" ]; then
