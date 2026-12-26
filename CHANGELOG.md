@@ -23,6 +23,8 @@ and iPhone apps need no update.
   zone of Settings › Profile. During them the account sends no new-mail
   notifications to browsers or the Android app; the mail still arrives,
   and a notification held back is not sent afterwards.
+- Reference pictures: `settings-mail-swipe-phone-*` are replaced again (the
+  new Reading row moves the section by less than a pixel).
 
 ## 0.47.2 Email links
 
