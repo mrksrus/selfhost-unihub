@@ -672,7 +672,7 @@ offers only the web app.
 The app's libraries are AndroidX's `webkit`, `core` and `core-telecom` (calls
 through Android's call handling) with the Kotlin libraries they need; none
 talks to the network or needs Google Play services
-([THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md#android-app)).
+([THIRD_PARTY_NOTICES.md](../licenses/THIRD_PARTY_NOTICES.md#android-app)).
 
 Gradle checks dependencies and build plugins against `android/gradle/verification-metadata.xml`.
 For dependency updates, including Dependabot pull requests, use an empty

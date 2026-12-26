@@ -17,10 +17,17 @@ No database upgrade. What changed is in the
   it under Admin › Server settings ([Languages](LOCALISATION.md)).
 - **Android app.** Update it for its German screens and notification
   channels; the earlier apps keep working. The app window is now 0.46.0 back
-  to 0.43.0; the 0.42.1 app leaves it. The minimum app stays 0.39.2
+  to 0.44.0; the 0.43.0 app leaves it. The minimum app stays 0.39.2
   ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 - **iPhone app.** Update it for its German screens and Settings page
   ([iPhone app](IOS.md#language)).
+
+## 0.44.2
+
+No database upgrade and nothing to do. What changed is in the
+[changelog](../CHANGELOG.md#0442). The Android app window is now 0.44.2 back
+to 0.43.0; the 0.42.1 app leaves it. The minimum app stays 0.39.2
+([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 
 ## 0.44.1
 
@@ -2232,7 +2239,7 @@ There is no automatic down-migration or verified image-only downgrade after
 the **matching pre-upgrade database, uploads and configuration**, then start the
 recorded old image. Do not point old and new apps at the same writable data.
 
-Version 0.10.1 also introduces the [licensing policy](../LICENSING.md): free
+Version 0.10.1 also introduces the [licensing policy](../licenses/LICENSING.md): free
 noncommercial use and separately agreed paid commercial use. Earlier releases
 retain the permissions supplied with them.
 

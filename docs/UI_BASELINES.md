@@ -2,7 +2,7 @@
 
 The automated part of [UI acceptance](UI_ACCEPTANCE.md): approved pictures of
 the reference screens, plus browser checks for the pinned layout and input
-decisions in [PROJECT-PREFERENCES.md](../PROJECT-PREFERENCES.md). The runner is
+decisions in [PROJECT-PREFERENCES.md](agents/PROJECT-PREFERENCES.md). The runner is
 a separate development package in `tools/ui-regression/`. It is not a
 dependency of the app or the container image.
 

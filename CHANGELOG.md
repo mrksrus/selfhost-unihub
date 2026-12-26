@@ -40,6 +40,17 @@ German phone; older apps in the window keep working.
 - Reference pictures: a shared book's share dialog in both themes, where the
   iPhone app's text for "On my phones" meets the one-text sentences.
 
+## 0.44.2
+
+Repository layout only: nothing changes in the app. No database upgrade. The
+Android and iPhone apps need no update.
+
+- The security policy is now [.github/SECURITY.md](.github/SECURITY.md), the
+  licensing in [licenses/](licenses/LICENSING.md) and the project decisions
+  in [docs/agents/](docs/agents/PROJECT-PREFERENCES.md); two unused files
+  are gone. The image keeps the licence files in `/app/licenses/` under
+  their old names.
+
 ## 0.44.1
 
 Chat and sign-in fixes. No database upgrade. The Android and iPhone apps
@@ -844,7 +855,7 @@ and devices have 30 days to open UniHub.
   chat's new messages once every device in it has opened UniHub, after 30
   days at the latest. Instance backups made before that keep the old
   encryption until they are removed.
-- A new table in [SECURITY.md](SECURITY.md#what-is-encrypted-and-how-safe-it-is)
+- A new table in [SECURITY.md](.github/SECURITY.md#what-is-encrypted-and-how-safe-it-is)
   says for every part of UniHub what it is encrypted with, what that is
   worth against a quantum computer, and what stays classical because
   browsers, Android or the standards offer nothing else yet.
@@ -6051,7 +6062,7 @@ deployment settings.
 Starting with **0.10.1**, project-owned code and documentation use **PolyForm
 Noncommercial 1.0.0**: noncommercial use is free, and commercial use is welcome
 under a separate paid written agreement. See Licensing for how to send a
-commercial licence enquiry. See [Licensing](LICENSING.md).
+commercial licence enquiry. See [Licensing](licenses/LICENSING.md).
 
 The project is source-available. Earlier releases retain the permissions they
 were supplied with; this change is prospective. Third-party components retain

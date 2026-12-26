@@ -18,7 +18,7 @@ export const fontPackages = ['@fontsource/inter', '@fontsource/jetbrains-mono'];
 // Everything the production frontend bundle is built from.
 export const FRONTEND_INPUTS = [
   'src', 'public', 'workers', 'index.html', 'vite.config.ts', 'tailwind.config.ts',
-  'postcss.config.mts', 'components.json', 'tsconfig.app.json', 'tsconfig.workers.json', 'package-lock.json',
+  'postcss.config.mts', 'tsconfig.app.json', 'tsconfig.workers.json', 'package-lock.json',
 ];
 
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');

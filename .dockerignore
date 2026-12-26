@@ -10,8 +10,8 @@ data
 docker/mariadb
 *.md
 *.local
-!LICENSING.md
-!THIRD_PARTY_NOTICES.md
+!licenses/LICENSING.md
+!licenses/THIRD_PARTY_NOTICES.md
 .private
 private
 uploads

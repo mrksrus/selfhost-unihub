@@ -50,8 +50,8 @@ The product page is the best place to get a feel for the app. It may show an ear
 
 [Features](docs/FEATURES.md) · [Limitations](docs/LIMITATIONS.md) · [Encryption and privacy](docs/ENCRYPTION.md) · [Administration](docs/AUTH_ADMIN_SETTINGS.md) · [Development](docs/DEVELOPMENT.md)
 
-UniHub is pre-1.0 and AI-written. It has not had an independent professional security audit. For bugs, [open an issue](https://github.com/mrksrus/selfhost-unihub/issues) with your version and steps to reproduce; remove personal data and secrets. Report security issues [privately](https://github.com/mrksrus/selfhost-unihub/security/advisories/new); see the [security policy](SECURITY.md).
+UniHub is pre-1.0 and AI-written. It has not had an independent professional security audit. For bugs, [open an issue](https://github.com/mrksrus/selfhost-unihub/issues) with your version and steps to reproduce; remove personal data and secrets. Report security issues [privately](https://github.com/mrksrus/selfhost-unihub/security/advisories/new); see the [security policy](.github/SECURITY.md).
 
 <a id="project"></a>
 
-Project-owned code is **source-available**, not open source: [PolyForm Noncommercial 1.0.0](LICENSE) from v0.10.1. Private noncommercial use and the purposes expressly permitted by the licence are allowed. Business use outside those terms requires a separate licence. [Licensing details](LICENSING.md).
+Project-owned code is **source-available**, not open source: [PolyForm Noncommercial 1.0.0](LICENSE) from v0.10.1. Private noncommercial use and the purposes expressly permitted by the licence are allowed. Business use outside those terms requires a separate licence. [Licensing details](licenses/LICENSING.md).

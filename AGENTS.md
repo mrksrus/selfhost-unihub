@@ -4,7 +4,7 @@ UniHub is a self-hosted PWA for mail, contacts, calendars, tasks and recordings,
 
 ## Accepted decisions and verification
 
-Before changing behavior, read [PROJECT-PREFERENCES.md](PROJECT-PREFERENCES.md). Use the shared `project-preferences` skill when available to preserve accepted choices, record new durable user decisions and surface genuinely unresolved conflicts. Explicit new user direction may supersede an old choice; general design freedom does not. Use the canonical project file across local worktrees when a user registry is available. In a scoped/read-only task, propose any update outside that scope rather than editing it.
+Before changing behavior, read [PROJECT-PREFERENCES.md](docs/agents/PROJECT-PREFERENCES.md). Use the shared `project-preferences` skill when available to preserve accepted choices, record new durable user decisions and surface genuinely unresolved conflicts. Explicit new user direction may supersede an old choice; general design freedom does not. Use the canonical project file across local worktrees when a user registry is available. In a scoped/read-only task, propose any update outside that scope rather than editing it.
 
 For frontend work, read [UI acceptance](docs/UI_ACCEPTANCE.md) before applying frontend-design. Preserve accepted tokens, components and interactions during ordinary changes. For feature acceptance and releases, use [unihub-verify](.agents/skills/unihub-verify/SKILL.md) and the [release contract](docs/RELEASE_CONTRACT.md); use focused checks for ordinary changes and full required gates before publishing. A missing required runtime check is not a pass. Keep model routing in user-wide guidance rather than copying model IDs here.
 
@@ -80,7 +80,7 @@ For feature details, follow the corresponding file in docs/ rather than treating
 
 ## Change size
 
-Maintainer's rules of 2026-11-15 ([P-42](PROJECT-PREFERENCES.md#p-42-small-parts-a-blocking-bar-for-reviews-one-test-layer-per-behaviour)), from the review of 0.23.0 to 0.30.0: pull requests of 10,000 to 35,000 lines were too large to review well, and behaviours were tested and described several times over.
+Maintainer's rules of 2026-11-15 ([P-42](docs/agents/PROJECT-PREFERENCES.md#p-42-small-parts-a-blocking-bar-for-reviews-one-test-layer-per-behaviour)), from the review of 0.23.0 to 0.30.0: pull requests of 10,000 to 35,000 lines were too large to review well, and behaviours were tested and described several times over.
 
 - **Parts.** Cut a version into as few parts as it needs. A part is separate when a different builder does it (server, client engine, screens, Android), when another part has to be built on top of it, or when it would pass about 3,000 production lines. Work on the same layer stays together: the server work is one part and the screens are one part, unless one of those reasons applies. Every part pays for its own start, review and CI run. Each part is reviewed on its own before it joins `feat/0.N.0-<theme>`; the release pull request carries the version change and gets the review of the whole flows. The product decisions are answered before the build starts.
 - **Patch releases.** One branch per patch release, one commit per fix, one review, one CI run. Only a fix that must ship alone and at once gets a release of its own.
