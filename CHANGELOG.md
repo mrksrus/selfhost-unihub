@@ -6,7 +6,12 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## 0.47.3 (unreleased)
+## 0.47.3 Reading and quiet hours
+
+When a message counts as read, and quiet hours per mail account. How it
+works is in [When a message counts as read](docs/MAIL_SYNC.md#when-a-message-counts-as-read)
+and [Notifications](docs/PWA.md#enable-notifications). No database upgrade. The Android
+and iPhone apps need no update.
 
 - Settings › Mail › Reading has "Mark messages as read": On open (as
   before), On reply (when a reply or a reply to all is sent, also a
