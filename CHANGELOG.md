@@ -6,7 +6,7 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## 0.47.4 (unreleased)
+## 0.47.4 Remote images
 
 Remote images in mail now load through UniHub, so senders never see your
 address or device. How it works is in [Email privacy](docs/OFFLINE.md#email-privacy).
@@ -25,6 +25,8 @@ No database upgrade. The Android and iPhone apps need no update.
 - Reference pictures: `settings-mail-signing-wide-*` and
   `settings-mail-swipe-phone-*` are replaced (the new row moves the sections
   below it by less than a pixel).
+- German: the quiet hours of 0.47.3 read "Zeitraum", and an end before the
+  start "geht über Mitternacht hinaus".
 
 ## 0.47.3 Reading and quiet hours
 
