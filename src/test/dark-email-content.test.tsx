@@ -1,6 +1,18 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render as renderBase, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeEmailContent } from '@/components/mail/SafeEmailContent';
+
+// Only the ticket request of remote images reaches the network.
+vi.mock('@/lib/mail-api', () => ({
+  mailQueryKeys: { remoteImages: (id: string) => ['mail-remote-images', id] },
+  fetchRemoteImageTicket: async (id: string) => ({ ticket: `ticket-${id}`, expires_at: '2026-01-01T00:00:00.000Z' }),
+}));
+let client = new QueryClient();
+beforeEach(() => { client = new QueryClient(); });
+const Providers = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+const render = (ui: React.ReactElement) => renderBase(ui, { wrapper: Providers });
 
 vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'dark' }) }));
 

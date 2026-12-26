@@ -176,8 +176,7 @@ These items are not planned. Each one can come after 1.0, or never.
 - UnifiedPush as an optional notification route
 - Sharing into UniHub from other Android apps, document scanning
 - Smart notification rules
-- More per-account mail settings: a reply-to address, the default for remote
-  images
+- More per-account mail settings: a reply-to address
 - Encrypting mail and files inside the server beyond volume encryption
 - Several API processes or replicas
 - Communication between UniHub servers

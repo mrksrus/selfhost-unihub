@@ -21,6 +21,7 @@ import calendarProvidersRoutes = require('./calendar-providers');
 import mailRoutes = require('./mail');
 import mailEssentialsRoutes = require('./mail-essentials');
 import mailThreadsRoutes = require('./mail-threads');
+import mailRemoteImagesRoutes = require('./mail-remote-images');
 import adminRoutes = require('./admin');
 import adminInstanceBackupRoutes = require('./admin-instance-backup');
 import notificationsRoutes = require('./notifications');
@@ -77,6 +78,7 @@ const routes = mergeRouteTables(
   legacyRoutes(mailRoutes),
   mailEssentialsRoutes,
   mailThreadsRoutes,
+  mailRemoteImagesRoutes,
   adminRoutes,
   adminInstanceBackupRoutes,
   notificationsRoutes,

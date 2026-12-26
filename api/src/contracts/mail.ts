@@ -33,6 +33,8 @@ export interface ScheduleResponse { schedule: ScheduledSend }
 /** POST /api/mail/emails/:id/snooze */
 export interface SnoozeRequest { until: string }
 export interface SnoozeResponse { id: string; snoozed_until: string | null }
+/** GET /api/mail/emails/:id/remote-images: the ticket the message's image addresses carry to GET /api/mail/remote-image. */
+export interface RemoteImageTicketResponse { ticket: string; expires_at: string }
 
 /**
  * One server copy of a mail folder as UniHub last read it (GET /api/mail/folders,

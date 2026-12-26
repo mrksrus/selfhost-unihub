@@ -25,6 +25,8 @@ export interface ResolvedSetting<T> {
 }
 
 export type ReadingFormat = 'theme' | 'simplified' | 'original' | 'auto';
+/** Whether a message's remote images load when it opens: never, all but suspected trackers, or all. UniHub's server fetches them. */
+export type MailRemoteImages = 'blocked' | 'except_trackers' | 'allowed';
 export type SnoozeChoice = '1h' | '3h' | 'tomorrow' | '1d' | '2d' | 'next_week' | '1w' | '2w' | '1mo';
 /** Where a snoozed message is until it comes back: out of its folder (hidden) or still listed there, marked. */
 export type SnoozedMessages = 'hide' | 'keep';
@@ -71,6 +73,7 @@ export interface UserSettingValues {
   /** Seconds Send waits, so it can be undone: 0, 30, 60, 300 or 900. */
   compose_send_delay: number;
   reading_format: ReadingFormat;
+  mail_remote_images: MailRemoteImages;
   mail_threaded_view: boolean;
   mail_preview_lines: number;
   /** When an unread message becomes read: when it is opened, when a reply to it is sent, or only by the Read action. */

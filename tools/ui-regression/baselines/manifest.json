@@ -1263,20 +1263,20 @@
       "bytes": 52850
     },
     "settings-mail-signing-wide-dark.png": {
-      "sha256": "124d60366e1f968ab947a32fc351b7b05ee744873eb1d070cd852ed0a42f4227",
-      "bytes": 177328
+      "sha256": "961b34c392044b15660654cfdb3ffbbbabf697dbfd5c6a66bb209c8312925c0b",
+      "bytes": 177353
     },
     "settings-mail-signing-wide-light.png": {
-      "sha256": "662f5e4aa009b3a9c3b8c7d49f6c3a227e18f81969a8c548edb7ea52ba3f7bfc",
-      "bytes": 179200
+      "sha256": "7e948b119a230aa99a32aa6d59d90f74dcb8f491c7682464a81c44b6768cec15",
+      "bytes": 179192
     },
     "settings-mail-swipe-phone-dark.png": {
-      "sha256": "67e9d545bab2f5cc9b666478ce13179ea145a714daab5eec55e11ebccddf0c18",
-      "bytes": 50804
+      "sha256": "baf52e921c16e9e2628d0ff538cdeb651f062b0a93fa8827c8aa68cc63bc3f24",
+      "bytes": 50795
     },
     "settings-mail-swipe-phone-light.png": {
-      "sha256": "f63a11282752267d0277bcc48eb37c71e5d51e65b223b21d52a9474e05c0dc99",
-      "bytes": 51689
+      "sha256": "fb4d2901adc237dee88f9817bce6986100635598dcbb4dc832002b0e275dc815",
+      "bytes": 51681
     },
     "settings-pages-wide-dark.png": {
       "sha256": "dd0d61bdff877f801d39213cc552610b501df4d918a563781512f78a15380548",
@@ -6848,6 +6848,48 @@
       },
       "added": [],
       "changed": [
+        "settings-mail-swipe-phone-dark.png",
+        "settings-mail-swipe-phone-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-26T22:30:00.000Z",
+      "reason": "0.47.4 remote images: the new row 'Remote images' in Settings › Mail › Reading, below 0.47.3's Mark messages as read, moves the sections below it by under a pixel (4 antialiased pixels in Swipe; in Signing about 360, the lower edge of the greyed-out Remove button); same content within the accepted design, replaced under P-27 with CI's actual pictures of run 51991842252",
+      "source": {
+        "commit": "2f1d448e0f533d60f3f64463c16d8177c5612a21",
+        "branch": "feat/0.47.4-remote-images",
+        "dirty": false,
+        "digest": "72e21e9b3a7815f65d7a03e5eb6fa6ab3ba0c04fdd06271501b06c90a29e2a90"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.13.1",
+        "ci": true
+      },
+      "added": [],
+      "changed": [
+        "settings-mail-signing-wide-dark.png",
+        "settings-mail-signing-wide-light.png",
         "settings-mail-swipe-phone-dark.png",
         "settings-mail-swipe-phone-light.png"
       ],

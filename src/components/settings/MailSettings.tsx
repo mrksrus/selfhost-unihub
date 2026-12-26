@@ -43,6 +43,11 @@ const READING_FORMATS: { value: UserSettingValues['reading_format']; label: stri
   { value: 'original', label: t('Original appearance') },
   { value: 'auto', label: t('Decide per message') },
 ];
+const REMOTE_IMAGES: { value: UserSettingValues['mail_remote_images']; label: string }[] = [
+  { value: 'except_trackers', label: t('Load, except trackers') },
+  { value: 'allowed', label: t('Load all') },
+  { value: 'blocked', label: t('Block') },
+];
 const PREVIEW_LINES = [0, 1, 2, 3, 4, 5];
 const COMPOSE_FEATURES: { key: 'compose_templates' | 'compose_scheduled_send' | 'compose_format_switch'; label: string; description: string }[] = [
   { key: 'compose_templates', label: t('Templates'), description: t('Start a message or reply from a saved template.') },
@@ -165,6 +170,14 @@ export default function MailSettings() {
               <SelectItem value="open">{t('On open')}</SelectItem>
               <SelectItem value="reply">{t('On reply')}</SelectItem>
               <SelectItem value="manual">{t('Manual only')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+        <SettingsRow label={t('Remote images')} description={t('UniHub fetches them for you, so their senders never see your address or device, but they can tell that a message was opened. Each message can still show or block them.')} htmlFor="remote-images" lock={lock('mail_remote_images')}>
+          <Select value={values.mail_remote_images} disabled={disabled('mail_remote_images')} onValueChange={value => change({ mail_remote_images: value as UserSettingValues['mail_remote_images'] })}>
+            <SelectTrigger id="remote-images" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {REMOTE_IMAGES.map(choice => <SelectItem key={choice.value} value={choice.value}>{choice.label}</SelectItem>)}
             </SelectContent>
           </Select>
         </SettingsRow>

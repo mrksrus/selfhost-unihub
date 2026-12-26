@@ -104,4 +104,4 @@ The instance backup holds all mail of Download and Download-and-delete accounts,
 
 SMTP delivery and saving a Sent copy are distinct outcomes. A failed Sent copy after successful delivery must not cause automatic SMTP resending.
 
-Remote images remain blocked until consent, independently of account mode. See [email privacy](OFFLINE.md). For provider-confirmed checks, see [live mail testing](LIVE_MAIL_TESTING.md).
+Remote images load through UniHub as the Remote images setting says, independently of account mode. See [email privacy](OFFLINE.md#email-privacy). For provider-confirmed checks, see [live mail testing](LIVE_MAIL_TESTING.md).

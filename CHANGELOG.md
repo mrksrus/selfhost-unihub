@@ -6,6 +6,28 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.47.4 Remote images
+
+Remote images in mail now load through UniHub, so senders never see your
+address or device. How it works is in [Email privacy](docs/OFFLINE.md#email-privacy).
+No database upgrade. The Android and iPhone apps need no update.
+
+- UniHub's server fetches a message's remote images and hands them to the
+  reader; your browser or phone no longer contacts the sender's servers.
+  The sender can still tell that the message was opened, from UniHub's
+  server.
+- New setting, Settings › Mail › Reading: **Remote images**. "Load, except
+  trackers" is the new default; "Load all" and "Block" (the behaviour until
+  now) are the other choices. Each message can still show or block them.
+- Images of 2 by 2 pixels or smaller are tracking pixels and are not shown.
+  Only PNG, JPEG, GIF, WebP, AVIF and BMP pictures up to 5 MB are shown;
+  UniHub fetches nothing from private network addresses.
+- Reference pictures: `settings-mail-signing-wide-*` and
+  `settings-mail-swipe-phone-*` are replaced (the new row moves the sections
+  below it by less than a pixel).
+- German: the quiet hours of 0.47.3 read "Zeitraum", and an end before the
+  start "geht über Mitternacht hinaus".
+
 ## 0.47.3 Reading and quiet hours
 
 When a message counts as read, and quiet hours per mail account. How it

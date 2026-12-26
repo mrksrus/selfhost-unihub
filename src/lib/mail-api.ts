@@ -3,7 +3,7 @@ import { ApiError } from '@/lib/api-error';
 import { api } from '@/lib/api';
 import { signInProvider } from '@/lib/sign-in-api';
 import type { MailListRow, MailThreadListResponse, MailThreadResponse, MailThreadSummary } from '../../api/src/contracts/mail-threads';
-import type { FolderServerCopy } from '../../api/src/contracts/mail';
+import type { FolderServerCopy, RemoteImageTicketResponse } from '../../api/src/contracts/mail';
 import { t, tc, tn } from '@/i18n';
 import { formatNumber } from '@/i18n/format';
 export type { FolderCopyOutcome, FolderDeleteRequest, FolderMoveRequest, FolderPartlyDeletedDetails, FolderServerCopy } from '../../api/src/contracts/mail';
@@ -269,6 +269,8 @@ export const mailQueryKeys = {
   // One message outside the Mail page (the peek). Its own root: every entry
   // under 'emails' is a list, and the list cache patches rely on that shape.
   detail: (id: string) => ['mail-email', id] as const,
+  // The ticket a message's remote images are loaded with through UniHub.
+  remoteImages: (id: string) => ['mail-remote-images', id] as const,
 };
 
 const MAIL_QUERY_ROOTS = new Set(['emails', 'mail-email', 'mail-thread', 'mail-unread-counts', 'mail-accounts', 'mail-accounts-count', 'mail-folders', 'email-count', 'stats', 'dashboard-unread-mail', 'mail-writebacks']);
@@ -595,6 +597,13 @@ export async function fetchMailDetail(emailId: string, signal?: AbortSignal): Pr
   const response = await api.get<{ email: Email }>(`/mail/emails/${encodeURIComponent(emailId)}`, { signal });
   if (response.error || !response.data?.email) throw new Error(response.error || t('Could not load the message'));
   return response.data.email;
+}
+
+/** The ticket that loads one message's remote images through UniHub (GET /api/mail/remote-image). */
+export async function fetchRemoteImageTicket(emailId: string, signal?: AbortSignal): Promise<RemoteImageTicketResponse> {
+  const response = await api.get<RemoteImageTicketResponse>(`/mail/emails/${encodeURIComponent(emailId)}/remote-images`, { signal });
+  if (response.error || !response.data?.ticket) throw new Error(response.error || t('Could not prepare the images'));
+  return response.data;
 }
 
 /** Every message of the conversation the message belongs to, oldest first. */

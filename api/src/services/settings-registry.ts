@@ -80,6 +80,8 @@ export const SETTINGS = {
     // 'theme' is the behaviour before 0.24: the reading view in the dark
     // theme, the original appearance in the light one (P-14).
     reading_format: { scope: 'user', kind: { type: 'enum', values: ['theme', 'simplified', 'original', 'auto'] }, default: 'theme' },
+    // Remote images in a message, fetched through UniHub (mail-remote-images.ts); the reader can still change it per message.
+    mail_remote_images: { scope: 'user', kind: { type: 'enum', values: ['blocked', 'except_trackers', 'allowed'] }, default: 'except_trackers' },
     mail_threaded_view: { scope: 'user', kind: { type: 'boolean' }, default: false },
     mail_preview_lines: { scope: 'user', kind: { type: 'integer', min: 0, max: 5 }, default: 1 },
     // Opening a message; a reply is marked on the server when it is sent (mail-send.ts markAnsweredRead).

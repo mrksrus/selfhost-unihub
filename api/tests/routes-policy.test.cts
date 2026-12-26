@@ -89,11 +89,11 @@ test('the two live streams, the vCard export and the MCP endpoint are the only r
   assert.throws(() => defineRoutes({ 'POST /api/chat/x': { auth: 'user', module: 'chat', response: 'upgrade', handler: async () => ({}) } }), /only a GET route takes a WebSocket/);
 });
 
-test('the public routes are exactly the ones a client needs before signing in, the password reset, the download ticket, the providers\' sign-in navigations and the AI clients\' OAuth', () => {
+test('the public routes are exactly the ones a client needs before signing in, the password reset, the download ticket, a message\'s remote images, the providers\' sign-in navigations and the AI clients\' OAuth', () => {
   const publicKeys = Object.keys(routes).filter(key => routes[key].auth === 'public').sort();
   assert.deepEqual(publicKeys, [
     'DELETE /api/mcp', 'GET /.well-known/oauth-authorization-server', 'GET /.well-known/oauth-protected-resource', 'GET /.well-known/oauth-protected-resource/api/mcp',
-    'GET /api/auth/signup-mode', 'GET /api/files/tickets/:token', 'GET /api/mcp', 'GET /api/oauth/google/callback', 'GET /api/oauth/google/go',
+    'GET /api/auth/signup-mode', 'GET /api/files/tickets/:token', 'GET /api/mail/remote-image', 'GET /api/mcp', 'GET /api/oauth/google/callback', 'GET /api/oauth/google/go',
     'GET /api/oauth/microsoft/callback', 'GET /api/oauth/microsoft/go',
     'GET /api/version', 'GET /health', 'POST /api/ai/oauth/register', 'POST /api/ai/oauth/revoke', 'POST /api/ai/oauth/token', 'POST /api/auth/2fa/login', 'POST /api/auth/invite/accept', 'POST /api/auth/invite/check',
     'POST /api/auth/password-reset/check', 'POST /api/auth/password-reset/complete', 'POST /api/auth/password-reset/request', 'POST /api/auth/signin', 'POST /api/auth/signup',
