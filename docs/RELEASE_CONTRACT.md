@@ -466,20 +466,20 @@ builds or publishes the server image ([iPhone app](IOS.md#building)).
 
 | Job | Runs on | Proves |
 | --- | --- | --- |
-| `ios` | pull requests that touch `ios/`, `src/lib/platform.ts` or the workflow (branch pushes start no run) | Unit and UI tests on the newest iOS simulator, a failed test run once more and named as a warning; one device build made into `UniHub.ipa` and `UniHub-full.ipa`; `ios/scripts/check-ipa.sh` on both. The files and `SHA256SUMS` are the artifact `ipa-<tree>`, after the tested merge's git tree |
+| `ios` | pull requests that touch `ios/`, `src/lib/platform.ts` or the workflow (branch pushes start no run) | Unit and UI tests on the newest iOS simulator; one device build made into `UniHub.ipa` and `UniHub-full.ipa`; `ios/scripts/check-ipa.sh` on both. The files and `SHA256SUMS` are the artifact `ipa-<tree>`, after the tested merge's git tree |
 | `ios-26` | the same pull requests | The same tests on the oldest supported iOS (26) |
 | `ios-e2e` | of those, pull requests into `main` and pull requests labelled `ios-e2e` (a label starts nothing until the next push) | The app in the iOS 26 simulator through the real pages of a server on the runner ([tools/e2e](../tools/e2e/README.md#iphone-app-tests)): connect and sign in, the widgets' snapshot gone at sign-out, a mailed attachment in the file sheet, the app lock and its Face ID unlock, a chat notification while open and its tap without a reload, Chat black in a screenshot while Mail is not, contacts onto the iPhone and off again |
 | `screenshots` | a tag `ios-shots-*` only | The App Store's pictures on the 6.9-inch iPhone with synthetic data, as the artifact `ios-screenshots` |
 | `testflight` | by hand only, with `vars.IOS_SIGNING` set to `true`, in the environment `apple-release` | An App Store build uploaded to TestFlight. It does nothing until the environment holds the distribution certificate, a profile for the app and one for the widgets, and an App Store Connect key |
-| `publish-ipa` | a tag `ios-v*` only | Builds nothing: takes the `ipa-<tree>` artifact of the tagged commit's tree from a green run of a branch of this repository in which `ios`, `ios-26` and `ios-e2e` all passed, checks the checksums and runs `check-ipa.sh` again, then publishes the three files |
+| `publish-ipa` | a tag `ios-v*` only | Builds nothing: takes the `ipa-<tree>` artifact of the tagged commit's tree, by its ID, from a green `ios.yml` pull request run of a branch of this repository whose head has that tree and in which exactly one `ios`, `ios-26` and `ios-e2e` job each passed, checks the checksums and runs `check-ipa.sh` again, then publishes the three files |
 
 A release with the iPhone app needs:
 
 - A run of the release pull request that is green as a whole (`ios`,
-  `ios-26` and `ios-e2e`) and tested the tree the tag gets: the merge, as long
-  as `main` did not move after the run. A pre-release tag on the version
-  branch's head finds the same files when that branch contains `main`. If
-  `main` moved, merge it into the branch: a rerun tests the old merge again.
+  `ios-26` and `ios-e2e`), whose head has the tree the tag gets: the branch
+  contains `main`, so its head, the tested merge and the merge commit share
+  one tree. A pre-release tag on that head finds the same files. If `main`
+  moved, merge it into the branch: a rerun tests the old merge again.
   Without such a run, `publish-ipa` fails and publishes nothing.
 - The release build settings: `UNIHUB_PRE_RELEASE = NO` and
   `MARKETING_VERSION` equal to `package.json`'s version in

@@ -57,26 +57,15 @@ jobs:
         run: &grant-contacts |
           xcrun simctl privacy "$SIMULATOR_ID" grant contacts io.github.mrksrus.unihub.sideload
       - name: Unit and UI tests
-        # A failed test runs once more; the failed tests step names every test that failed at least once.
         run: &run-tests |
           xcodebuild test-without-building -quiet -project ios/UniHub.xcodeproj -scheme UniHub \
-            -destination "id=$SIMULATOR_ID" -retry-tests-on-failure -test-iterations 2 \
+            -destination "id=$SIMULATOR_ID" \
             -derivedDataPath "$RUNNER_TEMP/tests" -resultBundlePath "$RUNNER_TEMP/tests.xcresult"
       # Reading the bundle also writes its database, which the NAS reads without Xcode.
       - name: Failed tests
         if: ${{ !cancelled() }}
         run: &failed-tests |
-          [[ -d "$RUNNER_TEMP/tests.xcresult" ]] || exit 0
-          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/tests.xcresult" | jq '.testFailures'
-          # Also a test that passed on its second run: it stays visible on the run's page.
-          tests=$(xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/tests.xcresult")
-          jq -e 'any(.. | objects; .nodeType == "Test Case")' <<< "$tests" > /dev/null \
-            || echo "::warning::The test list could not be read, so a test that passed only on its second run is not named"
-          jq -r '.. | objects | select(.nodeType == "Test Case" and .result != "Skipped") | select(any(.. | objects; .nodeType == "Failure Message")) | "\(.name) \(.result)"' <<< "$tests" \
-            | sort -u | while read -r name result; do
-                echo "::warning::$name failed at least once (final: $result)"
-                echo "- \`$name\` failed at least once (final: $result)" >> "$GITHUB_STEP_SUMMARY"
-              done
+          [[ -d "$RUNNER_TEMP/tests.xcresult" ]] && xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/tests.xcresult" | jq '.testFailures'
       - name: Device build
         run: |
           xcodebuild build -quiet -project ios/UniHub.xcodeproj -scheme UniHub -configuration Release \
@@ -154,18 +143,20 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The files of a green run of this repository's own branch (never a fork's) that tested this tree with all three
-      # suites: ios, ios-26 and ios-e2e.
+      # The files of a green ios.yml pull request run from this repository's own branch (never a fork's) whose head has
+      # this tree, with exactly one ios, ios-26 and ios-e2e job, each passed.
       - name: Find the tested files of this tree
         run: |
           tree=$(git rev-parse "$GITHUB_SHA^{tree}")
-          while read -r id; do
-            [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '.conclusion + " " + .head_repository.full_name')" == "success $GITHUB_REPOSITORY" ]] || continue
-            [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select((.name == "ios" or .name == "ios-26" or .name == "ios-e2e") and .conclusion == "success")] | length')" == 3 ]] || continue
-            echo "Tested in run $id (tree $tree)"
-            gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "ipa-$tree" --dir dist
+          while read -r artifact id; do
+            read -r run head < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '"\(.conclusion),\(.event),\(.path),\(.head_repository.full_name) \(.head_sha)"')
+            [[ "$run" == "success,pull_request,.github/workflows/ios.yml,$GITHUB_REPOSITORY" ]] || continue
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)" == "$tree" ]] || continue
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.name == "ios" or .name == "ios-26" or .name == "ios-e2e")] | length == 3 and (map(.name) | unique | length) == 3 and all(.conclusion == "success")')" == true ]] || continue
+            echo "Tested in run $id (tree $tree, artifact $artifact)"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > ipa.zip && unzip -q ipa.zip -d dist
             break
-          done < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ipa-$tree&per_page=100" --jq '.artifacts[] | select(.expired | not) | .workflow_run.id')
+          done < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ipa-$tree&per_page=100" --jq '.artifacts[] | select(.expired | not) | "\(.id) \(.workflow_run.id)"')
           [[ -f dist/SHA256SUMS ]] || { echo "::error::No green iOS run with all three suites tested this tree"; exit 1; }
           (cd dist && shasum -a 256 -c SHA256SUMS)
       - name: Check the files again

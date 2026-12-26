@@ -621,8 +621,7 @@ file.
 
 - **`ios`** (pull requests that touch `ios/`, `src/lib/platform.ts` or the
   workflow; a branch push starts no run) runs the unit and UI tests on the
-  newest iOS simulator, a failed test once more (named as a warning on the
-  run), builds the app for devices once, makes
+  newest iOS simulator, builds the app for devices once, makes
   both files with `ios/scripts/build-ipa.sh` and checks them with
   `ios/scripts/check-ipa.sh` (contents, Info.plist, no signature or
   entitlement in `UniHub.ipa`, the one App Group entitlement and a re-signing
@@ -632,8 +631,8 @@ file.
 - **`ios-e2e`** (pull requests into `main` and those labelled `ios-e2e`)
   tests the app against a real server on the runner.
 - **`publish-ipa`** (a tag `ios-v*` only) builds nothing: it takes the
-  `ipa-<tree>` artifact of the tagged commit's tree from a green run in which
-  all three suites passed, checks the checksums and the files again and
+  `ipa-<tree>` artifact of the tagged commit's tree from a green pull request
+  run whose head has that tree and in which all three suites passed, checks the checksums and the files again and
   publishes them, as a
   pre-release "UniHub for iPhone …" or, for `ios-v<version>`, onto the
   release `v<version>`.
