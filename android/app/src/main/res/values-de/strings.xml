@@ -20,7 +20,7 @@
     <string name="error_title">%1$s ist nicht erreichbar</string>
     <string name="error_body">Prüfe deine Verbindung. Wenn der Server umgezogen ist, ändere die Adresse.</string>
     <string name="retry">Erneut versuchen</string>
-    <string name="change_server">Server ändern</string>
+    <string name="change_server">Server wechseln</string>
     <string name="download_started">%1$s wird heruntergeladen</string>
     <string name="download_saved">%1$s in Downloads gespeichert</string>
     <string name="download_failed">Datei konnte nicht gespeichert werden</string>
