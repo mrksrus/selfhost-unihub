@@ -101,7 +101,7 @@ const GlobalCommandPalette = () => {
         ...(canNavigate('/todo') ? [{ id: 'assigned', label: t('Assigned to me'), href: '/todo?view=assigned', icon: UserCheck }] : []),
         { id: 'settings', label: t('Settings'), href: '/settings', icon: Settings },
       ].filter(page => matches(page.label)),
-      shortcuts: matches('Keyboard shortcuts'),
+      shortcuts: matches(t('Keyboard shortcuts')),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, pages, canNavigate, canAccess, lock.status, lock.scope]);
