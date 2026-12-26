@@ -174,7 +174,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return ++authVersion.current;
   };
 
-  const acceptSession = async (nextUser: User, csrfToken: string | undefined, version: number) => {
+  // `own`: the person's own language from the sign-in answer; a new account's is 'auto'.
+  const acceptSession = async (nextUser: User, csrfToken: string | undefined, version: number, own?: unknown) => {
     const owner = offlineOwner();
     if (owner && owner !== nextUser.id) await clearOfflineData();
     void clearAppLockData(nextUser.id);
@@ -192,6 +193,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(nextUser);
     setSession({ authenticated: true });
     broadcastAuthChange();
+    // A page still in the previous person's language reloads once into this person's.
+    setLanguage({ own: isLanguage(own) ? own : null });
   };
 
   const signUp = async (email: string, password: string, fullName: string, rulesRevision: number | null = null) => {
@@ -245,7 +248,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signIn = async (email: string, password: string) => {
     const version = beginAuthentication();
-    const response = await api.post<{ csrfToken?: string; user?: User; requires2fa?: boolean; challengeToken?: string }>('/auth/signin', {
+    const response = await api.post<{ csrfToken?: string; user?: User; requires2fa?: boolean; challengeToken?: string; language?: unknown }>('/auth/signin', {
       email,
       password,
       // This browser's device record (lib/devices-api.ts); pages before 0.29 sent none.
@@ -262,7 +265,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     if (response.data?.user) {
-      await acceptSession(response.data.user, response.data.csrfToken, version);
+      await acceptSession(response.data.user, response.data.csrfToken, version, response.data.language);
       return { error: null };
     }
 
@@ -276,6 +279,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       user?: User;
       usedRecoveryCode?: boolean;
       recoveryCodesRemaining?: number;
+      language?: unknown;
     }>('/auth/2fa/login', {
       challenge_token: challengeToken,
       code,
@@ -288,7 +292,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     if (response.data?.user) {
-      await acceptSession(response.data.user, response.data.csrfToken, version);
+      await acceptSession(response.data.user, response.data.csrfToken, version, response.data.language);
       return {
         error: null,
         usedRecoveryCode: response.data.usedRecoveryCode,

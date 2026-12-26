@@ -99,6 +99,28 @@ describe('the session provider', () => {
     await mountAuth([startAnswer('auto', 'de')]);
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it('a sign-in brings the person\'s own language to a page still in the previous person\'s', { timeout: 20_000 }, async () => {
+    localStorage.setItem('unihub-language', 'de');
+    const { api, auth } = await mountAuth([startAnswer('de', 'en'), { error: 'Unauthorized', status: 401 }]);
+    expect(reload).not.toHaveBeenCalled();
+    // The session ends in the open tab: the second start answer only stores.
+    act(() => window.dispatchEvent(new Event('unihub:session-expired')));
+    await waitFor(() => expect(auth.current?.user).toBeNull());
+    expect(reload).not.toHaveBeenCalled();
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { user: { ...person, id: 'person-2' }, csrfToken: 'token', language: 'auto' } } as never);
+    await act(async () => { await auth.current!.signIn('blair@example.com', 'synthetic-password'); });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('unihub-language')).toBeNull();
+  });
+
+  it('a sign-in in the page\'s language reloads nothing', async () => {
+    const { api, auth } = await mountAuth([{ error: 'Unauthorized', status: 401 }]);
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { user: person, csrfToken: 'token', language: 'en' } } as never);
+    await act(async () => { await auth.current!.signIn('casey@example.com', 'synthetic-password'); });
+    expect(localStorage.getItem('unihub-language')).toBe('en');
+    expect(reload).not.toHaveBeenCalled();
+  });
 });
 
 describe('Settings › Profile, Language', () => {

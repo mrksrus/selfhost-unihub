@@ -17,7 +17,7 @@ import {
   clearCsrfCookie,
   SESSION_DAYS,
 } from '../auth';
-import { acknowledgeAtSignup, getDefaultLanguage, getSignupMode, signupRules } from '../services/settings';
+import { acknowledgeAtSignup, getDefaultLanguage, getSignupMode, settingValues, signupRules } from '../services/settings';
 import { passwordMinimum } from '../services/sign-in-policies';
 import { passwordResetOffered } from '../services/password-reset';
 import { endLiveLink } from '../services/invites';
@@ -103,6 +103,8 @@ async function createSessionResponse(user: Pick<UserRow, 'id' | 'email' | 'full_
       two_factor_enabled: !!user.two_factor_enabled,
       ...await organisationOf(user.id, user.role, connection),
     },
+    // The person's own language, so a page still in the previous person's changes to it.
+    language: (await settingValues('user', user.id, user.id, connection)).language,
   };
 }
 

@@ -36,6 +36,8 @@ function harness(t: import('node:test').TestContext) {
     if (sql.includes('FROM users WHERE')) return [[user]];
     // No policies, so no app lock is required.
     if (sql.includes('FROM setting_policies')) return [[]];
+    // No saved settings: every value is its default.
+    if (sql.includes('FROM user_settings')) return [[]];
     // Every sign-in attempt budget has room (security/login-limits.ts).
     if (sql.includes('login_attempts')) return [{ affectedRows: 1 }];
     return [{ affectedRows: 0 }];

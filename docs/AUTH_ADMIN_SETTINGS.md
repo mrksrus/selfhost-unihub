@@ -199,7 +199,8 @@ included ([Add person](#add-person-and-setup-links)).
    setup link they have not used) cannot sign in
 4. rejects inactive users
 5. if 2FA is enabled, returns `requires2fa` and a challenge token
-6. otherwise creates a session and sets auth/CSRF cookies
+6. otherwise creates a session, sets auth/CSRF cookies and answers the person
+   with their own `language` (the 2FA sign-in below answers the same)
 
 `POST /api/auth/2fa/login` consumes the challenge token and accepts either a
 TOTP code or a recovery code. Challenge consumption, recovery-code removal and

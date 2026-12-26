@@ -20,8 +20,9 @@ default language, set by an administrator under Admin › Server settings
 | The Android app's own screens and channel names, the iOS app's own screens | The phone's language (or Android's per-app language). |
 
 - A page reads its language once, before anything renders, and keeps it for
-  its whole life. A change in Settings reloads the page; a change made on
-  another device shows at the next start. The device keeps the person's own
+  its whole life. A change in Settings reloads the page, and so does a
+  sign-in of a person whose language differs from the page's; a change made
+  on another device shows at the next start. The device keeps the person's own
   choice and the installation's default in `localStorage`
   (`unihub-language`, `unihub-language-default`), so the language needs no
   server and a German page starts offline.

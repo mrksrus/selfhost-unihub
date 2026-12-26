@@ -44,6 +44,8 @@ test('the server answers, notifies and mails in each person\'s language', { skip
     const shape = await blair.request('PUT', '/api/settings/values', {});
     assert.deepEqual([shape.status, shape.body.error], [400, 'Erwartet { values: { ... } }']);
     assert.equal(await seen(ids.member), null, 'an own choice keeps no device language');
+    const signin = await api.client().request('POST', '/api/auth/signin', { email: 'blair@example.test', password, device: { key: crypto.randomBytes(32).toString('base64url'), kind: 'web' } });
+    assert.equal(signin.body.language, 'de', 'a sign-in tells the page the person\'s own language');
   });
 
   await t.test('with "auto" the page\'s language applies and is kept as the one last seen; without one the last seen applies', async () => {
