@@ -583,20 +583,20 @@
       "bytes": 98646
     },
     "chat-passphrase-enter-phone-dark.png": {
-      "sha256": "3991d531d69ea1740201aed5f18b155464e721ba6a49d27563b1c7a1fc2afceb",
-      "bytes": 49820
+      "sha256": "b61534f2d8f6cb952406e319d3ce9bed44ae31b5d9e97e1ebe7b2431ef3245b8",
+      "bytes": 50203
     },
     "chat-passphrase-enter-phone-light.png": {
-      "sha256": "d0538297311bc5e7a9d19872a40d09e3ca3bfd570f07058b3f2934933eed8025",
-      "bytes": 51335
+      "sha256": "154f42c0265bca32c1ea4e30147f6018c76ac6277eef06b384c5950549aa92c1",
+      "bytes": 51642
     },
     "chat-passphrase-enter-wide-dark.png": {
-      "sha256": "74d25088f333dbec106c5b818acd4ab496256bee9122c48a14258f337cb60d65",
-      "bytes": 80793
+      "sha256": "f5641112a0984f11af419114051f2b80448747aca01ed7d69d9b11e7c5e3c20e",
+      "bytes": 80558
     },
     "chat-passphrase-enter-wide-light.png": {
-      "sha256": "28865e84295c44b619725c3db0498ca921660ffa05736ef1891d745c2c40c2d5",
-      "bytes": 81929
+      "sha256": "2c52499bdfb99bd77070399e26544e2214f02a6eed214f5affb60fb9a65dfe7e",
+      "bytes": 81743
     },
     "chat-passphrase-upgrade-phone-dark.png": {
       "sha256": "e0f28324c570c46c6b9a2a0249609889b41be7eccafdd7925daf3d9901789f98",
@@ -703,20 +703,20 @@
       "bytes": 64223
     },
     "chat-waiting-alone-phone-dark.png": {
-      "sha256": "26ac0dd06f2d2df5c7a4555d2515707cacd7ca9bf98c2b834b571916f3fbf5c6",
-      "bytes": 53009
+      "sha256": "5f8cbb0c1335b79a3fba7cb67d4a08d2f65b46ff05b6d34f587dd22ceb106e9f",
+      "bytes": 53392
     },
     "chat-waiting-alone-phone-light.png": {
-      "sha256": "6210f730d38356cc9f4a3be6a52ec2e94b372f5fc9c917ac1bb64d9216283b4c",
-      "bytes": 55318
+      "sha256": "a6e89a00591088005715fd2ca8bbeffb2b9380bc11023db13a03f50cd4f62f10",
+      "bytes": 55634
     },
     "chat-waiting-alone-wide-dark.png": {
-      "sha256": "3de4a629db17775c3712fd9d455518243e5d7dc387f929a1e824e532f1f9de3a",
-      "bytes": 83558
+      "sha256": "9bd8f99193c19d931989d8fc9ddc7c74a0dc0902419671d8c57f1acddb355854",
+      "bytes": 83340
     },
     "chat-waiting-alone-wide-light.png": {
-      "sha256": "68894b673ba7a589ec68c6d1f764c2a5ea8336afde847acd6fdb9e11c83759a3",
-      "bytes": 85063
+      "sha256": "0a1057e5941f95279001d2e4acf558cf08ce0c25e4e9f9f55b97ce2046c67700",
+      "bytes": 84898
     },
     "chat-waiting-code-phone-dark.png": {
       "sha256": "7253385c0ab8167ee3a8aab8741048796b8fb5a29524ea13f356e133319b3abf",
@@ -6396,6 +6396,52 @@
         "book-share-wide-light.png",
         "book-wide-dark.png",
         "book-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-26T07:37:35.783Z",
+      "reason": "0.44.1: the new-key texts in the chat passphrase screens (Sam's release authorization 2026-12-24)",
+      "source": {
+        "commit": "33201af9bd8c08d49dd7bf9b6c23e39600db0f1a",
+        "branch": "fix/0.44.1-local-session",
+        "dirty": false,
+        "digest": "ce8d7df4e8a5a28139e74c88c13000bc7c25f13ea4cd1677919ab7b64c5c5515"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "chat-passphrase-enter-phone-dark.png",
+        "chat-passphrase-enter-phone-light.png",
+        "chat-passphrase-enter-wide-dark.png",
+        "chat-passphrase-enter-wide-light.png",
+        "chat-waiting-alone-phone-dark.png",
+        "chat-waiting-alone-phone-light.png",
+        "chat-waiting-alone-wide-dark.png",
+        "chat-waiting-alone-wide-light.png"
       ],
       "removed": []
     }
