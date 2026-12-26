@@ -132,7 +132,7 @@ export default {
   'Try MP3 playback': 'MP3-Wiedergabe versuchen',
   'Try another search, category or tag.': 'Versuche eine andere Suche, eine andere Kategorie oder ein anderes Tag.',
   'Try discarding it again in a moment.': 'Versuche gleich noch einmal, sie zu verwerfen.',
-  'UniHub may not use the microphone. Allow the microphone for this site in the browser, or for the app in the phone\'s settings, then try again.': '',
+  'UniHub may not use the microphone. Allow the microphone for this site in the browser, or for the app in the phone\'s settings, then try again.': 'UniHub darf das Mikrofon nicht verwenden. Erlaube das Mikrofon für diese Website im Browser oder für die App in den Einstellungen des Telefons und versuche es erneut.',
   'Unknown length': 'Länge unbekannt',
   'Upload conflict': 'Konflikt beim Hochladen',
   'Upload refused: unknown error': 'Hochladen abgelehnt: unbekannter Fehler',

@@ -2,7 +2,7 @@
 export default {
   ' The contacts are added to {name}, for everyone who can see it.': ' Die Kontakte werden zu {name} hinzugefügt, für alle, die es sehen können.',
   ' · Undo until {day}': ' · Rückgängig bis {day}',
-  '(with the UniHub app; read-only on Android)': '',
+  '(with the UniHub app; read-only on Android)': '(mit der UniHub-App; auf Android schreibgeschützt)',
   'A merge can be undone here until it expires.': 'Eine Zusammenführung lässt sich hier rückgängig machen, bis sie abläuft.',
   'A merge keeps every number, email and other value of every contact, and can be undone for 30 days under Recently merged.': 'Eine Zusammenführung behält jede Nummer, E-Mail-Adresse und jeden anderen Wert aller Kontakte und lässt sich 30 Tage lang unter Kürzlich zusammengeführt rückgängig machen.',
   'A shared address book. You manage it: add contacts, then share it with people or groups.': 'Ein geteiltes Adressbuch. Du verwaltest es: Füge Kontakte hinzu und teile es dann mit Personen oder Gruppen.',

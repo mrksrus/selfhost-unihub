@@ -36,7 +36,7 @@ export default {
   'Add people to {chatName}': 'Personen zu {chatName} hinzufügen',
   'Add {count} people': '{count} Personen hinzufügen',
   'All messages': 'Alle Nachrichten',
-  'Allow it in the iPhone\'s Settings, under Apps, UniHub, Microphone.': '',
+  'Allow it in the iPhone\'s Settings, under Apps, UniHub, Microphone.': 'Erlaube es in den Einstellungen des iPhone unter Apps › UniHub › Mikrofon.',
   'Allow it under Android settings › Apps › UniHub › Permissions.': 'Erlaube es unter Android-Einstellungen › Apps › UniHub › Berechtigungen.',
   'Allow it with the icon beside the address, or in your browser\'s settings for this site.': 'Erlaube es mit dem Symbol neben der Adresse oder in den Einstellungen deines Browsers für diese Seite.',
   'Allow the microphone for UniHub to make and take calls.': 'Erlaube UniHub das Mikrofon, um anzurufen und Anrufe anzunehmen.',
