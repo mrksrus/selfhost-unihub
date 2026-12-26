@@ -42,11 +42,11 @@ import {
   boundValues, draftIsEmpty, emptyDraft, fitNotes, fitText, formatAddress, labelFromApple, storedDate, unescapeText, ADDRESS_PARTS,
 } from './contacts-vcard-map';
 import { escapeText, partialDateText } from './contacts-vcard-write';
-import { msg } from '../i18n';
+import { msg, s, type Msg } from '../i18n';
 
 const CSV_SOURCE = 'csv';
 const MAX_COLUMNS = 1000;
-const warn = (card: number | null, property: string | null, code: string, message: string): ImportWarning => ({ card, property, code, message });
+const warn = (card: number | null, property: string | null, code: string, message: string | Msg): ImportWarning => ({ card, property, code, message: String(message) });
 
 // ── RFC 4180 ───────────────────────────────────────────────────────────
 
@@ -271,9 +271,9 @@ function fitCell(number: number, header: string, cell: string, properties: KeptP
   const fitted = notes ? fitNotes(cell) : fitText(cell);
   if (fitted.cut) {
     properties.push(keptCsv(header, cell));
-    warnings.push(warn(number, header, notes ? 'NOTE_CUT' : 'VALUE_CUT', notes
+    warnings.push(warn(number, header, notes ? 'NOTE_CUT' : 'VALUE_CUT', s(notes
       ? 'The note is longer than 64 KB; the shown note was cut and the whole note was kept as an other detail'
-      : 'A value longer than its field was cut; the whole value was kept as an other detail'));
+      : 'A value longer than its field was cut; the whole value was kept as an other detail')));
   }
   return fitted.text;
 }
@@ -432,7 +432,7 @@ function finishCard(number: number, draft: ReturnType<typeof emptyDraft>, values
   }
   if (favorite) draft.is_favorite = true;
   if (draftIsEmpty(draft)) {
-    if (properties.length) warnings.push(warn(number, null, 'CARD_EMPTY', 'The contact has no name or other detail UniHub shows; it was skipped'));
+    if (properties.length) warnings.push(warn(number, null, 'CARD_EMPTY', s('The contact has no name or other detail UniHub shows; it was skipped')));
     return null;
   }
   return { number, uid: null, draft, properties, photo: null };

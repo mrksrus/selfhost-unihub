@@ -236,6 +236,13 @@ test('contacts import and export: preview before writing, decisions, idempotent 
   await owner.call('POST', `/api/contacts/imports/${gone.id}/commit`, {});
   const goneDone = await waitFor(gone.id);
   assert.deepEqual([goneDone.result.added, goneDone.result.warnings.map((warning: FixtureValue) => warning.code)], [1, ['MERGE_TARGET_GONE']]);
+  // The warning is kept in English and read in the reader's language.
+  const [[keptResult]] = await pool.query<RowDataPacket[]>('SELECT result FROM contact_imports WHERE id = ?', [gone.id]);
+  assert.match(JSON.stringify(keptResult.result), /The contact to merge into was deleted meanwhile/);
+  await owner.call('PUT', '/api/settings/values', { values: { language: 'de' } });
+  assert.equal((await owner.call('GET', `/api/contacts/imports/${gone.id}`)).result.warnings[0].message,
+    'Der Kontakt, mit dem zusammengeführt werden sollte, wurde inzwischen gelöscht; der Kontakt aus der Datei wurde hinzugefügt');
+  await owner.call('PUT', '/api/settings/values', { values: { language: 'auto' } });
 
   // ── Expiry: an old staged import is refused, then swept with its file ──
   const stale = await owner.call('POST', '/api/contacts/imports', fixture('google-old.csv'), 200);

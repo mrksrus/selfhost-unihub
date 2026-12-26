@@ -16,6 +16,7 @@ import type { ContactDraft, KeptPropertyDraft, ValueDraft } from './contacts';
 import type { VCardCard, VCardProperty } from './contacts-vcard-read';
 import { LABELS, VALUE_LIMITS, VALUES_PER_KIND, KEPT_PROPERTIES_MAX, displayName } from './contacts';
 import { valueIdentity } from './contact-keys';
+import { msg, s, type Msg } from '../i18n';
 
 // The store's field bounds (services/contacts.ts input contract).
 const TEXT_MAX = 255;
@@ -44,7 +45,7 @@ interface ImportedPhoto {
   group: string | null;
 }
 
-const warn = (card: number | null, property: string | null, code: string, message: string): ImportWarning => ({ card, property, code, message });
+const warn = (card: number | null, property: string | null, code: string, message: string | Msg): ImportWarning => ({ card, property, code, message: String(message) });
 
 // ── Text ───────────────────────────────────────────────────────────────
 
@@ -326,7 +327,7 @@ function boundValues(values: readonly (ValueDraft & { source?: KeptPropertyDraft
     if (tooLong || count >= VALUES_PER_KIND) {
       if (source) overflow.push(source);
       warnings.push(warn(number, source?.name ?? null, tooLong ? 'VALUE_KEPT' : 'VALUES_KEPT',
-        tooLong ? 'A value too long to show was kept as an other detail' : `More than ${VALUES_PER_KIND} values of one kind; the rest were kept as other details`));
+        tooLong ? s('A value too long to show was kept as an other detail') : msg`More than ${VALUES_PER_KIND} values of one kind; the rest were kept as other details`));
       continue;
     }
     counts.set(value.kind, count + 1);
@@ -437,7 +438,7 @@ function mapVCard(card: VCardCard, warnings: ImportWarning[]): ImportedCard | nu
         if (!first) { keep(property); continue; }
         const fitted = fitNotes(text());
         draft.notes = fitted.text;
-        if (fitted.cut) warnings.push(warn(number, name, 'NOTE_CUT', 'The note is longer than 64 KB; the shown note was cut'));
+        if (fitted.cut) warnings.push(warn(number, name, 'NOTE_CUT', s('The note is longer than 64 KB; the shown note was cut')));
         shadow(fitted.cut);
         continue;
       }
@@ -452,7 +453,7 @@ function mapVCard(card: VCardCard, warnings: ImportWarning[]): ImportedCard | nu
       case 'UID': {
         const value = text().trim();
         if (uid === null && value && characters(value).length <= UID_MAX) uid = value;
-        else if (value && uid === null) warnings.push(warn(number, name, 'UID_TOO_LONG', 'The contact\'s UID is longer than 255 characters; it gets a new one'));
+        else if (value && uid === null) warnings.push(warn(number, name, 'UID_TOO_LONG', s('The contact\'s UID is longer than 255 characters; it gets a new one')));
         continue;
       }
       case 'PHOTO': {
@@ -517,11 +518,11 @@ function mapVCard(card: VCardCard, warnings: ImportWarning[]): ImportedCard | nu
   const derived = displayName({ display_name: null, first_name: draft.first_name, middle_name: draft.middle_name, last_name: draft.last_name, company: draft.company }, draft.values);
   draft.display_name = fn && fn !== derived ? fn : null;
   if (draftIsEmpty(draft)) {
-    warnings.push(warn(number, null, 'CARD_EMPTY', 'The contact has no name or other detail UniHub shows; it was skipped'));
+    warnings.push(warn(number, null, 'CARD_EMPTY', s('The contact has no name or other detail UniHub shows; it was skipped')));
     return null;
   }
   if (properties.length > KEPT_PROPERTIES_MAX) {
-    warnings.push(warn(number, null, 'KEPT_LIMIT', `More than ${KEPT_PROPERTIES_MAX} other details; the rest were not kept`));
+    warnings.push(warn(number, null, 'KEPT_LIMIT', msg`More than ${KEPT_PROPERTIES_MAX} other details; the rest were not kept`));
     properties.length = KEPT_PROPERTIES_MAX;
   }
   return { number, uid, draft, properties, photo };
