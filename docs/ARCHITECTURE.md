@@ -356,7 +356,8 @@ may show, `code` (when present) is the stable value a client branches on, and
 `unauthorized`, `forbidden`, `notFound` and `conflict`, and `clientError(error,
 fallback)`, the one mapping rule: an error carrying a 4xx status (an `ApiError`
 or a plain `Error` with a `status`) answers with that status, its message and
-its code; anything else answers 500 with the fallback text. The boundary applies
+its code, as does a 502 or 503 marked `expose` (a session that could not be
+checked answers 503 `SESSION_CHECK_FAILED`, never 401); anything else answers 500 with the fallback text. The boundary applies
 the rule to every error a route lets through (fallback `Internal Server Error`,
 logged with the method and route key but never the request body), and route
 catch blocks apply it with their own fallback (`Failed to update event`), so a

@@ -52,6 +52,11 @@ Manager, add this block in the same Advanced tab:
         proxy_send_timeout 1h;
     }
 
+A proxy with a sign-in of its own (an access list, basic authentication, a
+login portal) must not answer `/api/start` with its own 401 while the
+person's UniHub session is valid: UniHub takes that 401 as an ended session
+and deletes that browser's chat messages and keys.
+
 Production login cookies require HTTPS. Opening `http://NAS-IP:3000` may show the
 page but is not a supported normal login setup. Some browsers treat localhost
 specially; do not rely on that exception for deployment. Do not switch production

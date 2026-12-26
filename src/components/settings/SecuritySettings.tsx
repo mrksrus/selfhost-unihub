@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { changePassword, disableTwoFactor, fetchTwoFactorStatus, regenerateRecoveryCodes, startTwoFactorSetup, twoFactorStatusQueryKey, type TwoFactorSetup } from '@/lib/auth-api';
+import { useModules } from '@/hooks/use-modules';
 import { usePolicy } from '@/hooks/use-policies';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,7 @@ function PasswordDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
   const [busy, setBusy] = useState(false);
   // The shortest password the administrator's rule accepts for this person; the server checks it anyway.
   const minimum = usePolicy('auth.password_min_length');
+  const modules = useModules();
   const close = (next: boolean) => { onOpenChange(next); if (!next) setForm(emptyPasswordForm); };
 
   const submit = async () => {
@@ -60,7 +62,7 @@ function PasswordDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Change password</DialogTitle>
-          <DialogDescription>Every device, including this one, is signed out afterwards.</DialogDescription>
+          <DialogDescription>Every device, including this one, is signed out afterwards.{modules.isEnabled('chat') && ' Chat then shows your earlier messages only after you enter your chat passphrase.'}</DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={event => { event.preventDefault(); void submit(); }}>
           <Field id="current-password" label="Current password" type="password" autoComplete="current-password"

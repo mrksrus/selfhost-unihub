@@ -5,6 +5,24 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.44.1
+
+No database upgrade. What changed is in the
+[changelog](../CHANGELOG.md#0441).
+
+- **Chat after a session ended.** A browser whose session ended without a
+  sign-out (it expired, or a password was changed) deletes its chat messages
+  and keys when it next starts. Signing in again asks for the chat
+  passphrase or an approval from another device and loads the history from
+  the archive; messages it had not sent yet are lost
+  ([Chat](CHAT.md)).
+- **Reverse proxy with a sign-in of its own.** It must not answer
+  `/api/start` with its own 401 while the UniHub session is valid
+  ([Installation](INSTALLATION.md)).
+- **Android and iPhone apps.** No update needed. The Android app window is
+  now 0.44.1 back to 0.42.1; the 0.42.0 app leaves it. The minimum app stays
+  0.39.2 ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.44.0 iPhone app
 
 No database upgrade. What changed is in the

@@ -93,9 +93,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         performance.mark?.('unihub:start-answered');
       } else if (response.status === 401 || response.status === 403 || (!response.error && !response.data?.user)) {
         answered = true;
+        const owner = offlineOwner();
         try { await clearOfflineData(); } finally {
           void clearAppLockData();
           void resetBackgroundNotificationState();
+          // A session that ended without a sign-out takes Chat's messages too; a 403 refuses the request, it ends no session.
+          if (response.status !== 403) void wipeChatStores(undefined, [owner ?? undefined]).catch(() => undefined);
         }
       } else if (response.error && response.status === undefined) {
         const saved = await loadOfflineSession();
@@ -171,7 +174,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const owner = offlineOwner();
     if (owner && owner !== nextUser.id) await clearOfflineData();
     void clearAppLockData(nextUser.id);
-    void wipeChatStores(nextUser.id, [owner ?? undefined]).catch(() => undefined);
+    // Every sign-in starts Chat from nothing; the history comes back from the server's archive.
+    await wipeChatStores(undefined, [owner ?? undefined, nextUser.id]).catch(() => undefined);
     if (version !== authVersion.current) return;
     // A sign-in with the password opens the app lock and may set up a new PIN.
     noteSignIn(nextUser.id);

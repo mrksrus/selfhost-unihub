@@ -73,4 +73,22 @@ test('signed-in devices can be listed and signed out one by one, and security ev
   await pool.execute('UPDATE audit_log SET created_at = UTC_TIMESTAMP() - INTERVAL 400 DAY WHERE actor_id = ?', [stranger]);
   assert.equal(await audit.pruneAuditLog(), 3);
   assert.equal((await audit.listAuditLog()).entries.length, 1);
+
+  // A database that cannot be reached during the session check answers 503 to try again, never 401: a page deletes its data on a 401.
+  const http = require('node:http') as typeof import('node:http');
+  const { handleRequest } = require('../dist/src/request-handler') as typeof import('../src/request-handler');
+  const server = http.createServer((req, res) => handleRequest(req, res).catch(() => res.destroy()));
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const listSessions = () => fetch(`http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}/api/auth/sessions`, { headers: { Cookie: `auth-token=${laptop}` } });
+  const execute = pool.execute, original = pool.execute.bind(pool) as FixtureValue;
+  (pool as FixtureValue).execute = async (sql: string, params?: FixtureValue) => {
+    if (String(sql).includes('FROM sessions s INNER JOIN users u')) throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+    return original(sql, params);
+  };
+  const unavailable = await listSessions();
+  pool.execute = execute;
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).code, 'SESSION_CHECK_FAILED');
+  assert.equal((await listSessions()).status, 200, 'the session lives on once the database answers');
 });
