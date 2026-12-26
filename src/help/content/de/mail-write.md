@@ -1,0 +1,32 @@
+---
+id: mail-write
+section: mail
+title-user: Eine E-Mail schreiben und senden
+search: verfassen, neue Nachricht, Blindkopie, verdeckte Kopie, senden als, Absenderadresse, welches Konto, automatisch speichern, Entwurf weg, Entwurf verloren, Entwurf gelöscht, später weiterschreiben, gesendete E-Mail fehlt, mailen
+---
+
+## user
+
+1. Öffne **E-Mail** und tippe auf **Schreiben**. Auf dem Telefon ist es das Stift-Symbol.
+2. Prüfe **Von**, wenn du mehr als ein Konto hast. Auf dem Telefon tippst du dafür auf **Cc/Bcc, Von:**.
+3. Gib die Adresse unter **An** ein.
+4. Tippe auf **Cc** für eine Kopie an jemand anderen. Tippe auf **Bcc** für eine Kopie, die die anderen Empfänger nicht sehen.
+5. Gib einen **Betreff** ein und schreibe unter **Nachricht**.
+6. Tippe auf **Senden**.
+
+Der Hinweis **✓ E-Mail gesendet** erscheint, und die E-Mail steht unter **Gesendet**.
+
+**Später fertig schreiben**
+
+Tippe auf **Entwurf speichern**. Die E-Mail wartet in den **Entwürfen**; tippe dort darauf, um weiterzuschreiben. UniHub speichert auch von selbst, kurz nachdem du aufhörst zu tippen.
+
+**Verwerfen löscht den ganzen Entwurf**
+
+Schließt du eine E-Mail mit ungespeicherten Änderungen, fragt UniHub **Diesen Entwurf speichern?**. **Verwerfen** löscht den ganzen Entwurf samt Anhängen, auch einen, den du früher gespeichert hattest. Es verwirft nicht nur deine letzten Änderungen. Tippe auf **Entwurf speichern** oder **Weiter bearbeiten**, um den Entwurf zu behalten.
+
+### Wenn es nicht klappt
+
+- **E-Mail konnte nicht gesendet werden** oder **Die E-Mail wurde vielleicht gesendet**: Lies [Herausfinden, warum eine E-Mail nicht gesendet wird](help:mail-not-sending).
+- Deine anderen E-Mail-Programme zeigen die E-Mail nicht als gesendet: In UniHub steht sie unter **Gesendet**. Nur manche E-Mail-Dienste, etwa Gmail und Microsoft 365, legen gesendete E-Mails selbst ab.
+
+Verwandt: [Auf eine E-Mail antworten oder sie weiterleiten](help:mail-reply-forward) · [Anhänge senden und öffnen](help:mail-attachments) · [Eine E-Mail später senden](help:mail-send-later)

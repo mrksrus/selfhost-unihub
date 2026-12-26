@@ -1,0 +1,66 @@
+---
+id: mail-attachments
+section: mail
+title-user: Anhänge senden und öffnen
+title-admin: Anhänge: Grenzen und Anzeige
+search: Anlage, Dokument mitschicken, Foto senden, PDF senden, ziehen und ablegen, Größenbegrenzung, maximale Größe, wie viele Dateien, Vorschau, Datei speichern, Datei teilen, Zoom, lässt sich nicht öffnen, gesperrter Dateityp
+---
+
+## user
+
+**Eine Datei an eine E-Mail anhängen**
+
+1. Schreibe deine E-Mail.
+2. Tippe unter der Nachricht auf **Anhänge hinzufügen** oder ziehe Dateien auf das Feld. Auf dem Telefon tippst du auf die Büroklammer.
+3. Wähle eine oder mehrere Dateien.
+
+Jede Datei steht dann unter der Nachricht, auf dem Telefon als kleines Quadrat mit ihrem Dateityp. Tippe auf das **X** daneben, um sie wieder herauszunehmen. Auf dem Telefon tippst du auf das Quadrat und wählst **Anhang entfernen**.
+
+Eine E-Mail fasst bis zu 20 Dateien, jede bis 15 MB und alle zusammen bis 25 MB.
+
+**Eine Datei öffnen, die du bekommen hast**
+
+1. Öffne die E-Mail und suche **Anhänge**.
+2. Tippe auf eine Datei, um sie anzusehen.
+3. Tippe auf **Herunterladen**, um sie zu behalten. In der Android-App tippst du auf **Speichern**, oder auf **Öffnen mit…** für eine andere App.
+
+Auf dem Telefon zeigen diese Schaltflächen nur Symbole. Eine Datei, die UniHub nicht anzeigen kann, wird beim Antippen heruntergeladen. In der Liste zeigt eine Büroklammer, dass eine E-Mail Dateien hat.
+
+### Wenn es nicht klappt
+
+- **Konnte nicht mit dem Entwurf gespeichert werden**: Tippe auf die Datei und dann auf **Erneut versuchen**.
+- **Dieses Bild konnte nicht angezeigt werden**: Tippe auf **Herunterladen** und öffne die Datei in einer anderen App.
+- Eine weitergeleitete E-Mail ging ohne ihre Dateien hinaus: Lies [Auf eine E-Mail antworten oder sie weiterleiten](help:mail-reply-forward).
+
+Verwandt: [Eine E-Mail schreiben und senden](help:mail-write) · [Die Bilder einer E-Mail anzeigen](help:mail-pictures-links)
+
+## admin
+
+App und Server prüfen dieselben Grenzen.
+
+### So funktioniert es
+
+- Je Nachricht: höchstens 20 Dateien, 15 MB je Datei, 25 MB zusammen.
+- Kein Dateityp ist gesperrt, weder beim Senden noch beim Empfangen.
+- Eine Datei wird mit dem Entwurf auf dem Server gespeichert, sobald der Entwurf gespeichert wird. Schlägt das fehl, lässt es sich an ihrem Chip wiederholen.
+- Wird dieselbe Datei zweimal gewählt (gleicher Name, gleiche Größe, gleiches Datum), kommt sie einmal hinzu, ohne Meldung.
+- Empfangene Anhänge werden beim Import gespeichert. Eingebettete Bilder (mit Content-ID) und `smime.p7s` stehen nicht in der Liste.
+- Die Anzeige zeigt Bilder, PDF (eigene Anzeige, 50 % bis 300 %), Audio und Video (Player des Browsers) sowie Text, CSV, JSON, XML, ICS, VCF und Markdown als reinen Text. HTML wird inaktiv gezeigt: „Angezeigt ohne Skripte, externe Bilder und funktionierende Links.“
+- **In neuem Tab öffnen** gibt es nur für PDF, Text und Bilder der Formate PNG, JPEG, GIF, WebP, AVIF und BMP.
+- Die Android-App hat stattdessen **Öffnen mit…**, **Speichern** (in Downloads) und **Teilen**.
+
+### Grenzen
+
+- TIFF- und HEIC-Bilder werden nicht gezeigt: „Dieses Bild konnte nicht angezeigt werden“.
+- Text oder HTML über 2 MB wird nicht gezeigt: „Diese Datei ist zu groß, um sie hier anzuzeigen“.
+- **Weiterleiten** hängt die Anhänge der ursprünglichen Nachricht nicht an.
+- Verschlüsseln vergrößert eine Nachricht: Aus 25 MB Anhängen werden etwa 47 MB.
+- Eine verschlüsselte Nachricht, die sich nicht öffnen ließ, bietet keine Anhänge an.
+
+### Wenn es fehlschlägt
+
+- „Anhang nicht hinzugefügt“ mit „Du kannst höchstens 20 Dateien anhängen.“, „‚<Name>‘ ist größer als die Anhangsgrenze von 15 MB.“ oder „Die Anhänge überschreiten die Gesamtgrenze von 25 MB.“ Der Server sagt dazu: „Zu viele Anhänge (höchstens 20)“, „Der Anhang ‚<Name>‘ überschreitet die Grenze von 15 MB“, „Die Gesamtgröße der Anhänge überschreitet die Grenze von 25 MB“.
+- „Fehler beim Anhang“ / „Anhänge konnten nicht vorbereitet werden“: Eine Datei ließ sich nicht lesen.
+- „Dieser Anhang konnte nicht geladen werden“ mit der Ursache: „Sitzung abgelaufen. Melde dich erneut an und versuche es noch einmal.“, „Anhang nicht gefunden (vielleicht liegt er nicht mehr auf dem Datenträger).“, „Serverfehler beim Laden des Anhangs.“ oder „Prüfe deine Verbindung und versuche es erneut.“
+- „Dieses PDF konnte nicht angezeigt werden“: beschädigt, oder es nutzt Funktionen, die die Anzeige nicht unterstützt.
+- Android-App: „Datei konnte nicht gespeichert werden“, „Datei konnte nicht übergeben werden“.
