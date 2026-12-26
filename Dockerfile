@@ -85,7 +85,7 @@ WORKDIR /app
 
 # This label identifies UniHub's project code; bundled components retain their licenses.
 LABEL org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0"
-COPY LICENSE LICENSING.md THIRD_PARTY_NOTICES.md /app/licenses/
+COPY LICENSE licenses/LICENSING.md licenses/THIRD_PARTY_NOTICES.md /app/licenses/
 COPY licenses/third-party /app/licenses/third-party
 COPY --from=frontend-builder /build/frontend-dependency-notices.txt /app/licenses/
 COPY --from=crypto-builder /build/crypto-dependency-notices.txt /app/licenses/

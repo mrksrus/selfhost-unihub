@@ -4,7 +4,7 @@ Part of the [agent guide](../../AGENTS.md). Read it before reviewing a change, a
 
 ## What blocks, and the shape of a review
 
-Maintainer's rules of 2026-11-15 ([P-42](../../PROJECT-PREFERENCES.md#p-42-small-parts-a-blocking-bar-for-reviews-one-test-layer-per-behaviour)). From 0.23.0 to 0.30.0, review rounds after the second found no new major defect, and about half of their findings were defects made by the previous round's fix; the defects that shipped were caught by executed tests.
+Maintainer's rules of 2026-11-15 ([P-42](PROJECT-PREFERENCES.md#p-42-small-parts-a-blocking-bar-for-reviews-one-test-layer-per-behaviour)). From 0.23.0 to 0.30.0, review rounds after the second found no new major defect, and about half of their findings were defects made by the previous round's fix; the defects that shipped were caught by executed tests.
 
 - **A finding blocks** only when you show a trigger in the changed code that an ordinary user action, a background job, a realistic crash or a network loss can reach on the supported deployment (one app container, one API process, MariaDB), and the result is lost or exposed data, a security hole, a broken user flow or a failing required check. Name the trigger and the result.
 - **It does not block** when it needs a held request, a second API process, crafted input or a misbehaving server and you have not reproduced it; when it is wording, test style or documentation detail; or when it asks for more tests of code the change did not touch. Report these as notes.

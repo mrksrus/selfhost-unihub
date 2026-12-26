@@ -201,4 +201,4 @@ the [issue tracker](https://github.com/mrksrus/selfhost-unihub/issues). For a
 feature, check this page first. If it is listed, say in an issue which version
 you want to work on before starting. If it is not listed, open an issue to
 propose it; it goes to the parking lot unless the maintainer swaps it in.
-Report security problems privately as described in [SECURITY.md](../SECURITY.md).
+Report security problems privately as described in [SECURITY.md](../.github/SECURITY.md).

@@ -60,7 +60,7 @@ device of someone in the chat or that person's chat passphrase.
 device and calls are protected by two methods at once, one classical and one
 post-quantum; breaking one is not enough. What stays classical in and
 around UniHub, and why, is one table in
-[SECURITY.md](../SECURITY.md#what-is-encrypted-and-how-safe-it-is).
+[SECURITY.md](../.github/SECURITY.md#what-is-encrypted-and-how-safe-it-is).
 
 **That rests on the passphrase.** The key backup is in the database. Someone
 with a copy of the database or a backup can try passphrases offline, as fast

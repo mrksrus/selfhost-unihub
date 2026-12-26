@@ -1,7 +1,7 @@
 # UniHub project preferences
 
 Accepted product and design decisions that ordinary work must preserve. This
-file pins *what the maintainer decided*; [AGENTS.md](AGENTS.md) says how to
+file pins *what the maintainer decided*; [AGENTS.md](../../AGENTS.md) says how to
 work, and the feature documents under `docs/` describe how things are built.
 Detailed implementation facts stay in source. Pinned on 2026-10-16 against
 release 0.21.4.
@@ -9,7 +9,7 @@ release 0.21.4.
 ## How to use this file
 
 - **Order of precedence.** An explicit instruction in the current task wins.
-  Then this file. Then [Visual style](docs/agents/visual-style.md). Then any general
+  Then this file. Then [Visual style](visual-style.md). Then any general
   design guidance a skill or model brings along. Approved existing design
   always beats a skill's generic aesthetics: a frontend or design skill may
   choose details this file leaves open, and may not reopen a decision below.
@@ -44,7 +44,7 @@ the cited source supports the promise, but no browser, device or installation
 check of this exact promise exists yet.
 
 Evidence names repository files and public release notes
-([CHANGELOG.md](CHANGELOG.md)). Maintainer decisions are given in substance,
+([CHANGELOG.md](../../CHANGELOG.md)). Maintainer decisions are given in substance,
 not verbatim, and dated by the release they first shipped in.
 
 ## Accepted decisions
@@ -65,7 +65,7 @@ through Tailwind classes and never hard-coded colours.
 
 Evidence: `src/index.css` (the `:root, .light` and `.dark` blocks and their
 header comment), `tailwind.config.ts` (every colour maps to a variable),
-[Visual style](docs/agents/visual-style.md).
+[Visual style](visual-style.md).
 
 #### P-02 Dark is the default; Light and System must work equally
 
@@ -128,7 +128,7 @@ the Google Fonts import, so installations showed fallback fonts).
 
 Evidence: `src/main.tsx` (Fontsource imports), `src/index.css` (`body`,
 headings, `code, pre`), `tailwind.config.ts` (`fontFamily`),
-[Visual style](docs/agents/visual-style.md).
+[Visual style](visual-style.md).
 
 #### P-05 Reuse the existing controls
 
@@ -225,7 +225,7 @@ window size; nothing folds away"), `src/components/todo/TaskRow.tsx`,
 #### P-94 AI access: OAuth only, denied by default, never chat
 
 Accepted 2026-12-23 (maintainer, for 0.43.0). Built in 0.43.0
-([AI access](docs/AI_ACCESS.md)); not yet tested with a real AI app.
+([AI access](../AI_ACCESS.md)); not yet tested with a real AI app.
 
 - **OAuth only.** An AI app connects through UniHub's own sign-in with
   two-factor authentication and a Connect page where the person chooses
@@ -260,7 +260,7 @@ tests `api/tests/ai-access-mysql-integration.test.cts`,
 #### P-91 An upgrade never silently deletes people's files
 
 Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0
-([Old personal backups](docs/DATA_RECOVERY.md#old-personal-backups)).
+([Old personal backups](../DATA_RECOVERY.md#old-personal-backups)).
 
 Data a release no longer uses is removed by an explicit administrator action
 that names what it deletes, never by the upgrade itself. The old personal
@@ -271,7 +271,7 @@ recorded.
 #### P-90 No large upload through a proxy
 
 Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0
-([Instance backup](docs/DATA_RECOVERY.md#instance-backup)).
+([Instance backup](../DATA_RECOVERY.md#instance-backup)).
 
 A restore reads a file that is already in the backup folder, from the first
 run's setup screen or the command in the image; nobody uploads a backup
@@ -282,7 +282,7 @@ security log entry.
 #### P-89 The instance key alone restores everything
 
 Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0
-([The key](docs/DATA_RECOVERY.md#the-key)).
+([The key](../DATA_RECOVERY.md#the-key)).
 
 `ENCRYPTION_KEY` and the key it replaced travel inside the encrypted backup,
 so a new installation with keys of its own restores stored passwords,
@@ -292,7 +292,7 @@ sign-in keys and S/MIME keys with the instance backup key alone.
 #### P-88 Backups live in the existing persistent storage
 
 Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0
-([The folder](docs/DATA_RECOVERY.md#the-folder)).
+([The folder](../DATA_RECOVERY.md#the-folder)).
 
 Backups go to a dedicated folder inside `/app/uploads`. UniHub never requires
 a new volume or mount for them and never writes a backup only to the
@@ -302,7 +302,7 @@ stay off and say why. A separate `INSTANCE_BACKUP_DIR` stays optional.
 #### P-87 Export my data is one way
 
 Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0
-([Export my data](docs/DATA_EXPORT.md)).
+([Export my data](../DATA_EXPORT.md)).
 
 Each person exports their own mail (.eml), contacts (vCard 4.0), calendars
 and tasks (iCalendar) and recordings and music as their files, in one
@@ -312,7 +312,7 @@ Nothing imports an export back into UniHub.
 #### P-86 One backup: the instance backup
 
 Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0
-([Instance backup](docs/DATA_RECOVERY.md#instance-backup)). Changes P-20 and
+([Instance backup](../DATA_RECOVERY.md#instance-backup)). Changes P-20 and
 P-35.
 
 The instance backup is the one backup, on by default. It holds the data only
@@ -326,7 +326,7 @@ in it. Personal backups no longer exist.
 #### P-85 The app log stays out of backups
 
 Accepted 2026-12-06 (maintainer, for 0.41.0). Built in 0.41.0
-([App log](docs/SECURITY_AND_LOGS.md#the-app-log)).
+([App log](../SECURITY_AND_LOGS.md#the-app-log)).
 
 The server's log is a file a day in the uploads volume, at most 60 MB, kept
 14 days and in no backup. It never holds message content; a mail or calendar
@@ -336,7 +336,7 @@ Its level is set in Admin; Debug ends by itself after 24 hours.
 #### P-84 People are told while the Activity log is on
 
 Accepted 2026-12-06 (maintainer, for 0.41.0). Built in 0.41.0
-([The Activity log](docs/SECURITY_AND_LOGS.md#the-activity-log)).
+([The Activity log](../SECURITY_AND_LOGS.md#the-activity-log)).
 
 The Activity log is off until an administrator switches it on for everyone.
 While it is on, everyone sees "Your administrator keeps a record of your
@@ -348,7 +348,7 @@ until they reach their age.
 #### P-83 Nothing is blocked in the app
 
 Accepted 2026-12-06 (maintainer, for 0.41.0). Built in 0.41.0
-([Security and logs](docs/SECURITY_AND_LOGS.md)).
+([Security and logs](../SECURITY_AND_LOGS.md)).
 
 The security checks flag; administrators decide: Fine remembers the network
 for that person, End it signs the device out and can deactivate the account.
@@ -358,7 +358,7 @@ belongs to the reverse proxy.
 #### P-82 Logs hold ids, never content
 
 Accepted 2026-12-06 (maintainer, for 0.41.0; settings and admin actions
-2026-12-19). Built in 0.41.0 ([Security and logs](docs/SECURITY_AND_LOGS.md)).
+2026-12-19). Built in 0.41.0 ([Security and logs](../SECURITY_AND_LOGS.md)).
 
 The security log, the Activity log and the app log hold ids, counts, codes and
 folder, calendar or list names, never subjects, bodies, titles, contact
@@ -374,7 +374,7 @@ log.
 #### P-81 Download mode is experimental
 
 Accepted 2026-12-19 (maintainer, for 0.40.32). Built in 0.40.32
-([Download and Sync](docs/MAIL_MODES.md#download)).
+([Download and Sync](../MAIL_MODES.md#download)).
 
 Download mode is labelled experimental in the mode picker, where server
 deletion is switched on, and in the mail modes page: "Experimental. Not a
@@ -386,7 +386,7 @@ is open.
 #### P-80 No notification about your own new items
 
 Accepted 2026-12-19 (maintainer, for 0.40.31). Built in 0.40.31
-([Notifications](docs/PWA.md)).
+([Notifications](../PWA.md)).
 
 Creating an event or a task in UniHub notifies nobody about it as a new item,
 not even the person's own other devices: they already know. People who follow
@@ -397,7 +397,7 @@ themselves to the account's owner.
 #### P-79 Offline: some changes wait, and the banner says so
 
 Accepted 2026-12-19 (maintainer, for 0.40.31). Built in 0.40.31
-([Offline](docs/OFFLINE.md)).
+([Offline](../OFFLINE.md)).
 
 Offline, the changes the app already queues (such as ticking a task done) stay
 allowed and are sent when the connection returns. The offline banner does not
@@ -406,7 +406,7 @@ promise "read-only"; it says that some changes are sent later.
 #### P-78 Android Back walks back like browser history
 
 Accepted 2026-12-18 (maintainer, for 0.40.29). Built in 0.40.29
-([Android](docs/ANDROID.md)).
+([Android](../ANDROID.md)).
 
 Each Back press undoes one step: first an open dialog, sheet or menu, then the
 open detail (a message, a task card), then the screen the person was on before
@@ -417,7 +417,7 @@ about an unsaved reply.
 #### P-77 Queued chat files stay with their chat
 
 Accepted 2026-12-18 (maintainer, for 0.40.28). Built in 0.40.28
-([Chat](docs/CHAT.md)).
+([Chat](../CHAT.md)).
 
 Files waiting above the message field belong to their chat for as long as the
 app runs: opening another chat and coming back shows them again. A reload or a
@@ -427,7 +427,7 @@ ends while a message is being edited joins that list instead of being lost.
 #### P-76 No loading line behind a list already on screen
 
 Accepted 2026-12-18 (maintainer, for 0.40.27). Built in 0.40.27
-([UI acceptance](docs/UI_ACCEPTANCE.md) N-11).
+([UI acceptance](../UI_ACCEPTANCE.md) N-11).
 
 A page that already shows its own data refreshes it silently: no moving line,
 no spinner. The thin line under the page title is only for a screen that shows
@@ -504,8 +504,8 @@ level, and with Rename and Move in Manage folders. A folder moved or renamed
 in UniHub keeps its messages and their state, its pins, rules and
 notification choices, and nothing is read again; the list waits for the mail
 server and moves nothing in advance. The contract is
-in [docs/MAIL_SYNC.md](docs/MAIL_SYNC.md#subfolders), the screens in
-[UI acceptance](docs/UI_ACCEPTANCE.md) M-29.
+in [docs/MAIL_SYNC.md](../MAIL_SYNC.md#subfolders), the screens in
+[UI acceptance](../UI_ACCEPTANCE.md) M-29.
 
 A device setting says "Saved on this device" in Settings; an account setting
 says it follows the account. When storage is unavailable, the default applies
@@ -608,8 +608,8 @@ scoped to one message and reset on leaving it. Sender HTML is never rendered as
 application UI.
 
 Evidence: `src/components/mail/SafeEmailContent.tsx`, `src/test/dark-email-content.test.tsx`,
-`src/test/safe-email-content.test.tsx`, [Visual style](docs/agents/visual-style.md)
-and the [review rules](docs/agents/review.md).
+`src/test/safe-email-content.test.tsx`, [Visual style](visual-style.md)
+and the [review rules](review.md).
 
 ### Mail, tasks and attachments
 
@@ -770,9 +770,9 @@ source review, local tests, CI, built-container checks, browser or device
 checks and live validation kept distinct and a missing check never reported as
 passing.
 
-Evidence: [Working and verification](docs/agents/verification.md) and [Code review](docs/agents/review.md);
+Evidence: [Working and verification](verification.md) and [Code review](review.md);
 `.github/workflows/docker-image.yml` and `scripts/container-smoke.sh` for the
-checks that exist today; [docs/UI_ACCEPTANCE.md](docs/UI_ACCEPTANCE.md) for the
+checks that exist today; [docs/UI_ACCEPTANCE.md](../UI_ACCEPTANCE.md) for the
 interface part.
 
 #### P-20 Every release restores an instance backup into a fresh installation
@@ -786,7 +786,7 @@ empty, independent installation (separate database, storage and keys) built
 from the candidate image, and the restored data must be usable after a
 restart. In the same image, a person's Export my data must open outside
 UniHub and hold their data. The exact procedure, evidence and failure rules
-are in [the release contract](docs/RELEASE_CONTRACT.md). Existing recovery
+are in [the release contract](../RELEASE_CONTRACT.md). Existing recovery
 tests and the container smoke test remain required alongside it.
 
 Evidence: `docs/DATA_RECOVERY.md`, `docs/DATA_EXPORT.md`,
@@ -802,8 +802,8 @@ version and features. The current shell must work against the current server and
 at least the previous few published server releases, and the current server must
 keep serving at least the previous few shell builds. Unsupported combinations
 fail with a clear message and an upgrade path, never a crash. The exact window,
-manifest and tests are in [the release contract](docs/RELEASE_CONTRACT.md) and
-[Android compatibility](docs/ANDROID_COMPATIBILITY.md). The initial window is
+manifest and tests are in [the release contract](../RELEASE_CONTRACT.md) and
+[Android compatibility](../ANDROID_COMPATIBILITY.md). The initial window is
 the current release plus the three previous published releases. Known-broken
 historical APKs are explicit exceptions with upgrade instructions, never
 reported as working. Launch checks alone do not prove the server/app matrix;
@@ -927,7 +927,7 @@ Accepted, 2026-10-27 (maintainer's direction after the first agent e2e run:
 "start a goal or thread where the full roadmap gets just implemented and
 tested without me having to cover everything myself … I'm comfortable with
 switching the approach now"). Supersedes the habit of the maintainer testing
-every tracker row by hand; the five-step [version flow](docs/agents/version-flow.md) stays.
+every tracker row by hand; the five-step [version flow](version-flow.md) stays.
 
 Agents implement each version and prove it end to end themselves: the web e2e
 harness (`tools/e2e`: the image's nginx, API, MariaDB, synthetic mail
@@ -1010,7 +1010,7 @@ of day kept while still ahead, otherwise all day), Later opens "Move to
 another time", No date takes the date away; Overdue and Done take no task.
 Only a section that can take the task lights up, and only where the person
 edits it. Any change of date, by a drop or otherwise, returns the task to its
-date's place in the new section ([Calendar](docs/CALENDAR.md#moving-a-task-to-another-date-section)).
+date's place in the new section ([Calendar](../CALENDAR.md#moving-a-task-to-another-date-section)).
 Done stays in completion order. The order lives in UniHub
 only and is not written to CalDAV (X-APPLE-SORT-ORDER is a parking-lot item).
 
@@ -1050,8 +1050,8 @@ Accepted 2026-12-05 and 2026-12-06 (maintainer, for 0.40.3). Built in 0.40.3.
   that person sees the task, never the email. A task from an email straight
   into a group's list stays refused.
 
-The checks are in [UI acceptance](docs/UI_ACCEPTANCE.md) (D-03, M-24, M-25)
-and the mail side in [Download and Sync](docs/MAIL_MODES.md#durable-provider-changes).
+The checks are in [UI acceptance](../UI_ACCEPTANCE.md) (D-03, M-24, M-25)
+and the mail side in [Download and Sync](../MAIL_MODES.md#durable-provider-changes).
 
 Evidence: `src/components/ui/undo-notice.tsx`, `src/hooks/use-task-actions.ts`,
 `src/hooks/use-mail-bulk-actions.tsx`, `src/components/ui/swipe-row.tsx`,
@@ -1170,7 +1170,7 @@ supported app already understands, so no app update is needed.
 #### P-75 The company directory can show only one's own groups
 
 Accepted, 2026-12-11 (maintainer, for 0.40.18). Built in 0.40.18
-([Contacts](docs/CONTACTS.md#the-company-directory)).
+([Contacts](../CONTACTS.md#the-company-directory)).
 
 The policy `contacts.directory`, "Company directory shows": Whole
 organisation by default, or Own groups. Under Own groups a person sees in the
@@ -1225,16 +1225,16 @@ of 0.28.0's production code existed only because of review rounds.
   described once.
 - Test tooling, CI changes and documentation ship in a pull request of their
   own, with one review round.
-- The declarations and tests that [Building toward 1.0](docs/agents/building-toward-1.0.md)
+- The declarations and tests that [Building toward 1.0](building-toward-1.0.md)
   requires of new work (a table's declarations, a destructive route's policy
   key, the access service, the three-person test) and the version's scope
   stay required checks: missing, they block.
 
-Evidence: [AGENTS.md "Change size"](AGENTS.md#change-size),
-[Code review](docs/agents/review.md).
+Evidence: [AGENTS.md "Change size"](../../AGENTS.md#change-size),
+[Code review](review.md).
 
 Toolchain (0.36.0): `tsc` is TypeScript 7; ESLint uses the TypeScript 6.0
-API package by npm alias ([Development](docs/DEVELOPMENT.md)).
+API package by npm alias ([Development](../DEVELOPMENT.md)).
 
 #### P-43 Shared address books work like groups
 
@@ -1261,7 +1261,7 @@ create or share wait until the maintainer has seen the whole interface.
 Accepted, 2026-11-15 (maintainer, for 0.33.0); changed 2026-11-18 and
 2026-11-21. Built in
 0.33.0 for chats between two people and in 0.34.0 for group chats
-([Chat](docs/CHAT.md), [P-46](#p-46-group-chats-chat-files-chat-retention-and-people-who-leave)).
+([Chat](../CHAT.md), [P-46](#p-46-group-chats-chat-files-chat-retention-and-people-who-leave)).
 
 There is no server-readable mode. The encryption is MLS through OpenMLS, in
 a small wrapper of UniHub's own built to WebAssembly and run in the page, in
@@ -1330,7 +1330,7 @@ date, for local and synced series alike. Personal backups keep the series.
 #### P-46 Group chats, chat files, chat retention and people who leave
 
 Accepted, 2026-11-18 (maintainer, for 0.34.0). Built in 0.34.0
-([Chat](docs/CHAT.md)).
+([Chat](../CHAT.md)).
 
 A member starts a group chat with the people in their own groups, or with
 anyone when the administrator's rule allows it; an administrator with anyone.
@@ -1363,7 +1363,7 @@ outside a chat can read it ([P-44](#p-44-chat-is-always-end-to-end-encrypted)).
 #### P-47 A new device joins Chat only by the passphrase or an approval
 
 Accepted, 2026-11-21 (maintainer, for 0.35.0); changed 2026-12-11. Built in
-0.35.0 ([Chat](docs/CHAT.md#devices)).
+0.35.0 ([Chat](../CHAT.md#devices)).
 
 A newly signed-in phone or browser joins no chat until its person enters the
 chat passphrase on it or approves it on another of their devices that is in
@@ -1380,7 +1380,7 @@ session needed it), and an administrator can sign a lost device out.
 #### P-48 Calls are internal and can be answered while UniHub is locked
 
 Accepted, 2026-11-21 (maintainer, for 0.35.0). Built in 0.35.0 for 1:1 voice
-calls ([Chat](docs/CHAT.md#calls)).
+calls ([Chat](../CHAT.md#calls)).
 
 Calls are between UniHub users only, encrypted between the devices; when
 they cannot connect directly, the server passes on the encrypted sound
@@ -1405,7 +1405,7 @@ and the TrueNAS catalogue app.
 #### P-50 The Android app's call sound runs in its WebView
 
 Accepted, 2026-11-21 (maintainer, for 0.35.0). Built in 0.35.0
-([Android](docs/ANDROID.md#calls)).
+([Android](../ANDROID.md#calls)).
 
 The sound of a call in the Android app runs in the app's WebView with the
 page's own WebRTC code, not in a native WebRTC library; ringing, the lock
@@ -1420,7 +1420,7 @@ answers; not yet confirmed by the maintainer).
 #### P-51 The app-lock PIN stays per device
 
 Accepted, 2026-11-21 (maintainer). Built since 0.29.0
-([App lock](docs/APP_LOCK.md)).
+([App lock](../APP_LOCK.md)).
 
 The UniHub PIN of the app lock belongs to one browser profile or installed
 web app, as before. There is no PIN for the whole account, because the
@@ -1430,7 +1430,7 @@ server would have to keep a check of a short PIN.
 
 Accepted, 2026-11-22 (maintainer, for 0.35.1); changed 2026-12-11. Built in
 0.35.1; tested in desktop browsers and on the Android emulator, not yet on a
-real phone ([Chat](docs/CHAT.md#calls)).
+real phone ([Chat](../CHAT.md#calls)).
 
 A call between two devices on different networks must work without a port
 forwarded to the server. When the devices cannot connect directly, the
@@ -1462,7 +1462,7 @@ Evidence: `api/src/services/call-media.ts`, `api/src/http/websocket.ts`,
 #### P-53 Group voice calls: at most 8 people, small chats ring
 
 Accepted, 2026-11-28 (maintainer, for 0.36.0). Built in 0.36.0
-([Chat](docs/CHAT.md#calls)).
+([Chat](../CHAT.md#calls)).
 
 A group call holds at most 8 people, and its sound goes through UniHub's
 own web connection like a 1:1 call between networks
@@ -1477,7 +1477,7 @@ chat while its call goes on.
 #### P-54 The last view on the device, sealed
 
 Accepted, 2026-11-30 (maintainer, for 0.37.0). Built in 0.37.0
-([Offline](docs/OFFLINE.md#the-last-view-on-the-device)).
+([Offline](../OFFLINE.md#the-last-view-on-the-device)).
 
 A start shows the lists the last start showed at once and refreshes them
 behind. What is kept is the query cache's first-screen lists, not the offline
@@ -1499,7 +1499,7 @@ kept.
 #### P-55 The start budget
 
 Accepted, 2026-11-30 (maintainer, for 0.37.0). Built in 0.37.0
-([start budget](tools/e2e/README.md#start-budget)).
+([start budget](../../tools/e2e/README.md#start-budget)).
 
 The e2e phone job holds a warm start of five pages (Mail, Calendar, ToDo,
 Contacts, Chat) to `tools/e2e/start-budget.json`: requests before the first
@@ -1512,7 +1512,7 @@ pull request and says why.
 #### P-56 A provider sign-in runs in the browser
 
 Accepted, 2026-12-01 (maintainer, for 0.38.0). Built in 0.38.0
-([Microsoft 365](docs/MICROSOFT_365.md#signing-in)).
+([Microsoft 365](../MICROSOFT_365.md#signing-in)).
 
 Signing in at a mail or calendar provider (Microsoft 365 first) runs in a
 browser, also from the Android app, which hands the address to the phone's
@@ -1530,7 +1530,7 @@ Evidence: `api/src/services/microsoft-flow.ts`,
 #### P-57 Meetings in synced calendars are shown, not changed
 
 Accepted, 2026-12-01 (maintainer, for 0.38.0). Built in 0.38.0
-([Microsoft 365](docs/MICROSOFT_365.md#meetings)).
+([Microsoft 365](../MICROSOFT_365.md#meetings)).
 
 An event with attendees in a synced calendar, Microsoft 365 or CalDAV, is
 shown and never changed from UniHub until UniHub handles attendees: editing,
@@ -1550,7 +1550,7 @@ tests `api/tests/calendar-sync-mysql-integration.test.cts`,
 #### P-58 Microsoft 365 mail is sent over SMTP
 
 Accepted, 2026-12-01 (maintainer, for 0.38.0). Built in 0.38.0
-([Microsoft 365](docs/MICROSOFT_365.md#mail)).
+([Microsoft 365](../MICROSOFT_365.md#mail)).
 
 A Microsoft 365 mailbox sends over SMTP, signed in with the person's token,
 which needs "Authenticated SMTP" for the mailbox at Microsoft; a refused send
@@ -1563,7 +1563,7 @@ Evidence: `api/src/services/mail-send.ts`, `api/src/services/mail-host-policy.ts
 #### P-59 One sign-in engine; a provider is a description
 
 Accepted, 2026-12-02 (maintainer, for 0.38.1). Built in 0.38.1
-([Google](docs/GOOGLE.md#signing-in)).
+([Google](../GOOGLE.md#signing-in)).
 
 Mailboxes that sign in at a provider (Microsoft 365, Google) share one
 engine. A provider is an entry with its addresses, scopes, error reading and
@@ -1584,7 +1584,7 @@ Evidence: `api/src/services/oauth-providers.ts`, `api/src/services/oauth-flow.ts
 #### P-60 Google calendars come through CalDAV; shared ones once ticked at Google
 
 Accepted, 2026-12-02 (maintainer, for 0.38.1). Built in 0.38.1
-([Google](docs/GOOGLE.md#calendars)).
+([Google](../GOOGLE.md#calendars)).
 
 A Google mailbox's calendars sync through the existing CalDAV engine at
 Google's CalDAV, signed in with the mailbox's token, not through Google's
@@ -1599,7 +1599,7 @@ creates a calendar and carries a calendar's colour, with the same sign-in and
 no new consent; events stay on CalDAV. It needs the Google Calendar API
 switched on for the registration; while it is off, Google's 403 is its own
 refusal (`GOOGLE_CALENDAR_API_OFF`) with a sentence that says who switches it
-on ([Google](docs/GOOGLE.md#calendars)).
+on ([Google](../GOOGLE.md#calendars)).
 
 Evidence: `api/src/services/calendar-accounts.ts` (`findGoogleServer`),
 `src/components/mail/MailCalendarSettings.tsx`; CHANGELOG 0.38.1.
@@ -1607,7 +1607,7 @@ Evidence: `api/src/services/calendar-accounts.ts` (`findGoogleServer`),
 #### P-61 A provider's token goes only to that provider's hosts
 
 Accepted, 2026-12-02 (maintainer, for 0.38.1). Built in 0.38.1
-([Google](docs/GOOGLE.md#mail)).
+([Google](../GOOGLE.md#mail)).
 
 A signed-in mailbox's token is sent only to its provider's own mail hosts,
 named in the provider's description and checked before every IMAP and SMTP
@@ -1625,7 +1625,7 @@ CHANGELOG 0.38.1.
 #### P-62 An Exchange password goes only to the typed Exchange server
 
 Accepted, 2026-12-03 (maintainer, for 0.38.2). Built in 0.38.2
-([Exchange on-premises](docs/EXCHANGE.md#the-password)).
+([Exchange on-premises](../EXCHANGE.md#the-password)).
 
 The mailbox password used for an Exchange (EWS) address is sent only to the
 origin the person entered (CalDAV keeps its discovery, redirects and Digest
@@ -1655,7 +1655,7 @@ Evidence: `api/src/services/calendar-ews.ts` (`eventOf`),
 #### P-64 A colleague's Exchange calendar is added by address
 
 Accepted, 2026-12-03 (maintainer, for 0.38.2). Built in 0.38.2
-([Exchange on-premises](docs/EXCHANGE.md#calendars)).
+([Exchange on-premises](../EXCHANGE.md#calendars)).
 
 Exchange offers no list of the calendars shared with a mailbox, so a
 colleague's main calendar is added by typing the colleague's address, as
@@ -1673,13 +1673,13 @@ A new library, package or tool enters UniHub only when it is well
 supported, funded and officially maintained, for example by a foundation,
 a company or the platform itself. A hobby project is not enough: the
 feature is then dropped or reduced to what works without it. The licence
-rule of [Building toward 1.0](docs/agents/building-toward-1.0.md) still
+rule of [Building toward 1.0](building-toward-1.0.md) still
 applies.
 
 #### P-66 Server mail: the owner sets it up, and the reset by mail is off until allowed
 
 Accepted, 2026-12-02 (maintainer, for 0.39.0). Built in 0.39.0
-([Server mail](docs/SERVER_MAIL.md)).
+([Server mail](../SERVER_MAIL.md)).
 
 Only the owner saves or removes the mail server UniHub sends from; other
 administrators see it read-only and can send the test mail. Whoever controls
@@ -1698,7 +1698,7 @@ Evidence: `api/src/routes/server-mail.ts`, `api/src/services/server-mail.ts`,
 #### P-67 Android Auto: calls through Android's call view only
 
 Accepted, 2026-12-02 (maintainer, for 0.39.0)
-([Android](docs/ANDROID.md#in-the-car)).
+([Android](../ANDROID.md#in-the-car)).
 
 In the car a UniHub call rings and is answered in Android Auto's own call
 view, which needs nothing of the app beyond its calls in Android's call
@@ -1710,7 +1710,7 @@ waits in the parking lot until the app is published there.
 #### P-68 Team tasks
 
 Accepted, 2026-12-02 (maintainer, for 0.39.1). Built in 0.39.1
-([Calendar](docs/CALENDAR.md#team-tasks-assigning-projects-and-boards)).
+([Calendar](../CALENDAR.md#team-tasks-assigning-projects-and-boards)).
 
 A task or a subtask can be given to one person who sees its list (active,
 Calendar on, "Can read" or more). Someone who cannot see it yet is offered
@@ -1781,7 +1781,7 @@ Evidence: `api/src/services/task-assign.ts`, `api/src/services/calendar-shares.t
 #### P-69 S/MIME
 
 Accepted, 2026-12-02 and 2026-12-03 (maintainer, for 0.39.2). Built in
-0.39.2 ([S/MIME](docs/SMIME.md)); encryption follows in 0.39.3.
+0.39.2 ([S/MIME](../SMIME.md)); encryption follows in 0.39.3.
 
 - **The tool.** S/MIME uses the `openssl` command from Alpine's own packages,
   no npm package ([P-65](#p-65-a-new-dependency-must-be-well-supported-and-funded)). Private keys reach it only through a pipe, never a
@@ -1825,8 +1825,8 @@ Evidence: `api/src/security/openssl.ts`, `api/src/services/smime-certificates.ts
 #### P-74 Post-quantum encryption for chat and calls
 
 Accepted, 2026-12-11 (maintainer, for 0.40.14). Built in 0.40.14
-([Chat](docs/CHAT.md#the-change-to-post-quantum-encryption),
-[SECURITY.md](SECURITY.md#what-is-encrypted-and-how-safe-it-is)).
+([Chat](../CHAT.md#the-change-to-post-quantum-encryption),
+[SECURITY.md](../../.github/SECURITY.md#what-is-encrypted-and-how-safe-it-is)).
 
 Everything in Chat and calls that rested on a classical public-key method
 alone gets a post-quantum method beside it, in one release, and UniHub says
@@ -1892,7 +1892,7 @@ Open proposals do not override accepted decisions.
 - **S-07 The app lock and its honest limits (to pin when 0.29.0 ships).**
   The app lock runs on the device and stops someone holding an unlocked
   device; the server takes the device's report of its lock without
-  attestation, and the documentation says so ([App lock](docs/APP_LOCK.md#limits)).
+  attestation, and the documentation says so ([App lock](../APP_LOCK.md#limits)).
   In a browser and the installed web app the lock is a UniHub PIN of 6 to 12
   digits kept only in that browser, with growing waits and a sign-out at the
   tenth wrong PIN; the Android app uses the phone's own unlock. A rule the
@@ -1924,7 +1924,7 @@ None open.
   (docs/UI_ACCEPTANCE.md, scenario M-08).
 
 - **S-04 Visual baseline tooling implemented 2026-10-16.**
-  [UI baselines](docs/UI_BASELINES.md) documents the isolated runner, twelve
+  [UI baselines](../UI_BASELINES.md) documents the isolated runner, twelve
   current-code reference pictures and sixteen behavior checks. Approved
   synthetic references live in `tools/ui-regression/baselines/` with hashes
   and an approval manifest. Verification cannot approve a changed picture.
@@ -2130,5 +2130,5 @@ calendars. Allow personal grants to override inherited calendar visibility
 in either direction. Keep invitation replies with the originating account
 even when the default for new items changes. Show whose calendar will
 change and who will be notified before an external write. See
-[Calendar collaboration](docs/CALENDAR.md#calendar-collaboration) for
+[Calendar collaboration](../CALENDAR.md#calendar-collaboration) for
 the implemented subset.

@@ -34,16 +34,16 @@ broken), and this table says where it cannot.
 | Chat messages, each person's chat history on the server, the approval of a new device, calls through UniHub | End-to-end between the devices. Hybrid: X-Wing (ML-KEM-768 together with X25519), then AES | Protected by two methods; breaking one is not enough |
 | The signatures on chat messages | ML-DSA-44 | Post-quantum, but not hybrid: the library has no suite with a hybrid signature. A break of ML-DSA would let one member of a chat write as another; it would not let anyone read |
 | Direct calls (device to device) | Every sound frame is encrypted by UniHub with hybrid-agreed keys, inside the browser's own call encryption (DTLS-SRTP) | UniHub's layer is protected by two methods. The outer layer is the browser's own: a page can neither tell nor set how it agrees its keys, so UniHub's encryption is inside it and does not rely on it |
-| Chat history of a person who has not entered their chat passphrase since the update to 0.40.14; instance backups made before they did | P-256, as before 0.40.14, until that person's device has sealed the history again, or the backup is removed | Not protected until then. The server has no key to do it for them. [What to do](docs/UPGRADING.md#04014-post-quantum-chat-and-calls) |
+| Chat history of a person who has not entered their chat passphrase since the update to 0.40.14; instance backups made before they did | P-256, as before 0.40.14, until that person's device has sealed the history again, or the backup is removed | Not protected until then. The server has no key to do it for them. [What to do](../docs/UPGRADING.md#04014-post-quantum-chat-and-calls) |
 | New messages in a chat with a device that has not opened UniHub since the update | The classical method (X25519, Ed25519), for at most 30 days after the update; then that device is left out until it opens UniHub | Not protected during those days |
 | A notification on its way through a browser's push service (Web Push) | P-256, the format browsers require; no browser offers another yet | Not protected. It carries no chat text: a chat notification says who wrote, or "New message". For mail and calendar it carries what your notification detail allows |
 | The Android app's own notification connection | P-256 sealing inside the HTTPS connection to your server | As strong as the connection to your server (next row). It carries no chat text either |
-| Browser and app to your server | The TLS of the reverse proxy in front of UniHub, which is yours to configure | Protected when the proxy offers the hybrid key exchange `X25519MLKEM768`; [how to check](docs/INSTALLATION.md#1-prepare-your-server-and-browser-address) |
+| Browser and app to your server | The TLS of the reverse proxy in front of UniHub, which is yours to configure | Protected when the proxy offers the hybrid key exchange `X25519MLKEM768`; [how to check](../docs/INSTALLATION.md#1-prepare-your-server-and-browser-address) |
 | UniHub to mail, calendar and push providers | TLS with each provider's server | Hybrid where the provider offers it (UniHub asks for it by default); otherwise classical. The provider decides |
 | S/MIME signed and encrypted mail | RSA or elliptic-curve certificates | Not protected: no authority issues post-quantum S/MIME certificates yet |
 | The Android app's signature | RSA 4096 | Classical. It protects against a forged app, not anything stored, so a later quantum computer cannot use it on what is recorded today |
 | The chat passphrase and the key backup it wraps | Symmetric (PBKDF2, AES) | As strong as the passphrase, with or without a quantum computer: choose a long one |
-| Who is in which chat, who writes or calls whom and when, and how large messages and files are | Not encrypted: the server needs it to deliver | Visible to the server by design ([Chat](docs/CHAT.md#what-the-server-sees)) |
+| Who is in which chat, who writes or calls whom and when, and how large messages and files are | Not encrypted: the server needs it to deliver | Visible to the server by design ([Chat](../docs/CHAT.md#what-the-server-sees)) |
 
 What none of this protects against, with or without a quantum computer:
 
@@ -55,7 +55,7 @@ What none of this protects against, with or without a quantum computer:
   check them against each other. There are no safety numbers. End-to-end
   encryption here protects against someone who reads the server's database,
   backups, disks or logs, an administrator included, not against the server
-  as an active attacker ([Chat](docs/CHAT.md#what-the-encryption-protects)).
+  as an active attacker ([Chat](../docs/CHAT.md#what-the-encryption-protects)).
 - **The code when a new device is approved.** A person compares nine digits
   on two devices. They are what ties the key being approved to the device
   in front of them; a server changed to attack would have to find a key of
@@ -74,7 +74,7 @@ The post-quantum methods are young. The implementations UniHub uses
 (RustCrypto's `ml-kem`, `ml-dsa` and `x-wing`, through OpenMLS) have had no
 independent audit that UniHub knows of, and the suite and X-Wing are still
 Internet drafts. That is the reason for the hybrid: the classical method
-stays beside the new one. [Chat](docs/CHAT.md#mls-and-the-library) has the
+stays beside the new one. [Chat](../docs/CHAT.md#mls-and-the-library) has the
 details.
 
 ## Reporting a vulnerability
@@ -85,8 +85,8 @@ Use sample data in reports. Keep passwords, session cookies, encryption keys, ma
 
 ## Operating UniHub
 
-Use the latest stable release and follow the [upgrade guide](docs/UPGRADING.md). Serve browser traffic over HTTPS, configure the actual allowed origin, and keep the deployment's database credentials and encryption keys private and persistent.
+Use the latest stable release and follow the [upgrade guide](../docs/UPGRADING.md). Serve browser traffic over HTTPS, configure the actual allowed origin, and keep the deployment's database credentials and encryption keys private and persistent.
 
 UniHub stores sensitive mail and account data. Maintain recoverable backups of both the database and uploads, together with the keys needed to restore them. Offline reading stores a user-approved copy on that device; clearing the saved copy is available in Settings.
 
-Operational settings and current feature limits are documented in the [README](README.md), [authentication guide](docs/AUTH_ADMIN_SETTINGS.md), [PWA guide](docs/PWA.md), and [backups guide](docs/DATA_RECOVERY.md).
+Operational settings and current feature limits are documented in the [README](../README.md), [authentication guide](../docs/AUTH_ADMIN_SETTINGS.md), [PWA guide](../docs/PWA.md), and [backups guide](../docs/DATA_RECOVERY.md).

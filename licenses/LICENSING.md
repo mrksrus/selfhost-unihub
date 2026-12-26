@@ -4,7 +4,7 @@ UniHub's source is publicly available. **Noncommercial use is free. Commercial u
 
 ## Free noncommercial use
 
-Starting with **v0.10.1**, UniHub's project-owned code and documentation are offered under the [PolyForm Noncommercial License 1.0.0](LICENSE). You can use, inspect, modify and share the software for purposes permitted by that license without paying a license fee.
+Starting with **v0.10.1**, UniHub's project-owned code and documentation are offered under the [PolyForm Noncommercial License 1.0.0](../LICENSE). You can use, inspect, modify and share the software for purposes permitted by that license without paying a license fee.
 
 The complete license controls its scope. It permits noncommercial purposes and includes express permissions for personal uses and the organizations listed in its Noncommercial Organizations section. Those permissions remain available without a commercial agreement.
 
