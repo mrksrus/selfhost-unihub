@@ -63,9 +63,9 @@ const Auth = () => {
   const navigate = useNavigate();
   // An AI client's Connect request that sent the person here to sign in first: they go back to it, with its query.
   const { state: cameFrom } = useLocation();
-  // Only the composer an email link opened (AppLayout) comes back after signing in.
+  // Only the composer an email link opened or a waiting share (AppLayout) comes back after signing in.
   const asked = (cameFrom as { next?: unknown } | null)?.next;
-  const next = typeof asked === 'string' && asked.startsWith('/mail?action=compose') ? asked : null;
+  const next = typeof asked === 'string' && (asked.startsWith('/mail?action=compose') || asked === '/share') ? asked : null;
   const { toast } = useToast();
   
   const [email, setEmail] = useState('');

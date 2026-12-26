@@ -98,6 +98,9 @@ class MainActivity : Activity() {
     // through connecting and signing in; the lock keeps it behind the cover.
     private var compose: String? = null
     private var composeAfterSignIn = false
+    // What another app shared (Share), read by the page at Share.PATH; it waits like an email link's composer.
+    private var shared: Share? = null
+    private val shareReader by lazy { Share.Reader(this) }
     // Chat is never captured: no screenshots and no recent-apps picture while the page is under /chat.
     private var inChat = false
     // Each system Back gets a number; the page's answer to an earlier one is ignored.
@@ -112,7 +115,8 @@ class MainActivity : Activity() {
         AppLock.attach(this, saved)
         applyLockWindow()
         if (saved != null) PageTheme.saved(this)?.let { (dark, background) -> applyTheme(dark, background) }
-        compose = if (savedInstanceState == null) mailtoPath(intent) else savedInstanceState.getString(STATE_COMPOSE)
+        shared = if (savedInstanceState == null) Share.from(intent, FileActions.authority(this)) else Share.restore(savedInstanceState)
+        compose = if (savedInstanceState != null) savedInstanceState.getString(STATE_COMPOSE) else if (shared != null) Share.PATH else mailtoPath(intent)
         val opened = notificationPath(intent, saved)?.takeIf { savedInstanceState == null }
         if (saved != null) showWeb(saved, savedInstanceState, opened) else showConnect()
         ConnectLink.toAsk(connectRequest(intent), savedInstanceState != null, savedInstanceState?.getString(STATE_CONNECT_ASKED), saved)
@@ -128,7 +132,10 @@ class MainActivity : Activity() {
         // A tapped notification of a locked app opens behind the cover; the page asks first.
         lockCheck()
         notificationPath(intent, server)?.let { path -> if (server != null) openInPage(server, path) }
-        mailtoPath(intent)?.let { path ->
+        val share = Share.from(intent, FileActions.authority(this))
+        (if (share != null) Share.PATH else mailtoPath(intent))?.let { path ->
+            shareReader.release()
+            shared = share
             compose = path
             composeAfterSignIn = false
             if (server != null) webView?.loadUrl(server + path)
@@ -361,7 +368,8 @@ class MainActivity : Activity() {
             applyTheme(dark, background)
         }, onNotifications = { action, answer -> notifications(server, action, answer) },
             onAppLock = { data, answer -> appLock(server, data, answer) },
-            onCall = { data, answer -> call(server, data, answer) })
+            onCall = { data, answer -> call(server, data, answer) },
+            onShared = { data, answer -> shareReader.answer(shared, data, answer) })
         pageBridge.attach(web)
         bridge = pageBridge
 
@@ -402,17 +410,26 @@ class MainActivity : Activity() {
                     endFileSession()
                     hideCover()
                 }
-                // The page reads the link and moves on; a sign-in page in between brings it back after.
+                // The page reads the link (or the share) and moves on; a sign-in page in between brings it back after.
                 compose?.let { path ->
+                    val shown = url?.let(Uri::parse)
                     when {
                         isSignInPage(url) -> composeAfterSignIn = true
-                        // The page itself brings the composer back after signing in.
-                        url != null && Uri.parse(url).getQueryParameter("action") == "compose" -> composeAfterSignIn = false
+                        // The page itself brings the composer (or the share) back after signing in.
+                        shown != null && (if (path == Share.PATH) shown.path == Share.PATH else shown.getQueryParameter("action") == "compose") ->
+                            composeAfterSignIn = false
                         composeAfterSignIn -> {
                             composeAfterSignIn = false
                             view.loadUrl(server + path)
                         }
-                        else -> compose = null
+                        else -> {
+                            compose = null
+                            // Offered once: what was shared goes once the page has left it.
+                            if (shared != null) {
+                                shared = null
+                                shareReader.release()
+                            }
+                        }
                     }
                 }
                 offerContacts(server)
@@ -1176,6 +1193,7 @@ class MainActivity : Activity() {
         webView?.saveState(outState)
         connectAsked?.let { outState.putString(STATE_CONNECT_ASKED, it) }
         compose?.let { outState.putString(STATE_COMPOSE, it) }
+        shared?.save(outState)
     }
 
     // Leaving the app is when contacts were most likely edited, or the
@@ -1224,6 +1242,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         unlock.close()
+        shareReader.close()
         coverButton.removeCallbacksAndMessages(null)
         backWait.removeCallbacksAndMessages(null)
         // Its window goes with the activity; a recreated one asks again (onSaveInstanceState).
@@ -1257,8 +1276,9 @@ class MainActivity : Activity() {
         // 3 from 0.29 (appLock: the app lock with the phone's own unlock),
         // 4: saveFileStart's target, Open with and Share of a file the page made,
         // 5: calls (call, callSetup; the call screen's own messages in CallActivity),
-        // 6: a group chat's call placed (call place and the screen's start with conversationId).
-        const val BRIDGE_LEVEL = 6
+        // 6: a group chat's call placed (call place and the screen's start with conversationId),
+        // 7: what other apps shared (shared: list, read).
+        const val BRIDGE_LEVEL = 7
         private const val COVER_LOCK = 1
         /** Debug builds only: the cover going up and down and the page's first visible content, in order (tools/e2e/android/app-lock-bridge.test.mjs). */
         private const val LOCK_LOG = "UniHubLock"

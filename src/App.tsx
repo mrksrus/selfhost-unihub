@@ -46,6 +46,7 @@ const pageCode = {
   "/invite": () => import("./pages/InviteAccept"),
   "/reset-password": () => import("./pages/ResetPassword"),
   "/ai/connect": () => import("./pages/AiConnect"),
+  "/share": () => import("./pages/SharePage"),
 };
 void (pageCode as Record<string, () => Promise<unknown>>)[location.pathname === "/" ? lastStartPath() ?? "" : location.pathname]?.();
 const Auth = lazy(pageCode["/auth"]);
@@ -76,6 +77,7 @@ const MyGroupsPage = lazy(pageCode["/groups"]);
 const InviteAccept = lazy(pageCode["/invite"]);
 const ResetPassword = lazy(pageCode["/reset-password"]);
 const AiConnect = lazy(pageCode["/ai/connect"]);
+const SharePage = lazy(pageCode["/share"]);
 const NotFound = lazy(() => import("./pages/NotFound"));
 const AdminUserDetail = lazy(() => import("./pages/AdminUserDetail"));
 const GroupPage = lazy(() => import("./pages/GroupPage"));
@@ -114,6 +116,7 @@ const AuthenticatedApp = () => {
               <Route path="/music" element={<ModuleGuard id="recordings" page="music"><Music /></ModuleGuard>} />
               <Route path="/chat" element={<ModuleGuard id="chat"><ChatPage /></ModuleGuard>} />
               <Route path="/more" element={<More />} />
+              <Route path="/share" element={<SharePage />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/admin/users" element={<AdminUsers />} />
               <Route path="/admin/users/:id" element={<AdminUserDetail />} />

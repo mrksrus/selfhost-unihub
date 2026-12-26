@@ -154,6 +154,18 @@ export default defineConfig(() => ({
         categories: ["productivity", "utilities"],
         // The installed web app as the computer's email app: the composer page the Android app opens (docs/PWA.md, Email links).
         protocol_handlers: [{ protocol: "mailto", url: "/mail?action=compose&mailto=%s" }],
+        // Chromium offers the installed app in the share sheet; the service worker takes the POST (workers/sw-custom.ts).
+        share_target: {
+          action: "/share",
+          method: "POST",
+          enctype: "multipart/form-data",
+          params: {
+            title: "title",
+            text: "text",
+            url: "url",
+            files: [{ name: "files", accept: ["*/*", "text/calendar", ".ics", "text/vcard", "text/x-vcard", ".vcf"] }],
+          },
+        },
         shortcuts: [
           {
             name: "Contacts",

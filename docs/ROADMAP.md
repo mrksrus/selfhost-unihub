@@ -174,7 +174,7 @@ These items are not planned. Each one can come after 1.0, or never.
   mail account, mail over EWS
 - CalDAV task lists, with their manual sort order
 - UnifiedPush as an optional notification route
-- Sharing into UniHub from other Android apps, document scanning
+- Document scanning
 - Smart notification rules
 - More per-account mail settings: a reply-to address
 - Encrypting mail and files inside the server beyond volume encryption

@@ -20,6 +20,7 @@ import { sendFailureToast } from '@/components/mail/send-failure-toast';
 import { scheduledSendToast, sendDelayToast } from '@/components/mail/scheduled-send-toast';
 import { useSessionScope } from '@/lib/session-scope';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
+import { takeShared } from '@/lib/share';
 import { mailAccountSettingsQueryOptions, selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
 import type { ModulePreference } from '@/lib/modules';
 import {
@@ -238,7 +239,9 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     }
     newComposition();
     const returnTo = sanitizeReturnTo(params.get('returnTo'));
-    const linkBody = params.get('body') || '';
+    // What another app shared (src/pages/SharePage.tsx): its text, subject and files, nothing sent.
+    const shared = params.get('shared') === '1' ? takeShared() : null;
+    const linkBody = shared ? shared.text : params.get('body') || '';
     setComposeMode('new');
     setBodyFormat(defaultFormat);
     // A body from the link is the start of the message, above the signature.
@@ -248,12 +251,15 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       to: params.get('to') || '',
       cc: params.get('cc') || '',
       bcc: params.get('bcc') || '',
-      subject: params.get('subject') || '',
+      subject: (shared ? shared.title.replace(/\s*[\r\n]+\s*/g, ' ') : params.get('subject')) || '',
       body: linkBody ? (defaultFormat === 'plain' ? linkBody : plainTextToHtml(linkBody)) : '',
     });
     setComposeReturnTo(returnTo);
     setIsComposeOpen(true);
+    if (shared?.files.length) addComposeFiles(shared.files);
     window.history.replaceState({}, '', window.location.pathname);
+    // Once per page: the link is read when the format is known, with the attachments of that render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formatKnown, defaultFormat]);
 
   const { data: contactsForCompose = [] } = useQuery({ ...contactsQueryOptions, enabled: isComposeOpen || isReplying });
