@@ -1,9 +1,9 @@
 name: iOS app
 
 # Only the iPhone app: this workflow never builds or publishes the server image.
+# Branches are tested by their pull request only: a push run beside it tested the same commit twice.
 on:
   push:
-    branches: [ "feat/0.44.0-ios", "ios/**" ]
     tags: [ "ios-v*", "ios-shots-*" ]
   pull_request:
     paths: [ "ios/**", "src/lib/platform.ts", ".github/workflows/ios.yml" ]
@@ -27,7 +27,7 @@ env:
 jobs:
   # Tests on the newest iOS, then one unsigned device build becomes both .ipa files.
   ios:
-    if: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -74,11 +74,15 @@ jobs:
       - name: Make the .ipa files
         run: ios/scripts/build-ipa.sh "$RUNNER_TEMP/device/Build/Products/Release-iphoneos/UniHub.app" dist
       - name: Check the .ipa files
-        run: ios/scripts/check-ipa.sh dist
+        id: ipa
+        run: |
+          ios/scripts/check-ipa.sh dist
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      # Named after the tested tree (the proposed merge), which publish-ipa looks up.
       - name: Keep the .ipa files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ipa
+          name: ipa-${{ steps.ipa.outputs.tree }}
           path: dist/
           if-no-files-found: error
       # Also when green: the pictures the UI tests keep, and the timing of every step.
@@ -93,7 +97,7 @@ jobs:
 
   # The oldest iOS the app supports that a runner has.
   ios-26:
-    if: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/feat/0.44.0-ios' }}
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: macos-26
     timeout-minutes: 30
     env:
@@ -124,7 +128,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Publishes what a branch push already tested; builds nothing.
+  # Publishes what a pull request already tested; builds nothing.
   publish-ipa:
     if: ${{ startsWith(github.ref, 'refs/tags/ios-v') }}
     # The re-sign rehearsal in check-ipa.sh finds no imported identity on macos-26.
@@ -139,17 +143,21 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Find the tested files of this commit or of one with the same tree
+      # The files of a green ios.yml pull request run from this repository's own branch (never a fork's) whose head has
+      # this tree, with exactly one ios, ios-26 and ios-e2e job, each passed.
+      - name: Find the tested files of this tree
         run: |
           tree=$(git rev-parse "$GITHUB_SHA^{tree}")
-          while read -r id head; do
-            [[ "$head" == "$GITHUB_SHA" || "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)" == "$tree" ]] || continue
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '.artifacts[] | select(.name == "ipa" and (.expired | not)) | .id' | grep -q . || continue
-            echo "Tested in run $id (commit $head)"
-            gh run download "$id" --repo "$GITHUB_REPOSITORY" --name ipa --dir dist
+          while read -r artifact id; do
+            read -r run head < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '"\(.conclusion),\(.event),\(.path),\(.head_repository.full_name) \(.head_sha)"')
+            [[ "$run" == "success,pull_request,.github/workflows/ios.yml,$GITHUB_REPOSITORY" ]] || continue
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)" == "$tree" ]] || continue
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.name == "ios" or .name == "ios-26" or .name == "ios-e2e")] | length == 3 and (map(.name) | unique | length) == 3 and all(.conclusion == "success")')" == true ]] || continue
+            echo "Tested in run $id (tree $tree, artifact $artifact)"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > ipa.zip && unzip -q ipa.zip -d dist
             break
-          done < <(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?event=push&status=success&per_page=100" --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')
-          [[ -f dist/SHA256SUMS ]] || { echo "::error::No green iOS run of this commit's tree has its .ipa files"; exit 1; }
+          done < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ipa-$tree&per_page=100" --jq '.artifacts[] | select(.expired | not) | "\(.id) \(.workflow_run.id)"')
+          [[ -f dist/SHA256SUMS ]] || { echo "::error::No green iOS run with all three suites tested this tree"; exit 1; }
           (cd dist && shasum -a 256 -c SHA256SUMS)
       - name: Check the files again
         run: |
@@ -167,7 +175,7 @@ jobs:
 
   # The web app for the end-to-end runs, with Chat's MLS module: a Linux runner builds both, and Macs are scarce.
   ios-e2e-web:
-    if: ${{ github.ref == 'refs/heads/feat/0.44.0-ios' || startsWith(github.ref, 'refs/tags/ios-shots-') || (github.event_name == 'pull_request' && (github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'ios-e2e'))) }}
+    if: ${{ startsWith(github.ref, 'refs/tags/ios-shots-') || (github.event_name == 'pull_request' && (github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'ios-e2e'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -216,7 +224,7 @@ jobs:
   # simulator starts apps about twice as fast as 27.2's on these runners.
   ios-e2e:
     needs: ios-e2e-web
-    if: ${{ github.ref == 'refs/heads/feat/0.44.0-ios' || (github.event_name == 'pull_request' && (github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'ios-e2e'))) }}
+    if: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'ios-e2e')) }}
     runs-on: macos-26
     # About 25 minutes: 10 to set up, 5 to build, 10 for the flows.
     timeout-minutes: 45

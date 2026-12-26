@@ -2,7 +2,7 @@ name: Prune old candidate images
 
 # Every run of docker-image.yml pushes the image it tests under a run tag
 # (candidate-run-<run>-<attempt>), and a pull request whose tests all passed
-# also tags it candidate-<tree>. A release adds its own tags to the image it
+# also tags it candidate-<content>. A release adds its own tags to the image it
 # promotes, so only images whose every tag is a candidate tag and that are
 # older than 30 days are deleted. A merge that finds no candidate builds and
 # tests a new one, so pruning never blocks a release. Untagged versions (the

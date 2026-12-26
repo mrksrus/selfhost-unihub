@@ -14,9 +14,14 @@ released content. A run builds the image once and pushes it under a tag of
 that run only (`candidate-run-<run>-<attempt>`); every check below that needs
 the image pulls exactly that digest, in jobs that run side by side. Only when
 every one of them passed does the `publish` job tag the digest
-`candidate-<tree>` (the git tree of the tested merge), and the push to `main`
+`candidate-<content>`, and the push to `main`
 and the release tag publish that image unchanged under `latest`, the version
-and the commit, without building or testing again. When no tested image has
+and the commit, without building or testing again. The content is the
+tested merge's files without `docs/` and `ios/`
+(`scripts/image-content.sh`): the image does not get them (`.dockerignore`)
+and no check here reads them, except `ios/Tests/Fixtures`, which the web tests
+share and which stays in. A pull request whose content already has a proven
+image (a change only to `docs/` or `ios/`) builds and tests nothing. When no tested image has
 exactly the released content (a direct push, or `main` moved after the
 pull request's run), the release run builds and runs every check itself
 before publishing. The release run's summary names the published digest and the run
@@ -85,7 +90,7 @@ tested digest, then re-tags that digest without building (a carbon copy, so
 every tag names it), and reads every tag it wrote back from the registry,
 failing loudly unless each names the tested digest and the digest still
 resolves (`scripts/verify-image-tags.sh`). On a pull request,
-`candidate-<tree>` is the run's very last write. `promote` does not take the
+`candidate-<content>` is the run's very last write. `promote` does not take the
 tag as proof: the image's `tested-run` label must name a run of this workflow
 whose latest `publish` job concluded success and whose log shows the
 read-back of exactly that tag and digest (`scripts/check-candidate-run.sh`).
@@ -461,21 +466,21 @@ builds or publishes the server image ([iPhone app](IOS.md#building)).
 
 | Job | Runs on | Proves |
 | --- | --- | --- |
-| `ios` | pushes to the version branch and `ios/**`, pull requests that touch `ios/`, `src/lib/platform.ts` or the workflow | Unit and UI tests on the newest iOS simulator; one device build made into `UniHub.ipa` and `UniHub-full.ipa`; `ios/scripts/check-ipa.sh` on both. The files and `SHA256SUMS` are the artifact `ipa` |
-| `ios-26` | pushes to the version branch, pull requests | The same tests on the oldest supported iOS (26) |
-| `ios-e2e` | pushes to the version branch; pull requests into `main` and pull requests labelled `ios-e2e`, each only when they touch `ios/`, `src/lib/platform.ts` or the workflow (a label starts nothing until the next push) | The app in the iOS 26 simulator through the real pages of a server on the runner ([tools/e2e](../tools/e2e/README.md#iphone-app-tests)): connect and sign in, the widgets' snapshot gone at sign-out, a mailed attachment in the file sheet, the app lock and its Face ID unlock, a chat notification while open and its tap without a reload, Chat black in a screenshot while Mail is not, contacts onto the iPhone and off again |
+| `ios` | pull requests that touch `ios/`, `src/lib/platform.ts` or the workflow (branch pushes start no run) | Unit and UI tests on the newest iOS simulator; one device build made into `UniHub.ipa` and `UniHub-full.ipa`; `ios/scripts/check-ipa.sh` on both. The files and `SHA256SUMS` are the artifact `ipa-<tree>`, after the tested merge's git tree |
+| `ios-26` | the same pull requests | The same tests on the oldest supported iOS (26) |
+| `ios-e2e` | of those, pull requests into `main` and pull requests labelled `ios-e2e` (a label starts nothing until the next push) | The app in the iOS 26 simulator through the real pages of a server on the runner ([tools/e2e](../tools/e2e/README.md#iphone-app-tests)): connect and sign in, the widgets' snapshot gone at sign-out, a mailed attachment in the file sheet, the app lock and its Face ID unlock, a chat notification while open and its tap without a reload, Chat black in a screenshot while Mail is not, contacts onto the iPhone and off again |
 | `screenshots` | a tag `ios-shots-*` only | The App Store's pictures on the 6.9-inch iPhone with synthetic data, as the artifact `ios-screenshots` |
 | `testflight` | by hand only, with `vars.IOS_SIGNING` set to `true`, in the environment `apple-release` | An App Store build uploaded to TestFlight. It does nothing until the environment holds the distribution certificate, a profile for the app and one for the widgets, and an App Store Connect key |
-| `publish-ipa` | a tag `ios-v*` only | Builds nothing: takes the `ipa` artifact of a green push run of `ios` for the tagged commit or one with the same tree, checks the checksums and runs `check-ipa.sh` again, then publishes the three files |
+| `publish-ipa` | a tag `ios-v*` only | Builds nothing: takes the `ipa-<tree>` artifact of the tagged commit's tree, by its ID, from a green `ios.yml` pull request run of a branch of this repository whose head has that tree and in which exactly one `ios`, `ios-26` and `ios-e2e` job each passed, checks the checksums and runs `check-ipa.sh` again, then publishes the three files |
 
 A release with the iPhone app needs:
 
-- `ios`, `ios-26` and `ios-e2e` green on the release pull request's head, and a push run
-  that is green as a whole (`ios`, `ios-26` and `ios-e2e`) for a commit with the same
-  tree as the tag. The push trigger names only `feat/0.44.0-ios` and
-  `ios/**`, so a later version branch must be added to it (the version
-  branch's last push, when nothing reached `main` after it). Without one,
-  `publish-ipa` fails and publishes nothing.
+- A run of the release pull request that is green as a whole (`ios`,
+  `ios-26` and `ios-e2e`), whose head has the tree the tag gets: the branch
+  contains `main`, so its head, the tested merge and the merge commit share
+  one tree. A pre-release tag on that head finds the same files. If `main`
+  moved, merge it into the branch: a rerun tests the old merge again.
+  Without such a run, `publish-ipa` fails and publishes nothing.
 - The release build settings: `UNIHUB_PRE_RELEASE = NO` and
   `MARKETING_VERSION` equal to `package.json`'s version in
   `ios/Config/Version.xcconfig`. On a tag `ios-v<version>`, `check-ipa.sh

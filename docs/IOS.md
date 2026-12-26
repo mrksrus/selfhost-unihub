@@ -628,18 +628,21 @@ to work on it. The project in `ios/UniHub.xcodeproj` uses folders that Xcode
 keeps in step by itself, so a new Swift file needs no change to the project
 file.
 
-- **`ios`** (pushes to `feat/0.44.0-ios` and `ios/**`, pull requests that
-  touch `ios/`, `src/lib/platform.ts` or the workflow) runs the unit and UI
-  tests on the newest iOS simulator, builds the app for devices once, makes
+- **`ios`** (pull requests that touch `ios/`, `src/lib/platform.ts` or the
+  workflow; a branch push starts no run) runs the unit and UI tests on the
+  newest iOS simulator, builds the app for devices once, makes
   both files with `ios/scripts/build-ipa.sh` and checks them with
   `ios/scripts/check-ipa.sh` (contents, Info.plist, no signature or
   entitlement in `UniHub.ipa`, the one App Group entitlement and a re-signing
   rehearsal for `UniHub-full.ipa`). The two files and `SHA256SUMS` are the
-  run's artifact `ipa`.
+  run's artifact `ipa-<tree>`, named after the tested merge's git tree.
 - **`ios-26`** runs the same tests on an iOS 26 simulator.
-- **`publish-ipa`** (a tag `ios-v*` only) builds nothing: it takes the `ipa`
-  artifact of a green push run of the tagged commit, or of one with the same
-  tree, checks the checksums and the files again and publishes them, as a
+- **`ios-e2e`** (pull requests into `main` and those labelled `ios-e2e`)
+  tests the app against a real server on the runner.
+- **`publish-ipa`** (a tag `ios-v*` only) builds nothing: it takes the
+  `ipa-<tree>` artifact of the tagged commit's tree from a green pull request
+  run whose head has that tree and in which all three suites passed, checks the checksums and the files again and
+  publishes them, as a
   pre-release "UniHub for iPhone …" or, for `ios-v<version>`, onto the
   release `v<version>`.
 
