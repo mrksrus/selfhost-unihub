@@ -332,7 +332,7 @@ Then sign in with the password and set up 2FA again.
 | POST | `/api/auth/signin` | Sign in |
 | POST | `/api/auth/signout` | Delete current session and clear cookies |
 | GET | `/api/auth/me` | Return current user (with `permissions`, the permissions of their role, and `manages_groups`) and existing CSRF token, issuing one if missing or malformed |
-| GET | `/api/start` | What a page needs before its first screen, in one request: the answers of `/api/auth/me` (user and CSRF token, the same way), `/api/modules`, `/api/policies/effective`, `/api/settings/values` and `/api/devices/current`, plus `device.keyed`, `device.reported` and the kept view's `view_key` ([How a start runs](ARCHITECTURE.md#how-a-start-runs)); 401 without a session; open under a required app lock or two-factor set-up |
+| GET | `/api/start` | What a page needs before its first screen, in one request: the answers of `/api/auth/me` (user and CSRF token, the same way), `/api/modules`, `/api/policies/effective`, `/api/settings/values` and `/api/devices/current`, plus `device.keyed`, `device.reported`, the kept view's `view_key` and `default_language`, the installation's default language ([How a start runs](ARCHITECTURE.md#how-a-start-runs)); 401 without a session; open under a required app lock or two-factor set-up |
 | PUT | `/api/auth/password` | Change password, delete all sessions, clear cookies |
 | PUT | `/api/auth/profile` | Update full name and timezone |
 | GET | `/api/auth/sessions` | List the user's live sessions (device, address, last use, which one is current) |

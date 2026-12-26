@@ -80,6 +80,7 @@ test('the server answers, notifies and mails in each person\'s language', { skip
     assert.equal(effective.acknowledged_revision, effective.revision, 'no rules notice is due');
 
     assert.equal((await out.request('GET', '/api/auth/signup-mode')).body.language, 'de');
+    assert.equal((await blair.request('GET', '/api/start')).body.default_language, 'de', 'a device that stays signed in learns it too');
     assert.equal(await unauthorized(), 'Nicht angemeldet');
     for (const header of ['fr', 'xx-garbage', 'de<script>', 'en de']) assert.equal(await unauthorized(lang(header)), 'Nicht angemeldet', header);
     assert.equal(await unauthorized(lang('en')), 'Unauthorized');

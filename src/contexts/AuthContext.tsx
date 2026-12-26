@@ -11,7 +11,7 @@ import { deviceLock } from '@/lib/platform';
 import { ApiError } from '@/lib/api-error';
 import type { InviteAcceptRequest } from '../../api/src/contracts/organisation';
 import type { StartResponse } from '../../api/src/contracts/start';
-import { t, languageAnswered, setLanguage } from '@/i18n';
+import { t, isLanguage, languageAnswered, setLanguage } from '@/i18n';
 
 const AUTH_CHANGE_KEY = 'unihub:auth-change';
 // A busy server (a saturated database) can take far longer than this; the
@@ -89,8 +89,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setOfflineAccount(response.data.user.id);
         api.setCsrfToken(response.data.csrfToken ?? null);
         setStart(response.data.modules ? response.data as StartResponse : null);
-        // The person's own language (the page reloads once if it differs); an older server sends none.
-        if (response.data.settings?.language) languageAnswered('start', { own: response.data.settings.language.value });
+        // The person's own language and the installation's default (the page reloads once if they change it); an older server sends neither.
+        if (response.data.settings?.language) languageAnswered('start', { own: response.data.settings.language.value, fallback: isLanguage(response.data.default_language) ? response.data.default_language : undefined });
         setUser(response.data.user);
         setSession({ authenticated: true });
         performance.mark?.('unihub:start-answered');
