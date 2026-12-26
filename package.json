@@ -1,7 +1,7 @@
 {
   "name": "selfhost-unihub",
   "private": true,
-  "version": "0.44.0",
+  "version": "0.46.0",
   "type": "module",
   "scripts": {
     "dev": "npm run build:workers && vite",

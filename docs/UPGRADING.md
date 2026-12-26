@@ -5,6 +5,23 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.46.0 German
+
+No database upgrade. What changed is in the
+[changelog](../CHANGELOG.md#0460-german).
+
+- **Language.** Nothing changes for a device until someone picks German in
+  Settings › Profile › Language or the device's language is German: the
+  default is "Same as this device". A device in neither English nor German
+  takes the installation's default, English until an administrator changes
+  it under Admin › Server settings ([Languages](LOCALISATION.md)).
+- **Android app.** Update it for its German screens and notification
+  channels; the earlier apps keep working. The app window is now 0.46.0 back
+  to 0.42.1; the 0.42.0 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+- **iPhone app.** Update it for its German screens and Settings page
+  ([iPhone app](IOS.md#language)).
+
 ## 0.44.0 iPhone app
 
 No database upgrade. What changed is in the
