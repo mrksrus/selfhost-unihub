@@ -6,7 +6,10 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## Unreleased
+## 0.44.1
+
+Chat and sign-in fixes. No database upgrade. The Android and iPhone apps
+need no update.
 
 - Chat: a browser now deletes its chat messages when its session ends, not only at sign-out; signing in again loads them from the server.
 - Sign-in: while UniHub cannot reach its database, a page says the server is unavailable instead of signing out.
