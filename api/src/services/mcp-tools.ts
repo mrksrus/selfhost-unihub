@@ -78,7 +78,7 @@ const MODULE_SETTINGS: Readonly<Record<AiModule, readonly string[]>> = {
   mail: ['default_mail_account_id', 'email_link_behavior', 'compose_format', 'compose_format_switch', 'compose_templates', 'compose_scheduled_send', 'compose_send_delay', 'reading_format',
     'mail_threaded_view', 'mail_preview_lines', 'snooze_choices', 'snoozed_messages', 'mail_swipe_left', 'mail_swipe_right'],
   contacts: ['contacts_phone_books_off'],
-  calendar: ['week_start', 'calendar_return', 'calendar_return_after', 'default_event_reminder', 'default_task_list_id', 'default_calendar_id', 'reminder_notification_detail'],
+  calendar: ['week_start', 'calendar_return', 'calendar_return_after', 'default_event_reminder', 'default_event_length', 'default_task_list_id', 'default_calendar_id', 'reminder_notification_detail'],
   recordings: [],
 };
 const moduleArg = (args: Args) => args.module as AiModule;
