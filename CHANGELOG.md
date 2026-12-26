@@ -40,6 +40,14 @@ German phone; older apps in the window keep working.
 - Reference pictures: a shared book's share dialog in both themes, where the
   iPhone app's text for "On my phones" meets the one-text sentences.
 
+## 0.44.1
+
+Chat and sign-in fixes. No database upgrade. The Android and iPhone apps
+need no update.
+
+- Chat: a browser now deletes its chat messages when its session ends, not only at sign-out; signing in again loads them from the server.
+- Sign-in: while UniHub cannot reach its database, a page says the server is unavailable instead of signing out.
+
 ## 0.44.0 iPhone app
 
 The iPhone app: UniHub on iOS 26 or later, around the same web pages as the

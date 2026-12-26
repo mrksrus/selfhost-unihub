@@ -109,8 +109,13 @@ describe('the session provider', () => {
     await waitFor(() => expect(auth.current?.user).toBeNull());
     expect(reload).not.toHaveBeenCalled();
     vi.mocked(api.post).mockResolvedValueOnce({ data: { user: { ...person, id: 'person-2' }, csrfToken: 'token', language: 'auto' } } as never);
+    // The reload comes only after the sign-in deleted the chat store.
+    await new Promise<void>(done => { const opening = indexedDB.open('unihub-chat:person-2'); opening.onsuccess = () => { opening.result.close(); done(); }; });
+    let atReload: Promise<IDBDatabaseInfo[]> | undefined;
+    reload.mockImplementationOnce(() => { atReload = indexedDB.databases(); });
     await act(async () => { await auth.current!.signIn('blair@example.com', 'synthetic-password'); });
     expect(reload).toHaveBeenCalledTimes(1);
+    expect((await atReload!).map(database => database.name)).not.toContain('unihub-chat:person-2');
     expect(localStorage.getItem('unihub-language')).toBeNull();
   });
 
