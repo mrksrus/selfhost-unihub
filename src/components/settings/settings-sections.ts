@@ -21,7 +21,7 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] =
     { id: 'security', label: t('Security and devices'), icon: Shield, words: t('password two-factor 2fa authenticator recovery codes sign out sessions sign-ins activity log record') },
     // Listed while the administrator's rules let the person connect something, or a connection is left to revoke (useAiAccessShown).
     { id: 'ai-access', label: t('AI access'), icon: Bot, words: t('assistant mcp connector connections claude revoke') },
-    { id: 'notifications', label: t('Notifications'), icon: Bell, words: t('push reminders alerts sound calls ring') },
+    { id: 'notifications', label: t('Notifications'), icon: Bell, words: t('push reminders alerts sound calls ring quiet hours') },
   ] },
   { label: t('This device'), sections: [
     { id: 'appearance', label: t('Appearance'), icon: Palette, words: t('theme dark light look accent colour color oled contrast') },

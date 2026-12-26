@@ -941,6 +941,19 @@ Each row carries its `thread_key`, `snoozed_until`, `snooze_returned_at`, and fo
 draft `scheduled_send_at` and `scheduled_send_status`. `folder=snoozed` lists
 the snoozed messages.
 
+### When a message counts as read
+
+The person's `mail_mark_read` (Settings › Mail › Reading) decides when an
+unread message becomes read ([User scope](AUTH_ADMIN_SETTINGS.md#user-scope)).
+`open`, the default, is the page's: opening a message, also from a
+notification or unfolded in a conversation, sends `PUT …/read`. With `reply`
+the page sends nothing on open; the server marks the person's unread copies
+of the message answered read once a reply or reply to all is delivered
+(`services/mail-send.ts`, immediate, delayed and scheduled sends alike), through
+the same writeback as the Read action, so it reaches the provider. A forward
+does not count, and a failure there only leaves the message unread. With
+`manual` only Read, bulk read and the read swipe mark it.
+
 ### Snooze
 
 Snooze is UniHub's own state (`emails.snoozed_until`); nothing changes at the
@@ -1118,7 +1131,7 @@ of another account or folder never shows in the current view. Opening a row
 opens its latest message; the reader then loads the conversation
 (`GET /api/mail/emails/:id/thread`) and shows the open message in full with
 the other messages folded to one line each, oldest first; unfolding one loads
-and marks it read (`src/components/mail/MailConversation.tsx`).
+it and, while `mail_mark_read` is `open`, marks it read (`src/components/mail/MailConversation.tsx`).
 
 ## SMTP Sending
 

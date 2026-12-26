@@ -137,6 +137,34 @@ test('notification filters and privacy levels: mail folders by role and id, acco
     const connection = await pool.getConnection();
     try { assert.equal(await notifications.releaseMailNotification({ userId, emailId: heldId }, connection), null); } finally { connection.release(); }
 
+    // Quiet hours of one account, in the person's time zone: a fixed-offset
+    // zone in which it is now the given hour (Etc/GMT-N is UTC+N).
+    const quietAt = (hour: number) => {
+      const offset = ((hour - new Date().getUTCHours()) % 24 + 36) % 24 - 12;
+      return pool.execute('UPDATE users SET timezone = ? WHERE id = ?', [offset === 0 ? 'Etc/UTC' : `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`, userId]);
+    };
+    await setMail(work, { quiet_hours_enabled: true, quiet_hours_start: 22 * 60, quiet_hours_end: 7 * 60 });
+    await quietAt(23);
+    assert.equal((await arrive(work, 'inbox', 'Late at night')).eventId, null, 'over midnight, before it');
+    assert.ok((await arrive(home, 'inbox', 'Home at night')).eventId, 'the other account is unaffected');
+    await quietAt(3);
+    assert.equal((await arrive(work, 'inbox', 'Early morning')).eventId, null, 'over midnight, after it');
+    await quietAt(12);
+    assert.ok((await arrive(work, 'inbox', 'At noon')).eventId, 'outside');
+    await setMail(work, { quiet_hours_start: 9 * 60, quiet_hours_end: 17 * 60 });
+    assert.equal((await arrive(work, 'inbox', 'Working hours')).eventId, null, 'inside a range within the day');
+    await quietAt(20);
+    const evening = await arrive(work, 'inbox', 'Evening');
+    assert.ok(evening.eventId, 'outside a range within the day');
+    // Queued before quiet hours began: dropped at delivery, never sent later.
+    await quietAt(12);
+    await pass();
+    assert.equal(await deliveryStatus(evening.eventId!), 'cancelled');
+    assert.ok(!sent.some(text => JSON.parse(text).emailId === evening.emailId));
+    await setMail(work, { quiet_hours_enabled: false });
+    assert.ok((await arrive(work, 'inbox', 'Quiet hours off')).eventId, 'switched off');
+    await pool.execute('UPDATE users SET timezone = NULL WHERE id = ?', [userId]);
+
     // How much a mail notification shows: rendered on the server, so a hidden
     // sender or subject is in no field of the stored or the sent payload.
     const levels: Record<string, { stored: FixtureValue; sentText: string }> = {};

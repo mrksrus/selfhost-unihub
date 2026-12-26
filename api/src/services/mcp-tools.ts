@@ -76,7 +76,7 @@ const CONTACT = ['id', 'version', 'display_name', 'name', 'organization', 'job_t
 // The settings of each module a connection may read and, at read and write, change (never security, sign-in, the bin or a device).
 const MODULE_SETTINGS: Readonly<Record<AiModule, readonly string[]>> = {
   mail: ['default_mail_account_id', 'email_link_behavior', 'compose_format', 'compose_format_switch', 'compose_templates', 'compose_scheduled_send', 'compose_send_delay', 'reading_format',
-    'mail_threaded_view', 'mail_preview_lines', 'snooze_choices', 'snoozed_messages', 'mail_swipe_left', 'mail_swipe_right'],
+    'mail_threaded_view', 'mail_preview_lines', 'mail_mark_read', 'snooze_choices', 'snoozed_messages', 'mail_swipe_left', 'mail_swipe_right'],
   contacts: ['contacts_phone_books_off'],
   calendar: ['week_start', 'calendar_return', 'calendar_return_after', 'default_event_reminder', 'default_event_length', 'default_task_list_id', 'default_calendar_id', 'reminder_notification_detail'],
   recordings: [],

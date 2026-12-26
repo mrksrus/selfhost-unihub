@@ -8,7 +8,8 @@ import { t } from '@/i18n';
 
 interface ReaderActions {
   onDraft: (draft: Email) => void;
-  onMarkRead: (email: Email) => void;
+  /** Left out when opening does not mark read (the person's "Mark messages as read"). */
+  onMarkRead?: (email: Email) => void;
   /** Takes back the read mark set on open when the message then fails to load. */
   onUndoMarkRead?: (email: Email) => void;
   reconcileEmail?: (email: Email) => Email;
@@ -23,7 +24,8 @@ interface ReaderActions {
  * does not cancel a message opened from a link.
  *
  * A load started from a list row opens the reader at once with what the row
- * already knows (sender, subject, flags) and marks it read; the body follows.
+ * already knows (sender, subject, flags) and marks it read, where the person
+ * chose that; the body follows.
  */
 export function useMailReader(scope: string | null = null) {
   const [selectedEmail, setSelectedEmail] = useState<Email | null>(null);
@@ -65,10 +67,10 @@ export function useMailReader(scope: string | null = null) {
     const known = preview && preview.id === id && !preview.is_draft && preview.folder !== 'drafts' ? preview : null;
     setSelectedEmail(known ? { ...known, body_text: null, body_html: null, attachments: undefined } : null);
     // Pending unread intent must not be undone by simply opening it.
-    const markRead = (email: Email) => !email.is_read && !email.read_sync_pending && canMarkRead;
+    const markRead = (email: Email) => !!actions.onMarkRead && !email.is_read && !email.read_sync_pending && canMarkRead;
     let marked = false;
     if (known && markRead(known)) {
-      actions.onMarkRead(known);
+      actions.onMarkRead?.(known);
       marked = true;
     }
     const current = generation.current;
@@ -87,7 +89,7 @@ export function useMailReader(scope: string | null = null) {
         actions.onDraft(email);
       } else {
         setSelectedEmail(email);
-        if (!marked && markRead(email)) actions.onMarkRead(email);
+        if (!marked && markRead(email)) actions.onMarkRead?.(email);
       }
     } catch (error) {
       if (current !== generation.current || controller.signal.aborted) return;

@@ -1,10 +1,10 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { outside, people, runId } from '../support/env.ts';
-import { createProviderFolder, createProviderMailbox, deleteProviderFolder, deliveredWithSubject, moveProviderMessage, providerFlags, sendMail, setProviderFlags, waitForDelivery, waitForProviderFlag } from '../support/mail.ts';
-import { addMailAccount, emailsWithSubject, ok, pageApi } from '../support/api.ts';
+import { createProviderFolder, createProviderMailbox, deleteProviderFolder, deliveredWithSubject, moveProviderMessage, providerFlags, receive, sendMail, setProviderFlags, waitForDelivery, waitForProviderFlag } from '../support/mail.ts';
+import { addMailAccount, emailsWithSubject, ok, pageApi, setSettings } from '../support/api.ts';
 import { dbRead } from '../support/db.ts';
-import { onlyOn, openFolder, openMessage, syncNow } from '../support/ui.ts';
+import { onlyOn, openFolder, openMessage, syncNow, typeAtStart } from '../support/ui.ts';
 
 const mailbox = people.admin.mailbox;
 
@@ -34,6 +34,36 @@ test('[0-02] a received message opens, and read and star reach the provider', { 
 
   const [stored] = await emailsWithSubject(browser, 'inbox', subject);
   expect(stored).toMatchObject({ is_read: false, is_starred: true });
+});
+
+// "Mark messages as read": with Manual only, opening leaves a message unread; with On
+// reply, sending a reply to it marks it read, here and at the provider.
+test('a message stays unread when opened and is read once replied to, as Mark messages as read says', { session: 'admin', timeout: 180_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop');
+  const subject = `Read on reply ${runId()}`;
+  await sendMail({ from: `Sam Sender <${outside.sam}>`, to: [mailbox], subject, text: `Body of ${subject}.` });
+  await app.open('/mail');
+  await setSettings(browser, { mail_mark_read: 'manual' });
+  try {
+    await app.open('/mail');
+    await openMessage(screen, subject, mailbox);
+    await expect(screen.getByText(`Body of ${subject}.`).first()).toBeVisible();
+    await expect(screen.getByRole('button', 'Mark read')).toBeVisible();
+    expect((await emailsWithSubject(browser, 'inbox', subject))[0]?.is_read, 'unread after opening').toBe(false);
+
+    await setSettings(browser, { mail_mark_read: 'reply' });
+    await app.open('/mail');
+    await openMessage(screen, subject, mailbox);
+    await expect(screen.getByRole('button', 'Mark read')).toBeVisible();
+    await screen.getByRole('button', 'Reply', { visible: true }).first().tap();
+    await typeAtStart(screen, 'Answered, so it counts as read.');
+    await screen.getByRole('button', 'Send', { visible: true }).tap();
+    await receive(outside.sam, `Re: ${subject}`);
+    expect((await waitForProviderFlag(mailbox, subject, '\\Seen', true))?.has('\\Seen'), 'read at the provider').toBe(true);
+    expect((await emailsWithSubject(browser, 'inbox', subject))[0]?.is_read, 'read after the reply').toBe(true);
+  } finally {
+    await setSettings(browser, { mail_mark_read: 'open' });
+  }
 });
 
 // B-35: a Download account takes read and star from the provider once, at import.

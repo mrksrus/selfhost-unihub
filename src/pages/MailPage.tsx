@@ -96,6 +96,7 @@ const MailPage = () => {
   const readOnly = useOfflineReadOnly();
   const snoozeTimes = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('snooze_choices') }).data ?? [];
   const threadedView = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('mail_threaded_view') }).data ?? false;
+  const readOnOpen = (useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('mail_mark_read') }).data ?? 'open') === 'open';
   const snooze = useMailSnooze({ onSnoozedAway: id => { if (selectedEmail?.id === id && !compose.isReplying) closeReader(); },
     onSnoozeChanged: (id, until) => setSelectedEmail(prev => prev?.id === id ? { ...prev, snoozed_until: until } : prev) });
   const schedule = useMailSchedule();
@@ -122,11 +123,13 @@ const MailPage = () => {
       // The detail does not carry a draft's schedule; the list row does.
       onDraft: draft => openDraft({ ...draft, scheduled_send_at: row?.scheduled_send_at ?? null, scheduled_send_status: row?.scheduled_send_status ?? null }),
       reconcileEmail: captureMailFlagReconciler(queryClient),
-      onMarkRead: (email) => requestFlag(email, 'read', true),
-      onUndoMarkRead: (email) => requestFlag({ ...email, is_read: true }, 'read', false),
+      ...(readOnOpen ? {
+        onMarkRead: (email: Email) => requestFlag(email, 'read', true),
+        onUndoMarkRead: (email: Email) => requestFlag({ ...email, is_read: true }, 'read', false),
+      } : {}),
       onError: (message) => toast({ title: t('Failed to load email'), description: message, variant: 'destructive' }),
     }, row);
-  }, [loadEmail, supersedeRefresh, openDraft, requestFlag, queryClient, toast]);
+  }, [loadEmail, supersedeRefresh, openDraft, requestFlag, queryClient, toast, readOnOpen]);
 
   // The conversation around the open message (threaded view). Keyed by the
   // message, so another message never shows this one's conversation.
