@@ -8,13 +8,14 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## 0.47.2 (unreleased)
 
-Email links open UniHub's composer. The Android apps need no update.
+Email links open UniHub's composer. No database upgrade. The Android and
+iPhone apps need no update.
 
 - An email link now opens UniHub's composer by default, filled with the
   link's addresses, subject and text; nothing is sent by itself. This holds
-  in Contacts, inside a message and in chat. To open email links in the
-  device's mail app instead, choose it in Settings › Mail › Email addresses;
-  a choice saved there earlier is kept.
+  in Contacts, inside a message and in chat, also in the Android and iPhone
+  apps. To open email links in the device's mail app instead, choose it in
+  Settings › Mail › Email addresses; a choice saved there earlier is kept.
   Without Mail or a mail account they open there anyway.
 - In chat, email addresses and `mailto:` links in a message are links.
 - On a computer, UniHub can be the browser's email app, so email links on
@@ -22,7 +23,10 @@ Email links open UniHub's composer. The Android apps need no update.
   Chromium-based browsers, and Settings › Mail › Email links on other
   websites asks Firefox and other browsers that allow it. Safari does not.
   Signed out, an email link opens the composer after signing in.
-  Reference pictures: `settings-mail-swipe-phone-*` are replaced (the new
+- Chat now needs Safari 16.4 or later (it needed Safari 16): an older Safari
+  cannot read the pattern that finds links in a message and shows a blank
+  page ([Chat](docs/CHAT.md)).
+- Reference pictures: `settings-mail-swipe-phone-*` are replaced (the new
   row above moves the section by less than a pixel).
 
 ## 0.47.1 Event length

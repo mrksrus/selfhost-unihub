@@ -1120,7 +1120,9 @@ is in [Android](ANDROID.md#calls).
   "former colleague" mark after a reload; the name stays.
 - **Browsers.** Chat needs WebAssembly and a browser that honours
   `'wasm-unsafe-eval'` in the security policy (Chrome and Edge 97, Firefox
-  114, Safari 16 or later; Firefox 114 for the module worker Chat runs in). Where WebAssembly is switched off (an iPhone in
+  114, Safari 16.4 or later; Firefox 114 for the module worker Chat runs in).
+  The pattern that finds links in a message needs Safari 16.4: Safari 16.0 to
+  16.3 cannot read it and shows a blank page. Where WebAssembly is switched off (an iPhone in
   Lockdown Mode, some hardened settings), the page says "Chat needs
   WebAssembly, which this browser has switched off." The module is about
   half a megabyte compressed and is fetched only by a signed-in page with

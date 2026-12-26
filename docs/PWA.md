@@ -49,8 +49,8 @@ address in a chat message. Settings › Mail › **Email addresses** (the user
 setting `email_link_behavior`, default `internal`) lets each person open them
 in the device's mail app instead; without the Mail module or a mail account
 they always open there. Inside a message the link becomes UniHub's own
-composer page in a new tab (in the Android app, in the app itself); the
-message's sandbox is unchanged and only `mailto:` links are rewritten.
+composer page in a new tab (in the Android and iPhone apps, in the app
+itself); the message's sandbox is unchanged and only `mailto:` links are rewritten.
 
 Email links on other websites and in other apps reach UniHub where the
 browser lets a website be its email app. The installed web app declares a
@@ -58,9 +58,10 @@ browser lets a website be its email app. The installed web app declares a
 Settings › Mail › **Email links on other websites** asks the browser to make
 UniHub its email app where `navigator.registerProtocolHandler` exists
 (Firefox, a Chromium browser without installing). Safari offers neither, and
-the setting says so. The handler opens `/mail?action=compose&mailto=…`, the
+the setting says so; the Android and iPhone apps do not show it. The handler opens `/mail?action=compose&mailto=…`, the
 composer page the Android app opens; signed out, signing in comes first.
-The Android app is the phone's email app ([Email links](ANDROID.md#email-links)).
+The Android app is the phone's email app ([Email links](ANDROID.md#email-links));
+the iPhone app is not: with `mailto` its links open the iPhone's Mail app.
 
 ## Server configuration and persistence
 
