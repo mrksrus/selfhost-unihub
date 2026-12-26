@@ -20,7 +20,7 @@
     <string name="error_title">%1$s ist nicht erreichbar</string>
     <string name="error_body">Prüfe deine Verbindung. Wenn der Server umgezogen ist, ändere die Adresse.</string>
     <string name="retry">Erneut versuchen</string>
-    <string name="change_server">Server ändern</string>
+    <string name="change_server">Server wechseln</string>
     <string name="download_started">%1$s wird heruntergeladen</string>
     <string name="download_saved">%1$s in Downloads gespeichert</string>
     <string name="download_failed">Datei konnte nicht gespeichert werden</string>
@@ -29,6 +29,7 @@
     <string name="files_no_app">Keine App kann diese Datei öffnen</string>
     <string name="files_failed">Datei konnte nicht geladen werden. Versuche es erneut.</string>
     <string name="files_too_large">Diese Datei ist zu groß für die App</string>
+    <string name="files_locked">UniHub hat sich gesperrt, bevor die Datei bereit war. Entsperre und öffne sie erneut.</string>
     <string name="files_refused">Die App kann diese Datei nicht abrufen</string>
     <plurals name="files_not_added_title">
         <item quantity="one">%1$d Datei wurde nicht hinzugefügt</item>

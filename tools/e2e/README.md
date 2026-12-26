@@ -272,6 +272,32 @@ ticket request with the token's first eight characters, the status, Range and
 whether a Cookie header came (never its value), so `ticketLog()` can show that
 the app fetches tickets without the session.
 
+## iPhone app tests
+
+The `ios-e2e` job of `.github/workflows/ios.yml` runs the flows of
+`ios/Tests/UI/E2ETests.swift` in the iPhone simulator against this stack on a
+macOS runner; the `screenshots` job (a tag `ios-shots-*`) takes the App
+Store's pictures the same way. They need a Mac with Xcode:
+
+- `UNIHUB_E2E_TLS=1`: nginx serves `https://localhost:<port>` with the test
+  CA's `web.pem`, valid for less than 825 days, as iOS requires. The simulator
+  trusts the CA after `xcrun simctl keychain <udid> add-root-cert <ca.pem>`.
+- Homebrew's `nginx` and `mariadb` (`UNIHUB_E2E_NGINX`, `UNIHUB_E2E_MIME_TYPES`
+  from Homebrew's nginx, `UNIHUB_DB_HOME=$(brew --prefix mariadb)`), and OpenSSL 3
+  first in `PATH`.
+- `ios/helper.mjs`, started with the stack's environment, `SIMULATOR_ID` and
+  `NODE_EXTRA_CA_CERTS`. It prepares a mailed PDF and a contact for the
+  administrator, then does for the tests what the simulator cannot: a Face ID
+  match, a look at the App Group folder and at the simulator's contacts
+  (`Library/AddressBook/AddressBook.sqlitedb`), the number of pages nginx
+  served the app, and Alex writing in Chat from a Chromium of Alex's own.
+- Face ID enrolled before the tests (`simctl spawn <udid> notifyutil` with
+  `com.apple.BiometricKit.enrollmentChanged`), and contacts access granted
+  with `simctl privacy`; notifications cannot be granted, so the test answers
+  iOS's question.
+- The test runner gets `UNIHUB_E2E_URL` and `UNIHUB_E2E_HELPER` through
+  `TEST_RUNNER_`-prefixed variables of `xcodebuild test-without-building`.
+
 ## Real providers
 
 `npm run test:providers` connects real accounts (for example Stalwart for

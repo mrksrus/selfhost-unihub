@@ -371,7 +371,7 @@ be found in the log. `log.debug/info/warn/error(area, message, …)` writes
 still call `console` are listed in `eslint.boundaries.js` and only shrink.
 The same context carries the request's origin once `admit` knows the
 session: the person, the resolved address, the session's device, the user
-agent and the source (`web`, or `android` for the app's user agent).
+agent and the source (`web`, or `android` or `ios` for the apps' user agents).
 `recordAudit` and `recordActivity` read it, so a security or Activity entry
 names where its change came from without the route passing it; work that
 names its own source (sync, a job) takes nothing from it, as a job started

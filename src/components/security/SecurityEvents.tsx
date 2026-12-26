@@ -15,7 +15,7 @@ import { LogTable, logTime } from '@/components/security/LogTable';
 import { t } from '@/i18n';
 
 const KINDS: [AuditKind, string][] = [['signins', t('Sign-ins')], ['failed', t('Failed')], ['account', t('Account changes')], ['administration', t('Administration')]];
-const SOURCES = { web: t('Browser'), android: t('Android app'), ai: t('AI assistant') } as const;
+const SOURCES = { web: t('Browser'), android: t('Android app'), ios: t('iPhone app'), ai: t('AI assistant') } as const;
 const ALL = 'all';
 
 const person = (who: NonNullable<AuditEntry['actor']>) => who.email ?? t('Deleted account');

@@ -127,11 +127,23 @@ class MainActivity : Activity() {
         val server = origin
         // A tapped notification of a locked app opens behind the cover; the page asks first.
         lockCheck()
-        notificationPath(intent, server)?.let { path -> if (server != null) webView?.loadUrl(server + path) }
+        notificationPath(intent, server)?.let { path -> if (server != null) openInPage(server, path) }
         mailtoPath(intent)?.let { path ->
             compose = path
             composeAfterSignIn = false
             if (server != null) webView?.loadUrl(server + path)
+        }
+    }
+
+    /**
+     * A tapped notification's or widget's page. A signed-in page that is ready goes there through its
+     * router (src/lib/platform.ts, onAppOpen), so a running call and unsaved text stay; otherwise it loads.
+     */
+    private fun openInPage(server: String, path: String) {
+        val web = webView ?: return
+        if (errorView != null || web.progress < 100 || !ServerAddress.sameOrigin(server, web.url)) return web.loadUrl(server + path)
+        web.evaluateJavascript("(function(){var open=window.UniHubOpen;return typeof open==='function'&&open(${JSONObject.quote(path)})===true})()") { answer ->
+            if (answer != "true" && web === webView) web.loadUrl(server + path)
         }
     }
 

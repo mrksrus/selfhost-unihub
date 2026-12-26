@@ -1,0 +1,1222 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld open" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld offen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld open"
+          }
+        }
+      }
+    },
+    "A link asks UniHub to open this server. Connect only if you trust it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Link möchte, dass UniHub diesen Server öffnet. Verbinde nur, wenn du ihm vertraust."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A link asks UniHub to open this server. Connect only if you trust it."
+          }
+        }
+      }
+    },
+    "A link asks UniHub to switch from %@ to this server. Nothing changes until you connect." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Link möchte, dass UniHub von %@ zu diesem Server wechselt. Es ändert sich nichts, bis du verbindest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A link asks UniHub to switch from %@ to this server. Nothing changes until you connect."
+          }
+        }
+      }
+    },
+    "All day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ganztägig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All day"
+          }
+        }
+      }
+    },
+    "Book the train" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zug buchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Book the train"
+          }
+        }
+      }
+    },
+    "Calendar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalender"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar"
+          }
+        }
+      }
+    },
+    "Calendar is turned off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalender ist ausgeschaltet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar is turned off."
+          }
+        }
+      }
+    },
+    "Call the plumber" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klempner anrufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call the plumber"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "Change server" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server wechseln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change server"
+          }
+        }
+      }
+    },
+    "Check your connection. If the server has moved, change its address." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe deine Verbindung. Wenn der Server umgezogen ist, ändere seine Adresse."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your connection. If the server has moved, change its address."
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geprüft…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking…"
+          }
+        }
+      }
+    },
+    "Connect" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect"
+          }
+        }
+      }
+    },
+    "Connect to %@?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit %@ verbinden?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to %@?"
+          }
+        }
+      }
+    },
+    "Connect to your UniHub server" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit deinem UniHub-Server verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to your UniHub server"
+          }
+        }
+      }
+    },
+    "Contacts on phones are turned off for you on this server. UniHub's contacts were removed from this iPhone; they stay in UniHub." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontakte auf Telefonen sind für dich auf diesem Server ausgeschaltet. Die UniHub-Kontakte wurden von diesem iPhone entfernt; in UniHub bleiben sie."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contacts on phones are turned off for you on this server. UniHub's contacts were removed from this iPhone; they stay in UniHub."
+          }
+        }
+      }
+    },
+    "Dentist" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahnarzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dentist"
+          }
+        }
+      }
+    },
+    "Device check" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geräteprüfung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device check"
+          }
+        }
+      }
+    },
+    "Enter the address you open UniHub at in your browser." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib die Adresse ein, unter der du UniHub im Browser öffnest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the address you open UniHub at in your browser."
+          }
+        }
+      }
+    },
+    "Enter your server's address, such as unihub.example.com. It must use HTTPS." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib die Adresse deines Servers ein, zum Beispiel unihub.example.com. Sie muss HTTPS verwenden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter your server's address, such as unihub.example.com. It must use HTTPS."
+          }
+        }
+      }
+    },
+    "Event" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termin"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Event"
+          }
+        }
+      }
+    },
+    "Last updated on %@. Open UniHub to update." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stand: %@. Öffne UniHub, um zu aktualisieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last updated on %@. Open UniHub to update."
+          }
+        }
+      }
+    },
+    "Lunch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittagessen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lunch"
+          }
+        }
+      }
+    },
+    "Mark a task done" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgabe als erledigt markieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark a task done"
+          }
+        }
+      }
+    },
+    "Mark done: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als erledigt markieren: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark done: %@"
+          }
+        }
+      }
+    },
+    "No open tasks." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine offenen Aufgaben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No open tasks."
+          }
+        }
+      }
+    },
+    "No shared data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine gemeinsamen Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No shared data"
+          }
+        }
+      }
+    },
+    "Nothing in the next 14 days." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts in den nächsten 14 Tagen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing in the next 14 days."
+          }
+        }
+      }
+    },
+    "Nothing today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute nichts"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing today"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Open UniHub" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open UniHub"
+          }
+        }
+      }
+    },
+    "Open UniHub and sign in to see your calendar." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne UniHub und melde dich an, um deinen Kalender zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open UniHub and sign in to see your calendar."
+          }
+        }
+      }
+    },
+    "Open UniHub and sign in to see your tasks." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne UniHub und melde dich an, um deine Aufgaben zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open UniHub and sign in to see your tasks."
+          }
+        }
+      }
+    },
+    "Overdue · %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überfällig · %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overdue · %@"
+          }
+        }
+      }
+    },
+    "Set up two-factor sign-in to see this." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richte die Zwei-Faktor-Authentifizierung ein, um das zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up two-factor sign-in to see this."
+          }
+        }
+      }
+    },
+    "Shared data available" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemeinsame Daten verfügbar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared data available"
+          }
+        }
+      }
+    },
+    "Sign in to UniHub first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich zuerst bei UniHub an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to UniHub first."
+          }
+        }
+      }
+    },
+    "Stay with %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei %@ bleiben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stay with %@"
+          }
+        }
+      }
+    },
+    "Task" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgabe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Task"
+          }
+        }
+      }
+    },
+    "Team meeting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teambesprechung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team meeting"
+          }
+        }
+      }
+    },
+    "That task could not be marked done. Open UniHub to check it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Aufgabe konnte nicht als erledigt markiert werden. Öffne UniHub, um sie zu prüfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That task could not be marked done. Open UniHub to check it."
+          }
+        }
+      }
+    },
+    "The UniHub group is gone from this iPhone's contacts. Turn contacts off and on again to make it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Gruppe UniHub ist aus den Kontakten dieses iPhone verschwunden. Schalte die Kontakte aus und wieder ein, um sie neu anzulegen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The UniHub group is gone from this iPhone's contacts. Turn contacts off and on again to make it again."
+          }
+        }
+      }
+    },
+    "The contacts account UniHub used is no longer on this iPhone. Turn contacts off and on again to use the current default account." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Account für Kontakte, den UniHub verwendet hat, ist nicht mehr auf diesem iPhone. Schalte die Kontakte aus und wieder ein, um den aktuellen Standardaccount zu verwenden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The contacts account UniHub used is no longer on this iPhone. Turn contacts off and on again to use the current default account."
+          }
+        }
+      }
+    },
+    "The default contacts account on this iPhone has no groups, so UniHub cannot keep its contacts there. Choose another default account in Settings, Apps, Contacts, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Standardaccount für Kontakte auf diesem iPhone hat keine Gruppen, deshalb kann UniHub seine Kontakte dort nicht ablegen. Wähle unter Einstellungen › Apps › Kontakte einen anderen Standardaccount und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The default contacts account on this iPhone has no groups, so UniHub cannot keep its contacts there. Choose another default account in Settings, Apps, Contacts, then try again."
+          }
+        }
+      }
+    },
+    "The last sync did not finish. It runs again when you open or leave UniHub." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der letzte Abgleich wurde nicht fertig. Er läuft erneut, wenn du UniHub öffnest oder verlässt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last sync did not finish. It runs again when you open or leave UniHub."
+          }
+        }
+      }
+    },
+    "This address is not a UniHub server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter dieser Adresse ist kein UniHub-Server."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This address is not a UniHub server."
+          }
+        }
+      }
+    },
+    "This server does not offer contacts for the iPhone app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Server bietet keine Kontakte für die iPhone-App an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This server does not offer contacts for the iPhone app."
+          }
+        }
+      }
+    },
+    "This server is older than 0.44" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Server ist älter als 0.44"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This server is older than 0.44"
+          }
+        }
+      }
+    },
+    "This server needs a newer UniHub app. Install the newest version, then connect again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Server braucht eine neuere UniHub-App. Installiere die neueste Version und verbinde dann erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This server needs a newer UniHub app. Install the newest version, then connect again."
+          }
+        }
+      }
+    },
+    "This server needs another version of the UniHub app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Server braucht eine andere Version der UniHub-App."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This server needs another version of the UniHub app."
+          }
+        }
+      }
+    },
+    "Titles are hidden, as in notifications." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titel sind ausgeblendet, wie in Benachrichtigungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titles are hidden, as in notifications."
+          }
+        }
+      }
+    },
+    "ToDo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgaben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ToDo"
+          }
+        }
+      }
+    },
+    "Tomorrow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomorrow"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "Turn on the app lock to see this." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte die App-Sperre ein, um das zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on the app lock to see this."
+          }
+        }
+      }
+    },
+    "UniHub" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub"
+          }
+        }
+      }
+    },
+    "UniHub can see only some of your contacts, so it does not sync them. Allow full access in Settings, Apps, UniHub, Contacts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub sieht nur einen Teil deiner Kontakte und gleicht sie deshalb nicht ab. Erlaube den vollen Zugriff unter Einstellungen › Apps › UniHub › Kontakte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub can see only some of your contacts, so it does not sync them. Allow full access in Settings, Apps, UniHub, Contacts."
+          }
+        }
+      }
+    },
+    "UniHub cannot do this on an iPhone." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das kann UniHub auf einem iPhone nicht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub cannot do this on an iPhone."
+          }
+        }
+      }
+    },
+    "UniHub cannot reach %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub kann %@ nicht erreichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub cannot reach %@."
+          }
+        }
+      }
+    },
+    "UniHub cannot show this now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub kann das gerade nicht anzeigen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub cannot show this now."
+          }
+        }
+      }
+    },
+    "UniHub could not get the file. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub konnte die Datei nicht laden. Versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub could not get the file. Try again."
+          }
+        }
+      }
+    },
+    "UniHub could not reach this server. Check the address and the connection. For a server on your local network, allow UniHub under Settings, Privacy & Security, Local Network." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub konnte diesen Server nicht erreichen. Prüfe die Adresse und die Verbindung. Für einen Server in deinem lokalen Netzwerk erlaube UniHub unter Einstellungen › Datenschutz & Sicherheit › Lokales Netzwerk."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub could not reach this server. Check the address and the connection. For a server on your local network, allow UniHub under Settings, Privacy & Security, Local Network."
+          }
+        }
+      }
+    },
+    "UniHub could not use this lock setting." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub konnte diese Einstellung der Sperre nicht verwenden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub could not use this lock setting."
+          }
+        }
+      }
+    },
+    "UniHub did not understand the page. Update UniHub." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub hat die Seite nicht verstanden. Aktualisiere UniHub."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub did not understand the page. Update UniHub."
+          }
+        }
+      }
+    },
+    "UniHub is hidden while the screen is recorded or shown on another screen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub ist ausgeblendet, solange der Bildschirm aufgenommen oder auf einem anderen Bildschirm gezeigt wird."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub is hidden while the screen is recorded or shown on another screen."
+          }
+        }
+      }
+    },
+    "UniHub may not use contacts on this iPhone. Allow it in Settings, Apps, UniHub, Contacts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub darf die Kontakte auf diesem iPhone nicht verwenden. Erlaube es unter Einstellungen › Apps › UniHub › Kontakte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub may not use contacts on this iPhone. Allow it in Settings, Apps, UniHub, Contacts."
+          }
+        }
+      }
+    },
+    "UniHub opens only files of its own server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub öffnet nur Dateien des eigenen Servers."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub opens only files of its own server."
+          }
+        }
+      }
+    },
+    "UniHub works here as in a browser. Signing in, every page and calls in the page work. The app's own features, such as contacts on this iPhone and widgets, need UniHub 0.44 or later on the server. The iPhone's Settings show this again under Apps, UniHub." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub funktioniert hier wie in einem Browser. Anmelden, alle Seiten und Anrufe in der Seite funktionieren. Die eigenen Funktionen der App, etwa Kontakte auf diesem iPhone und Widgets, brauchen UniHub 0.44 oder neuer auf dem Server. Die Einstellungen des iPhone zeigen das noch einmal unter Apps › UniHub."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub works here as in a browser. Signing in, every page and calls in the page work. The app's own features, such as contacts on this iPhone and widgets, need UniHub 0.44 or later on the server. The iPhone's Settings show this again under Apps, UniHub."
+          }
+        }
+      }
+    },
+    "Unlock" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entsperren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock"
+          }
+        }
+      }
+    },
+    "Unlock UniHub." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniHub entsperren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock UniHub."
+          }
+        }
+      }
+    },
+    "Version %@, build %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %1$@, Build %2$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %1$@, build %2$@."
+          }
+        }
+      }
+    },
+    "Water the plants" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pflanzen gießen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Water the plants"
+          }
+        }
+      }
+    },
+    "What is coming in the next 14 days." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was in den nächsten 14 Tagen ansteht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is coming in the next 14 days."
+          }
+        }
+      }
+    },
+    "Widgets need UniHub 0.44 or later on the server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets brauchen UniHub 0.44 oder neuer auf dem Server."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets need UniHub 0.44 or later on the server."
+          }
+        }
+      }
+    },
+    "Your open tasks, ticked off from the Home Screen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine offenen Aufgaben, direkt vom Home-Bildschirm abgehakt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your open tasks, ticked off from the Home Screen."
+          }
+        }
+      }
+    },
+    "unihub.example.com" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unihub.example.com"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unihub.example.com"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

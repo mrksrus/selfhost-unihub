@@ -197,7 +197,7 @@ async function admit(spec: RouteSpec, req: RouteRequest, res: ServerResponse, ro
   // Who and where from, for the security and activity entries of this request.
   const agent = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : null;
   setRequestOrigin({ userId, ip: getClientIP(req), deviceId: userId ? req.sessionDeviceId ?? null : null, userAgent: agent,
-    source: deviceFromUserAgent(agent).kind === 'android' ? 'android' : 'web' });
+    source: deviceFromUserAgent(agent).kind });
   if (!userId && spec.auth !== 'public') {
     await sendJson(req, res, 401, { error: 'Unauthorized', status: 401 });
     return null;

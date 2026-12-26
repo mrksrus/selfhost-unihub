@@ -3,6 +3,7 @@
 import type { AppLockArea, AppLockRequirement, RelockAfter } from '@/hooks/use-app-lock';
 import type { ModuleId, ModulePreference } from '@/lib/modules';
 import { t, tn } from '@/i18n';
+import { iosApp } from '@/lib/platform';
 
 /** The module labels of the catalog (api/src/services/module-catalog.ts), until the modules have loaded. */
 export const AREA_LABELS: Readonly<Record<Exclude<AppLockArea, 'app'>, string>> = {
@@ -11,6 +12,46 @@ export const AREA_LABELS: Readonly<Record<Exclude<AppLockArea, 'app'>, string>> 
 
 /** The modules a lock can cover, in the catalog's order. */
 export const LOCKABLE_MODULES: readonly ModuleId[] = ['mail', 'contacts', 'calendar', 'recordings', 'chat'];
+
+const PHONE_WORDS = {
+  ways: t('Fingerprint, face or the phone\'s PIN'),
+  use: t('Use your fingerprint, face or the phone\'s PIN.'),
+  unlocksWith: t('You unlock with your fingerprint, face or the phone\'s PIN.'),
+  notEnrolled: t('No fingerprint or face is set up on this phone: its PIN is used.'),
+  enrolled: t('Set up on this phone.'),
+  screenLock: t('The phone\'s screen lock is used.'),
+  setScreenLock: t('Set a screen lock in Android settings, or use a UniHub PIN instead.'),
+  setScreenLockFirst: t('Set a screen lock in Android settings, or use a UniHub PIN.'),
+  lockout: t('The phone has locked fingerprint and face unlock after too many tries. Try again later, or use the phone\'s PIN.'),
+  unavailable: t('The phone\'s unlock is not available right now. Try again.'),
+  pinSet: t('Set for this browser.'),
+  pinNotSet: t('Not set yet. The PIN stays in this browser.'),
+  pinKept: t('You unlock with a UniHub PIN kept in this browser.'),
+  pinStays: t('6 to 12 digits. It stays in this browser; UniHub asks for it when it locks.'),
+  pinGone: t('The PIN kept in this browser is gone. Sign out, then sign in again to set a new one.'),
+  screenshots: t('Blocked in the UniHub app.'),
+};
+const IPHONE_WORDS: typeof PHONE_WORDS = {
+  ways: t('Face ID, Touch ID or the iPhone\'s passcode'),
+  use: t('Use Face ID, Touch ID or the iPhone\'s passcode.'),
+  unlocksWith: t('You unlock with Face ID, Touch ID or the iPhone\'s passcode.'),
+  notEnrolled: t('Face ID or Touch ID is not set up on this iPhone: its passcode is used.'),
+  enrolled: t('Set up on this iPhone.'),
+  screenLock: t('The iPhone\'s passcode is used.'),
+  setScreenLock: t('Set a passcode in the iPhone\'s Settings, or use a UniHub PIN instead.'),
+  setScreenLockFirst: t('Set a passcode in the iPhone\'s Settings, or use a UniHub PIN.'),
+  lockout: t('The iPhone has locked Face ID and Touch ID after too many tries. Try again later, or use the iPhone\'s passcode.'),
+  unavailable: t('The iPhone\'s unlock is not available right now. Try again.'),
+  pinSet: t('Set for this iPhone.'),
+  pinNotSet: t('Not set yet. The PIN stays on this iPhone.'),
+  pinKept: t('You unlock with a UniHub PIN kept on this iPhone.'),
+  pinStays: t('6 to 12 digits. It stays on this iPhone; UniHub asks for it when it locks.'),
+  pinGone: t('The PIN kept on this iPhone is gone. Sign out, then sign in again to set a new one.'),
+  screenshots: t('A screenshot of UniHub shows a black page.'),
+};
+
+/** How this device's own unlock and its PIN are called: the iPhone app names Face ID and the passcode. */
+export const lockWords = () => (iosApp() ? IPHONE_WORDS : PHONE_WORDS);
 
 /** For an Android app from before Chat, which locks the other areas only. */
 export const UPDATE_APP_TO_LOCK_CHAT = t('Update the UniHub app to lock Chat.');

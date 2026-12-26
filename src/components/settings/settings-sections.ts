@@ -26,7 +26,7 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] =
   { label: t('This device'), sections: [
     { id: 'appearance', label: t('Appearance'), icon: Palette, words: t('theme dark light look accent colour color oled contrast') },
     { id: 'app-lock', label: t('App lock'), icon: Lock, words: t('pin fingerprint face biometric screenshots') },
-    { id: 'offline', label: t('Offline reading'), icon: CloudOff, words: t('install android app web app version update server') },
+    { id: 'offline', label: t('Offline reading'), icon: CloudOff, words: t('install android iphone app web app home screen version update server widgets contacts') },
   ] },
   { label: t('Apps'), sections: [
     { id: 'pages', label: t('Pages and modules'), icon: LayoutGrid, words: t('start page navigation order hide background music today') },

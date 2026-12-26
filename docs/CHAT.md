@@ -751,8 +751,14 @@ administrator's `notifications.detail`:
   cleaned up about a month later, or at once when the message is deleted. A
   message posted triggers a delivery pass at once.
 
-Delivery details are in [PWA](PWA.md#enable-notifications) and
-[Android app](ANDROID.md#notifications).
+- **In the iPhone app** the page shows these notifications itself, only
+  while UniHub is open ([iPhone app](IOS.md#notifications)). While the whole
+  app is locked it shows no chat notification; the messages stay unread, and
+  those younger than five minutes are announced after the unlock. Calls
+  still ring.
+
+Delivery details are in [PWA](PWA.md#enable-notifications),
+[Android app](ANDROID.md#notifications) and [iPhone app](IOS.md#notifications).
 
 ## The Android app
 

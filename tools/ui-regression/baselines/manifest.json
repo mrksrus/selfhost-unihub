@@ -87,12 +87,12 @@
       "bytes": 170079
     },
     "admin-policies-app-lock-wide-dark.png": {
-      "sha256": "73a56f0cc13b2aee6bf4cedcaabbbca639113a726a2928111cb0a108f52428d4",
-      "bytes": 151015
+      "sha256": "c85e3abb79fd857c183417591632aaa91868603290cd2bfa5084bfcc55f5033c",
+      "bytes": 151011
     },
     "admin-policies-app-lock-wide-light.png": {
-      "sha256": "b8c395cc7c988e940e41dbc72ff145f6ce92dc11df75d9e628b044c962726d2a",
-      "bytes": 151314
+      "sha256": "f30c2533a17a8678d22ccb6ff3add98adee03acd394c4d5a9e81947ae6d40d35",
+      "bytes": 151206
     },
     "admin-policies-wide-dark.png": {
       "sha256": "336a3a33d7ee0767082ba6aa563c625184f481eab2ba0f9f796e4cd41a832d04",
@@ -183,28 +183,28 @@
       "bytes": 168890
     },
     "book-phone-dark.png": {
-      "sha256": "55469ffae72da166cbf9050d3ccd0718dbcb26b69916a0dd5abe604219ee4cc2",
-      "bytes": 62809
+      "sha256": "1acf9d9072f58cb46d26e39ad355726254925e9c83a1c9e79ef1ab1b880ef628",
+      "bytes": 63327
     },
     "book-phone-light.png": {
-      "sha256": "d448c710cb02cbde7cce333a9e33bf5aa58e9f9c044217fef0dc40f30ccdfff5",
-      "bytes": 63820
+      "sha256": "e7ebbfe5904eb18e1e5ddfb8c003bb331da482b2263eef33a7c2a18c0def2a4c",
+      "bytes": 64342
     },
     "book-share-wide-dark.png": {
-      "sha256": "4ecf04c8d87a3bcba52d357da21f93036f72b3f1e93bb5eabd3312e4cee4c89f",
-      "bytes": 135807
+      "sha256": "a0aa8d5c563921e275ed03bd96fe61f8e8869671d99d54b0c5928f974dcfd835",
+      "bytes": 135783
     },
     "book-share-wide-light.png": {
-      "sha256": "9af669f36a9a761c7fbdd584921601ddfcd79b87bf014bfab22c07484cba396d",
-      "bytes": 137391
+      "sha256": "fe07431e31c7d91f0608bf68a96914dddc6c7e6054afb93cb4c4bcb6e8dc764e",
+      "bytes": 137361
     },
     "book-wide-dark.png": {
-      "sha256": "06a1d1340edae623476e15c8c22af28b39505148e19aa59185ce6fa7cf1fbaaa",
-      "bytes": 134967
+      "sha256": "cf9a73b563b00fb7ab8947e17d5578ca11793a8eb248236d57f143f3f73befef",
+      "bytes": 135369
     },
     "book-wide-light.png": {
-      "sha256": "92c9da3574f3133e0916708fe910f0d30209264f0827602cd1aa3db90c8df850",
-      "bytes": 135409
+      "sha256": "8ea512aaaf0d842014035009a5913676afed32478ef2af960b46fe8b8673cc72",
+      "bytes": 136020
     },
     "calendar-account-calendars-wide-dark.png": {
       "sha256": "b7b908204799598223612dbce60b6ae95291c1ae7e0a330f7f999602f972a399",
@@ -6554,6 +6554,134 @@
         "group-policies-wide-light.png",
         "person-wide-dark.png",
         "person-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-24T17:21:55.310Z",
+      "reason": "0.44 P6: texts that name the iPhone app beside the Android app (the screenshot rule and its group in Admin, Policies; the screenshot sentence in Settings, Chat; On my phones on a shared book). Text within the accepted design, P-27; the maintainer sees old beside new in the pull request.",
+      "source": {
+        "commit": "7b39ef9e30f367437646a7e25c07b450d2e2fb66",
+        "branch": "ios/p6-screens",
+        "dirty": true,
+        "digest": "ad75f7de5a953998928a1f4778f5dc899737e4601f1c37618d2bbd2d98622056"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "admin-policies-app-lock-wide-dark.png",
+        "admin-policies-app-lock-wide-light.png",
+        "book-phone-dark.png",
+        "book-phone-light.png",
+        "book-wide-dark.png",
+        "book-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-24T19:12:15.461Z",
+      "reason": "0.44 P6 review r1: shared-book phone row names Android's read-only sync again (text only, P-27)",
+      "source": {
+        "commit": "4c2f6b97553c8bca68429767ec2437e17d649454",
+        "branch": "ios/p6-screens",
+        "dirty": true,
+        "digest": "10435682a1c3e7dcb694a34a2871a6eb57ccd9a68dfac85e5c1d5f6b859c9388"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "book-phone-dark.png",
+        "book-phone-light.png",
+        "book-share-wide-dark.png",
+        "book-share-wide-light.png",
+        "book-wide-dark.png",
+        "book-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-25T23:35:12.453Z",
+      "reason": "0.46.0: the iPhone app (0.44.0) merged into the German branch. A shared book's share dialog shows both changes: the phone row's new text behind the dialog (from 0.44, 96 to 99 faint pixels) and the German branch's one-text sentences (70 faint pixels); text only",
+      "source": {
+        "commit": "031524cec796be9d1cff3210566725693cbad33e",
+        "branch": "feat/0.46.0-r2-main-0.44",
+        "dirty": false,
+        "digest": "f343fa50b4cdab0bfe1585148f9c445bf39b4d393a51ec514af59253c4bb2081"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "book-share-wide-dark.png",
+        "book-share-wide-light.png"
       ],
       "removed": []
     }

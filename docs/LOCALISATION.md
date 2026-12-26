@@ -114,8 +114,11 @@ push or a mail with `userLanguage(userId)`.
 - Server sentences: `api/src/i18n/de.ts`.
 - Android: `android/app/src/main/res/values-de/strings.xml`, every string of
   `values/strings.xml` with the same format values; no text in Kotlin.
-- iOS: the app's own texts in its String Catalog, with German beside each
-  English text.
+- iOS: `ios/Strings/Localizable.xcstrings` (the app and its widgets) and
+  `ios/Strings/InfoPlist.xcstrings` (the permission questions), with German
+  beside each English text, and `ios/App/Settings.bundle/de.lproj/Root.strings`
+  for UniHub in the iPhone's Settings, with the keys of `en.lproj/Root.strings`.
+  The check does not read these files.
 
 `node scripts/i18n.mts check` runs in `npm run lint` and fails on: a page
 text outside `t`, `tn`, `tc` or `rich`; a call whose text is not a literal;

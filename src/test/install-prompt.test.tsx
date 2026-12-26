@@ -47,6 +47,34 @@ describe('install offer', () => {
     expect(window.localStorage.getItem(INSTALLED_AT_KEY)).not.toBeNull();
   });
 
+  it('offers the iPhone app and the Home Screen steps in an iPhone\'s browser, and nothing inside the iPhone app', async () => {
+    const IPHONE_BROWSER = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
+    useUserAgent(IPHONE_BROWSER);
+    const view = mount();
+    expect(await screen.findByRole('button', { name: 'iPhone app' })).toBeInTheDocument();
+    // The session loads and the card mounts again: the offer on show stays.
+    view.unmount();
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'iPhone app' }));
+    expect(screen.getByRole('link', { name: 'Open in app' })).toHaveAttribute('href', `unihub://connect?server=${encodeURIComponent(window.location.origin)}`);
+    expect(screen.getByRole('link', { name: 'Install guide' })).toHaveAttribute('href', expect.stringContaining('docs/IOS.md'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    cleanup();
+    window.localStorage.clear();
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Home Screen' }));
+    expect(screen.getByText('Add to Home Screen', { selector: 'p' })).toBeInTheDocument();
+    // Steps for the browser's own menu: the card has nothing to press but its close button.
+    expect(screen.getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual(['Close']);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    cleanup();
+    window.localStorage.clear();
+    useUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 UniHubIOS/0.44.0 (12) UniHubBridge/1');
+    mount();
+    await act(async () => {});
+    expect(screen.queryByText('Install UniHub')).not.toBeInTheDocument();
+  });
+
   it('offers only the web app on a computer, when the browser can install it', async () => {
     useUserAgent(DESKTOP);
     mount();

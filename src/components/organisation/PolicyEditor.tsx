@@ -100,7 +100,7 @@ const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
   {
     title: t('Phone and offline'),
     rows: [
-      { key: 'contacts.phone_sync', label: t('Contacts on the phone'), description: t('The Android app\'s copy of UniHub contacts in the phone\'s own contacts.') },
+      { key: 'contacts.phone_sync', label: t('Contacts on the phone'), description: t('The Android and iPhone apps\' copy of UniHub contacts in the phone\'s own contacts.') },
       { key: 'offline.copies', label: t('Offline reading'), description: t('Mail, contacts and events kept on a device to read without a connection. A device that never comes back online keeps its copy.') },
     ],
   },
@@ -134,11 +134,11 @@ const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
   },
   {
     title: t('App lock'),
-    description: t('Every device of a person, administrators included. The lock is a fingerprint, face or phone PIN in the Android app and a PIN kept in the browser on the web.'),
+    description: t('Every device of a person, administrators included. The lock is the phone\'s own unlock in the Android and iPhone apps and a PIN kept in the browser on the web.'),
     rows: [
       { key: 'app_lock.required', label: t('App lock required'), description: t('What every device must lock before it can open it.') },
       { key: 'app_lock.max_background', label: t('Longest time in the background'), description: t('How long UniHub may stay unlocked while people use something else.') },
-      { key: 'app_lock.screenshots', label: t('Screenshots in the Android app'), description: t('Also screen recording and the picture in the recent apps.') },
+      { key: 'app_lock.screenshots', label: t('Screenshots in the apps'), description: t('Also screen recording and the picture in the recent apps.') },
     ],
   },
   {

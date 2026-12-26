@@ -5,7 +5,6 @@ export default {
   'A name for networks you know: an office, a VPN, a provider. The name stands beside every address in it. Nothing is blocked.': 'Ein Name für Netzwerke, die du kennst: ein Büro, ein VPN, ein Anbieter. Der Name steht neben jeder Adresse darin. Nichts wird blockiert.',
   'A reverse proxy in front of UniHub passes the visitor\'s address on. UniHub believes that only from the proxies trusted here; from anyone else it would let a visitor choose their own address.': 'Ein Reverse-Proxy vor UniHub gibt die Adresse des Besuchers weiter. UniHub glaubt das nur den Proxys, denen hier vertraut wird; bei allen anderen könnte sich ein Besucher sonst seine Adresse selbst aussuchen.',
   'A sign-in from a browser or app never seen for that person. The person is told and can answer “That wasn\'t me”; for an administrator\'s account every administrator is told.': 'Eine Anmeldung aus einem Browser oder einer App, die für diese Person noch nie gesehen wurde. Die Person wird benachrichtigt und kann mit „Das war ich nicht“ antworten; bei einem Administratorkonto wird die ganze Administration benachrichtigt.',
-  'AI assistant': 'KI-Assistent',
   'AI assistant (connection {ref})': 'KI-Assistent (Verbindung {ref})',
   'Account changes': 'Kontoänderungen',
   'Acknowledge all ({count})': 'Alle gesehen ({count})',

@@ -1,0 +1,14 @@
+{
+  "detail": "none",
+  "agenda": [
+    { "id": "e-standup", "calendar_id": "c-work", "title": "Event", "start_time": "2026-12-24T08:30:00.000Z", "end_time": "2026-12-24T09:00:00.000Z", "all_day": false, "color": "#3b82f6" },
+    { "id": "e-lunch", "calendar_id": "c-shared", "title": "Busy", "start_time": "2026-12-24T12:00:00.000Z", "end_time": "2026-12-24T13:00:00.000Z", "all_day": false, "color": "#22c55e" }
+  ],
+  "tasks": [
+    { "id": "t-invoice", "calendar_id": "c-work", "title": null, "date_text": "Mon 21 Dec", "overdue": true, "can_tick": false },
+    { "id": "t-train", "calendar_id": "c-home", "title": null, "date_text": "Today 14:00", "overdue": false, "can_tick": false }
+  ],
+  "more_tasks": 0,
+  "time_zone": "Europe/Berlin",
+  "generated_at": "2026-12-24T08:00:00.000Z"
+}

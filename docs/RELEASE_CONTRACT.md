@@ -454,6 +454,41 @@ known to be broken on some Android versions stays listed with its symptom and
 upgrade path; the emulators confirm the recorded failure instead of counting it
 as working.
 
+## iPhone app
+
+The iPhone app has its own workflow, `.github/workflows/ios.yml`, which never
+builds or publishes the server image ([iPhone app](IOS.md#building)).
+
+| Job | Runs on | Proves |
+| --- | --- | --- |
+| `ios` | pushes to the version branch and `ios/**`, pull requests that touch `ios/`, `src/lib/platform.ts` or the workflow | Unit and UI tests on the newest iOS simulator; one device build made into `UniHub.ipa` and `UniHub-full.ipa`; `ios/scripts/check-ipa.sh` on both. The files and `SHA256SUMS` are the artifact `ipa` |
+| `ios-26` | pushes to the version branch, pull requests | The same tests on the oldest supported iOS (26) |
+| `ios-e2e` | pushes to the version branch; pull requests into `main` and pull requests labelled `ios-e2e`, each only when they touch `ios/`, `src/lib/platform.ts` or the workflow (a label starts nothing until the next push) | The app in the iOS 26 simulator through the real pages of a server on the runner ([tools/e2e](../tools/e2e/README.md#iphone-app-tests)): connect and sign in, the widgets' snapshot gone at sign-out, a mailed attachment in the file sheet, the app lock and its Face ID unlock, a chat notification while open and its tap without a reload, Chat black in a screenshot while Mail is not, contacts onto the iPhone and off again |
+| `screenshots` | a tag `ios-shots-*` only | The App Store's pictures on the 6.9-inch iPhone with synthetic data, as the artifact `ios-screenshots` |
+| `testflight` | by hand only, with `vars.IOS_SIGNING` set to `true`, in the environment `apple-release` | An App Store build uploaded to TestFlight. It does nothing until the environment holds the distribution certificate, a profile for the app and one for the widgets, and an App Store Connect key |
+| `publish-ipa` | a tag `ios-v*` only | Builds nothing: takes the `ipa` artifact of a green push run of `ios` for the tagged commit or one with the same tree, checks the checksums and runs `check-ipa.sh` again, then publishes the three files |
+
+A release with the iPhone app needs:
+
+- `ios`, `ios-26` and `ios-e2e` green on the release pull request's head, and a push run
+  that is green as a whole (`ios`, `ios-26` and `ios-e2e`) for a commit with the same
+  tree as the tag. The push trigger names only `feat/0.44.0-ios` and
+  `ios/**`, so a later version branch must be added to it (the version
+  branch's last push, when nothing reached `main` after it). Without one,
+  `publish-ipa` fails and publishes nothing.
+- The release build settings: `UNIHUB_PRE_RELEASE = NO` and
+  `MARKETING_VERSION` equal to `package.json`'s version in
+  `ios/Config/Version.xcconfig`. On a tag `ios-v<version>`, `check-ipa.sh
+  --release` refuses a bundle that still has Device check or another version.
+- The GitHub release `v<version>` first; the tag `ios-v<version>` on the same
+  tree then attaches the files to it. Any other `ios-v*` tag makes a
+  pre-release of its own that is never marked latest.
+- The real-iPhone checks that CI cannot make, reported as such: that
+  Sideloadly installs the file and the app starts, Face ID, the black
+  screenshot and the cover during a recording, a call's sound with the iPhone
+  locked, contacts on the iPhone, and for `UniHub-full.ipa` the widgets and the
+  tick.
+
 ## Evidence for a release
 
 Report, for the exact commit and image:
@@ -463,6 +498,8 @@ Report, for the exact commit and image:
   releases the upgrade check started from;
 - the Android table printed by each emulator job, and the real-server
   tables of the four `android-16-servers` parts;
+- for the iPhone app, the `ios`, `ios-26` and `ios-e2e` runs, the `publish-ipa` run and
+  the checksums of the published files;
 - anything verified outside CI (a real phone, a real mail provider), named as
   such and kept separate from CI results;
 - every check that did not run, as not run.

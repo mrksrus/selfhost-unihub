@@ -11,7 +11,8 @@
 #   scripts/local-db.sh dev                                 start, seed unihub_dev, print API env
 #   scripts/local-db.sh reset                               delete all local data (asks first)
 #
-# Overrides: UNIHUB_DB_HOME (default ~/.local/opt/mariadb-11.8),
+# Overrides: UNIHUB_DB_HOME (default ~/.local/opt/mariadb-11.8; on macOS
+# Homebrew's, $(brew --prefix mariadb)),
 # UNIHUB_DB_DATA (~/.local/share/unihub-mariadb), UNIHUB_DB_PORT (3307),
 # UNIHUB_DB_ENV_FILE (.private/local-db.env; a second instance needs its own),
 # UNIHUB_DB_RUN (where the socket and pid directory go; default below).
@@ -76,10 +77,11 @@ load_env() { [ -f "$ENV_FILE" ] && . "$ENV_FILE"; true; }
 running() { [ -S "$SOCKET" ] && "$DB_HOME/bin/mariadb-admin" --defaults-file="$CNF" -uroot ${ROOT_PW:+-p"$ROOT_PW"} ping >/dev/null 2>&1; }
 # SQL via the API's mysql2 driver, the same driver the app uses; the tarball's
 # command-line client needs system libraries some distributions do not ship.
+# Empty arrays as ${a[@]+"${a[@]}"}: the bash 3.2 of macOS calls a bare "${a[@]}" unbound.
 rootsql() {
   local db=() sql=()
   while [ $# -gt 0 ]; do case "$1" in -e) sql=(-e "$2"); shift 2 ;; *) db=(--database "$1"); shift ;; esac; done
-  LOCAL_MYSQL_SOCKET=$SOCKET LOCAL_MYSQL_PASSWORD=${ROOT_PW:-} node "$REPO/api/scripts/local-sql.cts" "${db[@]}" "${sql[@]}"
+  LOCAL_MYSQL_SOCKET=$SOCKET LOCAL_MYSQL_PASSWORD=${ROOT_PW:-} node "$REPO/api/scripts/local-sql.cts" ${db[@]+"${db[@]}"} ${sql[@]+"${sql[@]}"}
 }
 
 wait_up() {
@@ -91,7 +93,10 @@ initialize() {
   echo "local-db: initializing $DATA"
   mkdir -p "$(dirname "$DATA")" "$(dirname "$ENV_FILE")"
   write_config
-  "$DB_HOME/scripts/mariadb-install-db" --defaults-file="$CNF" --auth-root-authentication-method=normal --skip-test-db >/dev/null
+  # The tarball keeps it in scripts/, Homebrew's MariaDB (macOS) in bin/.
+  local install_db=$DB_HOME/scripts/mariadb-install-db
+  [ -x "$install_db" ] || install_db=$DB_HOME/bin/mariadb-install-db
+  "$install_db" --defaults-file="$CNF" --auth-root-authentication-method=normal --skip-test-db >/dev/null
   launch
   ROOT_PW=; wait_up
   local root app
@@ -112,7 +117,10 @@ EOF
   ROOT_PW=$root APP_PW=$app
 }
 # The tarball has no --daemonize; mariadbd-safe would restart a crashed server.
-launch() { setsid "$DB_HOME/bin/mariadbd" --defaults-file="$CNF" >/dev/null 2>&1 < /dev/null & }
+launch() {
+  if command -v setsid >/dev/null; then setsid "$DB_HOME/bin/mariadbd" --defaults-file="$CNF" >/dev/null 2>&1 < /dev/null &
+  else "$DB_HOME/bin/mariadbd" --defaults-file="$CNF" >/dev/null 2>&1 < /dev/null & fi # macOS has no setsid
+}
 start() {
   load_env; write_config
   if [ ! -d "$DATA/mysql" ]; then initialize; echo "local-db: running on 127.0.0.1:$PORT"; return; fi
