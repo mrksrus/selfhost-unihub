@@ -96,15 +96,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         performance.mark?.('unihub:start-answered');
       } else if (response.status === 401 || response.status === 403 || (!response.error && !response.data?.user)) {
         answered = true;
-        // Signed out, the last person's choice no longer applies: the device's language does.
-        languageAnswered('start', { own: null });
         const owner = offlineOwner();
         try { await clearOfflineData(); } finally {
           void clearAppLockData();
           void resetBackgroundNotificationState();
           // A session that ended without a sign-out takes Chat's messages too; a 403 refuses the request, it ends no session.
-          if (response.status !== 403) void wipeChatStores(undefined, [owner ?? undefined]).catch(() => undefined);
+          if (response.status !== 403) await wipeChatStores(undefined, [owner ?? undefined]).catch(() => undefined);
         }
+        // Signed out, the last person's choice no longer applies: the device's language does. After the clean-up, so its reload cannot cut it short.
+        languageAnswered('start', { own: null });
       } else if (response.error && response.status === undefined) {
         const saved = await loadOfflineSession();
         if (saved && version === authVersion.current) {

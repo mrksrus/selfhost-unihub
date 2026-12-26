@@ -100,6 +100,17 @@ describe('the session provider', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('a session that ended before the start is cleaned up before the device\'s language reloads the page', async () => {
+    localStorage.setItem('unihub-language', 'de');
+    const offline = await import('@/lib/offline');
+    const order: string[] = [];
+    vi.mocked(offline.clearOfflineData).mockImplementationOnce(async () => { await new Promise(done => setTimeout(done, 10)); order.push('cleared'); });
+    reload.mockImplementationOnce(() => { order.push('reload'); });
+    await mountAuth([{ error: 'Unauthorized', status: 401 }]);
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(order).toEqual(['cleared', 'reload']);
+  });
+
   it('a sign-in brings the person\'s own language to a page still in the previous person\'s', { timeout: 20_000 }, async () => {
     localStorage.setItem('unihub-language', 'de');
     const { api, auth } = await mountAuth([startAnswer('de', 'en'), { error: 'Unauthorized', status: 401 }]);
