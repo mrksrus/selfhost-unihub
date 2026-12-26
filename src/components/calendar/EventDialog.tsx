@@ -3,12 +3,13 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2, Repeat } from 'lucide-react';
 import {
-  REMINDER_OPTIONS, calendarApi, isRemoteCalendarAccount, localDatetimeToIso, toDatetimeLocalValue,
+  EVENT_LENGTHS, REMINDER_OPTIONS, calendarApi, isRemoteCalendarAccount, localDatetimeToIso, toDatetimeLocalValue,
   type CalendarAccount, type CalendarCalendar, type CalendarEvent, type RecurrenceScope,
 } from '@/lib/calendar-api';
 import type { EventActions } from '@/hooks/use-event-actions';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chips';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -42,9 +43,12 @@ type PendingScope = { kind: 'update' | 'delete' | 'stop'; event: CalendarEvent; 
 const emptyForm = { calendar_id: '', title: '', description: '', start_time: '', end_time: '', all_day: false, location: '', color: '#3b82f6', reminders: [0] as number[], attendee_emails: '', repeat: null as RepeatRule | null };
 type Form = typeof emptyForm;
 
-// A new event starts with the account's default reminder (Settings, General).
+// The form's times are wall-clock values without a zone: read as UTC, a length is free of the browser's clock changes.
+const wallClock = (value: string) => Date.parse(`${value}Z`);
+
+// A new event starts with the account's default reminder and length (Settings, Calendar and ToDo).
 // In a calendar someone else owns, the reminders are the person's own: none until they set some.
-function formFor(target: Exclude<EventDialogTarget, null>, timezone: string | null, calendarId: string, defaultReminder: number | null, reached: boolean): Form {
+function formFor(target: Exclude<EventDialogTarget, null>, timezone: string | null, calendarId: string, defaultReminder: number | null, reached: boolean, defaultLength: number): Form {
   if (target.kind === 'edit') {
     const event = target.event;
     return {
@@ -57,7 +61,7 @@ function formFor(target: Exclude<EventDialogTarget, null>, timezone: string | nu
   const day = target.date ?? new Date();
   const start = new Date(day);
   if (!target.timed) start.setHours(9, 0, 0, 0);
-  const end = new Date(start.getTime() + 3_600_000);
+  const end = new Date(start.getTime() + defaultLength * 60_000);
   return { ...emptyForm, calendar_id: calendarId, start_time: formatPattern(start, "yyyy-MM-dd'T'HH:mm"), end_time: formatPattern(end, "yyyy-MM-dd'T'HH:mm"),
     reminders: defaultReminder === null ? [] : [defaultReminder] };
 }
@@ -114,6 +118,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
   const [storedRule, setStoredRule] = useState<{ id: string; rule: RepeatRule | null } | null>(null);
   const [ruleTouched, setRuleTouched] = useState(false);
   const defaultReminder = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('default_event_reminder') }).data;
+  const defaultLength = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('default_event_length') }).data;
 
   const calendarById = useMemo(() => new Map(calendars.map(calendar => [calendar.id, calendar])), [calendars]);
   const accountOf = (calendarId?: string | null) => {
@@ -187,7 +192,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     // A new event starts in the calendar the server marks as the default (Settings → General, else UniHub's choice).
     if (target) {
       const calendar = target.kind === 'edit' && target.event.calendar_id ? calendarById.get(target.event.calendar_id) : undefined;
-      setForm(formFor(target, timezone, (target.kind === 'new' && target.calendarId) || defaultEventCalendar(calendars)?.id || '', defaultReminder === undefined ? 0 : defaultReminder, !!calendar && isReached(calendar)));
+      setForm(formFor(target, timezone, (target.kind === 'new' && target.calendarId) || defaultEventCalendar(calendars)?.id || '', defaultReminder === undefined ? 0 : defaultReminder, !!calendar && isReached(calendar), defaultLength ?? 60));
     }
   }
 
@@ -342,20 +347,26 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
                   setInvitationId(crypto.randomUUID().replace(/-/g, ''));
                 }} />
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="event-start">{tc('time', 'Start')}</Label>
-                <Input id="event-start" type="datetime-local" value={form.start_time}
-                  onChange={event => setForm(prev => ({ ...prev, start_time: event.target.value, repeat: followStart(prev.repeat, new Date(prev.start_time), new Date(event.target.value)) }))} />
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="event-start">{tc('time', 'Start')}</Label>
+                  <Input id="event-start" type="datetime-local" value={form.start_time}
+                    onChange={event => setForm(prev => ({ ...prev, start_time: event.target.value, repeat: followStart(prev.repeat, new Date(prev.start_time), new Date(event.target.value)) }))} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="event-end">{t('End')}</Label>
+                  <Input id="event-end" type="datetime-local" value={form.end_time} onChange={event => setForm(prev => ({ ...prev, end_time: event.target.value }))} />
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="event-end">{t('End')}</Label>
-                <Input id="event-end" type="datetime-local" value={form.end_time} onChange={event => setForm(prev => ({ ...prev, end_time: event.target.value }))} />
+              {/* A length sets the end from the start; an end typed by hand that matches none leaves none chosen. */}
+              <div role="radiogroup" aria-label={t('Length')} className="flex flex-wrap gap-2">
+                {EVENT_LENGTHS.map(choice => (
+                  <Chip key={choice.minutes} selected={!form.all_day && wallClock(form.end_time) - wallClock(form.start_time) === choice.minutes * 60_000} disabled={!form.start_time}
+                    onSelect={() => setForm(prev => ({ ...prev, all_day: false, end_time: new Date(wallClock(prev.start_time) + choice.minutes * 60_000).toISOString().slice(0, 16) }))}>{choice.label}</Chip>
+                ))}
+                <Chip selected={form.all_day} onSelect={() => setForm(prev => ({ ...prev, all_day: !prev.all_day }))}>{t('All day')}</Chip>
               </div>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="event-all-day" className="font-normal">{t('All day')}</Label>
-              <Switch id="event-all-day" checked={form.all_day} onCheckedChange={checked => setForm(prev => ({ ...prev, all_day: checked }))} />
             </div>
             {repeatable && <RepeatField key={editing?.id ?? 'new'} value={form.repeat} start={new Date(form.start_time)} disabled={stored === undefined}
               onChange={repeat => { setRuleTouched(true); setForm(prev => ({ ...prev, repeat })); }} />}

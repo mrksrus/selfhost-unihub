@@ -6,6 +6,23 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.47.1 Event length
+
+Buttons for an event's length and a default length for new events. How it
+works is in [Calendar](docs/CALENDAR.md#notifications-and-offline-reading). No database upgrade. The Android
+and iPhone apps need no update.
+
+- An event's window has buttons under Start and End: 15 min, 30 min, 1 h and
+  2 h set the end from the start, and "All day" replaces the switch of that
+  name. An end typed by hand works as before.
+- Settings › Calendar and ToDo has "Default length for new events": the same
+  lengths as buttons, or any number of minutes. It starts at one hour, the
+  length new events had so far. An AI app with Read and write for Calendar
+  can change it as well.
+- Reference pictures replaced for the event's window on a phone (a custom
+  repeat, an event read by a contributor): the length buttons stand where
+  the "All day" switch was.
+
 ## 0.47.0 Send delay
 
 A send delay to undo a sent message, and shorter Send later times. How it

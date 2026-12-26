@@ -326,6 +326,14 @@ export const REMINDER_OPTIONS = [
   { value: 1440, label: t('1 day before') },
 ] as const;
 
+/** The lengths offered as buttons for an event, in minutes. */
+export const EVENT_LENGTHS = [
+  { minutes: 15, label: t('15 min') },
+  { minutes: 30, label: t('30 min') },
+  { minutes: 60, label: t('1 h') },
+  { minutes: 120, label: t('2 h') },
+] as const;
+
 /** Colors offered for events and tasks without their own calendar color. */
 export const EVENT_COLOR_OPTIONS = [
   { value: '#22c55e', label: t('Green') },

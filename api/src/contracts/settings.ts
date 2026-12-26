@@ -46,6 +46,8 @@ export interface UserSettingValues {
   calendar_return_after: number;
   /** Minutes before a new event starts; null is no reminder. */
   default_event_reminder: number | null;
+  /** Minutes a new event lasts. */
+  default_event_length: number;
   /**
    * The list new tasks go to: one of the person's own UniHub lists with
    * ToDo on. '' means UniHub's choice (the oldest such list). A list that is

@@ -1020,9 +1020,13 @@ setting `notify_enabled`, Settings → Notifications), and the person's reminder
 detail level (`reminder_notification_detail`: full, or none for just "Event reminder"
 without the title) applies to reminders and new items alike. Both are applied
 on the server before delivery; the page's own reminders while it is open follow
-them too. Two general settings shape the calendar: the first day of the week
-(`week_start`: Monday, Sunday or Saturday) and the reminder a new event starts
-with (`default_event_reminder`, none by default).
+them too. Three general settings shape the calendar: the first day of the week
+(`week_start`: Monday, Sunday or Saturday), the reminder a new event starts
+with (`default_event_reminder`, at the event's time by default) and how long a
+new event lasts (`default_event_length`, minutes, one hour by default). In the
+event's window the buttons under Start and End (15 min, 30 min, 1 h, 2 h) set
+the end from the start, and "All day" makes it an all-day event; an end typed
+by hand keeps working and leaves no length chosen unless it matches one.
 
 Opt-in offline snapshots contain calendar accounts, calendars, events/to-dos,
 attendees and subtasks, and the calendars the person reaches with their view

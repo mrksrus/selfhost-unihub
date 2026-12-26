@@ -281,6 +281,21 @@ Evidence: `api/src/services/ai-access.ts`, `api/src/services/mcp.ts`,
 tests `api/tests/ai-access-mysql-integration.test.cts`,
 `tools/e2e/tests/ai/ai-access.e2e.ts`.
 
+#### P-96 Event lengths are quick buttons under the date fields
+
+Accepted by the maintainer on 2026-12-23 for 0.47.1. Being built in 0.47.1; not
+yet runtime-tested.
+
+Event lengths are quick buttons under the date fields: 15 min, 30 min, 1 h,
+2 h, All day; the chosen one filled; a typed value clears it. Default length
+is a per-person setting in minutes (default 60); all day per event. The All
+day button replaced the All day switch.
+
+Evidence: `src/components/calendar/EventDialog.tsx`,
+`src/components/settings/CalendarSettings.tsx`, `src/lib/calendar-api.ts`
+(`EVENT_LENGTHS`), `api/src/services/settings-registry.ts`
+(`default_event_length`), `tools/e2e/tests/calendar/preferences.e2e.ts`.
+
 #### P-91 An upgrade never silently deletes people's files
 
 Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0

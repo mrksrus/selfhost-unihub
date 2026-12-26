@@ -831,20 +831,20 @@
       "bytes": 200193
     },
     "event-contribute-phone-dark.png": {
-      "sha256": "98b2901d321de127bac41acb5136ea7a7c2ecb7732a6d3b4a35160151151f8ae",
-      "bytes": 51624
+      "sha256": "d9035e6e35fc08bb16300153a36b01666356cbe5e266bd6cb67828a823d5aac7",
+      "bytes": 53768
     },
     "event-contribute-phone-light.png": {
-      "sha256": "de279ae8811c7dd75a333c6f89cbac21c4583b31b7b793cce3ba2e13271ebc13",
-      "bytes": 51467
+      "sha256": "cef30b9254bec8fb0e48d2dd296e085a7bab976fa2c71244e697c85aa6ea0bed",
+      "bytes": 53709
     },
     "event-repeat-phone-dark.png": {
-      "sha256": "616151202ce2a774e04598d3a5e558a6e867f403b4386be5b6557c7115ba265b",
-      "bytes": 45219
+      "sha256": "8bbc7b19759cc911dc66320c566537f80b9f17bd5c7831c58a6ea093fcbb0aea",
+      "bytes": 47664
     },
     "event-repeat-phone-light.png": {
-      "sha256": "30d18e5c2a19f8c90e5a456db47e1d2a7b8203dbf409fe6f6031ef2907da1c24",
-      "bytes": 45628
+      "sha256": "5b96ad667e54d305f75b12c2f57e6b194c0b87559d14f9d992a679f10cb9335a",
+      "bytes": 48030
     },
     "first-run-phone-dark.png": {
       "sha256": "1f72f8fe226d101e12952e7b0524e644d017f714d24417fb99834368507edaea",
@@ -6728,6 +6728,48 @@
         "chat-waiting-alone-phone-light.png",
         "chat-waiting-alone-wide-dark.png",
         "chat-waiting-alone-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-23T09:51:12.580Z",
+      "reason": "0.47.1: the event's window has the length buttons (15 min, 30 min, 1 h, 2 h, All day) under Start and End where the All day switch was; a layout the maintainer chose (Immich's pattern). Awaiting the maintainer's approval.",
+      "source": {
+        "commit": "58021dbc04c42944fa495ef63f00a91f76f7ac8b",
+        "branch": "feat/0.47.1-event-length",
+        "dirty": false,
+        "digest": "df7a30cc57954deb5cb89f06b1a669be61637b696214a715be98d4228bfd13ac"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "event-contribute-phone-dark.png",
+        "event-contribute-phone-light.png",
+        "event-repeat-phone-dark.png",
+        "event-repeat-phone-light.png"
       ],
       "removed": []
     }
