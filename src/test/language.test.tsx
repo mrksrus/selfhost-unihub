@@ -121,6 +121,14 @@ describe('the session provider', () => {
     expect(localStorage.getItem('unihub-language')).toBe('en');
     expect(reload).not.toHaveBeenCalled();
   });
+  it('a sign-out the server did not confirm forgets the person\'s language without reloading', { timeout: 20_000 }, async () => {
+    localStorage.setItem('unihub-language', 'de');
+    const { api, auth } = await mountAuth([startAnswer('de', 'en')]);
+    vi.mocked(api.post).mockImplementation(async (path: string) => (path === '/auth/signout' ? { error: 'Network error' } : { data: {} }) as never);
+    await act(async () => { await auth.current!.signOut(); });
+    expect(localStorage.getItem('unihub-language')).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+  });
 });
 
 describe('Settings › Profile, Language', () => {

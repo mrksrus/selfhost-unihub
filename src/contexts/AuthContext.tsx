@@ -313,13 +313,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSession(null);
     setLoading(false);
     setServerUnavailable(false);
+    let signedOut = false;
     try {
       // The device stops counting as unlocked before its session ends, so no
       // notification shows content on it meanwhile.
       try { await deviceLock().lock(); } catch { /* A browser has no lock of its own to tell. */ }
       try { await reportLockState('locked'); } catch { /* A device without a lock, or offline. */ }
       try { await revokeDevicePushSubscription(); } catch { /* Still complete local logout. */ }
-      await api.post('/auth/signout');
+      signedOut = !(await api.post('/auth/signout')).error;
     } finally {
       try { await clearOfflineData(); } finally {
         // The PIN and the lock timeline of this browser; unsent recordings stay.
@@ -329,8 +330,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearLocalSession();
         void resetBackgroundNotificationState();
         broadcastAuthChange();
-        // The last person's choice must not speak for the next one on this device.
-        setLanguage({ own: null });
+        // The last person's choice must not speak for the next one on this device; the page reloads only after a sign-out the server confirmed.
+        setLanguage({ own: null }, { reload: signedOut });
       }
     }
   };
