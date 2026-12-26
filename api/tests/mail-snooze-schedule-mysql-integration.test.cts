@@ -205,6 +205,9 @@ test('a scheduled draft sends once at its time, waits while Mail is off, recover
   assert.equal((await schedule(owner, empty, 30)).body.code, 'DRAFT_RECIPIENTS_MISSING');
   assert.equal((await schedule(owner, draft, -1)).status, 400);
   assert.equal((await schedule(stranger, draft, 30)).status, 404);
+  // A send delay schedules half a minute ahead; a few seconds is refused.
+  assert.equal((await schedule(owner, draft, 0.05)).body.code, 'SCHEDULE_TIME_PAST');
+  assert.equal((await schedule(owner, draft, 0.5)).status, 200);
 
   const first = await schedule(owner, draft, 30);
   assert.equal(first.status, 200);

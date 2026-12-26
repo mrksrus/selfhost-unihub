@@ -219,6 +219,7 @@ export default {
   'Choose a group to create a group task list.': 'Wähle eine Gruppe, um eine Aufgabenliste der Gruppe zu erstellen.',
   'Choose a group to set member notifications.': 'Wähle eine Gruppe, um die Benachrichtigungen der Mitglieder festzulegen.',
   'Choose a new password here:\n{0}': 'Wähle hier ein neues Passwort:\n{0}',
+  'Choose a time at least 10 seconds from now': 'Wähle einen Zeitpunkt, der mindestens 10\u00a0Sekunden in der Zukunft liegt',
   'Choose a time at least a minute from now': 'Wähle einen Zeitpunkt, der mindestens eine Minute in der Zukunft liegt',
   'Choose a time within a year': 'Wähle einen Zeitpunkt innerhalb eines Jahres',
   'Choose a timed meeting, a connected work calendar and valid guest addresses.': 'Wähle ein Meeting mit Uhrzeit, einen verbundenen Arbeitskalender und gültige Adressen der Gäste.',

@@ -18,6 +18,7 @@ export const DEFAULT_USER_SETTINGS: UserSettingValues = {
   compose_format_switch: false,
   compose_templates: false,
   compose_scheduled_send: false,
+  compose_send_delay: 0,
   reading_format: 'theme',
   mail_threaded_view: false,
   mail_preview_lines: 1,

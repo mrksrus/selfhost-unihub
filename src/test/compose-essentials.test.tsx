@@ -9,9 +9,10 @@ import { composeBody, htmlToPlainText, responseRecipients, responseSubject } fro
 import { useMailCompose } from '@/hooks/use-mail-compose';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
 import { MailComposeDialog, MailComposeDialogs, MailInlineCompose } from '@/components/mail/MailCompose';
+import { SessionScopeContext } from '@/lib/session-scope';
 import { userSettingsAnswer } from './settings-fixtures';
 
-const state = vi.hoisted(() => ({ toast: vi.fn(), settings: {} as Partial<UserSettingValues> }));
+const state = vi.hoisted(() => ({ toast: vi.fn(), settings: {} as Partial<UserSettingValues>, mailBackground: true }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: state.toast }) }));
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
@@ -44,15 +45,17 @@ function Host() {
     </div>
   );
 }
-function wrap() {
+function wrap(scope = { ended: false }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MemoryRouter><Host /></MemoryRouter></QueryClientProvider>);
+  client.setQueryData(['modules'], [{ id: 'mail', label: 'Mail', visible: true, enabled: true, background: state.mailBackground }]);
+  return render(<SessionScopeContext.Provider value={scope}><QueryClientProvider client={client}><MemoryRouter><Host /></MemoryRouter></QueryClientProvider></SessionScopeContext.Provider>);
 }
 
 beforeEach(() => {
   // Radix Select scrolls the chosen option into view; jsdom has no layout.
   Element.prototype.scrollIntoView ??= () => {};
   state.settings = {};
+  state.mailBackground = true;
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path.startsWith('/mail/accounts')) return { data: { accounts } };
     if (path === '/settings/values') return userSettingsAnswer(state.settings);
@@ -240,8 +243,8 @@ describe('attachments in the wide composer', () => {
 });
 
 describe('optional compose features', () => {
-  const openNew = async () => {
-    wrap();
+  const openNew = async (scope?: { ended: boolean }) => {
+    wrap(scope);
     await screen.findByText('2 accounts, settings');
     fireEvent.click(screen.getByRole('button', { name: 'New message' }));
     await screen.findByLabelText('To');
@@ -297,6 +300,50 @@ describe('optional compose features', () => {
     await act(async () => { scheduled.action.props.onClick(); });
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/mail/drafts/d-1/schedule'));
     expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Scheduled send cancelled' }));
+  });
+
+  it('with a send delay, a refused schedule never sends at once, and an answer after the session ended shows no notice', async () => {
+    state.settings = { compose_send_delay: 30 };
+    const scope = { ended: false };
+    const posts: string[] = [];
+    let answer!: (value: unknown) => void;
+    vi.mocked(api.post).mockImplementation(async (path: string, body?: unknown) => {
+      posts.push(path);
+      if (path === '/mail/drafts') return { data: { draft: { id: 'd-1', mail_account_id: 'acc-a', folder: 'drafts', is_draft: true, subject: 'Minutes',
+        from_address: 'alex@example.test', to_addresses: ['sparks@example.test'], body_text: '', body_html: null, is_read: true, is_starred: false, received_at: '2026-10-23T10:00:00.000Z' }, uploaded: [] } };
+      if (path === '/mail/drafts/d-1/schedule' && posts.filter(p => p === path).length === 1) return { error: 'Choose a time at least 10 seconds from now', status: 400 };
+      if (path === '/mail/drafts/d-1/schedule') return new Promise(resolve => { answer = resolve; }).then(() => ({ data: { schedule: { email_id: 'd-1', send_at: (body as { send_at: string }).send_at, status: 'scheduled', last_error: null } } }));
+      return { error: `unexpected ${path}` };
+    });
+    vi.mocked(api.put).mockResolvedValue({ data: { draft: { id: 'd-1', mail_account_id: 'acc-a', folder: 'drafts', is_draft: true, subject: 'Minutes',
+      from_address: 'alex@example.test', to_addresses: ['sparks@example.test'], body_text: '', body_html: null, is_read: true, is_starred: false, received_at: '2026-10-23T10:00:00.000Z' }, uploaded: [] } });
+    await openNew(scope);
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: 'sparks@example.test' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Minutes' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Not sent', description: 'Choose a time at least 10 seconds from now' })));
+    expect(posts.some(path => path.endsWith('/send') || path === '/mail/send'), 'nothing sent at once').toBe(false);
+    expect(screen.getByLabelText('To'), 'the message stays open').toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(posts.filter(path => path === '/mail/drafts/d-1/schedule')).toHaveLength(2));
+    // Signed out or switched account before the answer: no "Sending in" notice with its Undo.
+    scope.ended = true;
+    await act(async () => { answer(undefined); });
+    expect(state.toast.mock.calls.some(([entry]) => /^Sending in/.test(entry.title))).toBe(false);
+  });
+
+  it('with a send delay but Mail background work paused, Send sends at once', async () => {
+    state.settings = { compose_send_delay: 30 };
+    state.mailBackground = false;
+    const posts: string[] = [];
+    vi.mocked(api.post).mockImplementation(async (path: string) => { posts.push(path); return { data: { message: 'sent' } }; });
+    await openNew();
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: 'sparks@example.test' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Minutes' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(posts.some(path => path.endsWith('/send') || path === '/mail/send')).toBe(true));
+    expect(posts.some(path => path.endsWith('/schedule')), 'not left for the paused worker').toBe(false);
   });
 
   it('Send later saves an edit typed while the draft was being saved before it schedules', async () => {

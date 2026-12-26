@@ -791,6 +791,7 @@ stricter. See [Data-safety policies](#data-safety-policies).
 | `default_mail_account_id` | the id of one of the user's active, connected mail accounts; empty means the first account | empty | Mail and rules |
 | `compose_format` | `rich`, `plain` | `rich` | Mail and rules |
 | `compose_templates`, `compose_scheduled_send`, `compose_format_switch` | `true`, `false`: the optional compose features, whose button the composer shows only while on | `false` | Mail and rules |
+| `compose_send_delay` | `0`, `30`, `60`, `300`, `900`: seconds Send waits as a scheduled draft, so it can be undone ([Scheduled send](MAIL_SYNC.md#scheduled-send)) | `0` | Mail and rules |
 | `reading_format` | `theme` (the dark theme's reading view, the original in light), `simplified`, `original`, `auto` (decided from the message) | `theme` | Mail and rules |
 | `mail_threaded_view` | `true`, `false` | `false` | Mail and rules |
 | `mail_preview_lines` | `0` to `5` | `1` | Mail and rules |

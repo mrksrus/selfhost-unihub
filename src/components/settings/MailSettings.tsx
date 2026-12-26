@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { mailQueryKeys, type MailAccount } from '@/lib/mail-api';
 import { createMailTemplate, deleteMailTemplate, fetchMailTemplates, mailTemplatesKey, saveMailSignature, updateMailTemplate, type MailTemplate, type MailTemplateRequest } from '@/lib/mail-essentials-api';
 import { htmlToPlainText } from '@/lib/compose-body';
-import { snoozeChoiceLabel } from '@/lib/mail-times';
+import { SEND_DELAYS, snoozeChoiceLabel } from '@/lib/mail-times';
 import { ApiError } from '@/lib/api-error';
 import { plainTextToHtml, sanitizeComposeHtml } from '@/lib/mail-compose';
 import type { SnoozeChoice, UserSettingValues } from '@/lib/settings-api';
@@ -106,11 +106,23 @@ export default function MailSettings() {
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection title={t('Optional compose features')} description={t('The composer shows a feature’s button only while it is switched on here.')}>
+      <SettingsSection title={t('Optional compose features')} description={t('Each one changes the composer only while it is switched on here.')}>
         {COMPOSE_FEATURES.map(feature => (
-          <SettingsRow key={feature.key} label={feature.label} description={feature.description} htmlFor={feature.key} lock={lock(feature.key)}>
-            <Switch id={feature.key} checked={values[feature.key]} disabled={disabled(feature.key)} onCheckedChange={checked => change({ [feature.key]: checked })} />
-          </SettingsRow>
+          <Fragment key={feature.key}>
+            <SettingsRow label={feature.label} description={feature.description} htmlFor={feature.key} lock={lock(feature.key)}>
+              <Switch id={feature.key} checked={values[feature.key]} disabled={disabled(feature.key)} onCheckedChange={checked => change({ [feature.key]: checked })} />
+            </SettingsRow>
+            {feature.key === 'compose_scheduled_send' && (
+              <SettingsRow label={t('Send delay')} description={t('Send waits this long before the message goes out, so you can undo it. Until then it waits in Drafts. While Mail’s background work is off, Send sends at once.')} htmlFor="send-delay" lock={lock('compose_send_delay')}>
+                <Select value={String(values.compose_send_delay)} disabled={disabled('compose_send_delay')} onValueChange={value => change({ compose_send_delay: Number(value) })}>
+                  <SelectTrigger id="send-delay" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {SEND_DELAYS.map(delay => <SelectItem key={delay.seconds} value={String(delay.seconds)}>{delay.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </SettingsRow>
+            )}
+          </Fragment>
         ))}
       </SettingsSection>
 

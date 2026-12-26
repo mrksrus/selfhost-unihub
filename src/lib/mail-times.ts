@@ -1,6 +1,6 @@
-import { addDays, addHours, addMonths, addWeeks, isSameDay, isSameYear, isThisYear, set } from 'date-fns';
+import { addDays, addHours, addMinutes, addMonths, addWeeks, isSameDay, isSameYear, isThisYear, set } from 'date-fns';
 import type { SnoozeChoice } from '@/lib/settings-api';
-import { t } from '@/i18n';
+import { t, tn } from '@/i18n';
 import { formatPattern } from '@/i18n/format';
 
 // The times Snooze and Send later offer (0.24). "Morning" is 08:00 in the
@@ -50,9 +50,11 @@ export function snoozeChoices(choices: readonly string[], now = new Date()): Whe
     .map(choice => ({ id: choice, label: snoozeChoiceLabel(choice), at: snoozeChoiceTime(choice, now) }));
 }
 
-/** Send later: in an hour, tomorrow morning, and Monday morning before a weekend. */
+/** Send later: in a minute, in 15 minutes, in an hour, tomorrow morning, and Monday morning before a weekend. */
 export function sendLaterChoices(now = new Date()): WhenChoice[] {
   const choices: WhenChoice[] = [
+    { id: '1m', label: t('In 1 minute'), at: addMinutes(now, 1) },
+    { id: '15m', label: t('In 15 minutes'), at: addMinutes(now, 15) },
     { id: '1h', label: t('In 1 hour'), at: addHours(now, 1) },
     { id: 'tomorrow', label: t('Tomorrow morning'), at: tomorrowMorning(now) },
   ];
@@ -61,6 +63,13 @@ export function sendLaterChoices(now = new Date()): WhenChoice[] {
   if (now.getDay() === 5 || now.getDay() === 6) choices.push({ id: 'monday', label: t('Monday morning'), at: nextMondayMorning(now) });
   return choices;
 }
+
+/** The send delays Settings offers (compose_send_delay), in seconds. */
+export const SEND_DELAYS = [
+  { seconds: 0, label: t('Off') }, { seconds: 30, label: t('30 seconds') }, { seconds: 60, label: t('1 minute') },
+  { seconds: 300, label: t('5 minutes') }, { seconds: 900, label: t('15 minutes') },
+];
+export const sendDelayLabel = (seconds: number) => SEND_DELAYS.find(delay => delay.seconds === seconds)?.label ?? tn('{count} second', '{count} seconds', seconds);
 
 /** A time in the near future, as short as the distance allows: "10:41", "Fri 08:00", "15 Jun 08:00", "15 Jun 2027 08:00". */
 export function formatWhen(value: Date | string, now = new Date()) {

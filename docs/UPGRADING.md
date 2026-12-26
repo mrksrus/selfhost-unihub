@@ -5,6 +5,13 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.47.0 Send delay
+
+No database upgrade and nothing to do. What changed is in the
+[changelog](../CHANGELOG.md#0470-send-delay). The Android app window is now
+0.47.0 back to 0.44.1; the 0.44.0 app leaves it. The minimum app stays 0.39.2
+([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.46.0 German
 
 No database upgrade. What changed is in the

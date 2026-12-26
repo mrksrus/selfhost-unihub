@@ -986,7 +986,7 @@ mark. Offline reading mode disables both actions (`src/hooks/use-mail-snooze.tsx
 ### Scheduled send
 
 A saved draft can be scheduled (`mail_scheduled_sends`, one row per draft;
-`services/mail-scheduled-send.ts`). Every 15 seconds the worker claims the due
+`services/mail-scheduled-send.ts`). Every 5 seconds the worker claims the due
 schedules and sends each draft through the same send-once path as Send, under
 the schedule's own key, so a second pass, a restart or a second process never
 sends it twice. The statuses are:
@@ -1008,10 +1008,20 @@ or free again. Every writer locks the draft row first and then this row. An
 instance restore removes the schedules, so a restored draft is not scheduled.
 
 In the composer (with "Send later" switched on in Settings, Mail) Send is a
-split button whose arrow half offers in 1 hour, tomorrow morning (08:00 local),
-Monday morning before a weekend, or a date and time; the draft is saved first,
-then scheduled, and the composer closes with an Undo on the toast that cancels
-the schedule. Drafts rows show the status above: `scheduled` with "Cancel
+split button whose arrow half offers in 1 minute, in 15 minutes, in 1 hour,
+tomorrow morning (08:00 local), Monday morning before a weekend, or a date and
+time; the draft is saved first, then scheduled, and the composer closes with an
+Undo on the toast that cancels the schedule.
+
+A send delay (`compose_send_delay`, Settings, Mail: 30 seconds to 15 minutes)
+makes Send a schedule at the end of the delay, counted from the saved draft:
+the composer closes with "Sending in …" and Undo, which cancels the schedule
+and opens the draft again. The arrow half then starts with "Send now", which
+sends at once, also with Send later off. A refused schedule is shown and the
+draft stays; it never falls back to sending at once. While the person's
+Mail background work is paused, Send sends at once, since the worker would
+not send the schedule until it is switched on again. A schedule is accepted
+from 10 seconds ahead. Drafts rows show the status above: `scheduled` with "Cancel
 schedule" and "Edit time", `failed` as "Not sent" with "Send now" and
 "Reschedule", `unknown` as "May have been sent: check Sent" (never retried by
 the app), `sent` as sent with the draft still there; the latter two can be

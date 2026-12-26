@@ -11,7 +11,7 @@ import { t } from '@/i18n';
 // "Pick a date and time…", and the dialog that one opens. Both show the time
 // each choice means, so "Tomorrow morning" is never a surprise.
 
-// The server refuses a time less than a minute away; the picker says so first.
+// The picker sets whole minutes, so a time less than a minute away is refused here.
 const MIN_LEAD_MS = 60 * 1000;
 
 /** Menu entries for a list of times, each with the time it means, then "Pick a date and time…". */

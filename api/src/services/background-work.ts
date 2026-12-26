@@ -44,7 +44,8 @@ import { log } from '../log';
 const MAIL_SYNC_INTERVAL_MS = 30 * 1000;
 const MAIL_SERVER_DELETE_INTERVAL_MS = 60 * 1000;
 const MAIL_THREAD_BACKFILL_INTERVAL_MS = 15 * 1000;
-const SCHEDULED_SEND_INTERVAL_MS = 15 * 1000;
+// Often enough that a send delay of half a minute goes out within seconds of its time.
+const SCHEDULED_SEND_INTERVAL_MS = 5 * 1000;
 const SNOOZE_RETURN_INTERVAL_MS = 30 * 1000;
 const CONTACT_PHOTO_SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 // The first photo sweep after a start, so a server restarted daily still sweeps.
