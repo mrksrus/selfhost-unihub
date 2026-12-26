@@ -177,7 +177,7 @@ These items are not planned. Each one can come after 1.0, or never.
 - Sharing into UniHub from other Android apps, document scanning
 - Quiet hours and smart notification rules
 - More per-account mail settings: a reply-to address, the default for remote
-  images, when a message counts as read, undo send; a default event length
+  images, when a message counts as read; a default event length
 - Encrypting mail and files inside the server beyond volume encryption
 - Several API processes or replicas
 - Communication between UniHub servers

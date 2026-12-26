@@ -1018,7 +1018,9 @@ makes Send a schedule at the end of the delay, counted from the saved draft:
 the composer closes with "Sending in …" and Undo, which cancels the schedule
 and opens the draft again. The arrow half then starts with "Send now", which
 sends at once, also with Send later off. A refused schedule is shown and the
-draft stays; it never falls back to sending at once. A schedule is accepted
+draft stays; it never falls back to sending at once. While the person's
+Mail background work is paused, Send sends at once, since the worker would
+not send the schedule until it is switched on again. A schedule is accepted
 from 10 seconds ahead. Drafts rows show the status above: `scheduled` with "Cancel
 schedule" and "Edit time", `failed` as "Not sent" with "Send now" and
 "Reschedule", `unknown` as "May have been sent: check Sent" (never retried by
