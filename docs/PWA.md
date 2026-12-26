@@ -63,6 +63,27 @@ composer page the Android app opens; signed out, signing in comes first.
 The Android app is the phone's email app ([Email links](ANDROID.md#email-links));
 the iPhone app is not: with `mailto` its links open the iPhone's Mail app.
 
+## Sharing to the installed web app
+
+From 0.47.5 the installed web app is a share target in browsers that
+support it (Chromium on Android and on desktop, from the manifest's
+`share_target`): text, links and files shared to "UniHub" open the same
+`/share` page as the [Android app](ANDROID.md#sharing-to-unihub), with the
+same offers, limits and module checks. iPhone and iPad do not offer web
+apps as share targets, and the [iPhone app](IOS.md) takes no shares yet:
+there `/share` only says that nothing was shared.
+
+The browser posts the share to `/share`; the service worker takes it, keeps
+it in Cache Storage (`unihub-share`) with the time and the account signed in
+then, and opens `/share`. The page takes it once and deletes it at once. It
+drops a share that is older than ten minutes or was made while another
+account was signed in, and the end of a signed-in session (signing out, the
+session ending, another account) deletes one that still waits. A share made
+while signed out waits through signing in, for the person who signs in
+next. At most 20 files and 64 MB in all are kept; the page names the files
+that were not. Without the service worker (a browser that dropped it) the
+post is answered with the page, which says that nothing was shared.
+
 ## Server configuration and persistence
 
 No new container, exposed port, volume, or required environment variable is needed. The API stores subscriptions, its outbox, and reminder schedules in the existing MariaDB database. It generates one VAPID key pair and stores the private key encrypted using the existing `ENCRYPTION_KEY` in a dedicated `notification_config` table. Container rebuilds and restarts retain the keys; do not rotate `ENCRYPTION_KEY` or delete the notification tables casually.

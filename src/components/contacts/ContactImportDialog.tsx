@@ -53,9 +53,10 @@ type Step = { kind: 'pick' } | { kind: 'reading' } | { kind: 'summary'; summary:
  * Import in two steps: the file is read and matched first, then the person
  * decides per group before anything is written (D6). The commit reports its
  * progress and the result. With `book` the file goes into that shared book:
- * matched against its contacts, added or skipped, never merged.
+ * matched against its contacts, added or skipped, never merged. A `file`
+ * (shared from another app) is read at once, as if it had been chosen.
  */
-export function ContactImportDialog({ open, onClose, onImported, book }: { open: boolean; onClose: () => void; onImported?: () => void; book?: { id: string; name: string } }) {
+export function ContactImportDialog({ open, onClose, onImported, book, file }: { open: boolean; onClose: () => void; onImported?: () => void; book?: { id: string; name: string }; file?: File }) {
   const choices = (['merge', 'add', 'skip'] as ImportDecisionKind[]).filter(decision => !book || decision !== 'merge');
   const client = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
@@ -100,7 +101,8 @@ export function ContactImportDialog({ open, onClose, onImported, book }: { open:
   }, [step.kind]);
 
   const busy = stage.isPending || commit.isPending || step.kind === 'committing';
-  const pick = (file: File | undefined) => { if (file) { setFileName(file.name); stage.mutate(file); } };
+  const pick = (chosen: File | undefined) => { if (chosen) { setFileName(chosen.name); stage.mutate(chosen); } };
+  useEffect(() => { if (open && file) pick(file); }, [open, file]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cards the chosen decisions will add or merge; skipped ones are not imported.
   const importing = (groups: ImportGroup[]) =>

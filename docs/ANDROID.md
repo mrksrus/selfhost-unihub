@@ -70,6 +70,7 @@ email) a `UniHubAndroid` object that takes JSON messages:
 | `saveFileStart`, `saveFileChunk`, `saveFileEnd`, `saveFileAbort` | Saves a file the page made (an attachment, an export, a recording) to Downloads, in pieces of 1.5 MB that the app confirms one by one. A WebView cannot download `blob:` links. From bridge level 4 (0.34.0) `saveFileStart` takes a `target`: `save` (Downloads, also when it names none), or `open` and `share`, which hand the finished file to Android's Open with or Share sheet as [below](#files-for-other-apps); any other target is refused. |
 | `download` | Downloads a file the server streams (backups, the app update) with Android's download manager, which never gets the app's session. From the 0.28.0 app the request it starts with must be a [download ticket](#files-for-other-apps) URL or the public app update (`/downloads/unihub.apk` exactly: no query, fragment, user info or encoded alias) of the server's own address; anything else is refused with "Could not save the file". The download manager follows redirects without asking the app, so this check covers the first request only and relies on those two endpoints never redirecting, which they do not; a redirect would still carry no cookie, and an update is installed only when it is signed by the installed app's signers. Earlier apps add the session cookie to the ticket URL; the server ignores it. For the app update (`/downloads/unihub.apk`) the app opens Android's installer itself when the download completes, at once while it is on screen, otherwise from its "UniHub update downloaded" notification or when it is next opened (`AppUpdate.kt`). Opened from the download manager's own notification, Android would count the download manager as the source and refuse it. Android asks once to allow UniHub to install apps (`REQUEST_INSTALL_PACKAGES`). The installer gets only a copy in the app's cache that is this app, signed with the installed app's key, in a version not older than the installed one (`UpdateCheck.kt`); anything else is deleted, also from Downloads, and the app says that nothing was installed. |
 | `fileAction` (`action`: `open`, `save`, `share`; `url`, `name`, `mime`, with an `id`) | "Open with…", "Save to Downloads" and "Share" for a server file, by a [download ticket](#files-for-other-apps) URL; answers with the same `id` and `ok` or an `error` once Android has the file. From bridge level 2 (0.25.0). |
+| `shared` (`action`: `list`, `read`; with an `id`) | What another app [shared to UniHub](#sharing-to-unihub): `list` answers the shared `title` and `text` and the `files` (`name`, `type`, `size` where the other app states it) or `empty`; `read` (`index`, `offset`) answers the next piece of one file, at most 1.5 MB, as base64 `data` with `done` at its end. From bridge level 7. |
 | `changeServer` | Forgets the server and shows the connect screen. |
 | `theme` | Colours the status and navigation bars like the page (UniHub's own light/dark setting, not the phone's). |
 | `haptic` | One tick of touch feedback on the page's view, sent when a swiped mail row starts to count: `GESTURE_THRESHOLD_ACTIVATE` from Android 14, `CONTEXT_CLICK` below. Needs no permission and follows the phone's own touch-feedback setting. From the 0.40.3 app; earlier apps ignore a message they do not know, so the page sends it to every app and the bridge level stays 6. |
@@ -79,8 +80,8 @@ email) a `UniHubAndroid` object that takes JSON messages:
 The bridge level says which messages the app understands: apps up to 0.24
 send none and count as level 1 (everything above except `fileAction`,
 `appLock` and the `target` of `saveFileStart`), 0.25.0 is level 2, 0.29.0
-level 3, 0.34.0 level 4, 0.35.0 level 5 (calls) and 0.36.0 level 6 (group
-calls placed from the app). The page offers a feature only to apps whose level has it, so a
+level 3, 0.34.0 level 4, 0.35.0 level 5 (calls), 0.36.0 level 6 (group
+calls placed from the app) and 0.47.5 level 7 (sharing to UniHub). The page offers a feature only to apps whose level has it, so a
 development build needs no version number of its own.
 
 **System Back** walks back one layer per press, like a browser's history of
@@ -120,8 +121,7 @@ nothing is sent by itself. An app that adds the fields as extras of
 `SENDTO` (`EXTRA_EMAIL`, `EXTRA_CC`, `EXTRA_BCC`, `EXTRA_SUBJECT`,
 `EXTRA_TEXT`) gets them added too. The link waits while the app connects to
 its server and while the person signs in, and opens behind the app lock until
-it is unlocked. Sharing to UniHub (`SEND`) is not an email link and is not
-offered.
+it is unlocked. Sharing to UniHub is described [below](#sharing-to-unihub).
 
 Android has no "default email app" setting: the first link asks which app to
 use, and **Always** with UniHub makes it the one. To change it later, clear
@@ -129,6 +129,46 @@ the choice of the app used now (Android's Settings → Apps → that app → Ope
 by default → Clear default preferences, the same on GrapheneOS), then pick
 UniHub with **Always** at the next link. A server
 before 0.31.0 opens the composer without the cc and bcc.
+
+### Sharing to UniHub
+
+From 0.47.5 UniHub is one target, "UniHub", in Android's share sheet for
+text, links and any file (`SEND`, `SEND_MULTIPLE`), and opens a calendar or
+contact file (`VIEW` of `text/calendar`, `text/vcard` or `text/x-vcard`, as
+the Files app or a browser's download does). Android's Contacts app shares a
+contact as such a vCard. The app keeps only the other app's `content://`
+addresses with the read permission that came with the intent, and the
+shared text and subject, and opens the page `/share`. The page reads the
+files through the bridge's `shared` message in pieces and uses its usual
+paths; the app copies, uploads and keeps nothing itself, and the session
+never leaves the page. A `file://` address or one of the app's own is not
+read. The page offers:
+
+- **Text, links and files: a new email.** The text is the start of the
+  message, a shared subject its subject, and the files are attached. Nothing
+  is sent by itself. The composer's limits apply (20 files, 15 MB each,
+  25 MB together); when one file is over them, none are attached and the
+  composer says why.
+- **One calendar file: Add to Calendar** (the default) **or Attach to a new
+  email.** The import is the same as Calendar's: a new calendar of its own,
+  at most 100 events and 512 KiB, no replies, reminders or updates.
+- **One contact file: Add to Contacts** (the default) **or Attach to a new
+  email.** Contacts' import opens with the file and shows what it holds;
+  nothing is written before the person confirms there.
+
+A file counts as calendar or contact by its name or type and by its first
+line (`BEGIN:VCALENDAR`, `BEGIN:VCARD`); anything else goes into an email.
+At most 64 MB come in from one share (the contact import's limit) and at
+most 20 files; the page names what it did not take. The server checks every
+limit again as it does for a picked file.
+
+The share waits while the app connects to its server and while the person
+signs in, as an email link does, and opens behind the app lock until it is
+unlocked. It is offered once: when the page leaves `/share`, the app forgets
+it. A calendar or contact file left on its choice when the person signs out
+is offered to whoever signs in next on that phone. With Mail, Contacts or Calendar and ToDo turned off, or without a mail
+account for an email, the page says so and nothing is imported or written.
+A server before 0.47.5 shows its "This page does not exist" page instead.
 
 ### Files for other apps
 
@@ -166,8 +206,8 @@ for shared copies, and hands Android's sheet the type if it is well formed
 mail attachment too, goes to the sheet as a plain file, so Android's
 installer is not offered for a file someone sent. The copy is kept and deleted like the copies above,
 and a hand-over that is cancelled, fails or ends with the session leaves none.
-UniHub declares no activity for files, so the sheet never offers UniHub
-itself, and the chosen app gets read access to that one copy. Chat's
+UniHub leaves itself out of the sheet, although it takes shares from other
+apps, and the chosen app gets read access to that one copy. Chat's
 screenshot block stays on; handing a file to another app is the person's
 own act. An app before 0.34.0 saves chat files and shows them in the page's
 viewers only.

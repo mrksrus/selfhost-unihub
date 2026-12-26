@@ -33,6 +33,7 @@ import { RecentlyMergedView } from '@/components/contacts/RecentlyMergedView';
 import { BinView } from '@/components/bin/BinView';
 import { binQueryOptions } from '@/lib/bin-api';
 import { ContactImportDialog } from '@/components/contacts/ContactImportDialog';
+import { takeShared } from '@/lib/share';
 import { ContactExportDialog } from '@/components/contacts/ContactExportDialog';
 import { BookView } from '@/components/contacts/BookView';
 import { BOOK_WORDS } from '@/components/contacts/book-words';
@@ -58,6 +59,7 @@ const Contacts = () => {
   const [editor, setEditor] = useState<ContactEditorTarget>(null);
   const [review, setReview] = useState<DuplicateGroup | null>(null);
   const [importing, setImporting] = useState(false);
+  const [sharedFile, setSharedFile] = useState<File | undefined>();
   const [exporting, setExporting] = useState<string[] | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [creatingBook, setCreatingBook] = useState(false);
@@ -111,13 +113,16 @@ const Contacts = () => {
     setParams(next, { replace });
   };
 
-  // Links from Today, Mail and the command palette: ?action=new&name=&email=, ?search=.
+  // Links from Today, Mail and the command palette: ?action=new&name=&email=, ?search=;
+  // a contact file another app shared: ?action=import&shared=1.
   useEffect(() => {
-    if (params.get('action') !== 'new' && !params.has('search') && !params.has('q')) return;
+    if (params.get('action') !== 'new' && params.get('action') !== 'import' && !params.has('search') && !params.has('q')) return;
     if (params.get('action') === 'new') setEditor({ kind: 'new', name: params.get('name') ?? undefined, email: params.get('email') ?? undefined });
+    const shared = params.get('action') === 'import' && params.get('shared') === '1' ? takeShared()?.files[0] : undefined;
+    if (shared) { setSharedFile(shared); setImporting(true); }
     const linkedSearch = params.get('search') ?? params.get('q');
     if (linkedSearch !== null) setSearch(linkedSearch);
-    updateParams(next => { for (const key of ['action', 'name', 'email', 'search', 'q']) next.delete(key); }, true);
+    updateParams(next => { for (const key of ['action', 'name', 'email', 'search', 'q', 'shared']) next.delete(key); }, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
 
@@ -320,7 +325,7 @@ const Contacts = () => {
       <ContactEditor target={editor} onClose={() => setEditor(null)} actions={actions} />
       <BulkEditDialog contacts={bulkTargets} onClose={() => setBulkTargets(null)} actions={actions} onSaved={() => setSelectedIds(new Set())} />
       <MergeReviewDialog group={review} contacts={allContacts} onClose={() => setReview(null)} actions={actions} />
-      <ContactImportDialog open={importing} onClose={() => setImporting(false)} onImported={() => { setSearch(''); }} />
+      <ContactImportDialog open={importing} file={sharedFile} onClose={() => { setImporting(false); setSharedFile(undefined); }} onImported={() => { setSearch(''); }} />
       <ContactExportDialog target={exporting} onClose={() => setExporting(null)} actions={actions} />
       <GroupDialog open={creatingBook} pending={createBook.isPending} words={BOOK_WORDS} onClose={() => setCreatingBook(false)} onSubmit={input => createBook.mutate(input)} />
       <AlertDialog open={!!confirm} onOpenChange={open => { if (!open) setConfirm(null); }}>

@@ -43,6 +43,8 @@ class WebBridge(
     private val onAppLock: (data: JSONObject, answer: (JSONObject) -> Unit) -> Unit,
     // Calls (`call`: a ring the page heard, a call to place; `callSetup`): the message's JSON; the answer is the reply's JSON.
     private val onCall: (data: JSONObject, answer: (JSONObject) -> Unit) -> Unit,
+    // What another app shared (`shared`: list, read; Share.Reader): the message's JSON; the answer is the reply's JSON.
+    private val onShared: (data: JSONObject, answer: (JSONObject) -> Unit) -> Unit,
 ) {
     fun attach(webView: WebView): Boolean {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return false
@@ -134,6 +136,17 @@ class WebBridge(
                     activity.runOnUiThread {
                         try {
                             if (id != null) reply.postMessage(answer.put("id", id).toString())
+                        } catch (_: Exception) {
+                            // The page is gone.
+                        }
+                    }
+                }
+            }
+            "shared" -> data.optString("id").takeIf { validId(it) }?.let { id ->
+                onShared(data) { answer ->
+                    activity.runOnUiThread {
+                        try {
+                            reply.postMessage(answer.put("id", id).toString())
                         } catch (_: Exception) {
                             // The page is gone.
                         }

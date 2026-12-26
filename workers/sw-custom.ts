@@ -177,6 +177,50 @@ notificationScope.addEventListener('message', event => {
   });
   event.waitUntil(task.then(shown => event.ports?.[0]?.postMessage({ ok: true, shown }), () => event.ports?.[0]?.postMessage({ ok: false })));
 });
+// Web Share Target (the manifest's share_target): another app's text and files
+// arrive as a POST to /share. They are kept in Cache Storage for the /share
+// page, which takes them once (src/lib/platform.ts receiveShared), with the
+// account signed in now, so a later session of another account drops them.
+const SHARE_CACHE = 'unihub-share';
+const SHARE_MAX_FILES = 20;
+const SHARE_MAX_BYTES = 64 * 1024 * 1024;
+interface ShareFetchEvent { request: Request; respondWith(response: Promise<Response>): void }
+async function signedInUserId() {
+  try {
+    const response = await fetch('/api/auth/me?background=1', { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(4000), headers: { Accept: 'application/json', 'X-Background-Sync': '1' } });
+    const id = response.ok ? (await response.json())?.user?.id : null;
+    return typeof id === 'string' ? id : null;
+  } catch { return null; }
+}
+async function stashShare(request: Request) {
+  try {
+    const form = await request.formData();
+    const field = (name: string) => { const value = form.get(name); return typeof value === 'string' ? value : ''; };
+    await caches.delete(SHARE_CACHE);
+    const cache = await caches.open(SHARE_CACHE);
+    const kept: File[] = [];
+    const refused: string[] = [];
+    let total = 0;
+    for (const file of form.getAll('files')) {
+      if (typeof file === 'string') continue;
+      if (kept.length >= SHARE_MAX_FILES || total + file.size > SHARE_MAX_BYTES) { refused.push(file.name); continue; }
+      total += file.size;
+      await cache.put(`/share/file/${kept.length}`, new Response(file));
+      kept.push(file);
+    }
+    await cache.put('/share/items', new Response(JSON.stringify({ at: Date.now(), owner: await signedInUserId(), title: field('title'), text: field('text'), url: field('url'),
+      files: kept.map(file => ({ name: file.name, type: file.type })), refused })));
+  } catch (error) {
+    // The page then says that nothing waits.
+    console.error('[SW] Share not kept:', (error as Error).name);
+    await caches.delete(SHARE_CACHE).catch(() => false);
+  }
+  return Response.redirect('/share', 303);
+}
+(self as unknown as { addEventListener(type: 'fetch', listener: (event: ShareFetchEvent) => void): void }).addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method === 'POST' && url.origin === notificationScope.location.origin && url.pathname === '/share') event.respondWith(stashShare(event.request));
+});
 // Retired installations may have a pending one-shot/periodic registration. Do not poll or consume reminders.
 // Recording uploads have their own sync handler in recording-uploads-sw.js.
 notificationScope.addEventListener('sync', event => { if (event.tag !== 'recording-uploads') event.waitUntil(Promise.resolve()); });

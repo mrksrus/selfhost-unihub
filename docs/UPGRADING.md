@@ -5,6 +5,14 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.47.5 Sharing into UniHub
+
+No database upgrade. Sharing to UniHub from other Android apps needs the
+0.47.5 Android app; older apps keep working without it. What changed is in the
+[changelog](../CHANGELOG.md#0475-sharing-into-unihub). The Android app window is now
+0.47.5 back to 0.47.2; the 0.47.1 app leaves it. The minimum app stays 0.39.2
+([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.47.4 Remote images
 
 No database upgrade and nothing to do. What changed is in the
