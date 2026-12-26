@@ -11,7 +11,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - Settings › Mail › Reading has "Mark messages as read": On open (as
   before), On reply (when a reply or a reply to all is sent, also a
   scheduled one; a forward does not count) or Manual only. Read and
-  Unread, bulk read and the read swipe work in every mode.
+  Unread, bulk read and the read swipe work in every mode. An AI app with
+  Read and write for Mail can change it as well.
 - Each mail account can have quiet hours (Settings › Notifications, off by
   default): from a start to an end time, over midnight too, in the time
   zone of Settings › Profile. During them the account sends no new-mail

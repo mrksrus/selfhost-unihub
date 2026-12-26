@@ -19,6 +19,7 @@ import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settin
 import { ADMIN_REASON, allowedByFloor, policyReason } from '@/components/settings/setting-policy';
 import { folderName } from '@/components/mail/mail-page-model';
 import { t } from '@/i18n';
+import { rich } from '@/i18n/rich';
 import { settingsHref } from '@/components/settings/settings-sections';
 
 // What is announced, per mail account and per calendar (F6). The server
@@ -113,7 +114,7 @@ function AccountNotifications({ account, settings, unavailable, change }: {
               </SelectContent>
             </Select>
           </SettingsRow>
-          <SettingsRow label="Quiet hours" description="No notifications from this account during these hours. The mail still arrives." htmlFor={id('quiet')} lock={lock('quiet_hours_enabled')}>
+          <SettingsRow label={t('Quiet hours')} description={t('No notifications from this account during these hours. The mail still arrives.')} htmlFor={id('quiet')} lock={lock('quiet_hours_enabled')}>
             <Switch id={id('quiet')} checked={values.quiet_hours_enabled} disabled={disabled('quiet_hours_enabled')} onCheckedChange={checked => change({ quiet_hours_enabled: checked })} />
           </SettingsRow>
           {values.quiet_hours_enabled && <QuietHours id={id} values={values} disabled={disabled('quiet_hours_start') || disabled('quiet_hours_end')} change={change} />}
@@ -133,13 +134,13 @@ function QuietHours({ id, values, disabled, change }: {
       onChange={event => { const minutes = minutesOf(event.target.value); if (minutes !== null) change({ [key]: minutes }); }} />
   );
   return (
-    <SettingsRow label="From and until" htmlFor={id('quiet_hours_start')}
+    <SettingsRow label={t('From and until')} htmlFor={id('quiet_hours_start')}
       description={timezone
-        ? `In your time zone, ${timezone}. An end before the start runs over midnight.`
-        : <>The server keeps your quiet hours in its own time zone until you choose yours under <Link className={cn(ROW_LINK, 'underline')} to={settingsHref('account')}>Account</Link>. An end before the start runs over midnight.</>}>
-      {field('quiet_hours_start', 'Quiet hours start')}
-      <span className="text-sm text-muted-foreground">to</span>
-      {field('quiet_hours_end', 'Quiet hours end')}
+        ? t('In your time zone, {timezone}. An end before the start runs over midnight.', { timezone })
+        : rich('The server keeps your quiet hours in its own time zone until you choose yours under <a>Profile</a>. An end before the start runs over midnight.', { a: text => <Link className={cn(ROW_LINK, 'underline')} to={settingsHref('account')}>{text}</Link> })}>
+      {field('quiet_hours_start', t('Quiet hours start'))}
+      <span className="text-sm text-muted-foreground">{t('to')}</span>
+      {field('quiet_hours_end', t('Quiet hours end'))}
     </SettingsRow>
   );
 }

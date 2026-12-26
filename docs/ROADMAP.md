@@ -175,9 +175,9 @@ These items are not planned. Each one can come after 1.0, or never.
 - CalDAV task lists, with their manual sort order
 - UnifiedPush as an optional notification route
 - Sharing into UniHub from other Android apps, document scanning
-- Quiet hours and smart notification rules
+- Smart notification rules
 - More per-account mail settings: a reply-to address, the default for remote
-  images, when a message counts as read
+  images
 - Encrypting mail and files inside the server beyond volume encryption
 - Several API processes or replicas
 - Communication between UniHub servers
