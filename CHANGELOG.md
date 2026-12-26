@@ -22,6 +22,9 @@ No database upgrade. The Android and iPhone apps need no update.
 - Images of 2 by 2 pixels or smaller are tracking pixels and are not shown.
   Only PNG, JPEG, GIF, WebP, AVIF and BMP pictures up to 5 MB are shown;
   UniHub fetches nothing from private network addresses.
+- Reference pictures: `settings-mail-signing-wide-*` and
+  `settings-mail-swipe-phone-*` are replaced (the new row moves the sections
+  below it by less than a pixel).
 
 ## 0.47.3 Reading and quiet hours
 
