@@ -13,10 +13,15 @@ import { calendarApi, invalidateCalendarQueries } from '@/lib/calendar-api';
 import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
+import { t } from '@/i18n';
 
 type Received = { kind: ShareKind; items: SharedItems };
 
-const MODULE_NAME: Record<'mail' | 'calendar' | 'contacts', string> = { mail: 'Mail', calendar: 'Calendar', contacts: 'Contacts' };
+const turnedOff = (module: 'mail' | 'calendar' | 'contacts') => ({
+  mail: t('Mail is turned off, so what was shared cannot go there. Turn it on in Settings, then share it again.'),
+  calendar: t('Calendar is turned off, so what was shared cannot go there. Turn it on in Settings, then share it again.'),
+  contacts: t('Contacts is turned off, so what was shared cannot go there. Turn it on in Settings, then share it again.'),
+})[module];
 
 /**
  * What another app shared (Android's share sheet, an installed web app's
@@ -46,21 +51,21 @@ export default function SharePage() {
 
   const importCalendar = useSessionMutation({
     mutationFn: async (file: File) => {
-      if (file.size > 512 * 1024) throw new Error('The calendar file is larger than 512 KiB, the most an import takes.');
+      if (file.size > 512 * 1024) throw new Error(t('The calendar file is larger than 512 KiB, the most an import takes.'));
       return calendarApi.importCalendar(await file.text(), '');
     },
     onSuccess: imported => {
       void invalidateCalendarQueries(client);
-      toast({ title: `Imported ${imported.count} into ${imported.name}` });
+      toast({ title: t('Imported {count} into {name}', { count: imported.count, name: imported.name }) });
       navigate('/calendar', { replace: true });
     },
   });
 
   const unavailable = (module: 'mail' | 'calendar' | 'contacts') =>
-    isEnabled(module as ModuleId) ? null : `${MODULE_NAME[module]} is turned off, so what was shared cannot go there. Turn it on in Settings, then share it again.`;
+    isEnabled(module as ModuleId) ? null : turnedOff(module);
 
   const toEmail = (items: SharedItems) => {
-    const reason = unavailable('mail') ?? (accounts.data?.length === 0 ? 'Add a mail account in Mail first, then share it again.' : null);
+    const reason = unavailable('mail') ?? (accounts.data?.length === 0 ? t('Add a mail account in Mail first, then share it again.') : null);
     if (reason) { setBlocked(reason); return; }
     handShared(items);
     navigate('/mail?action=compose&shared=1', { replace: true });
@@ -92,37 +97,37 @@ export default function SharePage() {
 
   const refusedNote = received && received !== 'reading' && received.items.refused.length > 0 && (
     <p role="alert" className="text-sm text-destructive">
-      Not taken: {received.items.refused.join(', ')}. A share brings in at most 20 files and {SHARE_MAX_BYTES / 1024 / 1024} MB in all, and only files UniHub can read.
+      {t('Not taken: {names}. A share brings in at most 20 files and {size} MB in all, and only files UniHub can read.', { names: received.items.refused.join(', '), size: SHARE_MAX_BYTES / 1024 / 1024 })}
     </p>
   );
 
   const body = () => {
-    if (blocked) return <EmptyState icon={Share2} title="This cannot be shared to UniHub" description={blocked}
-      action={<Button asChild variant="outline"><Link to="/settings?section=pages">Module settings</Link></Button>} />;
-    if (error) return <ErrorState title="What was shared could not be read" error={error} />;
-    if (received === 'reading' || (received && !ready) || straightToEmail) return <LoadingState label="Reading what was shared…" />;
-    if (!received) return <EmptyState icon={Share2} title="Nothing was shared"
-      description="What another app shares to UniHub is offered here once. Share it again from that app." />;
+    if (blocked) return <EmptyState icon={Share2} title={t('This cannot be shared to UniHub')} description={blocked}
+      action={<Button asChild variant="outline"><Link to="/settings?section=pages">{t('Module settings')}</Link></Button>} />;
+    if (error) return <ErrorState title={t('What was shared could not be read')} error={error} />;
+    if (received === 'reading' || (received && !ready) || straightToEmail) return <LoadingState label={t('Reading what was shared…')} />;
+    if (!received) return <EmptyState icon={Share2} title={t('Nothing was shared')}
+      description={t('What another app shares to UniHub is offered here once. Share it again from that app.')} />;
     if (received.kind === 'mail') return <div className="space-y-4">{refusedNote}</div>;
     const [file] = received.items.files;
     const calendar = received.kind === 'calendar';
     return (
       <section className="space-y-4 rounded-xl bg-card p-5" aria-labelledby="share-choice">
-        <h2 id="share-choice" className="text-base font-semibold">{calendar ? 'Add these events to your calendar?' : 'Add to your contacts?'}</h2>
+        <h2 id="share-choice" className="text-base font-semibold">{calendar ? t('Add these events to your calendar?') : t('Add to your contacts?')}</h2>
         <p className="break-words text-sm text-muted-foreground">
-          {file.name}. {calendar
-            ? 'The events go into a new calendar of their own, without replies, reminders or later updates.'
-            : 'You see what the file holds and decide before anything is written.'}
+          {calendar
+            ? t('{name}. The events go into a new calendar of their own, without replies, reminders or later updates.', { name: file.name })
+            : t('{name}. You see what the file holds and decide before anything is written.', { name: file.name })}
         </p>
         {refusedNote}
         <div className="flex flex-wrap gap-2">
           <Button autoFocus disabled={importCalendar.isPending}
             onClick={() => (calendar ? toCalendar(file) : toContacts(received.items))}>
             {calendar ? <CalendarPlus aria-hidden="true" /> : <UserPlus aria-hidden="true" />}
-            {calendar ? 'Add to Calendar' : 'Add to Contacts'}
+            {calendar ? t('Add to Calendar') : t('Add to Contacts')}
           </Button>
           <Button variant="outline" disabled={importCalendar.isPending} onClick={() => toEmail(received.items)}>
-            <Mail aria-hidden="true" />Attach to a new email
+            <Mail aria-hidden="true" />{t('Attach to a new email')}
           </Button>
         </div>
         {importCalendar.error && <p role="alert" className="text-sm text-destructive">{importCalendar.error.message}</p>}
@@ -132,7 +137,7 @@ export default function SharePage() {
 
   return (
     <PageShell>
-      <PageHeader title="Shared with UniHub" hideSearch />
+      <PageHeader title={t('Shared with UniHub')} hideSearch />
       <PageBody width="reading">{body()}</PageBody>
     </PageShell>
   );

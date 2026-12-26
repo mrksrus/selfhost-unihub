@@ -469,7 +469,7 @@ export async function discardShared() {
 }
 
 async function receiveFromApp(bridge: AndroidBridge): Promise<SharedItems | null> {
-  const failure = 'The app could not hand over what was shared. Share it again.';
+  const failure = t('The app could not hand over what was shared. Share it again.');
   const ask = (fields: Record<string, unknown>) => askApp(bridge, { type: 'shared', id: crypto.randomUUID(), ...fields }, { failure });
   const list = await ask({ action: 'list' });
   if (list.empty === true) return null;
@@ -489,7 +489,7 @@ async function receiveFromApp(bridge: AndroidBridge): Promise<SharedItems | null
         const bytes = Uint8Array.from(atob(typeof chunk.data === 'string' ? chunk.data : ''), char => char.charCodeAt(0));
         parts.push(bytes);
         offset += bytes.length;
-        if (total + offset > SHARE_MAX_BYTES) throw new Error('too large');
+        if (total + offset > SHARE_MAX_BYTES) throw new Error('too large'); // i18n-skip: caught below, never shown
         if (chunk.done === true) break;
       }
     } catch {

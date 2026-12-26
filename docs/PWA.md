@@ -70,7 +70,8 @@ support it (Chromium on Android and on desktop, from the manifest's
 `share_target`): text, links and files shared to "UniHub" open the same
 `/share` page as the [Android app](ANDROID.md#sharing-to-unihub), with the
 same offers, limits and module checks. iPhone and iPad do not offer web
-apps as share targets.
+apps as share targets, and the [iPhone app](IOS.md) takes no shares yet:
+there `/share` only says that nothing was shared.
 
 The browser posts the share to `/share`; the service worker takes it, keeps
 it in Cache Storage (`unihub-share`) with the time and the account signed in
