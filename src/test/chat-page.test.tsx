@@ -656,4 +656,22 @@ describe('message text', () => {
       expect(performance.now() - started).toBeLessThan(100);
     }
   });
+
+  it('still loads where a lookbehind cannot be compiled, and links web addresses there', async () => {
+    // Safari before 16.4: the module loads with every page, so a pattern it cannot compile would blank the whole app.
+    const Real = RegExp;
+    vi.stubGlobal('RegExp', function (source: string, flags?: string) {
+      if (String(source).includes('(?<')) throw new SyntaxError('Invalid regular expression: invalid group specifier name');
+      return new Real(source, flags);
+    });
+    vi.resetModules();
+    try {
+      const { textParts: oldSafari } = await import('@/components/chat/chat-state');
+      expect(oldSafari('See https://example.com/a or ada@example.com.')).toEqual([
+        { text: 'See ' }, { text: 'https://example.com/a', href: 'https://example.com/a' }, { text: ' or ada@example.com.' }]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
 });

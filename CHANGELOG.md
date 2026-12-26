@@ -23,9 +23,6 @@ iPhone apps need no update.
   Chromium-based browsers, and Settings › Mail › Email links on other
   websites asks Firefox and other browsers that allow it. Safari does not.
   Signed out, an email link opens the composer after signing in.
-- Chat now needs Safari 16.4 or later (it needed Safari 16): an older Safari
-  cannot read the pattern that finds links in a message and shows a blank
-  page ([Chat](docs/CHAT.md)).
 - Reference pictures: `settings-mail-swipe-phone-*` are replaced (the new
   row above moves the section by less than a pixel).
 

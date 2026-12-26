@@ -91,7 +91,15 @@ export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(
 
 // Web addresses, mailto links and plain email addresses; a link does not end in the sentence's punctuation.
 // An address starts only where a word starts, so a long run without "@" is scanned once, not from every character.
-const LINK = /(https?:\/\/[^\s<>"]+[^\s<>".,:;!?)\]}']|mailto:[^\s<>"]+[^\s<>".,:;!?)\]}']|(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)/gu;
+// Built at run time: Safari before 16.4 cannot compile the lookbehind, and this module loads with every page.
+const LINK = (() => {
+  const web = String.raw`https?:\/\/[^\s<>"]+[^\s<>".,:;!?)\]}']|mailto:[^\s<>"]+[^\s<>".,:;!?)\]}']`;
+  try {
+    return new RegExp(String.raw`(${web}|(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)`, 'gu');
+  } catch {
+    return new RegExp(`(${web})`, 'gu');
+  }
+})();
 
 /**
  * A message's text in pieces: plain text, the web and email addresses in it
