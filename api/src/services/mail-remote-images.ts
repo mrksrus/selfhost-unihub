@@ -8,6 +8,7 @@ import net from 'node:net';
 import { db } from '../state';
 import { JWT_SECRET } from '../config';
 import { ApiError, forbidden, notFound } from '../http/errors';
+import { msg, s } from '../i18n';
 import { isPublicNetworkAddress, networkPolicyError, normalizeNetworkHost, resolveNetworkHost } from '../security/outbound-network';
 import { isModuleEnabled } from './module-settings';
 import { appLockRefusal } from './devices';
@@ -159,8 +160,8 @@ async function connectionTarget(url: URL, timeoutMs: number) {
   return { hostname, ...(addresses.find(item => item.family === 4) || addresses[0]) };
 }
 
-const unavailable = (message = 'The image could not be loaded from its server.') => Object.assign(new ApiError(502, 'REMOTE_IMAGE_UNAVAILABLE', message), { expose: true });
-const tooLarge = () => new ApiError(413, 'REMOTE_IMAGE_TOO_LARGE', `The image is larger than ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`);
+const unavailable = (message = s('The image could not be loaded from its server.')) => Object.assign(new ApiError(502, 'REMOTE_IMAGE_UNAVAILABLE', message), { expose: true });
+const tooLarge = () => new ApiError(413, 'REMOTE_IMAGE_TOO_LARGE', msg`The image is larger than ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`);
 const notAnImage = () => new ApiError(415, 'REMOTE_IMAGE_TYPE', 'This is not a picture UniHub shows.');
 
 interface Answer { status: number; location?: string; body?: Buffer }
@@ -227,7 +228,7 @@ async function download(start: URL, signal: AbortSignal) {
     const answer = await requestOnce(url, target, timeout);
     if (answer.body) return answer.body;
     if (!answer.location) throw unavailable();
-    if (redirects === MAX_REDIRECTS) throw unavailable('The image\'s server redirected too often.');
+    if (redirects === MAX_REDIRECTS) throw unavailable(s('The image\'s server redirected too often.'));
     // Every hop is checked like the first: http or https, no credentials, a public address.
     const next = (() => { try { return new URL(answer.location!, url); } catch { return null; } })();
     if (!next || !['http:', 'https:'].includes(next.protocol) || next.username || next.password) throw networkPolicyError('The image\'s server redirected to an address UniHub does not fetch.');

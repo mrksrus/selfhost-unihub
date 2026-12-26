@@ -9,13 +9,14 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 ## 0.47.4 (unreleased)
 
 Remote images in mail now load through UniHub, so senders never see your
-address or device. No database upgrade. The Android apps need no update.
+address or device. How it works is in [Email privacy](docs/OFFLINE.md#email-privacy).
+No database upgrade. The Android and iPhone apps need no update.
 
 - UniHub's server fetches a message's remote images and hands them to the
   reader; your browser or phone no longer contacts the sender's servers.
   The sender can still tell that the message was opened, from UniHub's
   server.
-- New setting, Settings, Mail, Reading: **Remote images**. "Load, except
+- New setting, Settings › Mail › Reading: **Remote images**. "Load, except
   trackers" is the new default; "Load all" and "Block" (the behaviour until
   now) are the other choices. Each message can still show or block them.
 - Images of 2 by 2 pixels or smaller are tracking pixels and are not shown.

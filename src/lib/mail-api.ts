@@ -602,7 +602,7 @@ export async function fetchMailDetail(emailId: string, signal?: AbortSignal): Pr
 /** The ticket that loads one message's remote images through UniHub (GET /api/mail/remote-image). */
 export async function fetchRemoteImageTicket(emailId: string, signal?: AbortSignal): Promise<RemoteImageTicketResponse> {
   const response = await api.get<RemoteImageTicketResponse>(`/mail/emails/${encodeURIComponent(emailId)}/remote-images`, { signal });
-  if (response.error || !response.data?.ticket) throw new Error(response.error || 'Could not prepare the images');
+  if (response.error || !response.data?.ticket) throw new Error(response.error || t('Could not prepare the images'));
   return response.data;
 }
 

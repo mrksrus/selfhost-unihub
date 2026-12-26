@@ -794,6 +794,7 @@ stricter. See [Data-safety policies](#data-safety-policies).
 | `compose_templates`, `compose_scheduled_send`, `compose_format_switch` | `true`, `false`: the optional compose features, whose button the composer shows only while on | `false` | Mail and rules |
 | `compose_send_delay` | `0`, `30`, `60`, `300`, `900`: seconds Send waits as a scheduled draft, so it can be undone ([Scheduled send](MAIL_SYNC.md#scheduled-send)) | `0` | Mail and rules |
 | `reading_format` | `theme` (the dark theme's reading view, the original in light), `simplified`, `original`, `auto` (decided from the message) | `theme` | Mail and rules |
+| `mail_remote_images` | `except_trackers` (through UniHub, suspected trackers skipped), `allowed`, `blocked`; a message can still change it ([Email privacy](OFFLINE.md#email-privacy)) | `except_trackers` | Mail and rules |
 | `mail_threaded_view` | `true`, `false` | `false` | Mail and rules |
 | `mail_preview_lines` | `0` to `5` | `1` | Mail and rules |
 | `mail_mark_read` | when an unread message becomes read: `open` (when it is opened: the reader, the phone's reader, a notification's link, the keyboard through the list, a message unfolded in a conversation), `reply` (on the server, when a reply or reply to all to it is sent, scheduled sends and replies finished from Drafts included; a forward does not count), `manual` (only Read, bulk read and the read swipe, which work in every mode) | `open` | Mail and rules |
