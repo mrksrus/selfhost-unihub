@@ -29,6 +29,7 @@ import MailRuleSettings from '@/components/settings/MailRuleSettings';
 import ChatSettings from '@/components/settings/ChatSettings';
 import DeleteDataSettings from '@/components/settings/DeleteDataSettings';
 import BinSettings from '@/components/settings/BinSettings';
+import { t } from '@/i18n';
 
 const ExportSettings = lazy(() => import('@/components/settings/ExportSettings'));
 
@@ -72,7 +73,7 @@ const Settings = () => {
     return (!module || isEnabled(module)) && (id !== 'ai-access' || ai);
   }) ?? (phone ? null : 'account');
   const entry = SETTINGS_SECTIONS.find(entry => entry.id === section);
-  const label = entry?.label ?? 'Settings';
+  const label = entry?.label ?? t('Settings');
   // A section of a locked module asks for the unlock in place; Export my
   // data and Delete data reach every module, so they ask while any lock is
   // on, and the Bin while a module it holds items of is locked.
@@ -92,7 +93,7 @@ const Settings = () => {
 
   if (!section) return (
     <PageShell>
-      <PageHeader title="Settings" />
+      <PageHeader title={t('Settings')} />
       <PageBody width="reading"><SettingsPanel page /></PageBody>
     </PageShell>
   );
@@ -101,12 +102,12 @@ const Settings = () => {
       <PageBody width="reading">
         {lockedArea && (lock.status === 'setup'
           ? <AppLockRequiredPrompt area={lockedArea} variant="inline" />
-          : <LockScreen area={lockedArea} variant="inline" title={lockedArea === 'app' ? 'Unlock to continue' : undefined}
-              description={lockedArea === 'app' ? `${label} reaches what the app lock protects.` : undefined} />)}
+          : <LockScreen area={lockedArea} variant="inline" title={lockedArea === 'app' ? t('Unlock to continue') : undefined}
+              description={lockedArea === 'app' ? t('{label} reaches what the app lock protects.', { label }) : undefined} />)}
         {View && <View />}
         {exportVisited && (
           <div hidden={!exportShown}>
-            <Suspense fallback={<LoadingState compact label="Loading Export my data…" />}>
+            <Suspense fallback={<LoadingState compact label={t('Loading Export my data…')} />}>
               <ExportSettings active={exportShown} />
             </Suspense>
           </div>

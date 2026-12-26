@@ -6,13 +6,14 @@ import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import type { DirectoryEntry, DirectoryEntryInput, DirectoryEntryResponse, DirectoryResponse } from '../../api/src/contracts/directory';
+import { t } from '@/i18n';
 
 export type { DirectoryEntry, DirectoryEntryInput } from '../../api/src/contracts/directory';
 
 export const directoryQueryKeys = { all: ['directory'] as const };
 
 const entryOf = (answer: DirectoryEntryResponse | undefined) => {
-  if (!answer?.entry) throw new Error('The server sent no directory entry.');
+  if (!answer?.entry) throw new Error(t('The server sent no directory entry.'));
   return answer.entry;
 };
 

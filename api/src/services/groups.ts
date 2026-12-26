@@ -13,6 +13,7 @@ import { checkPeoplePolicies, deleteGroupPolicies, groupRules, groupsWithPolicie
 import { applyPolicyChange } from './module-lifecycle';
 import { publishBooksChanged, publishCalendarShares } from './realtime';
 import { utcIso as iso } from './sql';
+import { msg } from '../i18n';
 
 // The organisation's groups and their members (F3) have one owner: this
 // service (a lint fence keeps their SQL here). Who may do what with a group
@@ -235,7 +236,7 @@ async function deleteGroup(adminId: string, groupId: string, req: AuthRequest | 
 function memberIds(input: unknown): string[] {
   const ids = (input && typeof input === 'object' ? input as { user_ids?: unknown } : {}).user_ids;
   if (!Array.isArray(ids) || !ids.length || ids.length > MAX_MEMBERS_AT_ONCE || !ids.every(id => typeof id === 'string' && UUID.test(id))) {
-    throw badRequest('MEMBERS_INVALID', `Expected { user_ids: [...] } with 1 to ${MAX_MEMBERS_AT_ONCE} people.`);
+    throw badRequest('MEMBERS_INVALID', msg`Expected { user_ids: [...] } with 1 to ${MAX_MEMBERS_AT_ONCE} people.`);
   }
   return [...new Set(ids.map(id => (id as string).toLowerCase()))];
 }

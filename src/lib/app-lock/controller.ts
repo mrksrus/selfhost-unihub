@@ -30,6 +30,7 @@ import { recentSignIn, signedInInThisPage } from '@/lib/app-lock/session';
 import {
   covers, dueOnReturn, HEARTBEAT_MS, isOpen, normalScope, noteActive, noteHidden, noteLocked, readTimeline, writeTimelineConfig, type TimelineRecord,
 } from '@/lib/app-lock/timeline';
+import { t } from '@/i18n';
 
 /** While unlocked and visible, the server hears "open" this often (its open_until allows 90 s more). */
 export const OPEN_REPORT_MS = 60_000;
@@ -38,8 +39,8 @@ export const CONFIRM_VALID_MS = 60_000;
 // The device's state on the server is read again on return after this long.
 const REFRESH_AFTER_MS = 5 * 60_000;
 
-const WEB_DEVICE_LOCK_REASON = 'Your browser can’t tell when the device locks; UniHub locks after the time above.';
-const IPHONE_DEVICE_LOCK_REASON = 'An iPhone doesn’t tell an app in the background that it locked; UniHub locks after the time above.';
+const WEB_DEVICE_LOCK_REASON = t('Your browser can’t tell when the device locks; UniHub locks after the time above.');
+const IPHONE_DEVICE_LOCK_REASON = t('An iPhone doesn’t tell an app in the background that it locked; UniHub locks after the time above.');
 const NO_PIN: AppLockPinState = { failures: 0, waitUntil: null, attemptsLeft: null };
 
 export type AppLockSnapshot = Omit<AppLockValue, 'locked' | 'unlock' | 'confirm' | 'lockNow' | 'setPin' | 'saveSettings' | 'signOut'> & {
@@ -527,7 +528,7 @@ export class AppLockController {
     const status = this.status();
     if (status === 'off' || status === 'unlocked') return { ok: true };
     if (status === 'checking' || !this.hasMethod) return { ok: false, reason: this.pinSet ? 'unavailable' : 'no-pin' };
-    const result = await this.verify(pin, 'Unlock UniHub');
+    const result = await this.verify(pin, t('Unlock UniHub'));
     if (!result.ok || this.ended) return result;
     this.unlocked = true;
     await this.opened();
@@ -538,7 +539,7 @@ export class AppLockController {
 
   confirm = async (pin?: string): Promise<UnlockResult> => {
     if (!this.hasMethod) return this.scope.length ? { ok: false, reason: 'no-pin' } : { ok: true };
-    const result = await this.verify(pin, 'Confirm it’s you');
+    const result = await this.verify(pin, t('Confirm it’s you'));
     if (result.ok && !this.ended) this.confirmedAt = this.now();
     return result;
   };
@@ -579,10 +580,10 @@ export class AppLockController {
     const current = settingValues(this.settings);
     const next = { ...current, ...patch, app_lock_scope: normalScope(patch.app_lock_scope ?? current.app_lock_scope) };
     if (this.scope.length && this.hasMethod && isWeakening(current, next) && this.now() - this.confirmedAt > CONFIRM_VALID_MS) {
-      throw new Error('Confirm it’s you first, then change the app lock.');
+      throw new Error(t('Confirm it’s you first, then change the app lock.'));
     }
     if (next.app_lock_scope.length && !this.hasMethod) {
-      throw new Error(this.native.deviceSecure || !pinSupport().available ? 'This device has no way to unlock UniHub yet.' : 'Set a UniHub PIN first.');
+      throw new Error(this.native.deviceSecure || !pinSupport().available ? t('This device has no way to unlock UniHub yet.') : t('Set a UniHub PIN first.'));
     }
     const saved = await this.server.saveDeviceSettings(patch.app_lock_scope ? { ...patch, app_lock_scope: next.app_lock_scope } : patch);
     if (this.ended) return saved;

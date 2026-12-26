@@ -34,6 +34,7 @@ import { SectionCard } from '@/components/ui/section-card';
 import { NarrowOnly, PageBody, PageHeader, PageShell, PanelGroup, PanelHeader, PanelItem } from '@/components/layout/PageShell';
 import { RecordingFields } from '@/components/recordings/RecordingFields';
 import { DeviceRecordingRow, RecordingRow } from '@/components/recordings/RecordingRows';
+import { t, tc } from '@/i18n';
 
 type PendingAudio = {
   blob: Blob;
@@ -176,21 +177,21 @@ const Recordings = () => {
         onProgress: bytes => setUploadProgress(Math.round((bytes / audio.blob.size) * 100)),
       });
       if (outcome.kind === 'done') return 'uploaded';
-      if (outcome.kind === 'signed-out') throw new Error('Sign in again, then save the recording.');
-      throw new Error(outcome.kind === 'paused' ? 'The upload was paused.' : outcome.error);
+      if (outcome.kind === 'signed-out') throw new Error(t('Sign in again, then save the recording.'));
+      throw new Error(outcome.kind === 'paused' ? t('The upload was paused.') : outcome.error);
     },
     onSuccess: (result) => {
       resetForm();
       if (result === 'uploaded') {
         queryClient.invalidateQueries({ queryKey: recordingsQueryKeys.all });
-        toast({ title: 'Recording saved' });
+        toast({ title: t('Recording saved') });
       } else {
-        toast({ title: 'Uploading recording', description: 'It is kept on this device until the upload finishes. You can leave this page.' });
+        toast({ title: t('Uploading recording'), description: t('It is kept on this device until the upload finishes. You can leave this page.') });
       }
     },
     onError: (error: Error) => {
       setUploadProgress(null);
-      toast({ title: 'Recording upload failed', description: error.message, variant: 'destructive' });
+      toast({ title: t('Recording upload failed'), description: error.message, variant: 'destructive' });
     },
   });
 
@@ -203,7 +204,7 @@ const Recordings = () => {
   const continueStoredRecording = async (item: StoredRecording) => {
     const blob = await readStoredRecordingBlob(item.id).catch(() => null);
     if (!blob) {
-      toast({ title: 'The audio of this recording is missing on this device', variant: 'destructive' });
+      toast({ title: t('The audio of this recording is missing on this device'), variant: 'destructive' });
       return;
     }
     setPendingAudio({
@@ -248,17 +249,18 @@ const Recordings = () => {
       }
       setDiscardTarget(null);
       if (result.kind === 'busy' || result.kind === 'unsupported') {
-        toast({ title: 'Recording is still uploading', description: 'Try discarding it again in a moment.', variant: 'destructive' });
+        toast({ title: t('Recording is still uploading'), description: t('Try discarding it again in a moment.'), variant: 'destructive' });
         return;
       }
       void closeUploadNotices([`recording-upload:${item.id}`]);
       if (result.kind === 'uploaded') {
         queryClient.invalidateQueries({ queryKey: recordingsQueryKeys.all });
-        toast({ title: 'Recording was already uploaded', description: `${item.details.title || 'The recording'} finished uploading before it could be discarded. Delete it from your recordings if you do not want it.` });
+        toast({ title: t('Recording was already uploaded'), description: item.details.title ? t('{title} finished uploading before it could be discarded. Delete it from your recordings if you do not want it.', { title: item.details.title })
+          : t('The recording finished uploading before it could be discarded. Delete it from your recordings if you do not want it.') });
       }
     } catch {
       setDiscardTarget(null);
-      toast({ title: 'Recording was not discarded', variant: 'destructive' });
+      toast({ title: t('Recording was not discarded'), variant: 'destructive' });
     } finally {
       setDiscarding(false);
       if (item.state === 'queued') kickRecordingUploads();
@@ -267,8 +269,8 @@ const Recordings = () => {
 
   const downloadStoredRecording = async (item: StoredRecording) => {
     const blob = await readStoredRecordingBlob(item.id).catch(() => null);
-    if (blob) await saveFile(blob, item.details.original_filename).catch(() => toast({ title: 'Could not save the recording', variant: 'destructive' }));
-    else toast({ title: 'The audio of this recording is missing on this device', variant: 'destructive' });
+    if (blob) await saveFile(blob, item.details.original_filename).catch(() => toast({ title: t('Could not save the recording'), variant: 'destructive' }));
+    else toast({ title: t('The audio of this recording is missing on this device'), variant: 'destructive' });
   };
 
   const updateRecording = useMutation({
@@ -276,10 +278,10 @@ const Recordings = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: recordingsQueryKeys.all });
       setEditing(null);
-      toast({ title: 'Recording updated' });
+      toast({ title: t('Recording updated') });
     },
     onError: (error: Error) => {
-      toast({ title: 'Could not update recording', description: error.message, variant: 'destructive' });
+      toast({ title: t('Could not update recording'), description: error.message, variant: 'destructive' });
     },
   });
 
@@ -290,17 +292,17 @@ const Recordings = () => {
     onSuccess: (binItemIds, { title }) => {
       queryClient.invalidateQueries({ queryKey: recordingsQueryKeys.all });
       setDeleteTarget(null);
-      bin.movedToBin(title || 'The recording', binItemIds);
+      bin.movedToBin(title || t('The recording'), binItemIds);
     },
     onError: (error: Error) => {
-      toast({ title: 'Could not delete recording', description: error.message, variant: 'destructive' });
+      toast({ title: t('Could not delete recording'), description: error.message, variant: 'destructive' });
     },
   });
 
   const handleImportFile = (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith('audio/') && !AUDIO_FILE.test(file.name)) {
-      toast({ title: 'Please choose an audio file', variant: 'destructive' });
+      toast({ title: t('Please choose an audio file'), variant: 'destructive' });
       return;
     }
     setPendingAudio({ blob: file, filename: file.name, contentType: file.type || 'audio/mpeg', source: 'imported', durationSeconds: null, jobId: null });
@@ -314,8 +316,8 @@ const Recordings = () => {
       const { blob, filename } = await api.getBlob(`/recordings/${recording.id}/file?${query}`);
       await saveFile(blob, filename || recording.original_filename || `${recording.title}.${exportMp3 ? 'mp3' : 'audio'}`);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Download failed';
-      toast({ title: exportMp3 ? 'MP3 export failed' : 'Download failed', description: message, variant: 'destructive' });
+      const message = error instanceof Error ? error.message : t('Download failed');
+      toast({ title: exportMp3 ? t('MP3 export failed') : t('Download failed'), description: message, variant: 'destructive' });
     } finally {
       setExportingId(null);
     }
@@ -328,82 +330,82 @@ const Recordings = () => {
   const starting = capture.starting;
   const recordAction = (narrow: boolean) => (
     <Button size="sm" onClick={() => void capture.start()} disabled={starting || busy || !!pendingAudio}
-      aria-label={starting ? 'Starting recording' : narrow ? 'Record' : undefined}>
+      aria-label={starting ? t('Starting recording') : narrow ? t('Record') : undefined}>
       {starting ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Mic aria-hidden="true" />}
-      <span className={narrow ? 'hidden sm:inline' : undefined}>Record</span>
+      <span className={narrow ? 'hidden sm:inline' : undefined}>{t('Record')}</span>
     </Button>
   );
   const filtered = !!(search || tagFilter || categoryFilter !== 'all');
-  const scope = binView ? 'Bin' : [categoryFilter === 'all' ? 'All recordings' : recordingCategoryLabels[categoryFilter], tagFilter].filter(Boolean).join(' · ');
+  const scope = binView ? t('Bin') : [categoryFilter === 'all' ? t('All recordings') : recordingCategoryLabels[categoryFilter], tagFilter].filter(Boolean).join(' · ');
 
   const panel = (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <PanelHeader title="Recordings" action={recordAction(false)} />
+      <PanelHeader title={t('Recordings')} action={recordAction(false)} />
       <PanelGroup>
-        <PanelItem icon={Layers} active={!binView && categoryFilter === 'all'} onSelect={() => setFilter('category', null)}>All recordings</PanelItem>
+        <PanelItem icon={Layers} active={!binView && categoryFilter === 'all'} onSelect={() => setFilter('category', null)}>{t('All recordings')}</PanelItem>
         {recordingCategories.filter(item => item !== 'none').map(item => (
           <PanelItem key={item} icon={FileAudio} active={!binView && categoryFilter === item} onSelect={() => setFilter('category', item)}>{recordingCategoryLabels[item]}</PanelItem>
         ))}
       </PanelGroup>
       {allTags.length > 0 && (
-        <PanelGroup label="Tags">
+        <PanelGroup label={t('Tags')}>
           {allTags.map(tag => (
             <PanelItem key={tag} icon={Tag} active={tagFilter === tag} onSelect={() => setFilter('tag', tagFilter === tag ? null : tag)}>{tag}</PanelItem>
           ))}
         </PanelGroup>
       )}
       <PanelGroup>
-        <PanelItem icon={Upload} onSelect={() => fileInputRef.current?.click()}>Import audio file</PanelItem>
-        <PanelItem icon={Trash2} active={binView} onSelect={() => show({ view: 'bin' })}>Bin</PanelItem>
+        <PanelItem icon={Upload} onSelect={() => fileInputRef.current?.click()}>{t('Import audio file')}</PanelItem>
+        <PanelItem icon={Trash2} active={binView} onSelect={() => show({ view: 'bin' })}>{t('Bin')}</PanelItem>
       </PanelGroup>
     </div>
   );
 
   return (
-    <PageShell panel={panel} panelLabel="Recording lists">
-      <PageHeader title="Recordings" scope={scope}
+    <PageShell panel={panel} panelLabel={t('Recording lists')}>
+      <PageHeader title={t('Recordings')} scope={scope}
         actions={!busy && !pendingAudio && <NarrowOnly>{recordAction(true)}</NarrowOnly>}>
         <div className="flex h-12 items-center gap-2 px-4 md:px-6">
           <div className="relative w-full max-w-md">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search recordings" aria-label="Search recordings" className="h-9 pl-9" disabled={binView} />
+            <Input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={t('Search recordings')} aria-label={t('Search recordings')} className="h-9 pl-9" disabled={binView} />
           </div>
         </div>
       </PageHeader>
 
       <PageBody width="reading">
         {busy && (
-          <section aria-label="Recorder" className="mb-4 flex flex-wrap items-center gap-3 rounded-card bg-card px-4 py-3">
+          <section aria-label={t('Recorder')} className="mb-4 flex flex-wrap items-center gap-3 rounded-card bg-card px-4 py-3">
             <span aria-hidden="true" className={capture.state === 'recording' ? 'h-2.5 w-2.5 rounded-full bg-destructive motion-safe:animate-pulse' : 'h-2.5 w-2.5 rounded-full bg-muted-foreground'} />
-            <span className="text-sm font-medium">{capture.state === 'recording' ? 'Recording' : 'Paused'}</span>
+            <span className="text-sm font-medium">{capture.state === 'recording' ? tc('state', 'Recording') : t('Paused')}</span>
             <span className="font-mono text-sm tabular-nums text-muted-foreground" aria-live="off">{capture.elapsedSeconds > 0 ? formatDuration(capture.elapsedSeconds) : '0:00'}</span>
             <div className="ml-auto flex gap-2">
               {capture.state === 'recording'
-                ? <Button variant="outline" size="sm" onClick={capture.pause}><Pause aria-hidden="true" />Pause</Button>
-                : <Button variant="outline" size="sm" onClick={capture.resume}><Play aria-hidden="true" />Resume</Button>}
-              <Button size="sm" onClick={() => void capture.stop()}><Square aria-hidden="true" />Stop</Button>
+                ? <Button variant="outline" size="sm" onClick={capture.pause}><Pause aria-hidden="true" />{t('Pause')}</Button>
+                : <Button variant="outline" size="sm" onClick={capture.resume}><Play aria-hidden="true" />{t('Resume')}</Button>}
+              <Button size="sm" onClick={() => void capture.stop()}><Square aria-hidden="true" />{t('Stop')}</Button>
             </div>
           </section>
         )}
 
         {pendingAudio && (
           <section aria-labelledby="new-recording-heading" className="mb-4 space-y-4 rounded-card bg-card p-4">
-            <h2 id="new-recording-heading" className="text-base font-semibold">{pendingAudio.source === 'recorded' ? 'Save the recording' : 'Save the imported audio'}</h2>
+            <h2 id="new-recording-heading" className="text-base font-semibold">{pendingAudio.source === 'recorded' ? t('Save the recording') : t('Save the imported audio')}</h2>
             {pendingAudioUrl && <audio controls className="w-full" src={pendingAudioUrl} />}
             <RecordingFields id="recording" value={details} onChange={setDetails} />
             {uploadProgress !== null && <Progress value={uploadProgress} />}
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="ghost" onClick={discardPendingAudio} disabled={saveAudio.isPending}>Discard</Button>
+              <Button variant="ghost" onClick={discardPendingAudio} disabled={saveAudio.isPending}>{t('Discard')}</Button>
               <Button onClick={() => saveAudio.mutate(pendingAudio)} disabled={saveAudio.isPending || !details.title.trim()}>
-                {saveAudio.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}Save recording
+                {saveAudio.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Save recording')}
               </Button>
             </div>
           </section>
         )}
 
         {otherStoredRecordings.length > 0 && (
-          <SectionCard label="On this device" title="On this device" className="mb-4">
-            <p className="mb-1 px-3 text-xs text-muted-foreground">Not on the server yet. Uploads continue in the background.</p>
+          <SectionCard label={t('On this device')} title={t('On this device')} className="mb-4">
+            <p className="mb-1 px-3 text-xs text-muted-foreground">{t('Not on the server yet. Uploads continue in the background.')}</p>
             <ul>
               {otherStoredRecordings.map(item => (
                 <DeviceRecordingRow key={item.id} item={item} bytesUploaded={storedProgress[item.id] ?? item.bytesUploaded}
@@ -416,18 +418,18 @@ const Recordings = () => {
         )}
 
         {!deviceStorageAvailable && (
-          <p className="mb-6 text-sm text-muted-foreground">This browser does not allow storing recordings on the device. Keep the app open until an upload finishes.</p>
+          <p className="mb-6 text-sm text-muted-foreground">{t('This browser does not allow storing recordings on the device. Keep the app open until an upload finishes.')}</p>
         )}
 
         {binView ? <BinView module="recordings" />
-          : recordingsQuery.isLoading ? <LoadingState label="Loading recordings…" />
-          : recordingsQuery.error ? <ErrorState title="Could not load recordings" error={recordingsQuery.error} onRetry={() => void recordingsQuery.refetch()} retrying={recordingsQuery.isFetching} />
+          : recordingsQuery.isLoading ? <LoadingState label={t('Loading recordings…')} />
+          : recordingsQuery.error ? <ErrorState title={t('Could not load recordings')} error={recordingsQuery.error} onRetry={() => void recordingsQuery.refetch()} retrying={recordingsQuery.isFetching} />
           : recordings.length === 0 ? (
-            <EmptyState icon={FileAudio} title={filtered ? 'No recordings match' : 'No recordings yet'}
-              description={filtered ? 'Try another search, category or tag.' : 'Record with the microphone, or import an audio file.'}
-              action={!filtered && !busy && !pendingAudio ? <Button variant="outline" onClick={() => fileInputRef.current?.click()}><Upload aria-hidden="true" />Import audio file</Button> : undefined} />
+            <EmptyState icon={FileAudio} title={filtered ? t('No recordings match') : t('No recordings yet')}
+              description={filtered ? t('Try another search, category or tag.') : t('Record with the microphone, or import an audio file.')}
+              action={!filtered && !busy && !pendingAudio ? <Button variant="outline" onClick={() => fileInputRef.current?.click()}><Upload aria-hidden="true" />{t('Import audio file')}</Button> : undefined} />
           ) : (
-            <SectionCard label="Library" title={(otherStoredRecordings.length > 0 || pendingAudio) && 'Library'}>
+            <SectionCard label={t('Library')} title={(otherStoredRecordings.length > 0 || pendingAudio) && t('Library')}>
               <ul>
                 {recordings.map(recording => (
                   <RecordingRow key={recording.id} recording={recording} playing={playingId === recording.id} exporting={exportingId === recording.id} activeTag={tagFilter}
@@ -446,16 +448,16 @@ const Recordings = () => {
 
       <Dialog open={!!editing} onOpenChange={open => { if (!open) setEditing(null); }}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Edit recording</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{t('Edit recording')}</DialogTitle></DialogHeader>
           <form className="space-y-4" onSubmit={event => {
             event.preventDefault();
             if (editing) updateRecording.mutate({ id: editing.id, payload: recordingDetailsPayload(editForm) });
           }}>
             <RecordingFields id="edit-recording" value={editForm} onChange={setEditForm} />
             <DialogFooter className="gap-2 sm:gap-0">
-              <Button type="button" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+              <Button type="button" variant="ghost" onClick={() => setEditing(null)}>{t('Cancel')}</Button>
               <Button type="submit" disabled={updateRecording.isPending || !editForm.title.trim()}>
-                {updateRecording.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}Save
+                {updateRecording.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Save')}
               </Button>
             </DialogFooter>
           </form>
@@ -465,20 +467,22 @@ const Recordings = () => {
       <AlertDialog open={!!discardTarget} onOpenChange={open => { if (!open && !discarding) setDiscardTarget(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{discardUnconfirmed ? 'Discard anyway?' : 'Discard recording?'}</AlertDialogTitle>
+            <AlertDialogTitle>{discardUnconfirmed ? t('Discard anyway?') : t('Discard recording?')}</AlertDialogTitle>
             <AlertDialogDescription>
               {discardUnconfirmed
-                ? 'The server did not confirm cancelling the upload. Discarding now deletes the audio on this device; the part already uploaded is removed when the upload expires, and you may still get a notice that it stalled.'
+                ? t('The server did not confirm cancelling the upload. Discarding now deletes the audio on this device; the part already uploaded is removed when the upload expires, and you may still get a notice that it stalled.')
                 : discardTarget?.state === 'queued'
-                  ? `${discardTarget.details.title || 'This recording'} has not finished uploading. Discarding cancels the upload and deletes its audio for good.`
-                  : `${discardTarget?.details.title || 'This recording'} is only on this device. Discarding deletes its audio for good.`}
+                  ? (discardTarget.details.title ? t('{title} has not finished uploading. Discarding cancels the upload and deletes its audio for good.', { title: discardTarget.details.title })
+                    : t('This recording has not finished uploading. Discarding cancels the upload and deletes its audio for good.'))
+                  : discardTarget?.details.title ? t('{title} is only on this device. Discarding deletes its audio for good.', { title: discardTarget.details.title })
+                  : t('This recording is only on this device. Discarding deletes its audio for good.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={discarding}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={discarding}>{t('Cancel')}</AlertDialogCancel>
             <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} disabled={discarding}
               onClick={event => { event.preventDefault(); if (discardTarget) void discardRecording(discardTarget, discardUnconfirmed); }}>
-              {discarding && <Loader2 aria-hidden="true" className="animate-spin" />}{discardUnconfirmed ? 'Discard anyway' : 'Discard'}
+              {discarding && <Loader2 aria-hidden="true" className="animate-spin" />}{discardUnconfirmed ? t('Discard anyway') : t('Discard')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -487,12 +491,12 @@ const Recordings = () => {
       <AlertDialog open={!!deleteTarget} onOpenChange={open => { if (!open) setDeleteTarget(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete recording?</AlertDialogTitle>
-            <AlertDialogDescription>{deleteTarget?.title || 'This recording'} goes to the bin with its audio file, and can be restored from there.</AlertDialogDescription>
+            <AlertDialogTitle>{t('Delete recording?')}</AlertDialogTitle>
+            <AlertDialogDescription>{deleteTarget?.title ? t('{title} goes to the bin with its audio file, and can be restored from there.', { title: deleteTarget.title }) : t('This recording goes to the bin with its audio file, and can be restored from there.')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => { if (deleteTarget) deleteRecording.mutate({ id: deleteTarget.id, title: deleteTarget.title }); }}>Delete</AlertDialogAction>
+            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
+            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => { if (deleteTarget) deleteRecording.mutate({ id: deleteTarget.id, title: deleteTarget.title }); }}>{t('Delete')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

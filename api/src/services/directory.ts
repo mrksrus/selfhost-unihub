@@ -10,6 +10,7 @@ import { withTransaction } from './transactions';
 import { recordAudit } from './audit';
 import { membershipsByUser } from './groups';
 import { can as roleCan } from '../security/permissions';
+import { msg, s } from '../i18n';
 
 // The company directory (F11): every active person with their account's name
 // and email and the phone, job title and department of directory_entries.
@@ -33,7 +34,7 @@ function versionOf(entry: Omit<DirectoryEntry, 'version'>) {
 }
 
 /** The book's sentence while the reader sees only their groups. */
-const OWN_GROUPS = 'The people of your groups, as your administrator set.';
+const OWN_GROUPS = s('The people of your groups, as your administrator set.');
 
 /**
  * Whether the reader sees only the people of their groups: OWN_GROUPS, or
@@ -76,9 +77,9 @@ function entryInput(input: unknown): Partial<Record<Field, string | null>> {
   for (const field of Object.keys(LIMITS) as Field[]) {
     if (!(field in body)) continue;
     const value = body[field];
-    if (value != null && typeof value !== 'string') throw badRequest('DIRECTORY_INVALID', `${field} must be text or null.`);
+    if (value != null && typeof value !== 'string') throw badRequest('DIRECTORY_INVALID', msg`${field} must be text or null.`);
     const trimmed = typeof value === 'string' ? value.trim() : '';
-    if (trimmed.length > LIMITS[field]) throw badRequest('DIRECTORY_INVALID', `${field} has at most ${LIMITS[field]} characters.`);
+    if (trimmed.length > LIMITS[field]) throw badRequest('DIRECTORY_INVALID', msg`${field} has at most ${LIMITS[field]} characters.`);
     values[field] = trimmed || null;
   }
   return values;

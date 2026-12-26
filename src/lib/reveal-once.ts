@@ -1,5 +1,6 @@
 import { api } from '@/lib/api';
 import { ApiError } from '@/lib/api-error';
+import { t } from '@/i18n';
 
 // A secret the server shows once: an export's password, the backup key. The
 // reveal clears it in the same transaction that answers, so the outcome is
@@ -19,14 +20,14 @@ export const REVEAL_WAIT_MS = 20_000;
 /** The reveal was not answered in time, or its answer was lost: the secret may already count as shown. */
 export class RevealUncertain extends Error {
   constructor(readonly unanswered: boolean, detail?: string) {
-    super(unanswered ? 'The server did not answer in time.' : `The answer was lost${detail ? `: ${detail}` : '.'}`);
+    super(unanswered ? t('The server did not answer in time.') : detail ? t('The answer was lost: {detail}', { detail }) : t('The answer was lost.'));
     this.name = 'RevealUncertain';
   }
 }
 
 /** The server showed the secret before and shows it no more. */
 export class RevealAlreadyShown extends Error {
-  constructor(message = 'It was already shown.') { super(message); this.name = 'RevealAlreadyShown'; }
+  constructor(message = t('It was already shown.')) { super(message); this.name = 'RevealAlreadyShown'; }
 }
 
 /**
@@ -43,7 +44,7 @@ export async function revealOnce<T>(path: string, body: unknown, read: (data: Re
     if (!response.error) {
       const secret = response.data ? read(response.data) : undefined;
       if (secret !== undefined) return secret;
-      throw new RevealUncertain(false, 'the answer held nothing');
+      throw new RevealUncertain(false, t('the answer held nothing'));
     }
     // Only the API's own JSON refusal is a refusal; the rest is uncertain by the answer's shape:
     // no status, an answer the client could not read, a 2xx without the secret, or 5xx and 408.

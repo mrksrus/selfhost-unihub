@@ -3,6 +3,7 @@ import type { RowDataPacket } from 'mysql2/promise';
 import { db } from '../state';
 import { verifyPassword } from '../auth';
 import { refundReauth, reserveReauth } from './login-limits';
+import { msg, type Msg } from '../i18n';
 
 // The signed-in person's own password, asked again before an action a stolen
 // or unattended session must not take: an administrator acting on another
@@ -15,7 +16,7 @@ interface ReauthCodes { required: string; incorrect: string }
 const ADMIN_CODES: ReauthCodes = { required: 'ADMIN_PASSWORD_REQUIRED', incorrect: 'ADMIN_PASSWORD_INCORRECT' };
 const OWN_CODES: ReauthCodes = { required: 'PASSWORD_REQUIRED', incorrect: 'PASSWORD_INCORRECT' };
 
-type Refusal = { error: string; code?: string; status: number };
+type Refusal = { error: string | Msg; code?: string; status: number };
 
 /** null when `currentPassword` is the person's password; otherwise the answer to send. */
 async function confirmPassword(userId: string, currentPassword: unknown, res?: ServerResponse | null, codes: ReauthCodes = ADMIN_CODES): Promise<Refusal | null> {
@@ -35,7 +36,7 @@ async function confirmPasswordHash(userId: string, currentPassword: unknown, res
   const retryAfter = await reserveReauth(userId);
   if (retryAfter) {
     res?.setHeader('Retry-After', String(retryAfter));
-    return { refused: { error: `Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 } };
+    return { refused: { error: msg`Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 } };
   }
   let wrong: boolean | null = null, hash = '';
   try {

@@ -5,6 +5,7 @@ import { Chip, ChipGroup } from '@/components/ui/chips';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PolicyNote } from '@/components/ui/policy-note';
+import { t } from '@/i18n';
 
 /**
  * "What it may do": each module at off, read, or read and write. A level
@@ -26,8 +27,8 @@ export function AiLevelsChoice({ ceilings, levels, onChoose, disabled = false, c
   return (
     <section aria-labelledby={id} className="space-y-2.5">
       <div>
-        <h2 id={id} className="text-base font-semibold">What it may do</h2>
-        {unexplained && <PolicyNote reason="Greyed levels are not available for your account." />}
+        <h2 id={id} className="text-base font-semibold">{t('What it may do')}</h2>
+        {unexplained && <PolicyNote reason={t('Greyed levels are not available for your account.')} />}
       </div>
       <div className="rounded-card bg-card p-1.5">
         {AI_MODULES.map(module => (
@@ -56,13 +57,13 @@ export function AiIdentityFields({ password, onPassword, code, onCode }: { passw
   return (
     <>
       <div className="space-y-2">
-        <Label htmlFor={`${id}-password`}>Password</Label>
+        <Label htmlFor={`${id}-password`}>{t('Password')}</Label>
         <Input id={`${id}-password`} type="password" autoComplete="current-password" value={password} onChange={event => onPassword(event.target.value)} />
       </div>
       <div className="space-y-2">
-        <Label htmlFor={`${id}-code`}>Authentication code</Label>
+        <Label htmlFor={`${id}-code`}>{t('Authentication code')}</Label>
         <Input id={`${id}-code`} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={event => onCode(event.target.value)} aria-describedby={`${id}-code-hint`} />
-        <p id={`${id}-code-hint`} className="text-xs text-muted-foreground">From your authenticator app. A code works once: if you just signed in with one, wait for the next.</p>
+        <p id={`${id}-code-hint`} className="text-xs text-muted-foreground">{t('From your authenticator app. A code works once: if you just signed in with one, wait for the next.')}</p>
       </div>
     </>
   );

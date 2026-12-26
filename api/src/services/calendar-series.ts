@@ -21,6 +21,7 @@ import { fenceTaskLocks, calendarAdmission } from './calendar-move-state';
 import { binLocalEvents, binSeries } from './bin-calendar';
 import { calendarWrite, lockEventWrite, setOwnReminders } from './calendar-shares';
 import { placeholders } from './sql';
+import { msg, Msg } from '../i18n';
 
 type Row = RowDataPacket & CalendarEvent;
 interface SeriesRow { id: string; calendar_id: string; ics: string }
@@ -34,7 +35,7 @@ const MAX_DATES = 1100;
 const DAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 const WEEK_STARTS: Readonly<Record<string, string>> = { monday: 'MO', sunday: 'SU', saturday: 'SA' };
 
-const unsupported = (part: string) => badRequest('RRULE_UNSUPPORTED', `This repeat rule is not offered (${part}).`);
+const unsupported = (part: string) => badRequest('RRULE_UNSUPPORTED', msg`This repeat rule is not offered (${new Msg(part, [])}).`);
 const pad = (value: number) => String(value).padStart(2, '0');
 const utcKey = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 // A recurrence key (calendar-ical.ts recurrenceKey: a date, or a UTC time) as a time.

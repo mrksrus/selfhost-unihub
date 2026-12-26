@@ -11,12 +11,13 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-state
 import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 import { PlayButton, RecordingPlayer } from '@/components/recordings/RecordingPlayer';
+import { t, tc } from '@/i18n';
 
 const EMPTY_RECORDINGS: Recording[] = [];
 type View = 'chords' | 'missing';
 const VIEWS: Record<View, { label: string; icon: typeof Music2 }> = {
-  chords: { label: 'With chords', icon: ListMusic },
-  missing: { label: 'Missing chords', icon: Music2 },
+  chords: { label: t('With chords'), icon: ListMusic },
+  missing: { label: t('Missing chords'), icon: Music2 },
 };
 
 /**
@@ -46,16 +47,16 @@ function SongRow({ recording, playing, onPlay, saving, onSave }: {
         {recording.description && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{recording.description}</p>}
         {editing || !chords.trim() ? (
           <form className="space-y-2" onSubmit={event => { event.preventDefault(); onSave(draft, () => setEditing(false)); }}>
-            <Textarea aria-label={`Chords for ${recording.title}`} value={draft} onChange={event => setDraft(event.target.value)} placeholder="C  G  Am  F" rows={5} className="font-mono" autoFocus={editing} />
+            <Textarea aria-label={t('Chords for {title}', { title: recording.title })} value={draft} onChange={event => setDraft(event.target.value)} placeholder={t('C  G  Am  F')} rows={5} className="font-mono" autoFocus={editing} />
             <div className="flex justify-end gap-2">
-              {chords.trim() && <Button type="button" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>}
-              <Button type="submit" disabled={saving}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}Save chords</Button>
+              {chords.trim() && <Button type="button" variant="ghost" onClick={() => setEditing(false)}>{t('Cancel')}</Button>}
+              <Button type="submit" disabled={saving}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Save chords')}</Button>
             </div>
           </form>
         ) : (
           <div className="relative">
             <pre className="whitespace-pre-wrap rounded-row bg-muted py-3 pl-3 pr-11 font-mono text-sm">{chords}</pre>
-            <Button variant="ghost" size="icon-sm" className="absolute right-1 top-1 text-muted-foreground" aria-label={`Edit chords for ${recording.title}`} onClick={edit}>
+            <Button variant="ghost" size="icon-sm" className="absolute right-1 top-1 text-muted-foreground" aria-label={t('Edit chords for {title}', { title: recording.title })} onClick={edit}>
               <Pencil aria-hidden="true" />
             </Button>
           </div>
@@ -88,9 +89,9 @@ const Music = () => {
     mutationFn: ({ recording, chords }: { recording: Recording; chords: string }) => recordingsApi.update(recording.id, { category: 'music', metadata: { chords } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: recordingsQueryKeys.all });
-      toast({ title: 'Chords saved' });
+      toast({ title: t('Chords saved') });
     },
-    onError: (error: Error) => toast({ title: 'Could not save chords', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not save chords'), description: error.message, variant: 'destructive' }),
   });
 
   const selectView = (next: View) => {
@@ -102,12 +103,12 @@ const Music = () => {
 
   return (
     <PageShell>
-      <PageHeader title="Music">
+      <PageHeader title={t('Music')}>
         <div className="px-4 pb-3 md:px-6">
-          <ChipGroup label="View">
+          <ChipGroup label={t('View')}>
             {(Object.keys(VIEWS) as View[]).map(id => (
               <Chip key={id} icon={VIEWS[id].icon} selected={view === id} onSelect={() => selectView(id)}
-                count={(id === 'chords' ? withChords : missingChords).length} countLabel="songs" countTone={id === 'missing' ? 'warning' : 'default'}>
+                count={(id === 'chords' ? withChords : missingChords).length} countLabel={tc('count', 'songs')} countTone={id === 'missing' ? 'warning' : 'default'}>
                 {VIEWS[id].label}
               </Chip>
             ))}
@@ -115,13 +116,13 @@ const Music = () => {
         </div>
       </PageHeader>
       <PageBody width="reading">
-        {musicQuery.isLoading || missingChordsQuery.isLoading ? <LoadingState label="Loading music…" />
-          : error ? <ErrorState title="Could not load music" error={error} onRetry={() => { void musicQuery.refetch(); void missingChordsQuery.refetch(); }} retrying={musicQuery.isFetching || missingChordsQuery.isFetching} />
+        {musicQuery.isLoading || missingChordsQuery.isLoading ? <LoadingState label={t('Loading music…')} />
+          : error ? <ErrorState title={t('Could not load music')} error={error} onRetry={() => { void musicQuery.refetch(); void missingChordsQuery.refetch(); }} retrying={musicQuery.isFetching || missingChordsQuery.isFetching} />
           : list.length === 0 ? (
             <EmptyState icon={Music2}
-              title={musicRecordings.length === 0 ? 'No music yet' : view === 'chords' ? 'No chords written down yet' : 'Every song has chords'}
-              description={musicRecordings.length === 0 ? 'Set a recording\'s category to Music to see it here.' : undefined}
-              action={musicRecordings.length === 0 ? <Button asChild variant="outline"><Link to="/recordings">Open Recordings</Link></Button> : undefined} />
+              title={musicRecordings.length === 0 ? t('No music yet') : view === 'chords' ? t('No chords written down yet') : t('Every song has chords')}
+              description={musicRecordings.length === 0 ? t('Set a recording\'s category to Music to see it here.') : undefined}
+              action={musicRecordings.length === 0 ? <Button asChild variant="outline"><Link to="/recordings">{t('Open Recordings')}</Link></Button> : undefined} />
           ) : (
             <ul className="rounded-card bg-card p-1.5">
               {list.map(recording => (

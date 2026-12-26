@@ -450,7 +450,7 @@ test('reconnect uses the saved password of an account a restore paused, never of
     { is_active: 0, disconnected_at: '2026-10-04 09:00:00', encrypted_password: 'encrypted:left-over' }]) {
     row = state;
     const refused = await put({ is_active: true });
-    assert.equal(refused.status, 400); assert.match(refused.error!, /credentials again/);
+    assert.equal(refused.status, 400); assert.match(String(refused.error), /credentials again/);
   }
   assert.equal(loginTests.length, 1); assert.equal(updates.length, 1);
 });
@@ -508,7 +508,7 @@ test('account fields are checked before anything is tested, stopped or stored', 
   const h = accountInputFixture(t);
   const refused = await h.put({ imap_port: '993x' });
   assert.equal(refused.status, 400);
-  assert.match(refused.error, /IMAP port must be a number/);
+  assert.match(String(refused.error), /IMAP port must be a number/);
   assert.deepEqual([h.updates.length, h.tested.length, h.stops], [0, 0, 0], 'A refused port writes, tests and stops nothing');
   for (const bad of [0, 70000, '993.5', true]) assert.equal((await h.put({ smtp_port: bad })).status, 400, `smtp_port ${JSON.stringify(bad)}`);
   assert.equal((await h.put({ display_name: 'x'.repeat(256) })).status, 400);
@@ -527,7 +527,7 @@ test('account fields are checked before anything is tested, stopped or stored', 
   assert.equal(noProvider.error, 'Mail provider is required.');
   const longName = await h.post({ ...base, display_name: 'x'.repeat(256) });
   assert.equal(longName.status, 400);
-  assert.match(longName.error, /Display name must be 255/);
+  assert.match(String(longName.error), /Display name must be 255/);
   assert.equal((await h.post({ ...base, email_address: 'not-an-address' })).status, 400);
   assert.equal((await h.post({ ...base, encrypted_password: '' })).error, 'Email address and password are required');
   assert.equal(h.inserts.length, 0, 'Nothing reached INSERT');

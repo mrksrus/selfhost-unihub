@@ -4,6 +4,7 @@ import { unwrap } from '@/lib/api-error';
 import { deleteOwnOfflineCopy } from '@/lib/offline';
 import type { ModuleId, PageId } from '@/lib/modules';
 import type { AcknowledgePoliciesRequest, AcknowledgePoliciesResponse, EffectivePoliciesResponse, EffectivePolicy, PolicyKey, PolicyValues } from '../../api/src/contracts/policies';
+import { t } from '@/i18n';
 
 export type { Allowance, EffectivePoliciesResponse, TwoFactorRequirement, EffectivePolicy, PolicyKey, PolicyValues, PolicySource } from '../../api/src/contracts/policies';
 
@@ -87,7 +88,7 @@ export type EffectivePoliciesAnswer = EffectivePoliciesResponse;
 
 export async function fetchEffectivePolicies(signal?: AbortSignal): Promise<EffectivePoliciesAnswer> {
   const answer = unwrap(await api.get<EffectivePoliciesResponse>('/policies/effective', { signal }));
-  if (!answer?.policies) throw new Error('The server did not answer with its rules.');
+  if (!answer?.policies) throw new Error(t('The server did not answer with its rules.'));
   const resolved = resolvePolicies(answer);
   // The server refuses new offline copies; the one this browser holds goes now.
   if (resolved.policies['offline.copies'].allowed === false) await deleteOwnOfflineCopy().catch(() => false);
@@ -115,7 +116,7 @@ export async function acknowledgePolicies(revision: number) {
 /** The reason to show beside a greyed control, or undefined while the action is allowed. */
 export function policyLock<K extends PolicyKey>(policy: EffectivePolicy<K> | undefined): string | undefined {
   if (!policy || policy.allowed) return undefined;
-  return policy.reason ?? 'Your administrator does not allow this.';
+  return policy.reason ?? t('Your administrator does not allow this.');
 }
 
 const MODULE_POLICIES: Record<ModuleId, PolicyKey> = {

@@ -10,6 +10,7 @@ import { sourceEmailPresentSql, presentSourceEmail } from './email-tasks';
 import { attachRanks } from './task-order';
 import { attachMoveState, refuseWhileMoving, refuseIfMoved, fenceTaskLocks } from './calendar-move-state';
 import type { WritebackIdentity } from './calendar-move-state';
+import { s, trMaybe, type Lang } from '../i18n';
 
 const CALENDAR_PROVIDER_DEFAULT_CAPABILITIES = {
   local: {
@@ -94,7 +95,7 @@ function normalizeCalendarAccountProvider(provider: unknown) {
   return null;
 }
 
-const MAIL_DISCONNECTED_MESSAGE = 'The mail account is disconnected. Reconnect it to resume calendar sync.';
+const MAIL_DISCONNECTED_MESSAGE = s('The mail account is disconnected. Reconnect it to resume calendar sync.');
 // SQL condition on a mail_accounts row m: it is connected and has a login.
 const MAIL_CONNECTED_SQL = 'm.is_active = TRUE AND m.disconnected_at IS NULL AND m.encrypted_password IS NOT NULL';
 
@@ -112,7 +113,8 @@ function wasMailCalendar(account: Pick<CalendarAccount, 'provider' | 'provider_c
 // mail_connected (when the row was read with its mail account): a linked
 // calendar shows as paused while its mail account is disconnected, and a
 // pause noted by an earlier sync ends with the reconnect.
-function serializeCalendarAccount(row: CalendarAccount & { mail_connected?: unknown }) {
+// `lang`: the reader's, for the worker's English sync_error (the row keeps it).
+function serializeCalendarAccount(row: CalendarAccount & { mail_connected?: unknown }, lang: Lang = 'en') {
   const provider = normalizeCalendarAccountProvider(row.provider) || 'local';
   const linkedLogin = (provider === 'caldav' || provider === 'graph' || provider === 'ews') && row.mail_account_id && row.mail_connected !== undefined && row.is_active;
   const mailDisconnected = linkedLogin && !Number(row.mail_connected);
@@ -135,7 +137,7 @@ function serializeCalendarAccount(row: CalendarAccount & { mail_connected?: unkn
     capabilities,
     is_active: !!row.is_active,
     sync_status: mailDisconnected ? 'paused' : reconnected ? 'pending' : row.sync_status || null,
-    sync_error: mailDisconnected ? MAIL_DISCONNECTED_MESSAGE : reconnected ? null : row.sync_error || null,
+    sync_error: trMaybe(lang, mailDisconnected ? MAIL_DISCONNECTED_MESSAGE : reconnected ? null : row.sync_error || null),
     last_synced_at: timestamp(row.last_synced_at),
     next_sync_at: timestamp(row.next_sync_at),
     mail_account_id: row.mail_account_id || null,
@@ -559,12 +561,12 @@ const qualifiesAsTaskList = (choice: CalendarChoice) => takesUndatedTasks(choice
 
 /** Why the calendar cannot be the default of the target, or null when it can. */
 function calendarChoiceRefusal(target: 'task_list' | 'calendar', choice: CalendarChoice | undefined): string | null {
-  if (!choice) return target === 'task_list' ? 'Choose one of your own lists' : 'Choose one of your own calendars';
+  if (!choice) return target === 'task_list' ? s('Choose one of your own lists') : s('Choose one of your own calendars');
   const block = calendarWriteBlock(choice);
-  if (block === 'read_only') return target === 'task_list' ? 'This list is read-only' : 'This calendar is read-only';
-  if (block === 'sync_paused') return 'Sync is paused for this calendar';
-  if (target === 'task_list' && choice.provider !== 'local') return 'Tasks without a date stay in UniHub: choose one of your UniHub lists';
-  if (target === 'task_list' && !choice.auto_todo_enabled) return 'This list does not show in ToDo';
+  if (block === 'read_only') return target === 'task_list' ? s('This list is read-only') : s('This calendar is read-only');
+  if (block === 'sync_paused') return s('Sync is paused for this calendar');
+  if (target === 'task_list' && choice.provider !== 'local') return s('Tasks without a date stay in UniHub: choose one of your UniHub lists');
+  if (target === 'task_list' && !choice.auto_todo_enabled) return s('This list does not show in ToDo');
   return null;
 }
 

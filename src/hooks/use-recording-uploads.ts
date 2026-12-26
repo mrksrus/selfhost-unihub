@@ -16,6 +16,7 @@ import {
   type RecordingQueueMessage,
   type StoredRecording,
 } from '@/lib/recording-queue';
+import { t } from '@/i18n';
 
 
 const FIRST_RETRY_MS = 15_000;
@@ -139,7 +140,7 @@ export function useRecordingUploadRunner() {
       if (event.data?.type !== 'uploaded' || event.data.userId !== userId) return;
       void closeUploadNotices([`recording-upload:${event.data.id}`]);
       void queryClient.invalidateQueries({ queryKey: recordingsQueryKeys.all });
-      toast({ title: 'Recording uploaded', description: event.data.title });
+      toast({ title: t('Recording uploaded'), description: event.data.title });
     };
 
     document.addEventListener('visibilitychange', onVisibility);

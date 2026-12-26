@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 const PCM_CHANNELS = 1;
 const PCM_BITS_PER_SAMPLE = 16;
 
@@ -11,10 +12,10 @@ export function createPcm16WavHeader(sampleRate: number, sampleCount: number) {
   const bytesPerSample = PCM_BITS_PER_SAMPLE / 8;
   const dataBytes = sampleCount * PCM_CHANNELS * bytesPerSample;
   if (!Number.isSafeInteger(sampleRate) || sampleRate <= 0) {
-    throw new Error('Invalid WAV sample rate');
+    throw new Error(t('Invalid WAV sample rate'));
   }
   if (!Number.isSafeInteger(sampleCount) || sampleCount < 0 || dataBytes > 0xffffffff - 36) {
-    throw new Error('Recording is too large for a WAV file');
+    throw new Error(t('Recording is too large for a WAV file'));
   }
 
   const header = new ArrayBuffer(44);

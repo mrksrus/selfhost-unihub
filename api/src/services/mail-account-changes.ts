@@ -32,6 +32,8 @@ import { SIGN_IN_PROVIDERS } from './oauth-providers';
 import * as calendarAccounts from './calendar-accounts';
 import { log } from '../log';
 import { recordSettingsChange } from './activity';
+import { msg, s, tr, trMaybe } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 // Adding and changing a mail account: POST and PUT /api/mail/accounts[/:id]
 // (routes/mail-accounts.ts) and the administrator's path for a person
@@ -163,7 +165,7 @@ async function loadAccountJson(userId: string, accountId: string) {
 interface ProviderSignIn { accessToken: string; provider: string }
 function signInOnly(provider: unknown) {
   const id = String(provider ?? '').trim().toLowerCase(), label = Object.hasOwn(SIGN_IN_PROVIDERS, id) ? SIGN_IN_PROVIDERS[id] : null;
-  return label && { error: `This mailbox signs in with ${label}. Use Sign in with ${label} instead.`, code: `${id.toUpperCase()}_SIGN_IN_REQUIRED`, status: 400 };
+  return label && { error: msg`This mailbox signs in with ${label}. Use Sign in with ${label} instead.`, code: `${id.toUpperCase()}_SIGN_IN_REQUIRED`, status: 400 };
 }
 
 async function createMailAccount(userId: string, input: Input, actor: PolicyActor = {}, signIn?: ProviderSignIn) {
@@ -334,7 +336,7 @@ async function createMailAccountNow(userId: string, input: Input, actor: PolicyA
         attempted: true,
         success: false,
         code: (calendarError as ApiError).code || null,
-        warning: (calendarError as ApiError).status ? (calendarError as ApiError).message : 'Calendar setup failed',
+        warning: trMaybe(await currentLanguage(), (calendarError as ApiError).status ? (calendarError as ApiError).message : s('Calendar setup failed')),
       };
     }
   }
@@ -350,9 +352,9 @@ async function createMailAccountNow(userId: string, input: Input, actor: PolicyA
     syncInProgress: syncStarted,
     calendarSync,
     mailHostTrust: hostPolicyResult.mailHostTrust,
-    message: syncStarted
+    message: tr(await currentLanguage(), syncStarted
       ? 'Account connected successfully. Syncing emails in the background — this may take several minutes for large mailboxes.'
-      : 'Account connected successfully. A mail sync is already running; this account will sync on the next scheduled pass.'
+      : 'Account connected successfully. A mail sync is already running; this account will sync on the next scheduled pass.')
   };
 }
 
@@ -434,7 +436,7 @@ async function updateMailAccountNow(userId: string, id: string, body: Input, act
     if (!smtpCertificate.authorized || !smtpCertificate.fingerprint256) {
       return buildHostTrustConfirmationResponse({
         imap_host: nextImapHost, imap_port: nextImapPort, smtp_host: nextSmtpHost, smtp_port: nextSmtpPort,
-        smtpTlsError: smtpCertificate.authorizationError || 'The certificate could not be verified',
+        smtpTlsError: smtpCertificate.authorizationError || tr(await currentLanguage(), 'The certificate could not be verified'),
       });
     }
     nextSmtpFingerprint = smtpCertificate.fingerprint256;
@@ -631,7 +633,7 @@ async function updateMailAccountNow(userId: string, id: string, body: Input, act
   }
   if (body.is_active === true) setImmediate(() => startMailSyncInBackground(id).catch(error => log.error('SYNC', 'Reconnect scheduling failed', error)));
   if (modeChange.changed && modeChange.mode === 'download') {
-    return { account: updatedAccount, message: 'Download mode keeps every local copy. Nothing is deleted; UniHub stops sending read, star, move and delete changes to the server.' };
+    return { account: updatedAccount, message: tr(await currentLanguage(), 'Download mode keeps every local copy. Nothing is deleted; UniHub stops sending read, star, move and delete changes to the server.') };
   }
   return { account: updatedAccount };
   });

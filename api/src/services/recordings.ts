@@ -17,6 +17,7 @@ import type { BinKind, BinRow } from './bin';
 import type { BinRestored } from '../contracts/bin';
 import { ApiError } from '../http/errors';
 import { fileRemovalGate } from './file-removal-gate';
+import { msg } from '../i18n';
 
 interface RecordingRow extends RowDataPacket {
   id: string;
@@ -136,7 +137,7 @@ function chordsTooLong(value: unknown) {
   const length = metadataChords(value)?.length ?? 0;
   if (length <= MAX_CHORDS_LENGTH) return null;
   return {
-    error: `Chords can be up to ${MAX_CHORDS_LENGTH.toLocaleString('en')} characters long; these have ${length.toLocaleString('en')}. Shorten them and save again.`,
+    error: msg`Chords can be up to ${MAX_CHORDS_LENGTH.toLocaleString('en')} characters long; these have ${length.toLocaleString('en')}. Shorten them and save again.`,
     status: 400,
     code: 'CHORDS_TOO_LONG',
   };
@@ -569,7 +570,7 @@ async function appendRecordingUploadChunk(userId: string, uploadId: string, inpu
     const expectedOffset = Number(input.offset);
     if (!Number.isSafeInteger(expectedOffset) || expectedOffset !== received) {
       // The client resumes from bytes_received, e.g. after a lost response.
-      return { error: `Invalid chunk offset; expected ${received}`, status: 409, upload: serializeUpload(upload) };
+      return { error: msg`Invalid chunk offset; expected ${received}`, status: 409, upload: serializeUpload(upload) };
     }
     const nextBytes = received + buffer.length;
     if (nextBytes > Number(upload.total_bytes)) {

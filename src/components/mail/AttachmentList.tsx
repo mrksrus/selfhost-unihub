@@ -4,6 +4,7 @@ import type { EmailAttachment } from '@/lib/mail-api';
 import { useAttachmentDownload } from '@/hooks/use-attachment-download';
 import { formatAttachmentSize } from '@/components/mail/mail-page-model';
 import { Button } from '@/components/ui/button';
+import { t } from '@/i18n';
 
 /**
  * The attachments of a message. A row opens the attachment (`onOpen`) or, when
@@ -14,10 +15,10 @@ export function AttachmentList({ attachments, onOpen }: { attachments: EmailAtta
   const download = useAttachmentDownload();
   if (attachments.length === 0) return null;
   return (
-    <section aria-label="Attachments">
+    <section aria-label={t('Attachments')}>
       <div className="mb-3 flex items-center gap-2">
         <Paperclip aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
-        <span className="text-sm font-medium text-foreground">Attachments ({attachments.length})</span>
+        <span className="text-sm font-medium text-foreground">{t('Attachments ({count})', { count: attachments.length })}</span>
       </div>
       <ul className="space-y-2">
         {attachments.map(attachment => {
@@ -32,7 +33,7 @@ export function AttachmentList({ attachments, onOpen }: { attachments: EmailAtta
                   <span className="block text-xs text-muted-foreground">{attachment.content_type} · {formatAttachmentSize(attachment.size_bytes)}</span>
                 </span>
               </button>
-              <Button type="button" variant="ghost" size="icon" className="mr-1 shrink-0" aria-label={`Download ${attachment.filename}`} title="Download" onClick={save}>
+              <Button type="button" variant="ghost" size="icon" className="mr-1 shrink-0" aria-label={t('Download {filename}', { filename: attachment.filename })} title={t('Download')} onClick={save}>
                 <Download aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
               </Button>
             </li>

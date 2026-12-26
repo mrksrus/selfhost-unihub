@@ -4,6 +4,7 @@ import { unwrap } from '@/lib/api-error';
 import type {
   MicrosoftRegistration, MicrosoftRegistrationInput, MicrosoftRegistrationRemoval, MicrosoftRegistrationResponse, MicrosoftTestResponse,
 } from '../../api/src/contracts/microsoft';
+import { t } from '@/i18n';
 
 export type { MicrosoftAudience, MicrosoftRegistration, MicrosoftRegistrationResponse, MicrosoftTestResponse } from '../../api/src/contracts/microsoft';
 
@@ -30,9 +31,11 @@ export function secretDaysLeft(registration: Pick<MicrosoftRegistration, 'secret
 /** What about the registration needs an administrator, or null: Microsoft refuses the secret, or it expires within 30 days. */
 export function registrationWarning(registration: MicrosoftRegistration | null | undefined, today = new Date()) {
   if (!registration) return null;
-  if (registration.refused_since) return 'Microsoft refuses the client secret. Enter a new one; connected mailboxes wait and resume by themselves.';
+  if (registration.refused_since) return t('Microsoft refuses the client secret. Enter a new one; connected mailboxes wait and resume by themselves.');
   const days = secretDaysLeft(registration, today);
   if (days === null || days > 30) return null;
-  return days < 0 ? 'The client secret has expired. Create a new one at Microsoft and enter it here.'
-    : `The client secret expires ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}. Create a new one at Microsoft and enter it here.`;
+  return days < 0 ? t('The client secret has expired. Create a new one at Microsoft and enter it here.')
+    : days === 0 ? t('The client secret expires today. Create a new one at Microsoft and enter it here.')
+    : days === 1 ? t('The client secret expires tomorrow. Create a new one at Microsoft and enter it here.')
+    : t('The client secret expires in {days} days. Create a new one at Microsoft and enter it here.', { days });
 }

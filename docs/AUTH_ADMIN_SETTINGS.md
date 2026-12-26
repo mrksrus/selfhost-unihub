@@ -178,7 +178,7 @@ Public endpoint:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/auth/signup-mode` | Return current signup mode, `data_rules`: the [data-safety rules](#data-safety-policies) in force, in plain words, so the form can list them, and `rules_revision`, their revision |
+| GET | `/api/auth/signup-mode` | Return current signup mode, `data_rules`: the [data-safety rules](#data-safety-policies) in force, in plain words, so the form can list them, `rules_revision`, their revision, and `language`, the installation's default language |
 | POST | `/api/auth/signup` | Create account according to signup mode; `rules_revision` is the revision of the rules the form listed |
 
 A person who signs up has seen the rules listed on the form: their account
@@ -199,7 +199,8 @@ included ([Add person](#add-person-and-setup-links)).
    setup link they have not used) cannot sign in
 4. rejects inactive users
 5. if 2FA is enabled, returns `requires2fa` and a challenge token
-6. otherwise creates a session and sets auth/CSRF cookies
+6. otherwise creates a session, sets auth/CSRF cookies and answers the person
+   with their own `language` (the 2FA sign-in below answers the same)
 
 `POST /api/auth/2fa/login` consumes the challenge token and accepts either a
 TOTP code or a recovery code. Challenge consumption, recovery-code removal and
@@ -332,7 +333,7 @@ Then sign in with the password and set up 2FA again.
 | POST | `/api/auth/signin` | Sign in |
 | POST | `/api/auth/signout` | Delete current session and clear cookies |
 | GET | `/api/auth/me` | Return current user (with `permissions`, the permissions of their role, and `manages_groups`) and existing CSRF token, issuing one if missing or malformed |
-| GET | `/api/start` | What a page needs before its first screen, in one request: the answers of `/api/auth/me` (user and CSRF token, the same way), `/api/modules`, `/api/policies/effective`, `/api/settings/values` and `/api/devices/current`, plus `device.keyed`, `device.reported` and the kept view's `view_key` ([How a start runs](ARCHITECTURE.md#how-a-start-runs)); 401 without a session; open under a required app lock or two-factor set-up |
+| GET | `/api/start` | What a page needs before its first screen, in one request: the answers of `/api/auth/me` (user and CSRF token, the same way), `/api/modules`, `/api/policies/effective`, `/api/settings/values` and `/api/devices/current`, plus `device.keyed`, `device.reported`, the kept view's `view_key` and `default_language`, the installation's default language ([How a start runs](ARCHITECTURE.md#how-a-start-runs)); 401 without a session; open under a required app lock or two-factor set-up |
 | PUT | `/api/auth/password` | Change password, delete all sessions, clear cookies |
 | PUT | `/api/auth/profile` | Update full name and timezone |
 | GET | `/api/auth/sessions` | List the user's live sessions (device, address, last use, which one is current) |
@@ -387,6 +388,7 @@ that follows any group or everyone, and manage a followed chat they are in
 | GET | `/api/admin/storage` | Aggregate server storage counts and byte usage |
 | GET | `/api/admin/settings/signup-mode` | Read signup mode, and `calls_relay_leftover`: whether a variable of the removed relay for calls (`TURN_SECRET`, `TURN_SECRET_FILE`, `TURN_URLS`, `TURN_EXTERNAL_IP`) is still set. Only then Server settings › Calls shows "Relay for calls: removed" with what to remove ([Upgrading](UPGRADING.md#0360-group-calls)). Above it, "Calls between networks: working", "blocked by the reverse proxy" or "could not be checked" ("checking…" meanwhile) is no admin route: the administrator's browser opens a WebSocket to `GET /api/chat/calls/check` through the reverse proxy; when it fails, a plain GET of the same address that UniHub answers `426 CHAT_CALL_MEDIA_UPGRADE` means the proxy dropped the upgrade, anything else "could not be checked" (also while Chat is off for that administrator). The line links to [what the reverse proxy needs](UPGRADING.md#0351-calls-between-networks) ([Chat](CHAT.md#calls)) |
 | PUT | `/api/admin/settings/signup-mode` | Set signup mode |
+| GET, PUT | `/api/admin/settings/language` | The installation's default language, `en` or `de` (`server.settings`): for devices in another language, and for pushes and mails to a person no device of theirs has been seen for. A change writes `admin.default_language_changed` to the security log and no rules notice ([Languages](LOCALISATION.md)) |
 | GET, PUT, DELETE | `/api/admin/microsoft` | The Microsoft 365 app registration without its secret; save or remove it with the admin's password (`server.settings`; [Microsoft 365](MICROSOFT_365.md#the-registration-on-the-server)) |
 | POST | `/api/admin/microsoft/test` | Ask Microsoft for an app token with the saved registration (`server.settings`) |
 | GET, PUT, DELETE | `/api/admin/google` | The Google OAuth client without its secret; save or remove it with the admin's password (`server.settings`; [Google](GOOGLE.md#the-oauth-client-on-the-server)) |
@@ -776,6 +778,7 @@ stricter. See [Data-safety policies](#data-safety-policies).
 
 | Key | Allowed values | Default | Settings page |
 | --- | --- | --- | --- |
+| `language` | `auto` (the device's language), `en`, `de`; the hidden `language_seen` keeps the language a device last used with `auto`, for pushes and mails ([Languages](LOCALISATION.md)) | `auto` | Profile |
 | `email_link_behavior` | `mailto`, `internal` | `mailto` | Mail and rules |
 | `default_start_page` | `mail`, `calendar`, `todo`, `contacts`, `recordings`, `music`, `chat`, `dashboard` | `mail` | Pages and modules |
 | `accent_color` | `blue`, `indigo`, `violet`, `pink`, `teal`, `green` (src/lib/accent.ts) | `blue` | Appearance |

@@ -16,6 +16,7 @@ import { badRequest, conflict, notFound } from '../http/errors';
 import { escapeLike, placeholders } from './sql';
 import { withTransaction } from './transactions';
 import { nameKey, valueKey } from './contact-keys';
+import { msg, type Msg } from '../i18n';
 
 // ── Input contract (D17) ───────────────────────────────────────────────
 
@@ -99,7 +100,7 @@ interface KeptPropertyDraft {
 type LegacyFields = Record<keyof LegacyContactFields | 'job_title' | 'notes', string | null>;
 type ParsedBody = { draft: ContactDraft; version: number | null; clearKept: boolean };
 
-const invalid = (message: string) => badRequest('INVALID_CONTACT', message);
+const invalid = (message: string | Msg) => badRequest('INVALID_CONTACT', message);
 // A lone UTF-16 surrogate cannot be stored as utf8mb4 (MariaDB would answer 500).
 const LONE_SURROGATE = /\p{Cs}/u;
 const characters = (text: string) => Array.from(text).length;
@@ -109,28 +110,28 @@ const characters = (text: string) => Array.from(text).length;
 function textInput(value: unknown, field: string, max: number, { notes = false } = {}): string | null {
   if (value == null) return null;
   if (typeof value === 'number') {
-    if (!Number.isFinite(value)) throw invalid(`${field} must be text`);
+    if (!Number.isFinite(value)) throw invalid(msg`${field} must be text`);
     value = String(value);
   }
-  if (typeof value !== 'string') throw invalid(`${field} must be text`);
-  if (LONE_SURROGATE.test(value)) throw invalid(`${field} contains invalid characters`);
+  if (typeof value !== 'string') throw invalid(msg`${field} must be text`);
+  if (LONE_SURROGATE.test(value)) throw invalid(msg`${field} contains invalid characters`);
   if (!value.trim()) return null;
   const text = notes ? value : value.trim();
   if (notes ? Buffer.byteLength(text, 'utf8') > max : characters(text) > max) {
-    throw invalid(`${field} is too long (at most ${max} ${notes ? 'bytes' : 'characters'})`);
+    throw invalid(notes ? msg`${field} is too long (at most ${max} bytes)` : msg`${field} is too long (at most ${max} characters)`);
   }
   return text;
 }
 
 function booleanInput(value: unknown, field: string, fallback: boolean) {
   if (value === undefined || value === null) return fallback;
-  if (typeof value !== 'boolean') throw invalid(`${field} must be true or false`);
+  if (typeof value !== 'boolean') throw invalid(msg`${field} must be true or false`);
   return value;
 }
 
 function objectInput(value: unknown, field: string): Record<string, unknown> {
   if (value == null) return {};
-  if (typeof value !== 'object' || Array.isArray(value)) throw invalid(`${field} must be an object`);
+  if (typeof value !== 'object' || Array.isArray(value)) throw invalid(msg`${field} must be an object`);
   return value as Record<string, unknown>;
 }
 
@@ -143,28 +144,28 @@ function dateInput(value: unknown, field: string): string | null {
   let year: number | null; let month: number; let day: number;
   if (typeof value === 'string') {
     const match = /^(?:(\d{4})|--)-?(\d{2})-(\d{2})$/.exec(value.trim());
-    if (!match || (!match[1] && !value.trim().startsWith('--'))) throw invalid(`${field} must be a date (YYYY-MM-DD or --MM-DD)`);
+    if (!match || (!match[1] && !value.trim().startsWith('--'))) throw invalid(msg`${field} must be a date (YYYY-MM-DD or --MM-DD)`);
     [year, month, day] = [match[1] ? Number(match[1]) : null, Number(match[2]), Number(match[3])];
   } else if (typeof value === 'object' && !Array.isArray(value)) {
     const parts = value as Record<string, unknown>;
-    if (![parts.month, parts.day].every(Number.isInteger) || !(parts.year == null || Number.isInteger(parts.year))) throw invalid(`${field} must be a date (YYYY-MM-DD or --MM-DD)`);
+    if (![parts.month, parts.day].every(Number.isInteger) || !(parts.year == null || Number.isInteger(parts.year))) throw invalid(msg`${field} must be a date (YYYY-MM-DD or --MM-DD)`);
     [year, month, day] = [parts.year == null ? null : parts.year as number, parts.month as number, parts.day as number];
-  } else throw invalid(`${field} must be a date (YYYY-MM-DD or --MM-DD)`);
+  } else throw invalid(msg`${field} must be a date (YYYY-MM-DD or --MM-DD)`);
   const valid = month >= 1 && month <= 12 && day >= 1 && day <= DAYS_IN_MONTH[month - 1]
     && (year === null || (year >= 1 && year <= 9999 && (month !== 2 || day !== 29 || isLeapYear(year))));
-  if (!valid) throw invalid(`${field} is not a real date`);
+  if (!valid) throw invalid(msg`${field} is not a real date`);
   const mmdd = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   return year === null ? `--${mmdd}` : `${String(year).padStart(4, '0')}-${mmdd}`;
 }
 
 function labelInput(kind: ContactValueKind, item: Record<string, unknown>, field: string) {
   const raw = item.label == null ? '' : item.label;
-  if (typeof raw !== 'string') throw invalid(`${field} label must be text`);
+  if (typeof raw !== 'string') throw invalid(msg`${field} label must be text`);
   const label = raw.trim().toLowerCase().replace(/-/g, '_');
-  if (!LABELS[kind].has(label)) throw invalid(`${field} label "${raw.slice(0, 32)}" is not one of its labels`);
+  if (!LABELS[kind].has(label)) throw invalid(msg`${field} label "${raw.slice(0, 32)}" is not one of its labels`);
   if (label !== 'custom') return { label, custom_label: null };
   const custom = textInput(item.custom_label, `${field} custom label`, CUSTOM_LABEL_MAX);
-  if (!custom) throw invalid(`${field} needs a custom label`);
+  if (!custom) throw invalid(msg`${field} needs a custom label`);
   return { label, custom_label: custom };
 }
 
@@ -177,12 +178,12 @@ function formatAddress(parts: Partial<Record<AddressPart, string | null>>) {
 function valuesInput(kind: ContactValueKind, list: unknown): ValueDraft[] {
   const field = KIND_NAMES[kind];
   if (list == null) return [];
-  if (!Array.isArray(list)) throw invalid(`${field} values must be a list`);
+  if (!Array.isArray(list)) throw invalid(msg`${field} values must be a list`);
   const drafts: ValueDraft[] = [];
   for (const entry of list) {
     if (entry == null || entry === '') continue;
     const item = typeof entry === 'string' || typeof entry === 'number' ? { value: entry } : entry;
-    if (typeof item !== 'object' || Array.isArray(item)) throw invalid(`${field} must be text`);
+    if (typeof item !== 'object' || Array.isArray(item)) throw invalid(msg`${field} must be text`);
     const source = item as Record<string, unknown>;
     const id = typeof source.id === 'string' && source.id.length <= 36 ? source.id : null;
     let draft: ValueDraft;
@@ -201,7 +202,7 @@ function valuesInput(kind: ContactValueKind, list: unknown): ValueDraft[] {
     }
     drafts.push(draft);
   }
-  if (drafts.length > VALUES_PER_KIND) throw invalid(`At most ${VALUES_PER_KIND} values per field (${field})`);
+  if (drafts.length > VALUES_PER_KIND) throw invalid(msg`At most ${VALUES_PER_KIND} values per field (${field})`);
   return drafts;
 }
 
@@ -499,7 +500,7 @@ function legacySlots(drafts: readonly ValueDraft[], kept: readonly (ValueRow | u
   drafts.forEach((draft, index) => {
     if (draft.legacy_slot == null) return;
     const slot = draft.legacy_slot;
-    if (!isOldAppKind(draft.kind) || !LEGACY_SLOT_NUMBERS.includes(slot as 1) || taken[draft.kind].has(slot)) throw invalid(`${KIND_NAMES[draft.kind]} has an invalid place for older apps`);
+    if (!isOldAppKind(draft.kind) || !LEGACY_SLOT_NUMBERS.includes(slot as 1) || taken[draft.kind].has(slot)) throw invalid(msg`${KIND_NAMES[draft.kind]} has an invalid place for older apps`);
     hold(index, draft.kind, slot);
   });
   const claim = (index: number, kind: OldAppKind, slot: number | undefined) => {
@@ -558,7 +559,7 @@ async function insertRows(cx: SqlExecutor, target: string, rows: readonly unknow
 
 async function writeKeptProperties(cx: SqlExecutor, owner: ContactOwner, contactId: string, properties: readonly KeptPropertyDraft[]) {
   const [column, ownerId] = ownerOf(owner);
-  if (properties.length > KEPT_PROPERTIES_MAX) throw invalid(`At most ${KEPT_PROPERTIES_MAX} kept properties per contact`);
+  if (properties.length > KEPT_PROPERTIES_MAX) throw invalid(msg`At most ${KEPT_PROPERTIES_MAX} kept properties per contact`);
   if (properties.reduce((sum, property) => sum + Buffer.byteLength(property.value, 'utf8'), 0) > KEPT_PROPERTIES_MAX_BYTES) throw invalid('The kept properties of a contact exceed 256 KB');
   await insertRows(cx, `contact_properties (id, contact_id, ${column}, position, vcard_group, name, params, value, source_version)`, properties.map((property, position) => [
     crypto.randomUUID(), contactId, ownerId, position, property.group ?? null, property.name, property.params == null ? null : JSON.stringify(property.params), property.value, property.source_version ?? null,
@@ -669,8 +670,8 @@ async function bulkUpdateContacts(userId: string, ids: readonly string[], change
   const sets: string[] = []; const values: (string | null)[] = [];
   for (const [field, value] of entries) {
     const target = BULK_COLUMNS[field];
-    if (!target) throw invalid(`${field} cannot be changed for many contacts at once`);
-    if (value !== null && typeof value !== 'string') throw invalid(`${field} must be text`);
+    if (!target) throw invalid(msg`${field} cannot be changed for many contacts at once`);
+    if (value !== null && typeof value !== 'string') throw invalid(msg`${field} must be text`);
     sets.push(`${target.column} = ?`);
     values.push(textInput(value, target.name, TEXT_MAX));
   }

@@ -19,6 +19,10 @@ import type { CallMediaKeys } from '@/lib/chat/call-media.worker';
 import { XWING_PUBLIC, type XWingKey } from '@/lib/chat/seal';
 import { directFrames } from '@/lib/platform';
 import type { ChatCall, ChatCallAnswerResponse, ChatCallMember, ChatCallOutcome, ChatCallSignal, ChatCallStartRequest, ChatCallStartResponse } from '../../../api/src/contracts/chat';
+import { t } from '@/i18n';
+
+/** Why a call ended at the microphone when the device has none; the screen tells it from a refused permission. */
+export const NO_MICROPHONE = t('This device has no microphone.');
 
 const ALIVE_MS = 30_000;
 /** A connection not up this long after it was first tried or broke ends the call as failed. */
@@ -248,7 +252,7 @@ class Calls implements ChatCalls {
     const group = call.kind === 'group';
     const incoming = group ? call.caller_user_id !== this.me : call.callee_user_id === this.me;
     return { id: call.id, conversation_id: call.conversation_id, incoming, ended: null, reason: null, answered_at: call.answered_at, muted: false, here, sound: null, silenced: false, forbidden: false, through_server: false,
-      peer: group ? { user_id: null, name: call.name ?? 'Group call' } : incoming ? { user_id: call.caller_user_id, name: call.caller_name } : { user_id: call.callee_user_id, name: call.callee_name },
+      peer: group ? { user_id: null, name: call.name ?? t('Group call') } : incoming ? { user_id: call.caller_user_id, name: call.caller_name } : { user_id: call.callee_user_id, name: call.callee_name },
       members: group ? this.people(call) : null,
       // A group call held here rings while others are rung; one shown here and not held rings for this person.
       state: group ? (!here ? 'ringing' : call.state === 'ringing' ? 'calling' : 'connecting') : call.state === 'ringing' ? (incoming ? 'ringing' : 'calling') : 'connecting' };
@@ -350,7 +354,7 @@ class Calls implements ChatCalls {
     const view = this.view;
     // Calling back the person whose call rings here answers it, as the server does when both call at once.
     if (view?.state === 'ringing' && view.id && ('user_id' in target ? view.peer.user_id === target.user_id : view.conversation_id === target.conversation_id)) return this.answer(view.id);
-    if (view && view.state !== 'ended') throw new Error('You are on a call.');
+    if (view && view.state !== 'ended') throw new Error(t('You are on a call.'));
     const attempt = this.attempt;
     this.set({ id: null, conversation_id: 'conversation_id' in target ? target.conversation_id : null, peer: { user_id: 'user_id' in target ? target.user_id : null, name },
       incoming: false, members: null, state: 'calling', ended: null, reason: null, answered_at: null, muted: false, here: true, sound: null, silenced: false, forbidden: false, through_server: false });
@@ -483,7 +487,7 @@ class Calls implements ChatCalls {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (error) {
-      if (!this.stale(attempt)) this.finish('microphone', error instanceof Error && error.name === 'NotFoundError' ? 'This device has no microphone.' : 'Allow the microphone for UniHub to make and take calls.');
+      if (!this.stale(attempt)) this.finish('microphone', error instanceof Error && error.name === 'NotFoundError' ? NO_MICROPHONE : t('Allow the microphone for UniHub to make and take calls.'));
       return false;
     }
     // Hung up while the browser asked.
@@ -719,7 +723,7 @@ class Calls implements ChatCalls {
       } else if (signal.t === 'key' && !this.peer && typeof signal.k === 'string') {
         const key = signal.k ? fromBase64Url(signal.k) : null;
         // A page from before X-Wing: no call can be keyed with it, so it ends now rather than at the deadline.
-        if (key && key.length !== XWING_PUBLIC) return void this.fail(`${this.view!.peer.name} needs to reload UniHub before you can call.`);
+        if (key && key.length !== XWING_PUBLIC) return void this.fail(t('{name} needs to reload UniHub before you can call.', { name: this.view!.peer.name }));
         this.peer = { key, media: signal.media === true };
         // Not awaited: the signals behind it (candidates) do not wait for the key's arithmetic.
         void this.agree();

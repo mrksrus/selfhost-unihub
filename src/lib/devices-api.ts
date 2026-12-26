@@ -12,6 +12,7 @@ import type {
   CalendarLayoutsResponse, CurrentDeviceResponse, DeviceBinding, DeviceCalendarLayout, DeviceKind, DeviceKeyRequest, DeviceLockReport, DeviceLockStateRequest, DeviceSummary, DevicesResponse,
 } from '../../api/src/contracts/devices';
 import type { DeviceSettingsResponse, DeviceSettingValues, ResolvedSettings } from '../../api/src/contracts/settings';
+import { t } from '@/i18n';
 
 export type {
   AppLockApplied, AppLockArea, AppLockCompliance, AppLockRequiredDetails, CurrentDeviceResponse, DeviceCalendarLayout, DeviceCapabilities, DeviceKind, DeviceSummary, LockMethod, RelockAfter,
@@ -81,7 +82,7 @@ export async function removeDevice(id: string) {
 
 export async function fetchCurrentDevice(signal?: AbortSignal): Promise<CurrentDeviceResponse> {
   const answer = unwrap(await api.get<CurrentDeviceResponse>('/devices/current', { signal }));
-  if (!answer?.device || !answer.compliance) throw new Error('The server did not describe this device.');
+  if (!answer?.device || !answer.compliance) throw new Error(t('The server did not describe this device.'));
   return { ...answer, settings: { ...defaultsResolved(DEFAULT_DEVICE_SETTINGS), ...answer.settings } };
 }
 
@@ -93,7 +94,8 @@ export async function fetchCalendarLayouts(signal?: AbortSignal): Promise<Device
 /** "UniHub app 0.29.0 on Android", "Firefox on Linux". */
 export function deviceLabel(device: Pick<DeviceSummary, 'kind' | 'app_version' | 'user_agent'>) {
   const label = describeUserAgent(device.user_agent);
-  if ((device.kind === 'android' || device.kind === 'ios') && device.app_version) return label.replace(/^UniHub app\b/, `UniHub app ${device.app_version}`);
+  const app = t('UniHub app');
+  if ((device.kind === 'android' || device.kind === 'ios') && device.app_version && label.startsWith(app)) return `${app} ${device.app_version}${label.slice(app.length)}`;
   return label;
 }
 

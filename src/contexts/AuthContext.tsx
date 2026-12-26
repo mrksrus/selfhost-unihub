@@ -11,6 +11,7 @@ import { deviceLock } from '@/lib/platform';
 import { ApiError } from '@/lib/api-error';
 import type { InviteAcceptRequest } from '../../api/src/contracts/organisation';
 import type { StartResponse } from '../../api/src/contracts/start';
+import { t, isLanguage, languageAnswered, setLanguage } from '@/i18n';
 
 const AUTH_CHANGE_KEY = 'unihub:auth-change';
 // A busy server (a saturated database) can take far longer than this; the
@@ -88,6 +89,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setOfflineAccount(response.data.user.id);
         api.setCsrfToken(response.data.csrfToken ?? null);
         setStart(response.data.modules ? response.data as StartResponse : null);
+        // The person's own language and the installation's default (the page reloads once if they change it); an older server sends neither.
+        if (response.data.settings?.language) languageAnswered('start', { own: response.data.settings.language.value, fallback: isLanguage(response.data.default_language) ? response.data.default_language : undefined });
         setUser(response.data.user);
         setSession({ authenticated: true });
         performance.mark?.('unihub:start-answered');
@@ -98,12 +101,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           void clearAppLockData();
           void resetBackgroundNotificationState();
           // A session that ended without a sign-out takes Chat's messages too; a 403 refuses the request, it ends no session.
-          if (response.status !== 403) void wipeChatStores(undefined, [owner ?? undefined]).catch(() => undefined);
+          if (response.status !== 403) await wipeChatStores(undefined, [owner ?? undefined]).catch(() => undefined);
         }
+        // Signed out, the last person's choice no longer applies: the device's language does. After the clean-up, so its reload cannot cut it short.
+        languageAnswered('start', { own: null });
       } else if (response.error && response.status === undefined) {
         const saved = await loadOfflineSession();
         if (saved && version === authVersion.current) {
           answered = true;
+          // Counts as the start's answer, so a later online answer never reloads a page in use.
+          languageAnswered('start', {});
           setOfflineAccount(saved.user.id);
           setOfflineMode(true);
           setIsOffline(true);
@@ -170,7 +177,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return ++authVersion.current;
   };
 
-  const acceptSession = async (nextUser: User, csrfToken: string | undefined, version: number) => {
+  // `own`: the person's own language from the sign-in answer; a new account's is 'auto'.
+  const acceptSession = async (nextUser: User, csrfToken: string | undefined, version: number, own?: unknown) => {
     const owner = offlineOwner();
     if (owner && owner !== nextUser.id) await clearOfflineData();
     void clearAppLockData(nextUser.id);
@@ -189,6 +197,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(nextUser);
     setSession({ authenticated: true });
     broadcastAuthChange();
+    // A page still in the previous person's language reloads once into this person's.
+    setLanguage({ own: isLanguage(own) ? own : null });
   };
 
   const signUp = async (email: string, password: string, fullName: string, rulesRevision: number | null = null) => {
@@ -202,9 +212,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...(rulesRevision !== null ? { rules_revision: rulesRevision } : {}),
     });
 
-    if (version !== authVersion.current) return { error: new Error('The session changed. Please sign in again.') };
+    if (version !== authVersion.current) return { error: new Error(t('The session changed. Please sign in again.')) };
     if (response.error) {
-      return { error: new Error(response.error) };
+      return { error: new ApiError(response) };
     }
 
     // If approval is required, account created but not active
@@ -217,7 +227,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { error: null };
     }
 
-    return { error: new Error('Failed to sign up') };
+    return { error: new Error(t('Failed to sign up')) };
   };
 
   const acceptInvite = async (token: string, password: string, fullName: string | null = null, rulesRevision: number | null = null) => {
@@ -230,28 +240,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...(rulesRevision ? { rules_revision: rulesRevision } : {}),
     };
     const response = await api.post<{ csrfToken?: string; user?: User }>('/auth/invite/accept', body);
-    if (version !== authVersion.current) return { error: new Error('The session changed. Please sign in again.') };
+    if (version !== authVersion.current) return { error: new Error(t('The session changed. Please sign in again.')) };
     // ApiError keeps the code, so the page can tell an expired link (INVITE_INVALID) from a weak password.
     if (response.error) return { error: new ApiError(response) };
     if (response.data?.user) {
       await acceptSession(response.data.user, response.data.csrfToken, version);
       return { error: null };
     }
-    return { error: new Error('Failed to set up the account') };
+    return { error: new Error(t('Failed to set up the account')) };
   };
 
   const signIn = async (email: string, password: string) => {
     const version = beginAuthentication();
-    const response = await api.post<{ csrfToken?: string; user?: User; requires2fa?: boolean; challengeToken?: string }>('/auth/signin', {
+    const response = await api.post<{ csrfToken?: string; user?: User; requires2fa?: boolean; challengeToken?: string; language?: unknown }>('/auth/signin', {
       email,
       password,
       // This browser's device record (lib/devices-api.ts); pages before 0.29 sent none.
       device: deviceBinding(),
     });
 
-    if (version !== authVersion.current) return { error: new Error('The session changed. Please sign in again.') };
+    if (version !== authVersion.current) return { error: new Error(t('The session changed. Please sign in again.')) };
     if (response.error) {
-      return { error: new Error(response.error) };
+      return { error: new ApiError(response) };
     }
 
     if (response.data?.requires2fa && response.data.challengeToken) {
@@ -259,11 +269,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     if (response.data?.user) {
-      await acceptSession(response.data.user, response.data.csrfToken, version);
+      await acceptSession(response.data.user, response.data.csrfToken, version, response.data.language);
       return { error: null };
     }
 
-    return { error: new Error('Failed to sign in') };
+    return { error: new Error(t('Failed to sign in')) };
   };
 
   const verifyTwoFactorLogin = async (challengeToken: string, code: string) => {
@@ -273,19 +283,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       user?: User;
       usedRecoveryCode?: boolean;
       recoveryCodesRemaining?: number;
+      language?: unknown;
     }>('/auth/2fa/login', {
       challenge_token: challengeToken,
       code,
       device: deviceBinding(),
     });
 
-    if (version !== authVersion.current) return { error: new Error('The session changed. Please sign in again.') };
+    if (version !== authVersion.current) return { error: new Error(t('The session changed. Please sign in again.')) };
     if (response.error) {
       return { error: new Error(response.error) };
     }
 
     if (response.data?.user) {
-      await acceptSession(response.data.user, response.data.csrfToken, version);
+      await acceptSession(response.data.user, response.data.csrfToken, version, response.data.language);
       return {
         error: null,
         usedRecoveryCode: response.data.usedRecoveryCode,
@@ -293,7 +304,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
-    return { error: new Error('Failed to verify authentication code') };
+    return { error: new Error(t('Failed to verify authentication code')) };
   };
 
   const signOut = async () => {
@@ -306,13 +317,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSession(null);
     setLoading(false);
     setServerUnavailable(false);
+    let signedOut = false;
     try {
       // The device stops counting as unlocked before its session ends, so no
       // notification shows content on it meanwhile.
       try { await deviceLock().lock(); } catch { /* A browser has no lock of its own to tell. */ }
       try { await reportLockState('locked'); } catch { /* A device without a lock, or offline. */ }
       try { await revokeDevicePushSubscription(); } catch { /* Still complete local logout. */ }
-      await api.post('/auth/signout');
+      signedOut = !(await api.post('/auth/signout')).error;
     } finally {
       try { await clearOfflineData(); } finally {
         // The PIN and the lock timeline of this browser; unsent recordings stay.
@@ -322,6 +334,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearLocalSession();
         void resetBackgroundNotificationState();
         broadcastAuthChange();
+        // The last person's choice must not speak for the next one on this device; the page reloads only after a sign-out the server confirmed.
+        setLanguage({ own: null }, { reload: signedOut });
       }
     }
   };

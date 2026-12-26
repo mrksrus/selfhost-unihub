@@ -3,6 +3,7 @@ import { unwrap } from '@/lib/api-error';
 import { createFileTicket } from '@/lib/file-tickets-api';
 import { revealOnce } from '@/lib/reveal-once';
 import type { AdminExportDeleteRequest, AdminExportsResponse, ExportCapabilities, ExportCreateRequest, ExportJob, ExportJobResponse, ExportJobsResponse } from '../../api/src/contracts/export';
+import { t } from '@/i18n';
 
 export type { ExportCapabilities, ExportJob, ExportSection } from '../../api/src/contracts/export';
 
@@ -14,16 +15,16 @@ export type { ExportCapabilities, ExportJob, ExportSection } from '../../api/src
 export const EXPORT_ACTIVE: readonly ExportJob['status'][] = ['queued', 'running', 'cancelling'];
 export const exportQueryKeys = { capabilities: ['export', 'capabilities'] as const, jobs: ['export', 'jobs'] as const };
 
-const required = <T>(value: T | undefined, what: string): T => {
-  if (value === undefined) throw new Error(`The server did not answer with the ${what}.`);
+const required = <T>(value: T | undefined, missing: string): T => {
+  if (value === undefined) throw new Error(missing);
   return value;
 };
 const job = (id: string) => `/export/jobs/${encodeURIComponent(id)}`;
 
 export const exportApi = {
-  capabilities: async (signal?: AbortSignal) => required(unwrap(await api.get<ExportCapabilities>('/export', { signal })), 'export capabilities'),
-  jobs: async (signal?: AbortSignal) => required(unwrap(await api.get<ExportJobsResponse>('/export/jobs', { signal })), 'exports').jobs ?? [],
-  create: async (request: ExportCreateRequest) => required(unwrap(await api.post<ExportJobResponse>('/export/jobs', request)), 'export').job,
+  capabilities: async (signal?: AbortSignal) => required(unwrap(await api.get<ExportCapabilities>('/export', { signal })), t('The server did not answer with the export capabilities.')),
+  jobs: async (signal?: AbortSignal) => required(unwrap(await api.get<ExportJobsResponse>('/export/jobs', { signal })), t('The server did not answer with the exports.')).jobs ?? [],
+  create: async (request: ExportCreateRequest) => required(unwrap(await api.post<ExportJobResponse>('/export/jobs', request)), t('The server did not answer with the export.')).job,
   cancel: async (id: string) => { unwrap(await api.post(`${job(id)}/cancel`)); },
   delete: async (id: string) => { unwrap(await api.delete(job(id))); },
   /** The password, once; the outcome is classified (lib/reveal-once.ts). */
@@ -44,4 +45,4 @@ export async function deleteAdminUserExport(userId: string, jobId: string, curre
 }
 
 /** How to open an export: the tools that read AES ZIP files (the built-in ones in Windows and macOS do not). */
-export const OPEN_EXPORT = 'The export is a password-protected ZIP file. Open it with 7-Zip, Keka, Ark or WinRAR and its password; inside is an ordinary ZIP with your mail as .eml files, contacts as a .vcf file, calendars as .ics files and your recordings.';
+export const OPEN_EXPORT = t('The export is a password-protected ZIP file. Open it with 7-Zip, Keka, Ark or WinRAR and its password; inside is an ordinary ZIP with your mail as .eml files, contacts as a .vcf file, calendars as .ics files and your recordings.');

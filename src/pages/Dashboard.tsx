@@ -4,12 +4,12 @@ import { LockedNotice } from '@/components/app-lock/LockedNotice';
 import { mailQueryKeys } from '@/lib/mail-api';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { addDays, endOfDay, format, startOfDay } from 'date-fns';
+import { addDays, endOfDay, startOfDay } from 'date-fns';
 import { Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { api } from '@/lib/api';
 import { SectionCard } from '@/components/ui/section-card';
-import { cn, plural } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
@@ -19,6 +19,8 @@ import { formatListDate } from '@/components/mail/mail-page-model';
 import { isOverdue, orderTasks, statusFor, taskState, taskWhen } from '@/lib/tasks';
 import { StateCircle } from '@/components/todo/TaskMarks';
 import type { ReactNode } from 'react';
+import { t, tc, tn } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
 
 type EmailSummary = {
   id: string;
@@ -48,7 +50,7 @@ function Slot({ event, timezone, label, now }: { event: CalendarEvent; timezone:
       <span className="min-w-0">
         <span className="block truncate">{event.title}</span>
         <span className="block truncate text-sm text-muted-foreground">
-          {event.all_day ? 'All day' : `Until ${formatEventTime(event.end_time, 'HH:mm', timezone)}`}{event.location ? `, ${event.location}` : ''}
+          {event.all_day ? t('All day') : t('Until {time}', { time: formatEventTime(event.end_time, 'HH:mm', timezone) })}{event.location ? `, ${event.location}` : ''}
         </span>
       </span>
     </Link>
@@ -113,50 +115,50 @@ const Dashboard = () => {
   const current = todayEvents.find(event => !event.all_day && new Date(event.end_time) > now);
 
   const summary = [
-    showCalendar && todayEventsQuery.data && (todayEvents.length ? `${plural(todayEvents.length, 'appointment', 'appointments')} today` : 'Nothing scheduled today'),
-    showTasks && taskEventsQuery.data && overdueTasks.length > 0 && `${plural(overdueTasks.length, 'task', 'tasks')} overdue`,
-    showMail && unread && unread.total > 0 && `${plural(unread.total, 'unread email', 'unread emails')}`,
+    showCalendar && todayEventsQuery.data && (todayEvents.length ? tn('{count} appointment today', '{count} appointments today', todayEvents.length) : t('Nothing scheduled today')),
+    showTasks && taskEventsQuery.data && overdueTasks.length > 0 && tn('{count} task overdue', '{count} tasks overdue', overdueTasks.length),
+    showMail && unread && unread.total > 0 && tn('{count} unread email', '{count} unread emails', unread.total),
   ].filter(Boolean) as string[];
-  const sentence = summary.length ? `${summary.slice(0, -1).join(', ')}${summary.length > 1 ? ' and ' : ''}${summary[summary.length - 1]}.`.replace(/^./, c => c.toUpperCase()) : null;
+  const sentence = summary.length ? `${summary.length > 1 ? t('{first} and {last}', { first: summary.slice(0, -1).join(', '), last: summary[summary.length - 1] }) : summary[0]}.`.replace(/^./, c => c.toUpperCase()) : null;
 
   return (
     <PageShell>
-      <PageHeader title="Today" className="md:hidden" />
+      <PageHeader title={t('Today')} className="md:hidden" />
       <PageBody width="wide" className="md:py-10">
         <div className="mb-8 flex flex-col gap-4 md:mb-10 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0">
-            <p className="sr-only">Today</p>
-            <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">{format(now, 'EEEE, d MMMM')}</h1>
+            <p className="sr-only">{t('Today')}</p>
+            <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">{formatPattern(now, 'EEEE, d MMMM')}</h1>
             {sentence && <p className="mt-2 text-muted-foreground">{sentence}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
-            {showTasks && <Button asChild variant="outline" size="sm"><Link to="/todo?action=new"><Plus aria-hidden="true" />Task</Link></Button>}
-            {showCalendar && <Button asChild variant="outline" size="sm"><Link to="/calendar?action=new"><Plus aria-hidden="true" />Event</Link></Button>}
-            {canNavigate('/contacts') && <Button asChild variant="outline" size="sm"><Link to="/contacts?action=new"><Plus aria-hidden="true" />Contact</Link></Button>}
-            {showMail && <Button asChild size="sm"><Link to="/mail?action=compose"><Plus aria-hidden="true" />Email</Link></Button>}
+            {showTasks && <Button asChild variant="outline" size="sm"><Link to="/todo?action=new"><Plus aria-hidden="true" />{t('Task')}</Link></Button>}
+            {showCalendar && <Button asChild variant="outline" size="sm"><Link to="/calendar?action=new"><Plus aria-hidden="true" />{t('Event')}</Link></Button>}
+            {canNavigate('/contacts') && <Button asChild variant="outline" size="sm"><Link to="/contacts?action=new"><Plus aria-hidden="true" />{t('Contact')}</Link></Button>}
+            {showMail && <Button asChild size="sm"><Link to="/mail?action=compose"><Plus aria-hidden="true" />{t('Email')}</Link></Button>}
           </div>
         </div>
 
         {!showCalendar && !showTasks && !showMail ? (
-          <p className="text-muted-foreground">Calendar, ToDo and Mail are hidden or turned off. Choose what to show in Settings.</p>
+          <p className="text-muted-foreground">{t('Calendar, ToDo and Mail are hidden or turned off. Choose what to show in Settings.')}</p>
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.15fr_1fr] lg:items-start">
             {showCalendar && (
               <div className="min-w-0">
-                <Section title="Schedule" link={{ to: '/calendar', label: 'Calendar' }}>
-                  {calendarLocked ? <LockedNotice area="calendar" description="Unlock to see today's events here." />
-                    : todayEventsQuery.isLoading ? <LoadingState compact label="Loading today's events…" />
-                    : todayEventsQuery.error ? <ErrorState title="Could not load today's events" error={todayEventsQuery.error} onRetry={() => void todayEventsQuery.refetch()} retrying={todayEventsQuery.isFetching} />
+                <Section title={tc('today', 'Schedule')} link={{ to: '/calendar', label: t('Calendar') }}>
+                  {calendarLocked ? <LockedNotice area="calendar" description={t('Unlock to see today\'s events here.')} />
+                    : todayEventsQuery.isLoading ? <LoadingState compact label={t('Loading today\'s events…')} />
+                    : todayEventsQuery.error ? <ErrorState title={t('Could not load today\'s events')} error={todayEventsQuery.error} onRetry={() => void todayEventsQuery.refetch()} retrying={todayEventsQuery.isFetching} />
                     : <>
-                      {todayEvents.length === 0 && <Note>Nothing scheduled today.</Note>}
+                      {todayEvents.length === 0 && <Note>{t('Nothing scheduled today.')}</Note>}
                       {todayEvents.map(event => (
                         <Slot key={event.id} event={event} timezone={timezone} now={event.id === current?.id}
-                          label={event.all_day ? 'All day' : formatEventTime(event.start_time, 'HH:mm', timezone)} />
+                          label={event.all_day ? t('All day') : formatEventTime(event.start_time, 'HH:mm', timezone)} />
                       ))}
                     </>}
                 </Section>
                 {nextEvents.length > 0 && (
-                  <Section title="Next days">
+                  <Section title={t('Next days')}>
                     {nextEvents.map(event => (
                       <Slot key={event.id} event={event} timezone={timezone}
                         label={formatEventTime(event.start_time, event.all_day ? 'EEE d' : 'EEE HH:mm', timezone)} />
@@ -167,11 +169,11 @@ const Dashboard = () => {
             )}
             <div className="min-w-0">
               {showTasks && (
-                <Section title="Tasks" link={{ to: '/todo', label: 'All tasks' }}>
-                  {calendarLocked ? <LockedNotice area="calendar" description="Unlock to see open tasks here." />
-                    : taskEventsQuery.isLoading ? <LoadingState compact label="Loading tasks…" />
-                    : taskEventsQuery.error ? <ErrorState title="Could not load tasks" error={taskEventsQuery.error} onRetry={() => void taskEventsQuery.refetch()} retrying={taskEventsQuery.isFetching} />
-                    : shownTasks.length === 0 ? <p className="px-3 py-2.5 text-sm text-muted-foreground">No open tasks.</p>
+                <Section title={t('Tasks')} link={{ to: '/todo', label: t('All tasks') }}>
+                  {calendarLocked ? <LockedNotice area="calendar" description={t('Unlock to see open tasks here.')} />
+                    : taskEventsQuery.isLoading ? <LoadingState compact label={t('Loading tasks…')} />
+                    : taskEventsQuery.error ? <ErrorState title={t('Could not load tasks')} error={taskEventsQuery.error} onRetry={() => void taskEventsQuery.refetch()} retrying={taskEventsQuery.isFetching} />
+                    : shownTasks.length === 0 ? <p className="px-3 py-2.5 text-sm text-muted-foreground">{t('No open tasks.')}</p>
                     : <ul>
                       {shownTasks.map(task => {
                         const late = overdueTasks.includes(task);
@@ -183,8 +185,8 @@ const Dashboard = () => {
                             <Link to={late ? '/todo?view=overdue' : '/todo'} className="min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
                               <span className="block truncate">{task.title}</span>
                               <span className={cn('block text-sm', late ? 'text-warning' : 'text-muted-foreground')}>
-                                {late ? `Overdue since ${formatEventTime(task.end_time, 'd MMM', timezone)}` : taskWhen(task, timezone)}
-                                {taskState(task) === 'in_progress' && <span className="ml-3 text-accent">In progress</span>}
+                                {late ? t('Overdue since {day}', { day: formatEventTime(task.end_time, 'd MMM', timezone) }) : taskWhen(task, timezone)}
+                                {taskState(task) === 'in_progress' && <span className="ml-3 text-accent">{t('In progress')}</span>}
                               </span>
                             </Link>
                           </li>
@@ -194,17 +196,17 @@ const Dashboard = () => {
                 </Section>
               )}
               {showMail && (
-                <Section title="Unread mail" link={{ to: '/mail', label: 'Inbox' }}>
-                  {mailLocked ? <LockedNotice area="mail" description="Unlock to see unread mail here." />
-                    : unreadEmailsQuery.isLoading ? <LoadingState compact label="Loading unread mail…" />
-                    : unreadEmailsQuery.error ? <ErrorState title="Could not load unread mail" error={unreadEmailsQuery.error} onRetry={() => void unreadEmailsQuery.refetch()} retrying={unreadEmailsQuery.isFetching} />
-                    : !unread?.emails.length ? <p className="px-3 py-2.5 text-sm text-muted-foreground">Inbox is caught up.</p>
+                <Section title={t('Unread mail')} link={{ to: '/mail', label: t('Inbox') }}>
+                  {mailLocked ? <LockedNotice area="mail" description={t('Unlock to see unread mail here.')} />
+                    : unreadEmailsQuery.isLoading ? <LoadingState compact label={t('Loading unread mail…')} />
+                    : unreadEmailsQuery.error ? <ErrorState title={t('Could not load unread mail')} error={unreadEmailsQuery.error} onRetry={() => void unreadEmailsQuery.refetch()} retrying={unreadEmailsQuery.isFetching} />
+                    : !unread?.emails.length ? <p className="px-3 py-2.5 text-sm text-muted-foreground">{t('Inbox is caught up.')}</p>
                     : <ul>
                       {unread.emails.map(email => (
                         <li key={email.id}>
                           <Link to={`/mail?email=${email.id}`} className="flex items-start gap-3 rounded-row px-3 py-2.5 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate">{email.subject || '(No subject)'}</span>
+                              <span className="block truncate">{email.subject || t('(No subject)')}</span>
                               <span className="block truncate text-sm text-muted-foreground">{email.from_name || email.from_address}</span>
                             </span>
                             <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{formatListDate(email.received_at)}</span>

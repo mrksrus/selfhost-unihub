@@ -12,6 +12,7 @@ import { Chip, ChipGroup } from '@/components/ui/chips';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { RadioRow } from '@/components/ui/radio';
 import { ContactAvatar } from '@/components/contacts/ContactAvatar';
+import { lower, t } from '@/i18n';
 
 const SINGLE_FIELDS: ContactSingleField[] = ['photo', 'name', 'organization', 'department', 'job_title', 'birthday', 'anniversary'];
 
@@ -25,14 +26,14 @@ function singleValue(contact: Contact, field: ContactSingleField) {
     case 'job_title': return contact.job_title || '';
     case 'birthday': return formatPartialDate(contact.birthday);
     case 'anniversary': return formatPartialDate(contact.anniversary);
-    case 'photo': return contact.photo ? 'Photo' : '';
+    case 'photo': return contact.photo ? t('Photo') : '';
   }
 }
 
 type ListKey = 'phones' | 'emails' | 'addresses' | 'urls' | 'impp' | 'related' | 'nicknames';
 const LISTS: { key: ListKey; title: string }[] = [
-  { key: 'phones', title: 'Phone numbers' }, { key: 'emails', title: 'Email addresses' }, { key: 'addresses', title: 'Addresses' },
-  { key: 'urls', title: 'Websites' }, { key: 'impp', title: 'Messaging' }, { key: 'related', title: 'Related people' }, { key: 'nicknames', title: 'Nicknames' },
+  { key: 'phones', title: t('Phone numbers') }, { key: 'emails', title: t('Email addresses') }, { key: 'addresses', title: t('Addresses') },
+  { key: 'urls', title: t('Websites') }, { key: 'impp', title: t('Messaging') }, { key: 'related', title: t('Related people') }, { key: 'nicknames', title: t('Nicknames') },
 ];
 
 /**
@@ -44,7 +45,7 @@ function choiceText(member: DuplicateMember | undefined, contact: Contact, field
   const value = member?.field_values[field];
   if (value === undefined) return singleValue(contact, field);
   if (value === null) return '';
-  if (field === 'photo') return 'Photo';
+  if (field === 'photo') return t('Photo');
   return field === 'birthday' || field === 'anniversary' ? formatDateText(value) : value;
 }
 
@@ -114,11 +115,11 @@ export function MergeReviewDialog({ group, contacts, onClose, actions, onMerged 
       onSuccess: () => { onMerged?.(); onClose(); },
       onError: error => {
         if (!(error instanceof MergeRefused)) return;
-        if (error.code === 'CHOICE_REQUIRED') { setExtraConflicts(error.conflicts); setRefusal('Choose a value for each field that differs.'); return; }
+        if (error.code === 'CHOICE_REQUIRED') { setExtraConflicts(error.conflicts); setRefusal(t('Choose a value for each field that differs.')); return; }
         if (error.code === 'TOO_MANY_VALUES') { setRefusal(error.message); return; }
         // VERSION_CONFLICT: the group is outdated; it comes back from the server as it is now.
         void invalidateContactQueries(client);
-        toast({ title: 'These contacts changed meanwhile', description: 'Nothing was merged. Review the group again.' });
+        toast({ title: t('These contacts changed meanwhile'), description: t('Nothing was merged. Review the group again.') });
         onClose();
       },
     });
@@ -134,14 +135,14 @@ export function MergeReviewDialog({ group, contacts, onClose, actions, onMerged 
     const options = members.filter(member => fieldText(member, field));
     return (
       <div key={field} className="space-y-1.5">
-        <ChipGroup label={`${label} to keep`}>
+        <ChipGroup label={t('{label} to keep', { label })}>
           {options.map(member => (
             <Chip key={member.id} selected={choices[field] === member.id} onSelect={() => setChoices(prev => ({ ...prev, [field]: member.id }))}>
-              {field === 'photo' ? `Photo of ${member.display_name || 'No name'}` : fieldText(member, field)}
+              {field === 'photo' ? t('Photo of {name}', { name: member.display_name || t('No name') }) : fieldText(member, field)}
             </Chip>
           ))}
         </ChipGroup>
-        {!choices[field] && <p className="text-xs text-warning">Choose the {label.toLowerCase()} to keep.</p>}
+        {!choices[field] && <p className="text-xs text-warning">{t('Choose the {field} to keep.', { field: lower(label) })}</p>}
       </div>
     );
   };
@@ -153,15 +154,15 @@ export function MergeReviewDialog({ group, contacts, onClose, actions, onMerged 
           <li key={member.id} className="flex items-center gap-3">
             <ContactAvatar contact={member} />
             <span className="min-w-0 text-sm">
-              <span className="block truncate font-medium">{member.display_name || 'No name'}</span>
+              <span className="block truncate font-medium">{member.display_name || t('No name')}</span>
               <span className="block truncate text-xs text-muted-foreground">{[member.organization.name, member.phones[0]?.value || member.emails[0]?.value].filter(Boolean).join(' · ')}</span>
             </span>
           </li>
         ))}
       </ul>
       {conflicts.length > 0 && (
-        <section aria-label="Your choice" className="space-y-4">
-          <h3 className="text-sm font-medium">Differences, choose one each</h3>
+        <section aria-label={t('Your choice')} className="space-y-4">
+          <h3 className="text-sm font-medium">{t('Differences, choose one each')}</h3>
           {conflicts.map(choiceRow)}
         </section>
       )}
@@ -170,16 +171,16 @@ export function MergeReviewDialog({ group, contacts, onClose, actions, onMerged 
 
   const columns = `minmax(6rem,8rem) repeat(${members.length}, minmax(0,1fr)) minmax(0,1fr)`;
   const sideBySide = (
-    <div role="table" aria-label="Contacts side by side" className="text-sm">
+    <div role="table" aria-label={t('Contacts side by side')} className="text-sm">
       <div role="row" className="grid items-end gap-x-3 border-b border-border pb-2" style={{ gridTemplateColumns: columns }}>
-        <span role="columnheader"><span className="sr-only">Field</span></span>
+        <span role="columnheader"><span className="sr-only">{t('Field')}</span></span>
         {members.map(member => (
           <span key={member.id} role="columnheader" className="flex min-w-0 items-center gap-2">
             <ContactAvatar contact={member} />
-            <span className="truncate font-medium">{member.display_name || 'No name'}</span>
+            <span className="truncate font-medium">{member.display_name || t('No name')}</span>
           </span>
         ))}
-        <span role="columnheader" className="font-medium text-accent">Result</span>
+        <span role="columnheader" className="font-medium text-accent">{t('Result')}</span>
       </div>
       {SINGLE_FIELDS.filter(field => members.some(member => fieldText(member, field))).map(field => {
         const conflict = conflicts.includes(field);
@@ -199,7 +200,7 @@ export function MergeReviewDialog({ group, contacts, onClose, actions, onMerged 
               );
             })}
             <span role="cell" className={cn('break-words py-1', conflict && !choices[field] ? 'text-warning' : 'font-medium')}>
-              {result(field) || (conflict ? 'Choose one' : '—')}
+              {result(field) || (conflict ? t('Choose one') : '—')}
             </span>
           </div>
         );
@@ -215,16 +216,16 @@ export function MergeReviewDialog({ group, contacts, onClose, actions, onMerged 
     <Dialog open={!!group} onOpenChange={open => { if (!open && !pending) onClose(); }}>
       <DialogContent className={cn('flex max-h-[90dvh] flex-col gap-0 p-0', stacked ? 'sm:max-w-lg' : 'sm:max-w-4xl')}>
         <DialogHeader className="px-6 pb-3 pt-6">
-          <DialogTitle>Merge {group?.members.length ?? 0} contacts into one</DialogTitle>
-          <DialogDescription>Every number, email and other value is kept. Where one value must be chosen, pick it below.</DialogDescription>
+          <DialogTitle>{t('Merge {count} contacts into one', { count: group?.members.length ?? 0 })}</DialogTitle>
+          <DialogDescription>{t('Every number, email and other value is kept. Where one value must be chosen, pick it below.')}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-2">
-          {missing > 0 && <p className="text-sm text-warning">{missing} of these contacts could not be shown; reload the page before merging.</p>}
+          {missing > 0 && <p className="text-sm text-warning">{t('{missing} of these contacts could not be shown; reload the page before merging.', { missing })}</p>}
           {refusal && <p role="alert" className="text-sm text-destructive">{refusal}</p>}
           {stacked ? stackedBody : sideBySide}
           {kept.length > 0 && (
-            <section aria-label="Kept from all contacts" className="space-y-3">
-              <h3 className="text-sm font-medium">Kept from all contacts</h3>
+            <section aria-label={t('Kept from all contacts')} className="space-y-3">
+              <h3 className="text-sm font-medium">{t('Kept from all contacts')}</h3>
               {kept.map(list => (
                 <div key={list.key}>
                   <h4 className="mb-0.5 text-xs text-muted-foreground">{list.title}</h4>
@@ -232,25 +233,25 @@ export function MergeReviewDialog({ group, contacts, onClose, actions, onMerged 
                     {list.values.map(({ entry, from }, index) => (
                       <li key={entry.id ?? index} className="flex flex-wrap items-baseline gap-x-2 py-0.5">
                         <span className="break-all">{displayOf(list.key, entry)}</span>
-                        <span className="text-xs text-muted-foreground">{[labelText(entry), from.length > 1 ? 'in both' : from[0]].filter(Boolean).join(' · ')}</span>
+                        <span className="text-xs text-muted-foreground">{[labelText(entry), from.length > 1 ? t('in both') : from[0]].filter(Boolean).join(' · ')}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
               ))}
-              {categories.length > 0 && <p className="text-sm"><span className="text-xs text-muted-foreground">Categories </span>{categories.join(', ')}</p>}
-              {notes.length > 1 && <p className="text-xs text-muted-foreground">The {notes.length} notes are kept one after the other.</p>}
+              {categories.length > 0 && <p className="text-sm"><span className="text-xs text-muted-foreground">{t('Categories')} </span>{categories.join(', ')}</p>}
+              {notes.length > 1 && <p className="text-xs text-muted-foreground">{t('The {count} notes are kept one after the other.', { count: notes.length })}</p>}
             </section>
           )}
         </div>
         <DialogFooter className="flex-col gap-2 px-6 py-4 sm:flex-row sm:justify-between sm:gap-2">
           <div className="flex flex-wrap gap-2 touch:gap-3">
-            <Button type="button" variant="outline" onClick={keepApart} disabled={pending}>Not the same person</Button>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>Skip</Button>
+            <Button type="button" variant="outline" onClick={keepApart} disabled={pending}>{t('Not the same person')}</Button>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>{t('Skip')}</Button>
           </div>
           <Button type="button" onClick={merge} disabled={pending || unresolved.length > 0 || members.length < 2 || missing > 0}
-            title={unresolved.length ? `Choose the ${unresolved.map(field => SINGLE_FIELD_TEXT[field].toLowerCase()).join(', ')} first` : undefined}>
-            {actions.merge.isPending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}Merge
+            title={unresolved.length ? t('Choose the {fields} first', { fields: unresolved.map(field => lower(SINGLE_FIELD_TEXT[field])).join(', ') }) : undefined}>
+            {actions.merge.isPending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{t('Merge')}
           </Button>
         </DialogFooter>
       </DialogContent>

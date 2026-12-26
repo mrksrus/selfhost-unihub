@@ -14,6 +14,7 @@ The product page is the best place to get a feel for the app. It may show an ear
 - Mail and calendars from accounts you already have, alongside shared tools that run inside UniHub.
 - End-to-end encrypted UniHub chat and voice calls. **Ordinary mail, calendar and other server data are not end-to-end encrypted.** See [what is protected](docs/ENCRYPTION.md).
 - A browser app for desktop and mobile, an [Android app](docs/ANDROID.md) that can receive notifications directly from your UniHub server, and an [iPhone app](docs/IOS.md) (iOS 26 or later; not in the App Store yet, see the [install guide](docs/IOS.md#install-with-sideloadly)).
+- In English or German, as each person chooses or their device says ([Languages](docs/LOCALISATION.md)).
 
 [Complete feature reference](docs/FEATURES.md) · [Limitations](docs/LIMITATIONS.md) · [Road to 1.0](docs/ROADMAP.md)
 

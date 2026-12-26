@@ -27,12 +27,14 @@ import {
 } from '../auth';
 import { confirmPassword, confirmPasswordHash } from '../security/reauthentication';
 import { disableTwoFactor } from '../services/two-factor';
-import { getSignupMode, isSignupMode, setSignupMode } from '../services/settings';
+import { getDefaultLanguage, getSignupMode, isSignupMode, setDefaultLanguage, setSignupMode } from '../services/settings';
+import { isLang } from '../i18n';
 import { defineRoutes } from '../http/route';
 import { can } from '../security/permissions';
 import type { Permission } from '../security/permissions';
 import { personFromParam } from '../services/admin-path';
 import { shortDataKeys } from '../services/database';
+import { msg } from '../i18n';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 interface Input {
@@ -412,7 +414,7 @@ export = defineRoutes({
     // The person's own rule, which their groups may make stricter.
     const minimum = await passwordMinimum(targetId);
     if (typeof new_password !== 'string' || new_password.length < minimum) {
-      return { error: `New password must be at least ${minimum} characters`, status: 400 };
+      return { error: msg`New password must be at least ${minimum} characters`, status: 400 };
     }
 
     try {
@@ -628,5 +630,19 @@ export = defineRoutes({
     } catch (error) {
       return { error: 'Failed to update settings', status: 500 };
     }
+  } },
+
+  // The language of people who have not chosen one, and of the sign-in page on a device that never used UniHub.
+  'GET /api/admin/settings/language': { auth: 'admin', permission: 'server.settings', module: null, handler: async () => ({ language: await getDefaultLanguage() }) },
+
+  'PUT /api/admin/settings/language': { auth: 'admin', permission: 'server.settings', module: null, body: { limit: 1024 }, handler: async (req: Request, userId: string, body: Input) => {
+    const language = (body as { language?: unknown } | null)?.language;
+    if (!isLang(language)) return { error: 'Choose en or de.', code: 'LANGUAGE_INVALID', status: 400 };
+    const from = await getDefaultLanguage();
+    if (from !== language) {
+      await setDefaultLanguage(language, userId);
+      await recordAuditAfter({ action: 'admin.default_language_changed', actorId: userId, req, details: { from, to: language } });
+    }
+    return { language };
   } },
 });

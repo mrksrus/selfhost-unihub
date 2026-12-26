@@ -11,10 +11,12 @@ import { can } from '../security/permissions';
 import { getAllowedOriginForRequest } from '../http/request';
 import { recordAudit, recordAuditAfter } from './audit';
 import { deliver, invitationMail } from './server-mail';
+import { currentLanguage, requestLanguage, userLanguage } from '../i18n/language';
 import { assertCaller } from './caller-proof';
-import { acknowledgeAtSignup, getEffectivePolicies } from './settings';
+import { acknowledgeAtSignup, getEffectivePolicies, policiesIn } from './settings';
 import { withTransaction } from './transactions';
 import { utcIso as iso } from './sql';
+import { msg, s, trMaybe } from '../i18n';
 
 // Setup links (0.30, Add person): an administrator adds a person, who sets
 // their own password through a link. The link carries 32 random bytes in its
@@ -36,7 +38,7 @@ const resetInvalid = () => notFound('RESET_INVALID', 'This link is not valid any
 
 async function assertPasswordLength(userId: string, password: string, executor: SqlExecutor = db) {
   const minimum = await passwordMinimum(userId, executor);
-  if (password.length < minimum) throw badRequest('PASSWORD_TOO_SHORT', `Password must be at least ${minimum} characters`, { minimum });
+  if (password.length < minimum) throw badRequest('PASSWORD_TOO_SHORT', msg`Password must be at least ${minimum} characters`, { minimum });
 }
 
 // Shown once to copy. The page's own origin when the request came from it;
@@ -46,8 +48,8 @@ function linkFor(token: string, expiresAt: unknown, req: AuthRequest | null): Se
   return { url: `${origin}/invite#${token}`, expires_at: iso(expiresAt) };
 }
 
-const OWNER_SIGN_IN = 'Only the owner can change the owner\'s password, two-factor authentication or setup link.';
-const ADMIN_ACCOUNT = 'Only the owner can deactivate, activate or delete another administrator, or change their password, two-factor authentication, setup link or data.';
+const OWNER_SIGN_IN = s('Only the owner can change the owner\'s password, two-factor authentication or setup link.');
+const ADMIN_ACCOUNT = s('Only the owner can deactivate, activate or delete another administrator, or change their password, two-factor authentication, setup link or data.');
 
 /**
  * In the transaction of a change to another person's account (deactivating,
@@ -136,11 +138,13 @@ async function mailSetupLink(adminId: string, userId: string, link: SetupLink, n
   const [[row]] = await db.execute<RowDataPacket[]>(`SELECT u.email, u.full_name, a.full_name AS admin_name, a.email AS admin_email
     FROM users u JOIN users a ON a.id = ? WHERE u.id = ?`, [adminId, userId]);
   const token = link.url.slice(link.url.indexOf('#') + 1);
-  const result = await deliver(String(row.email), settings => invitationMail(settings,
+  // The invited person has not chosen a language: theirs is the installation's default.
+  const lang = await userLanguage(userId);
+  const result = await deliver(String(row.email), settings => invitationMail(settings, lang,
     { name: row.full_name ?? null, adminName: String(row.admin_name || row.admin_email), note, token, expiresAt: new Date(link.expires_at) }));
   if (!result.sent && result.kind === 'not_set_up') return null;
   await recordAuditAfter({ action: 'admin.invitation_mailed', actorId: adminId, targetUserId: userId, req, details: { sent: result.sent } });
-  return result.sent ? { sent: true } : { sent: false, kind: result.kind, message: result.message };
+  return result.sent ? { sent: true } : { sent: false, kind: result.kind, message: req ? trMaybe(await requestLanguage(req), result.message)! : result.message };
 }
 
 /** The people with a live link (for their status, "Invited"). */
@@ -163,7 +167,8 @@ async function personOfLink(token: unknown, executor: SqlExecutor, { lock = fals
 /** POST /api/auth/invite/check: who the link is for and the rules that will apply to them. */
 async function checkInvite(input: unknown): Promise<InviteCheckResponse> {
   const person = await personOfLink((input as { token?: unknown } | null)?.token, db);
-  const { rules, revision } = await getEffectivePolicies(person.userId);
+  // In the reader's language; the revision and what accepting confirms stay those of the English rules.
+  const { rules, revision } = policiesIn(await currentLanguage(), await getEffectivePolicies(person.userId));
   return { email: person.email, full_name: person.fullName, expires_at: iso(person.expiresAt), data_rules: rules, rules_revision: revision };
 }
 

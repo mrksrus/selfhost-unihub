@@ -19,6 +19,7 @@ import { MailMoveMenu } from '@/components/mail/MailListToolbar';
 import { RowAction, RowActions } from '@/components/ui/row-actions';
 import { SwipeRow, type SwipeAction } from '@/components/ui/swipe-row';
 import { ALL_ACCOUNTS, ALL_MAIL, SNOOZED, folderMenu, formatListDate, isBackFromSnooze, isSnoozed, type MailFolderItem } from '@/components/mail/mail-page-model';
+import { lower, t, tn } from '@/i18n';
 
 // Lines of body text under each message (Settings, Mail): 0 to 5.
 const PREVIEW_CLAMP = ['', 'truncate', 'line-clamp-2', 'line-clamp-3', 'line-clamp-4', 'line-clamp-5'];
@@ -55,17 +56,17 @@ interface ListProps {
 
 function emptyText(list: MailListView, account: string | null, folder: string, folderLabel: string, accountLabel: string) {
   const search = list.searchQuery.trim();
-  if (search) return { title: 'No search results', description: `Nothing matches "${list.searchQuery}"${list.showUnreadOnly ? ' among unread mail' : ''}.` };
+  if (search) return { title: t('No search results'), description: list.showUnreadOnly ? t('Nothing matches "{query}" among unread mail.', { query: list.searchQuery }) : t('Nothing matches "{query}".', { query: list.searchQuery }) };
   if (list.showUnreadOnly) return {
-    title: 'No unread mail',
-    description: folder === ALL_MAIL ? `Everything in ${accountLabel.toLowerCase()} is read.` : `Everything in ${folder === 'inbox' ? 'your inbox' : folderLabel} is read.`,
+    title: t('No unread mail'),
+    description: folder === ALL_MAIL ? t('Everything in {account} is read.', { account: lower(accountLabel) }) : folder === 'inbox' ? t('Everything in your inbox is read.') : t('Everything in {folder} is read.', { folder: folderLabel }),
   };
   if (folder === 'inbox') return {
-    title: 'Inbox is empty',
-    description: account === ALL_ACCOUNTS ? 'New mail from every account appears here.' : 'Sync the account to fetch new mail.',
+    title: t('Inbox is empty'),
+    description: account === ALL_ACCOUNTS ? t('New mail from every account appears here.') : t('Sync the account to fetch new mail.'),
   };
-  if (folder === SNOOZED) return { title: 'Nothing snoozed', description: 'A snoozed message waits here and returns to its folder at the chosen time.' };
-  return { title: folder === ALL_MAIL ? `No mail in ${accountLabel}` : `No mail in ${folderLabel}`, description: undefined };
+  if (folder === SNOOZED) return { title: t('Nothing snoozed'), description: t('A snoozed message waits here and returns to its folder at the chosen time.') };
+  return { title: t('No mail in {place}', { place: folder === ALL_MAIL ? accountLabel : folderLabel }), description: undefined };
 }
 
 const chip = 'rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground';
@@ -79,11 +80,11 @@ function ScheduledSendState({ email, schedule, readOnly }: { email: Email; sched
   const action = (label: string, onClick: () => void) => (
     <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs touch:h-9" disabled={disabled} onClick={onClick}>{label}</Button>
   );
-  const text = status === 'scheduled' ? `Scheduled for ${formatWhen(email.scheduled_send_at ?? '')}`
-    : status === 'sending' ? 'Sending…'
-    : status === 'failed' ? 'Not sent'
-    : status === 'unknown' ? 'May have been sent: check Sent'
-    : 'Sent';
+  const text = status === 'scheduled' ? t('Scheduled for {when}', { when: formatWhen(email.scheduled_send_at ?? '') })
+    : status === 'sending' ? t('Sending…')
+    : status === 'failed' ? t('Not sent')
+    : status === 'unknown' ? t('May have been sent: check Sent')
+    : t('Sent');
   return (
     <div className="mt-1 flex flex-wrap items-center gap-2 pl-4" data-scheduled-send={status}>
       <span className={cn('inline-flex items-center gap-1 text-xs', status === 'failed' ? 'text-destructive' : status === 'unknown' ? 'text-warning' : 'text-muted-foreground')}>
@@ -91,14 +92,14 @@ function ScheduledSendState({ email, schedule, readOnly }: { email: Email; sched
         {text}
       </span>
       {schedule && status === 'scheduled' && <>
-        {action('Cancel schedule', () => void schedule.cancel(email))}
-        {action('Edit time', () => schedule.setPicking(email))}
+        {action(t('Cancel schedule'), () => void schedule.cancel(email))}
+        {action(t('Edit time'), () => schedule.setPicking(email))}
       </>}
       {schedule && status === 'failed' && <>
-        {action('Send now', () => void schedule.sendNow(email))}
-        {action('Reschedule', () => schedule.setPicking(email))}
+        {action(t('Send now'), () => void schedule.sendNow(email))}
+        {action(t('Reschedule'), () => schedule.setPicking(email))}
       </>}
-      {schedule && (status === 'unknown' || status === 'sent') && action('Clear', () => void schedule.cancel(email))}
+      {schedule && (status === 'unknown' || status === 'sent') && action(t('Clear'), () => void schedule.cancel(email))}
     </div>
   );
 }
@@ -114,11 +115,11 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
   const swipes = useIsMobile() && !!bulk && !readOnly && selection.selectedEmails.size === 0;
   // It acts on the message the row stands for, as the toolbar does for a ticked row, and the band names what it will do to that message.
   const swipeAction = (choice: UserSettingValues['mail_swipe_left'], email: Email, draft: boolean, unread: boolean): SwipeAction | undefined => {
-    if (choice === 'read') return { label: unread ? 'Read' : 'Unread', icon: unread ? MailOpen : Mail, tone: 'accent', run: () => bulk?.markRead(email, unread) };
-    if (choice === 'task') return onAddTask && { label: 'Add task', icon: ListTodo, tone: 'plain', run: () => onAddTask(email) };
+    if (choice === 'read') return { label: unread ? t('Read') : t('Unread'), icon: unread ? MailOpen : Mail, tone: 'accent', run: () => bulk?.markRead(email, unread) };
+    if (choice === 'task') return onAddTask && { label: t('Add task'), icon: ListTodo, tone: 'plain', run: () => onAddTask(email) };
     // A draft is gone once deleted, so it keeps its question; what is in Trash already has no delete to swipe.
-    if (draft) return onDeleteDraft && { label: 'Delete', icon: Trash2, tone: 'destructive', run: () => onDeleteDraft(email) };
-    return email.folder === 'trash' ? undefined : { label: 'Delete', icon: Trash2, tone: 'destructive', leaves: true, run: () => bulk?.trash([email.id]) };
+    if (draft) return onDeleteDraft && { label: t('Delete'), icon: Trash2, tone: 'destructive', run: () => onDeleteDraft(email) };
+    return email.folder === 'trash' ? undefined : { label: t('Delete'), icon: Trash2, tone: 'destructive', leaves: true, run: () => bulk?.trash([email.id]) };
   };
   const empty = emptyText(list, account, folder, folderLabel, accountLabel);
   const byLatest = new Map((threads ?? []).map(thread => [thread.latest.id, thread]));
@@ -126,18 +127,18 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
     <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-x-none pb-mobile-nav md:pb-0">
       <RefreshFailed query={list.query} className="mb-2 px-4 md:px-6" />
       {!account && (accountsLoading || accounts.length > 0) ? (
-        <LoadingState label="Loading mail…" />
+        <LoadingState label={t('Loading mail…')} />
       ) : !account ? (
-        <EmptyState icon={Mail} title="No mail account yet" description="Add the account you want to read here. UniHub keeps a copy and syncs with your provider."
-          action={<Button onClick={onAddAccount}><Plus aria-hidden="true" />Add mail account</Button>} />
+        <EmptyState icon={Mail} title={t('No mail account yet')} description={t('Add the account you want to read here. UniHub keeps a copy and syncs with your provider.')}
+          action={<Button onClick={onAddAccount}><Plus aria-hidden="true" />{t('Add mail account')}</Button>} />
       ) : list.isLoading || (accountsLoading && emails.length === 0) ? (
-        <LoadingState label="Loading mail…" />
+        <LoadingState label={t('Loading mail…')} />
       ) : list.query.error && !list.query.data ? (
-        <div className="px-4 md:px-6"><ErrorState title="Could not load mail" error={list.query.error} onRetry={() => void list.query.refetch()} retrying={list.query.isFetching} /></div>
+        <div className="px-4 md:px-6"><ErrorState title={t('Could not load mail')} error={list.query.error} onRetry={() => void list.query.refetch()} retrying={list.query.isFetching} /></div>
       ) : emails.length === 0 ? (
         <EmptyState icon={Inbox} title={empty.title} description={empty.description} />
       ) : (
-        <ul aria-label={`${folderLabel}, ${accountLabel}${threads ? ', conversations' : ''}`}>
+        <ul aria-label={threads ? t('{folder}, {account}, conversations', { folder: folderLabel, account: accountLabel }) : `${folderLabel}, ${accountLabel}`}>
           {emails.map((email) => {
             const thread = byLatest.get(email.id);
             const selected = selection.selectedEmails.has(email.id);
@@ -168,12 +169,12 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
                   swipe.moving ? 'bg-background' : selected ? 'bg-accent-soft' : 'hover:bg-muted/50')}>
                 <div className="email-checkbox flex shrink-0 flex-col items-center touch:gap-1">
                   <Button variant="ghost" size="icon-sm" aria-pressed={selected}
-                    aria-label={`Select ${name}`} onClick={(e) => selection.toggleEmail(email.id, e)}>
+                    aria-label={t('Select {name}', { name })} onClick={(e) => selection.toggleEmail(email.id, e)}>
                     {selected ? <CheckSquare aria-hidden="true" className="text-accent" /> : <Square aria-hidden="true" className="text-muted-foreground/70" />}
                   </Button>
                   <Button variant="ghost" size="icon-sm"
                     onClick={(e) => { e.stopPropagation(); requestFlag(email, 'star', !starred); }}
-                    aria-label={starred ? `Unstar ${name}` : `Star ${name}`}>
+                    aria-label={starred ? t('Unstar {name}', { name }) : t('Star {name}', { name })}>
                     <Star aria-hidden="true" className={starred ? 'fill-warning text-warning' : 'text-muted-foreground/70'} />
                   </Button>
                 </div>
@@ -187,31 +188,31 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
                       </span>
                       {thread && thread.message_count > 1 && (
                         // Filled while something in it is unread, soft once all is read; the icon tells it from an unread count.
-                        <span className={cn('inline-flex shrink-0 items-center gap-1 self-center rounded-full px-1.5 py-px text-xs font-medium tabular-nums', unread ? 'bg-accent text-accent-foreground' : 'bg-accent-soft text-foreground')} aria-label={`${thread.message_count} messages`}>
+                        <span className={cn('inline-flex shrink-0 items-center gap-1 self-center rounded-full px-1.5 py-px text-xs font-medium tabular-nums', unread ? 'bg-accent text-accent-foreground' : 'bg-accent-soft text-foreground')} aria-label={tn('{count} message', '{count} messages', thread.message_count)}>
                           <MessagesSquare aria-hidden="true" className={cn('h-3 w-3', !unread && 'text-accent')} />{thread.message_count}
                         </span>
                       )}
-                      {unread && <span className="sr-only">{thread && thread.unread_count > 1 ? `(${thread.unread_count} unread)` : '(unread)'}</span>}
+                      {unread && <span className="sr-only">{thread && thread.unread_count > 1 ? t('({count} unread)', { count: thread.unread_count }) : t('(unread)')}</span>}
                       <span className="ml-auto flex shrink-0 items-center gap-2 self-center pl-2">
                         <MailPendingMark email={email} saving={flagRequests.has(`read:${email.id}`) || flagRequests.has(`star:${email.id}`)} />
                         <span className="text-xs tabular-nums text-muted-foreground">{formatListDate(email.received_at)}</span>
                       </span>
                     </span>
                     <span className="mt-0.5 flex min-w-0 items-center gap-2 pl-4">
-                      <span className={cn('min-w-0 flex-1 truncate', unread ? 'text-foreground' : 'text-muted-foreground')}>{email.subject || '(No subject)'}</span>
-                      {!!email.smime_encryption && <Lock aria-label="Encrypted" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+                      <span className={cn('min-w-0 flex-1 truncate', unread ? 'text-foreground' : 'text-muted-foreground')}>{email.subject || t('(No subject)')}</span>
+                      {!!email.smime_encryption && <Lock aria-label={t('Encrypted')} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
                       {!!(thread ? thread.has_attachments : email.has_attachments) && <Paperclip
- aria-label="Has attachments" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
-                      {!!email.task_count && <ListTodo aria-label={email.task_count === 1 ? 'Has a task' : `Has ${email.task_count} tasks`} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+ aria-label={t('Has attachments')} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+                      {!!email.task_count && <ListTodo aria-label={email.task_count === 1 ? t('Has a task') : t('Has {count} tasks', { count: email.task_count })} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
                     </span>
                     {previewLines > 0 && <span className={cn('mt-0.5 block break-words pl-4 text-sm text-muted-foreground/80', PREVIEW_CLAMP[previewLines])}>
-                      {email.body_text?.replace(/\s+/g, ' ').trim().substring(0, 140 * previewLines) || '(No content)'}
+                      {email.body_text?.replace(/\s+/g, ' ').trim().substring(0, 140 * previewLines) || t('(No content)')}
                     </span>}
                     {(disconnected || email.remote_missing || snoozed || backFromSnooze) && <span className="mt-1 flex flex-wrap gap-1.5 pl-4">
-                      {snoozed && <span className={cn(chip, 'inline-flex items-center gap-1')}><AlarmClock aria-hidden="true" className="h-3 w-3" />{folder === SNOOZED ? 'Until' : 'Snoozed until'} {formatWhen(email.snoozed_until!)}</span>}
-                      {backFromSnooze && <span className={cn(chip, 'inline-flex items-center gap-1 text-accent')} title="This message came back from a snooze"><AlarmClockOff aria-hidden="true" className="h-3 w-3" />Back from snooze</span>}
-                      {disconnected && <span className={chip} title="This account is disconnected; this mail is retained locally, not verified at the provider">Disconnected · local mail</span>}
-                      {email.remote_missing && <span className={chip} title="No currently verified provider occurrence; local copy retained">Local copy · provider presence unverified</span>}
+                      {snoozed && <span className={cn(chip, 'inline-flex items-center gap-1')}><AlarmClock aria-hidden="true" className="h-3 w-3" />{folder === SNOOZED ? t('Until {when}', { when: formatWhen(email.snoozed_until!) }) : t('Snoozed until {when}', { when: formatWhen(email.snoozed_until!) })}</span>}
+                      {backFromSnooze && <span className={cn(chip, 'inline-flex items-center gap-1 text-accent')} title={t('This message came back from a snooze')}><AlarmClockOff aria-hidden="true" className="h-3 w-3" />{t('Back from snooze')}</span>}
+                      {disconnected && <span className={chip} title={t('This account is disconnected; this mail is retained locally, not verified at the provider')}>{t('Disconnected · local mail')}</span>}
+                      {email.remote_missing && <span className={chip} title={t('No currently verified provider occurrence; local copy retained')}>{t('Local copy · provider presence unverified')}</span>}
                     </span>}
                   </button>
                   <ScheduledSendState email={email} schedule={schedule} readOnly={readOnly} />
@@ -219,9 +220,9 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
                 {snoozed && folder === SNOOZED && snooze && (
                   <div className="shrink-0 self-center">
                     <Button type="button" variant="outline" size="sm" disabled={readOnly || snooze.isPending(email.id)}
-                      title={readOnly ? 'Not available offline' : undefined} onClick={() => snooze.unsnooze(email)}>
+                      title={readOnly ? t('Not available offline') : undefined} onClick={() => snooze.unsnooze(email)}>
                       {snooze.isPending(email.id) ? <Loader2 aria-hidden="true" className="animate-spin" /> : <AlarmClockOff aria-hidden="true" />}
-                      Unsnooze
+                      {t('Unsnooze')}
                     </Button>
                   </div>
                 )}
@@ -229,15 +230,15 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
                 {/* Under the mouse, over the date: what the toolbar does once the row is ticked. Unsnooze keeps that place in the Snoozed view; offline nothing is moved. */}
                 {bulk && !readOnly && !(snoozed && folder === SNOOZED) && (
                   <RowActions className="absolute right-2 top-1 md:right-3">
-                    <RowAction icon={unread ? MailOpen : Mail} label={`Mark ${name} as ${unread ? 'read' : 'unread'}`} hint={unread ? 'Mark as read' : 'Mark as unread'}
+                    <RowAction icon={unread ? MailOpen : Mail} label={unread ? t('Mark {name} as read', { name }) : t('Mark {name} as unread', { name })} hint={unread ? t('Mark as read') : t('Mark as unread')}
                       onClick={() => bulk.markRead(email, unread)} />
                     {moveTargets.length > 0 && (
                       <MailMoveMenu align="end" targets={moveTargets} onMove={target => bulk.move([email.id], target.id, undefined, target.label)}>
-                        <RowAction icon={FolderOpen} label={`Move ${name}`} hint="Move" />
+                        <RowAction icon={FolderOpen} label={t('Move {name}', { name })} hint={t('Move')} />
                       </MailMoveMenu>
                     )}
-                    {draft ? onDeleteDraft && <RowAction icon={Trash2} label={`Delete draft ${name}`} hint="Delete draft" onClick={() => onDeleteDraft(email)} />
-                      : email.folder !== 'trash' && <RowAction icon={Trash2} label={`Delete ${name}`} hint="Delete" onClick={() => bulk.trash([email.id])} />}
+                    {draft ? onDeleteDraft && <RowAction icon={Trash2} label={t('Delete draft {name}', { name })} hint={t('Delete draft')} onClick={() => onDeleteDraft(email)} />
+                      : email.folder !== 'trash' && <RowAction icon={Trash2} label={t('Delete {name}', { name })} hint={t('Delete')} onClick={() => bulk.trash([email.id])} />}
                   </RowActions>
                 )}
               </li>
@@ -251,19 +252,19 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
       {/* Search / filter results indicator: the server counts nothing, so no number. */}
       {(list.searchQuery.trim() || list.showUnreadOnly) && emails.length > 0 && !threads && (
         <div className="p-4 text-center text-sm text-muted-foreground">
-          {list.searchQuery.trim() ? <>Results for "{list.searchQuery}"{list.showUnreadOnly ? ' (unread only)' : ''}</> : 'Unread only'}
+          {!list.searchQuery.trim() ? t('Unread only') : list.showUnreadOnly ? t('Results for "{query}" (unread only)', { query: list.searchQuery }) : t('Results for "{query}"', { query: list.searchQuery })}
         </div>
       )}
 
       {/* Pages: Next only when the server found a row past this page; no total is counted. */}
       {(list.page > 1 || list.hasNextPage) && (
-        <nav aria-label={threads ? 'Conversation pages' : 'Message pages'} className="flex items-center justify-between gap-2 p-4">
+        <nav aria-label={threads ? t('Conversation pages') : t('Message pages')} className="flex items-center justify-between gap-2 p-4">
           <Button variant="ghost" size="sm" className="gap-1" onClick={list.previousPage} disabled={list.page === 1}>
-            <ChevronLeft aria-hidden="true" className="h-4 w-4" />Previous
+            <ChevronLeft aria-hidden="true" className="h-4 w-4" />{t('Previous')}
           </Button>
-          <span className="text-sm text-muted-foreground">Page {list.page}</span>
+          <span className="text-sm text-muted-foreground">{t('Page {page}', { page: list.page })}</span>
           <Button variant="ghost" size="sm" className="gap-1" onClick={list.nextPage} disabled={!list.hasNextPage}>
-            Next<ChevronRight aria-hidden="true" className="h-4 w-4" />
+            {t('Next')}<ChevronRight aria-hidden="true" className="h-4 w-4" />
           </Button>
         </nav>
       )}
@@ -292,7 +293,7 @@ interface ContextMenuProps {
 /** Right-click menu of a message row. */
 export function MailContextMenu({ target, onClose, requestFlag, movableFolders, bulk, onDeleteDraft, onAddTask, onSnooze, onUnsnooze, readOnly = false }: ContextMenuProps) {
   const draft = target.email.is_draft || target.email.folder === 'drafts';
-  const offline = readOnly ? { disabled: true, title: 'Not available offline' } : {};
+  const offline = readOnly ? { disabled: true, title: t('Not available offline') } : {};
   return (
     <>
       <div
@@ -311,7 +312,7 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
           }}
         >
           <CheckCircle2 className="h-4 w-4" />
-          {target.email.is_read ? 'Mark as Unread' : 'Mark as Read'}
+          {target.email.is_read ? t('Mark as Unread') : t('Mark as Read')}
         </button>
         <button
           className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2"
@@ -321,7 +322,7 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
           }}
         >
           <Star className={`h-4 w-4 ${target.email.is_starred ? 'fill-warning text-warning' : ''}`} />
-          {target.email.is_starred ? 'Unstar' : 'Star'}
+          {target.email.is_starred ? t('Unstar') : t('Star')}
         </button>
         {onAddTask && (
           <button
@@ -329,20 +330,20 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
             onClick={() => { onAddTask(target.email); onClose(); }}
           >
             <ListTodo className="h-4 w-4" />
-            Add task
+            {t('Add task')}
           </button>
         )}
         {!draft && (isSnoozed(target.email) ? onUnsnooze && (
           <button className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none" {...offline}
             onClick={() => { onUnsnooze(target.email); onClose(); }}>
             <AlarmClockOff className="h-4 w-4" />
-            Unsnooze
+            {t('Unsnooze')}
           </button>
         ) : onSnooze && (
           <button className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none" {...offline}
             onClick={() => { onSnooze(target.email); onClose(); }}>
             <AlarmClock className="h-4 w-4" />
-            Snooze…
+            {t('Snooze…')}
           </button>
         ))}
         <div className="my-1 h-px bg-border" />
@@ -359,7 +360,7 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
               }}
             >
               <folder.icon className="h-4 w-4" />
-              {folder.container ? text : `Move to ${text}`}
+              {folder.container ? text : t('Move to {text}', { text })}
             </button>
           ))}
         <button
@@ -374,7 +375,7 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
           }}
         >
           <Trash2 className="h-4 w-4" />
-          {draft ? 'Delete draft' : 'Delete'}
+          {draft ? t('Delete draft') : t('Delete')}
         </button>
     </div>
     </>

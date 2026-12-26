@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { useDndContext, useDroppable } from '@dnd-kit/core';
-import { eachDayOfInterval, format, isSameDay, isWeekend } from 'date-fns';
+import { eachDayOfInterval, isSameDay, isWeekend } from 'date-fns';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { eventTimeRange, formatEventTime, zonedDayTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
 import type { CalendarView } from '@/hooks/use-calendar-view';
@@ -8,6 +8,9 @@ import { useMediaQuery } from '@/hooks/use-mobile';
 import { layoutStrips, placeBlocks, STRIP, type Block, type DayPart, type HoursStrip, type StripLayout } from '@/lib/calendar-strips';
 import { MailRowGrip } from '@/components/mail/MailDragArea';
 import { cn } from '@/lib/utils';
+import { t } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
+import { dayWithEvents } from '@/components/calendar/repeat';
 
 /** The left edge of the one strip with its hour labels; several strips also name their calendars there. */
 const GUTTER = 56, GUTTER_NAMED = 150, GUTTER_NAMED_NARROW = 112;
@@ -85,7 +88,7 @@ interface Handlers {
   onMore: (day: Date) => void;
 }
 
-const tint = (color: string, share: number) => `color-mix(in srgb, ${color} ${share}%, hsl(var(--card)))`;
+const tint = (color: string, share: number) => `color-mix(in srgb, ${color} ${share}%, hsl(var(--card)))`; // i18n-skip: CSS
 const SMALL = 'rounded-[5px] text-[11px] leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 const startTime = (event: CalendarEvent, timezone: string | null) => formatEventTime(event.start_time, 'HH:mm', timezone);
 
@@ -109,7 +112,7 @@ function Lines({ entries, rows, ...handlers }: { entries: { event: CalendarEvent
   return (
     <>
       {shown.map(entry => <Line key={entry.event.id} event={entry.event} prefix={entry.prefix} {...handlers} />)}
-      {hidden.length > 0 && <More onClick={() => handlers.onMore(hidden[0].day)}>{hidden.length} more</More>}
+      {hidden.length > 0 && <More onClick={() => handlers.onMore(hidden[0].day)}>{t('{count} more', { count: hidden.length })}</More>}
     </>
   );
 }
@@ -171,7 +174,7 @@ function HoursDay({ day, strip, now, onNew, ...handlers }: { day: WeekDay; strip
       {lines.map(hour => <i key={hour} aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t border-border/70" style={{ top: (hour - from) * strip.pph }} />)}
       {edge(day.parts.filter(part => part.end <= from), ChevronUp, 'earlier', 'top-0.5')}
       {blocks.map(block => <BlockButton key={block.item.id} block={block} strip={strip} {...handlers} />)}
-      {more.map(group => <More key={group.top} className="absolute right-0.5 z-[2] bg-muted" style={{ top: group.top + 1 }} onClick={() => handlers.onMore(day.date)}>{group.items.length} more</More>)}
+      {more.map(group => <More key={group.top} className="absolute right-0.5 z-[2] bg-muted" style={{ top: group.top + 1 }} onClick={() => handlers.onMore(day.date)}>{t('{count} more', { count: group.items.length })}</More>)}
       {edge(day.parts.filter(part => part.start >= to), ChevronDown, 'later', 'bottom-0.5')}
       {nowHour > from && nowHour < to && (
         <div aria-hidden="true" style={{ top: (nowHour - from) * strip.pph - 1 }}
@@ -250,11 +253,11 @@ export function WeekHours({ view, events, strips: given, timezone, onOpen, onNew
             <button key={day.at} type="button" onClick={() => view.selectDay(day.date)} aria-label={dayLabel(weeks, day)} aria-pressed={selected} aria-current={isNow(day) ? 'date' : undefined}
               className={cn('tap-area ml-1.5 h-6 justify-self-start rounded-full px-2 tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 isNow(day) ? 'bg-accent font-semibold text-accent-foreground hover:text-accent-foreground' : selected && 'bg-muted font-semibold text-foreground')}>
-              {format(day.date, 'EEE d')}
+              {formatPattern(day.date, 'EEE d')}
             </button>
           );
         })}
-        {work && <span className="ml-1.5 px-2">Weekend</span>}
+        {work && <span className="ml-1.5 px-2">{t('Weekend')}</span>}
       </div>
       {drawn.map(({ strip, layout, at }, order) => {
         // The last ribbon of a page too low for all of them stands for every strip from its place on.
@@ -277,7 +280,7 @@ export function WeekHours({ view, events, strips: given, timezone, onOpen, onNew
 
 /** The place between two strips, above the first or below the last: a calendar dropped here gets a strip of its own. */
 function Between({ target, top, height, line }: { target: string; top: number; height: number; line: number }) {
-  const { setNodeRef, isOver } = useDroppable({ id: target, data: { target, label: 'A strip of its own' } });
+  const { setNodeRef, isOver } = useDroppable({ id: target, data: { target, label: t('A strip of its own') } });
   return (
     <div ref={setNodeRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-20" style={{ top, height }}>
       <i className={cn('absolute inset-x-0 -translate-y-1/2', isOver ? 'h-1 rounded-full bg-accent' : 'border-t-2 border-dashed border-accent/40')} style={{ top: line }} />
@@ -327,7 +330,7 @@ interface StripProps extends Handlers {
 }
 
 function Strip({ strip, calendars, joins, layout, week, work, named, gutter, columns: template, now, droppable, onNew, ...handlers }: StripProps) {
-  const label = calendars.map(calendar => calendar.name).join(', ') || 'Week';
+  const label = calendars.map(calendar => calendar.name).join(', ') || t('Week');
   const target = stripTarget(strip.index);
   const { setNodeRef, isOver } = useDroppable({ id: target, disabled: !droppable, data: { target, label } });
   const days = work ? week.filter(day => !isWeekend(day.date)) : week;
@@ -336,7 +339,7 @@ function Strip({ strip, calendars, joins, layout, week, work, named, gutter, col
   const all = (day: WeekDay) => [...day.allDay, ...day.parts.map(part => part.item)].map(event => ({ event, day: day.date }));
   // The weekend of a work week: both days as lines in one narrow column, each event once.
   const weekendEntries = week.filter(day => isWeekend(day.date))
-    .flatMap(day => all(day).map(entry => ({ ...entry, prefix: format(day.date, 'EEEEEE') })))
+    .flatMap(day => all(day).map(entry => ({ ...entry, prefix: formatPattern(day.date, 'EEEEEE') })))
     .filter((entry, index, list) => list.findIndex(other => other.event.id === entry.event.id) === index);
   const weekend = (rows: number) => work && (
     <div className="min-w-0 border-l border-border bg-foreground/[.025] px-[3px] py-1"><Lines entries={weekendEntries} rows={rows} {...handlers} /></div>
@@ -367,7 +370,7 @@ function Strip({ strip, calendars, joins, layout, week, work, named, gutter, col
     return section(<>
       {edge(<>
         {named ? <Names calendars={calendars} room={layout.height} labels={labels.map(labelTop)} />
-          : layout.allDayRows > 0 && <span className={hourLabel} style={{ top: 7 }}>All day</span>}
+          : layout.allDayRows > 0 && <span className={hourLabel} style={{ top: 7 }}>{t('All day')}</span>}
         {labels.map(hour => <span key={hour} className={hourLabel} style={{ top: labelTop(hour) }}>{String(hour).padStart(2, '0')}:00</span>)}
       </>)}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -406,7 +409,7 @@ function Strip({ strip, calendars, joins, layout, week, work, named, gutter, col
     {edge(named && (
       <span className="absolute inset-y-0 left-2.5 right-1.5 flex items-center text-xs">
         {calendars.map(calendar => <i key={calendar.id} className="-mr-[3px] size-[7px] shrink-0 rounded-full" style={{ backgroundColor: calendar.color }} />)}
-        <span className="ml-2.5 truncate">{joins > 1 ? `${joins} strips` : `${calendars[0]?.name ?? ''}${calendars.length > 1 ? ` +${calendars.length - 1}` : ''}`}</span>
+        <span className="ml-2.5 truncate">{joins > 1 ? t('{count} strips', { count: joins }) : `${calendars[0]?.name ?? ''}${calendars.length > 1 ? ` +${calendars.length - 1}` : ''}`}</span>
       </span>
     ))}
     <div className="grid min-w-0 flex-1" style={columns}>
@@ -426,5 +429,5 @@ function Strip({ strip, calendars, joins, layout, week, work, named, gutter, col
 /** A day's name for a screen reader, with the events every one of these weeks has on it. */
 function dayLabel(weeks: WeekDay[][], day: WeekDay) {
   const count = weeks.reduce((sum, week) => { const same = week.find(other => other.at === day.at); return sum + (same ? same.allDay.length + same.parts.length : 0); }, 0);
-  return `${format(day.date, 'EEEE d MMMM')}${count ? `, ${count} ${count === 1 ? 'event' : 'events'}` : ''}`;
+  return dayWithEvents(day.date, count);
 }

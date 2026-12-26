@@ -16,6 +16,6 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ classNa
     />
   );
 });
-Textarea.displayName = "Textarea";
+Textarea.displayName = 'Textarea'; // i18n-skip: a component's name
 
 export { Textarea };

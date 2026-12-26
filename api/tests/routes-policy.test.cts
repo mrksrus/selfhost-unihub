@@ -57,7 +57,8 @@ test('every route that is not public answers 401 without a session and never rea
   const keys = Object.keys(routes).filter(key => routes[key].auth !== 'public' && routes[key].auth !== 'ai');
   assert.ok(keys.length > 100, 'the complete production table');
   for (const key of keys) {
-    const result = await run(key);
+    // The page's language, as every page sends it: without it the refusal reads the installation's default language.
+    const result = await run(key, { 'accept-language': 'en' });
     assert.deepEqual([result.status, result.body], [401, { error: 'Unauthorized', status: 401 }], key);
   }
   assert.deepEqual(queries, [], 'no handler and no gate touched the database');
@@ -73,7 +74,8 @@ test('every route under /api/admin/ answers 403 to a signed-in user without the 
     const result = await run(key);
     assert.deepEqual([result.status, result.body.error], [403, 'Forbidden'], key);
   }
-  const lookups = queries.filter(sql => !recorded.includes(sql));
+  // The refusal in the person's language reads their settings (refused here, so it is English).
+  const lookups = queries.filter(sql => !recorded.includes(sql) && !/FROM (user_settings|setting_policies)/.test(sql));
   assert.ok(lookups.every(sql => sql.startsWith('SELECT role FROM users WHERE id = ?')), `only the role lookup ran: ${lookups.join(' | ')}`);
   assert.equal(lookups.length, adminKeys.length);
   assert.ok(recorded.some(sql => sql.includes("INSERT INTO audit_log")), 'the refusal is a security entry');
@@ -213,7 +215,7 @@ test('with the whole app required, every signed-in route that is not exempt refu
     assert.deepEqual([result.status, result.body.code, result.body.error], [403, 'APP_LOCK_REQUIRED', 'Your administrator requires the app lock for the whole app.'], key);
     assert.deepEqual(result.body.details, { required: ['app'], max_background: null, reason: 'Your administrator requires the app lock for the whole app.' }, key);
   }
-  assert.ok(queries.every(sql => /^SELECT (role FROM users|setting_value FROM user_settings|target_kind, setting_key, setting_value, locked FROM setting_policies)/.test(sql.trim())), 'no handler ran');
+  assert.ok(queries.every(sql => /^SELECT (role FROM users|(setting_key, )?setting_value FROM user_settings|target_kind, setting_key, setting_value, locked FROM setting_policies)/.test(sql.trim())), 'no handler ran');
   // The gates (module, data safety, app lock) share one read of the person's rules.
   assert.equal(queries.filter(sql => sql.includes('FROM setting_policies')).length, keys.length, 'one policy read per request');
 });
@@ -272,7 +274,7 @@ test('after the 2FA grace every signed-in route that is not exempt refuses befor
     assert.equal(result.body.details.reason, 'Your administrator requires two-factor authentication.', key);
     assert.ok(Date.parse(result.body.details.grace_ended_at) < Date.now(), key);
   }
-  assert.ok(queries.every(sql => /^SELECT (role FROM users|setting_value FROM user_settings|target_kind, setting_key, setting_value, locked FROM setting_policies|two_factor_enabled, two_factor_required_since FROM users)/.test(sql.trim())), 'no handler ran');
+  assert.ok(queries.every(sql => /^SELECT (role FROM users|(setting_key, )?setting_value FROM user_settings|target_kind, setting_key, setting_value, locked FROM setting_policies|two_factor_enabled, two_factor_required_since FROM users)/.test(sql.trim())), 'no handler ran');
   // Setting it up, the Android app's contacts sync and an exempt route stay open.
   for (const [key, headers] of [['POST /api/auth/2fa/setup/start', {}], ['GET /api/policies/effective', {}], ['GET /api/contacts', { 'x-background-sync': '1' }]] as const) {
     assert.notEqual((await run(key, headers)).body?.code, 'TWO_FACTOR_REQUIRED', key);

@@ -1,5 +1,5 @@
-import { format, parseISO, startOfDay, type Locale } from 'date-fns';
-import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
+import { parseISO, startOfDay } from 'date-fns';
+import { fromZonedTime } from 'date-fns-tz';
 import type { QueryClient } from '@tanstack/react-query';
 import { api, type ApiResponse } from '@/lib/api';
 import { ApiError } from '@/lib/api-error';
@@ -8,6 +8,8 @@ import type { CalendarAccessFields, SharedEventFields, SubtaskAuthorFields } fro
 import type { SeriesDetail } from '../../api/src/contracts/calendar-series';
 import type { CalendarColorFields, ProviderCalendarsResponse, ProviderCalendarSwitchRequest, ProviderCalendarSwitchResponse } from '../../api/src/contracts/calendar-providers';
 import type { AssigneeCandidate, AssigneeCandidatesResponse, AssigneeFields, CalendarChoiceFields, CalendarWriteBlock, MailCalendarRequest, TaskAssignRequest, TaskMoveCancelResponse, TaskMovePending, TaskMoveRequest, TaskMoveResponse, TaskPositionRequest, TaskPositionResponse, TaskRankFields } from '../../api/src/contracts/tasks';
+import { t } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
 
 export type { AssigneeCandidate, CalendarWriteBlock, TaskAssignee, TaskPositionRequest, TaskPositionResponse } from '../../api/src/contracts/tasks';
 
@@ -36,24 +38,24 @@ export function writeRefusal(error: unknown): WriteRefusal | null {
   switch (error.code) {
     case 'CALENDAR_MOVE_PENDING': return MOVE_PENDING_NOTICE;
     // A shared calendar entry (several components in one object) or a repeating event: the server says which.
-    case 'CALENDAR_MOVE_UNSUPPORTED': return { title: 'This item cannot be moved on its own', description: error.message };
-    case 'CALENDAR_RECURRING_MOVE': return { title: 'Repeating events stay in their calendar', description: error.message };
+    case 'CALENDAR_MOVE_UNSUPPORTED': return { title: t('This item cannot be moved on its own'), description: error.message };
+    case 'CALENDAR_RECURRING_MOVE': return { title: t('Repeating events stay in their calendar'), description: error.message };
     // The server copy changed, or the server reports no versions: the lists are fetched again before another try.
-    case 'CALDAV_CONFLICT': return { title: 'Changed on the calendar server', description: error.message, reload: true };
+    case 'CALDAV_CONFLICT': return { title: t('Changed on the calendar server'), description: error.message, reload: true };
     // The item moved to another calendar or changed while the dialog was open: its lists are fetched again, the draft stays.
-    case 'CALENDAR_EVENT_CHANGED': return { title: 'Changed in the meantime', description: error.message, reload: true };
+    case 'CALENDAR_EVENT_CHANGED': return { title: t('Changed in the meantime'), description: error.message, reload: true };
     // A meeting, a read-only calendar: the server says which, and where it is changed.
-    case 'CALENDAR_READ_ONLY': return { title: 'Not changed here', description: error.message };
-    case 'CALENDAR_SERIES_TIME': return { title: 'The time of all dates is changed in Outlook', description: 'UniHub can move one date of a repeating Microsoft 365 or Exchange event, not all of them. Nothing was changed.' };
+    case 'CALENDAR_READ_ONLY': return { title: t('Not changed here'), description: error.message };
+    case 'CALENDAR_SERIES_TIME': return { title: t('The time of all dates is changed in Outlook'), description: t('UniHub can move one date of a repeating Microsoft 365 or Exchange event, not all of them. Nothing was changed.') };
     // Someone took the task or point first, or it closed: the board is fetched again.
-    case 'TASK_UNAVAILABLE': return { title: 'Changed in the meantime', description: error.message, reload: true };
-    case 'ORDER_STALE': return { title: 'The list changed in the meantime', description: 'It has been reloaded. Try again.', reload: true };
-    case WRITE_TIMEOUT: return { title: 'Could not confirm the change', description: 'The server has not answered. The list is being reloaded.', reload: true };
+    case 'TASK_UNAVAILABLE': return { title: t('Changed in the meantime'), description: error.message, reload: true };
+    case 'ORDER_STALE': return { title: t('The list changed in the meantime'), description: t('It has been reloaded. Try again.'), reload: true };
+    case WRITE_TIMEOUT: return { title: t('Could not confirm the change'), description: t('The server has not answered. The list is being reloaded.'), reload: true };
     default: return null;
   }
 }
 /** What to say then, instead of a failure: the row and the cache stay as they are. */
-export const MOVE_PENDING_NOTICE = { title: 'Still being moved to another list', description: 'UniHub finishes the move when the calendar server answers. Try again in a moment.' } as const;
+export const MOVE_PENDING_NOTICE = { title: t('Still being moved to another list'), description: t('UniHub finishes the move when the calendar server answers. Try again in a moment.') } as const;
 
 export type TodoStatus = 'done' | 'changed' | 'time_moved' | 'cancelled' | 'in_progress' | null;
 
@@ -149,10 +151,11 @@ export const isRemoteCalendarAccount = (account?: Pick<CalendarAccount, 'provide
   account?.provider === 'caldav' || account?.provider === 'graph' || account?.provider === 'ews' || account?.provider === 'ics'
 );
 
-const SERVER_LABELS: Record<string, string> = { local: 'On this server', caldav: 'CalDAV', graph: 'Microsoft 365', ews: 'Exchange', ics: 'Subscription' };
+// i18n-skip: product names
+const SERVER_LABELS: Record<string, string> = { local: t('On this server'), caldav: 'CalDAV', graph: 'Microsoft 365', ews: 'Exchange', ics: t('Subscription') };
 /** What an account's server is called; Google's calendars are a CalDAV account. */
 export const calendarServerLabel = (account?: Pick<CalendarAccount, 'provider' | 'provider_config'> | null) => (
-  account?.provider_config?.server?.source === 'google' ? 'Google' : SERVER_LABELS[account?.provider ?? ''] ?? ''
+  account?.provider_config?.server?.source === 'google' ? 'Google' /* i18n-skip: a product name */ : SERVER_LABELS[account?.provider ?? ''] ?? ''
 );
 
 /** The browser's zone, used for floating and all-day times of synced events. */
@@ -314,30 +317,30 @@ export function invalidateCalendarQueries(client: QueryClient) {
 
 /** Choices for event and task reminders, in minutes before the start. */
 export const REMINDER_OPTIONS = [
-  { value: 0, label: 'At event time' },
-  { value: 5, label: '5 minutes before' },
-  { value: 15, label: '15 minutes before' },
-  { value: 30, label: '30 minutes before' },
-  { value: 60, label: '1 hour before' },
-  { value: 120, label: '2 hours before' },
-  { value: 1440, label: '1 day before' },
+  { value: 0, label: t('At event time') },
+  { value: 5, label: t('5 minutes before') },
+  { value: 15, label: t('15 minutes before') },
+  { value: 30, label: t('30 minutes before') },
+  { value: 60, label: t('1 hour before') },
+  { value: 120, label: t('2 hours before') },
+  { value: 1440, label: t('1 day before') },
 ] as const;
 
 /** Colors offered for events and tasks without their own calendar color. */
 export const EVENT_COLOR_OPTIONS = [
-  { value: '#22c55e', label: 'Green' },
-  { value: '#3b82f6', label: 'Blue' },
-  { value: '#8b5cf6', label: 'Purple' },
-  { value: '#f59e0b', label: 'Orange' },
-  { value: '#ef4444', label: 'Red' },
-  { value: '#06b6d4', label: 'Cyan' },
+  { value: '#22c55e', label: t('Green') },
+  { value: '#3b82f6', label: t('Blue') },
+  { value: '#8b5cf6', label: t('Purple') },
+  { value: '#f59e0b', label: t('Orange') },
+  { value: '#ef4444', label: t('Red') },
+  { value: '#06b6d4', label: t('Cyan') },
 ] as const;
 
 export const calendarApi = {
   async fetchEvent(id: string, signal?: AbortSignal): Promise<CalendarEvent> {
     const response = await api.get<{ event: CalendarEvent }>(`/calendar/events/${encodeURIComponent(id)}`, { signal });
     if (response.error) throw new Error(response.error);
-    if (!response.data?.event || response.data.event.id !== id) throw new Error('Event not found');
+    if (!response.data?.event || response.data.event.id !== id) throw new Error(t('Event not found'));
     return normalizeEvent(response.data.event);
   },
 
@@ -351,7 +354,7 @@ export const calendarApi = {
 
   async discoverFeed(input: { html: string } | { url: string }) {
     const response = await api.post<{ url: string }>('/calendar/discover-feed', input);
-    if (response.error || !response.data?.url) throw new Error(response.error || 'Could not find a calendar link.');
+    if (response.error || !response.data?.url) throw new Error(response.error || t('Could not find a calendar link.'));
     return response.data.url;
   },
 
@@ -359,19 +362,19 @@ export const calendarApi = {
     const response = await api.post<{ calendarId: string; count: number; name: string }>('/calendar/import', {
       ics, name, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
-    if (response.error || !response.data) throw new Error(response.error || 'Could not import the calendar.');
+    if (response.error || !response.data) throw new Error(response.error || t('Could not import the calendar.'));
     return response.data;
   },
 
   async shareAtProvider(id: string, mailbox: string, email: string, role: string) {
     const response = await api.post<{ granted?: string }>(`/calendar/calendars/${id}/provider-share`, { mailbox, email, role });
-    if (response.error || !response.data?.granted) throw new Error(response.error || 'The permission could not be confirmed. Check it at the provider.');
+    if (response.error || !response.data?.granted) throw new Error(response.error || t('The permission could not be confirmed. Check it at the provider.'));
     return response.data.granted;
   },
 
   async inviteGuests(payload: NewCalendarEvent, invitation: { guests: string[]; conference: boolean; requestId: string; mailbox: string }) {
     const response = await api.post<{ submitted: boolean; conferencePending: boolean }>('/calendar/events', { ...payload, invitation });
-    if (response.error || !response.data?.submitted) throw new Error(response.error || 'Meeting submission unconfirmed. Check the organizer calendar.');
+    if (response.error || !response.data?.submitted) throw new Error(response.error || t('Meeting submission unconfirmed. Check the organizer calendar.'));
     return response.data;
   },
 
@@ -379,7 +382,7 @@ export const calendarApi = {
     const response = await api.post<{ event: CalendarEvent }>('/calendar/events', payload);
     if (response.error) throw new Error(response.error);
     const event = response.data?.event;
-    if (!event) throw new Error('Event response missing');
+    if (!event) throw new Error(t('Event response missing'));
     return normalizeEvent(event);
   },
 
@@ -404,7 +407,7 @@ export const calendarApi = {
   }): Promise<{ account: CalendarAccount; calendars?: CalendarCalendar[]; server?: { url: string; label: string }; hint?: string | null }> {
     const response = await api.post<{ account: CalendarAccount; calendars?: CalendarCalendar[]; server?: { url: string; label: string }; hint?: string | null }>('/calendar/accounts', payload);
     if (response.error) throw new ApiError(response);
-    if (!response.data?.account) throw new Error('Calendar account response missing');
+    if (!response.data?.account) throw new Error(t('Calendar account response missing'));
     return response.data;
   },
 
@@ -417,7 +420,7 @@ export const calendarApi = {
   async fetchMailCalendar(mailAccountId: string, signal?: AbortSignal): Promise<MailCalendarLink> {
     const response = await api.get<{ calendar: MailCalendarLink }>(`/mail/accounts/${encodeURIComponent(mailAccountId)}/calendar`, { signal });
     if (response.error) throw new Error(response.error);
-    if (!response.data?.calendar) throw new Error('Calendar settings response missing');
+    if (!response.data?.calendar) throw new Error(t('Calendar settings response missing'));
     return response.data.calendar;
   },
 
@@ -426,7 +429,7 @@ export const calendarApi = {
     const response = await api.put<{ calendar: MailCalendarLink }>(`/mail/accounts/${encodeURIComponent(mailAccountId)}/calendar`, payload);
     // With the server's code: a 409 MAIL_CALENDAR_CHANGED wrote nothing and asks for another try.
     if (response.error) throw new ApiError(response);
-    if (!response.data?.calendar) throw new Error('Calendar settings response missing');
+    if (!response.data?.calendar) throw new Error(t('Calendar settings response missing'));
     return response.data.calendar;
   },
 
@@ -438,7 +441,7 @@ export const calendarApi = {
   }>): Promise<CalendarAccount> {
     const response = await api.put<{ account: CalendarAccount }>(`/calendar/accounts/${id}`, payload);
     if (response.error) throw new ApiError(response);
-    if (!response.data?.account) throw new Error('Calendar account response missing');
+    if (!response.data?.account) throw new Error(t('Calendar account response missing'));
     return response.data.account;
   },
 
@@ -465,7 +468,7 @@ export const calendarApi = {
   }): Promise<CalendarCalendar> {
     const response = await api.post<{ calendar: CalendarCalendarRow }>('/calendar/calendars', payload);
     if (response.error) throw new Error(response.error);
-    if (!response.data?.calendar) throw new Error('Calendar response missing');
+    if (!response.data?.calendar) throw new Error(t('Calendar response missing'));
     return normalizeCalendar(response.data.calendar);
   },
 
@@ -473,7 +476,7 @@ export const calendarApi = {
   async fetchProviderCalendars(accountId: string, signal?: AbortSignal): Promise<ProviderCalendarsResponse> {
     const response = await api.get<ProviderCalendarsResponse>(`/calendar/accounts/${encodeURIComponent(accountId)}/calendars`, { signal });
     if (response.error) throw new ApiError(response);
-    if (!response.data?.calendars) throw new Error('Calendar list response missing');
+    if (!response.data?.calendars) throw new Error(t('Calendar list response missing'));
     return response.data;
   },
 
@@ -498,7 +501,7 @@ export const calendarApi = {
   ): Promise<CalendarCalendar> {
     const response = await api.put<{ calendar: CalendarCalendarRow }>(`/calendar/calendars/${id}`, payload);
     if (response.error) throw new Error(response.error);
-    if (!response.data?.calendar) throw new Error('Calendar response missing');
+    if (!response.data?.calendar) throw new Error(t('Calendar response missing'));
     return normalizeCalendar(response.data.calendar);
   },
 
@@ -511,7 +514,7 @@ export const calendarApi = {
    */
   async setTaskPosition(id: string, position: TaskPositionRequest, signal?: AbortSignal): Promise<TaskPositionResponse> {
     const response = await api.put<TaskPositionResponse>(`/calendar/events/${encodeURIComponent(id)}/position`, position, { signal });
-    if (response.error || !response.data?.ranks) throw new CalendarRequestError(response, 'Could not reorder the task');
+    if (response.error || !response.data?.ranks) throw new CalendarRequestError(response, t('Could not reorder the task'));
     return { ranks: response.data.ranks };
   },
 
@@ -525,10 +528,10 @@ export const calendarApi = {
   async moveTask(id: string, calendarId: string, signal?: AbortSignal): Promise<TaskMove> {
     const body: TaskMoveRequest = { calendar_id: calendarId };
     const response = await api.post<TaskMoveResponse>(`/calendar/events/${encodeURIComponent(id)}/move`, body, { signal });
-    if (response.error) throw new CalendarRequestError(response, 'Could not move the task');
+    if (response.error) throw new CalendarRequestError(response, t('Could not move the task'));
     const event = response.data?.event ?? null;
     const pending = response.data?.pending;
-    if (!event && !pending) throw new Error('Event response missing');
+    if (!event && !pending) throw new Error(t('Event response missing'));
     return { event: event ? normalizeEvent(event) : null, ...(pending ? { pending } : {}), ...(response.data?.source_kept ? { sourceKept: true } : {}) };
   },
 
@@ -540,7 +543,7 @@ export const calendarApi = {
    */
   async cancelMove(id: string, signal?: AbortSignal): Promise<TaskMoveCancelled> {
     const response = await api.delete<TaskMoveCancelResponse>(`/calendar/events/${encodeURIComponent(id)}/move`, undefined, { signal });
-    if (response.error || !response.data) throw new CalendarRequestError(response, 'Could not cancel the move');
+    if (response.error || !response.data) throw new CalendarRequestError(response, t('Could not cancel the move'));
     return { event: response.data.event ? normalizeEvent(response.data.event) : null, cancelled: response.data.cancelled === true };
   },
 
@@ -556,7 +559,7 @@ export const calendarApi = {
   }) {
     const response = await api.put<{ mailbox?: string; version?: string; response?: string; canPropose?: boolean; submitted?: boolean }>(
       `/calendar/events/${id}/rsvp`, payload);
-    if (response.error || !response.data) throw new Error(response.error || 'Meeting response missing');
+    if (response.error || !response.data) throw new Error(response.error || t('Meeting response missing'));
     return response.data;
   },
 
@@ -566,9 +569,9 @@ export const calendarApi = {
    */
   async updateEvent(id: string, payload: Partial<CalendarEvent> & { source_email_id?: string | null }, scope?: RecurrenceScope): Promise<{ event: CalendarEvent | null; replaced: boolean } & Pick<TaskMove, 'pending' | 'sourceKept'>> {
     const response = await api.put<{ event: CalendarEvent | null; replaced?: boolean; pending?: TaskMoveResponse['pending']; source_kept?: boolean }>(`/calendar/events/${id}`, scope ? { ...payload, scope } : payload);
-    if (response.error) throw new CalendarRequestError(response, 'Could not update the event');
+    if (response.error) throw new CalendarRequestError(response, t('Could not update the event'));
     const event = response.data?.event ?? null;
-    if (!event && !response.data?.replaced) throw new Error('Event response missing');
+    if (!event && !response.data?.replaced) throw new Error(t('Event response missing'));
     // A changed calendar is a move; a calendar server that has not confirmed answers 202 with `pending`.
     return { event: event ? normalizeEvent(event) : null, replaced: response.data?.replaced === true,
       ...(response.data?.pending ? { pending: response.data.pending } : {}), ...(response.data?.source_kept ? { sourceKept: true } : {}) };
@@ -579,38 +582,38 @@ export const calendarApi = {
     payload: { todo_status: TodoStatus; start_time?: string; end_time?: string; claim?: true; release?: true }
   ): Promise<CalendarEvent> {
     const response = await api.put<{ event: CalendarEvent }>(`/calendar/events/${id}/todo-status`, payload);
-    if (response.error) throw new CalendarRequestError(response, 'Could not update the task');
+    if (response.error) throw new CalendarRequestError(response, t('Could not update the task'));
     const event = response.data?.event;
-    if (!event) throw new Error('Event response missing');
+    if (!event) throw new Error(t('Event response missing'));
     return normalizeEvent(event);
   },
 
   /** Gives the task to a person, or to nobody (null); the person it is given to hands it back that way. */
   async assignTask(id: string, payload: TaskAssignRequest): Promise<CalendarEvent> {
     const response = await api.put<{ event: CalendarEvent }>(`/calendar/events/${id}/assignee`, payload);
-    if (response.error) throw new CalendarRequestError(response, 'Could not assign the task');
-    if (!response.data?.event) throw new Error('Event response missing');
+    if (response.error) throw new CalendarRequestError(response, t('Could not assign the task'));
+    if (!response.data?.event) throw new Error(t('Event response missing'));
     return normalizeEvent(response.data.event);
   },
 
   /** The people a list's items can be given to; with a search text also those within reach who cannot see it yet. */
   async fetchAssignees(calendarId: string, query: string, signal?: AbortSignal): Promise<AssigneeCandidate[]> {
     const response = await api.get<AssigneeCandidatesResponse>(`/calendar/calendars/${calendarId}/assignees?q=${encodeURIComponent(query)}`, { signal });
-    if (response.error) throw new CalendarRequestError(response, 'Could not list the people');
+    if (response.error) throw new CalendarRequestError(response, t('Could not list the people'));
     return response.data?.people ?? [];
   },
 
   /** Deletes an event or task into the bin (a server event is deleted at the provider first); the answer is the bin items to restore for Undo. */
   async deleteEvent(id: string, scope?: RecurrenceScope): Promise<string[]> {
     const response = await api.delete<BinnedResponse>(`/calendar/events/${id}${scope ? `?scope=${scope}` : ''}`);
-    if (response.error) throw new CalendarRequestError(response, 'Could not delete the event');
+    if (response.error) throw new CalendarRequestError(response, t('Could not delete the event'));
     return response.data?.bin_item_ids ?? [];
   },
 
   async createSubtask(eventId: string, payload: { title: string; position?: number; is_done?: boolean }): Promise<CalendarSubtask> {
     const response = await api.post<{ subtask: CalendarSubtask }>(`/calendar/events/${eventId}/subtasks`, payload);
-    if (response.error) throw new CalendarRequestError(response, 'Could not add the subtask');
-    if (!response.data?.subtask) throw new Error('Subtask response missing');
+    if (response.error) throw new CalendarRequestError(response, t('Could not add the subtask'));
+    if (!response.data?.subtask) throw new Error(t('Subtask response missing'));
     return response.data.subtask;
   },
 
@@ -623,21 +626,21 @@ export const calendarApi = {
       `/calendar/events/${eventId}/subtasks/${subtaskId}`,
       payload
     );
-    if (response.error) throw new CalendarRequestError(response, 'Could not update the subtask');
-    if (!response.data?.subtask) throw new Error('Subtask response missing');
+    if (response.error) throw new CalendarRequestError(response, t('Could not update the subtask'));
+    if (!response.data?.subtask) throw new Error(t('Subtask response missing'));
     return response.data.subtask;
   },
 
   async deleteSubtask(eventId: string, subtaskId: string): Promise<void> {
     const response = await api.delete(`/calendar/events/${eventId}/subtasks/${subtaskId}`);
-    if (response.error) throw new CalendarRequestError(response, 'Could not delete the subtask');
+    if (response.error) throw new CalendarRequestError(response, t('Could not delete the subtask'));
   },
 
   async reorderSubtasks(eventId: string, subtaskIds: string[], signal?: AbortSignal): Promise<CalendarSubtask[]> {
     const response = await api.post<{ subtasks: CalendarSubtask[] }>(`/calendar/events/${eventId}/subtasks/reorder`, {
       subtask_ids: subtaskIds,
     }, { signal });
-    if (response.error) throw new CalendarRequestError(response, 'Could not reorder the subtasks');
+    if (response.error) throw new CalendarRequestError(response, t('Could not reorder the subtasks'));
     return response.data?.subtasks || [];
   },
 };
@@ -648,11 +651,7 @@ export const calendarApi = {
  */
 export function toDatetimeLocalValue(isoOrDatetime: string, timeZone?: string | null): string {
   try {
-    const date = parseISO(isoOrDatetime);
-    if (timeZone && timeZone.trim()) {
-      return formatInTimeZone(date, timeZone, "yyyy-MM-dd'T'HH:mm");
-    }
-    return format(date, "yyyy-MM-dd'T'HH:mm");
+    return formatPattern(parseISO(isoOrDatetime), "yyyy-MM-dd'T'HH:mm", timeZone);
   } catch {
     return '';
   }
@@ -670,27 +669,15 @@ export function localDatetimeToIso(localValue: string, timeZone?: string | null)
 }
 
 /** When an event is, in words: "All day" or "09:00 to 10:00". */
-export const eventTimeRange = (event: Pick<CalendarEvent, 'all_day' | 'start_time' | 'end_time'>, timeZone?: string | null) => event.all_day ? 'All day'
-  : `${formatEventTime(event.start_time, 'HH:mm', timeZone)} to ${formatEventTime(event.end_time, 'HH:mm', timeZone)}`;
-
-/** Options for formatEventTime (e.g. locale). */
-export type FormatEventTimeOptions = { locale?: Locale };
+export const eventTimeRange = (event: Pick<CalendarEvent, 'all_day' | 'start_time' | 'end_time'>, timeZone?: string | null) => event.all_day ? t('All day')
+  : t('{start} to {end}', { start: formatEventTime(event.start_time, 'HH:mm', timeZone), end: formatEventTime(event.end_time, 'HH:mm', timeZone) });
 
 /**
- * Format a UTC ISO string for display. Uses timeZone if set, otherwise device local.
+ * Format a UTC ISO string for display, in the page's language. Uses timeZone if set, otherwise device local.
  */
-export function formatEventTime(
-  iso: string,
-  formatStr: string,
-  timeZone?: string | null,
-  options?: FormatEventTimeOptions
-): string {
+export function formatEventTime(iso: string, formatStr: string, timeZone?: string | null): string {
   try {
-    const date = parseISO(iso);
-    if (timeZone && timeZone.trim()) {
-      return formatInTimeZone(date, timeZone, formatStr, options);
-    }
-    return format(date, formatStr, options);
+    return formatPattern(parseISO(iso), formatStr, timeZone);
   } catch {
     return '';
   }

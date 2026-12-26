@@ -12,6 +12,8 @@ import { recordBounded } from './security-events';
 import { policyForEveryone, resolvePolicies } from './settings';
 import { getUserModules } from './module-settings';
 import { withTransaction } from './transactions';
+import { msg, s, tr, type Lang } from '../i18n';
+import { userLanguage } from '../i18n/language';
 
 // AI access over MCP: UniHub is its own OAuth 2.1 authorisation server for
 // the AI clients a person connects (/api/mcp is the protected resource).
@@ -41,7 +43,7 @@ const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' 
     noReadTell: 'My connection to UniHub does not allow me to read your mail. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
     noChange: 'This connection is not allowed to change Mail.',
     noChangeTell: 'My connection to UniHub does not allow me to change your mail. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
-    aboveLimit: 'You chose more for Mail than your administrator allows. Choose a level the page offers.',
+    aboveLimit: s('You chose more for Mail than your administrator allows. Choose a level the page offers.'),
   },
   contacts: {
     off: 'Contacts is turned off for this person.',
@@ -55,7 +57,7 @@ const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' 
     noReadTell: 'My connection to UniHub does not allow me to read your contacts. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
     noChange: 'This connection is not allowed to change Contacts.',
     noChangeTell: 'My connection to UniHub does not allow me to change your contacts. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
-    aboveLimit: 'You chose more for Contacts than your administrator allows. Choose a level the page offers.',
+    aboveLimit: s('You chose more for Contacts than your administrator allows. Choose a level the page offers.'),
   },
   calendar: {
     off: 'Calendar and ToDo is turned off for this person.',
@@ -69,7 +71,7 @@ const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' 
     noReadTell: 'My connection to UniHub does not allow me to read your Calendar and ToDo. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
     noChange: 'This connection is not allowed to change Calendar and ToDo.',
     noChangeTell: 'My connection to UniHub does not allow me to change your Calendar and ToDo. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
-    aboveLimit: 'You chose more for Calendar and ToDo than your administrator allows. Choose a level the page offers.',
+    aboveLimit: s('You chose more for Calendar and ToDo than your administrator allows. Choose a level the page offers.'),
   },
   recordings: {
     off: 'Recordings is turned off for this person.',
@@ -83,7 +85,7 @@ const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' 
     noReadTell: 'My connection to UniHub does not allow me to read your recordings. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
     noChange: 'This connection is not allowed to change Recordings.',
     noChangeTell: 'My connection to UniHub does not allow me to change your recordings. You can allow it in UniHub under Settings › AI access, with Change on this connection.',
-    aboveLimit: 'You chose more for Recordings than your administrator allows. Choose a level the page offers.',
+    aboveLimit: s('You chose more for Recordings than your administrator allows. Choose a level the page offers.'),
   },
 };
 const LEVELS: readonly AiLevel[] = ['off', 'read', 'read_write'];
@@ -118,7 +120,7 @@ async function aiOrigin(executor: SqlExecutor = db): Promise<string | null> {
 /** The OAuth and metadata endpoints answer as if they did not exist while AI access is off. */
 async function requireOrigin(): Promise<string> {
   const origin = await aiOrigin();
-  if (!origin) throw notFound('AI_ACCESS_OFF', 'AI access is not available on this server.');
+  if (!origin) throw notFound('AI_ACCESS_OFF', 'AI access is not available on this server.'); // i18n-skip: only AI clients call these endpoints
   return origin;
 }
 
@@ -245,7 +247,7 @@ async function refuseConsent(userId: string, code: string, message: string, reas
  */
 async function readAuthorizeRequest(userId: string, params: AuthorizeParams) {
   const origin = await aiOrigin();
-  if (!origin) throw await refuseConsent(userId, 'AI_ACCESS_OFF', 'Your administrator has not turned AI access on.', 'off');
+  if (!origin) throw await refuseConsent(userId, 'AI_ACCESS_OFF', s('Your administrator has not turned AI access on.'), 'off');
   const clientId = text(params.client_id);
   const [[client]] = clientId ? await db.execute<ClientRow[]>('SELECT id, name, redirect_uris FROM ai_clients WHERE id = ?', [clientId]) : [[]];
   if (!client) throw badRequest('AI_CLIENT_UNKNOWN', 'This AI client is not registered here. Start connecting again from the AI app.');
@@ -264,17 +266,17 @@ async function readAuthorizeRequest(userId: string, params: AuthorizeParams) {
   const state = text(params.state)?.slice(0, 1024);
 
   const [[person]] = await db.execute<PersonRow[]>('SELECT role, is_active, two_factor_enabled FROM users WHERE id = ?', [userId]);
-  if (!Number(person?.two_factor_enabled)) throw await refuseConsent(userId, 'AI_TWO_FACTOR_REQUIRED', 'AI access needs two-factor authentication. Turn it on in Settings › Security, then connect again.', 'two_factor');
+  if (!Number(person?.two_factor_enabled)) throw await refuseConsent(userId, 'AI_TWO_FACTOR_REQUIRED', s('AI access needs two-factor authentication. Turn it on in Settings › Security, then connect again.'), 'two_factor');
   const policies = await resolvePolicies(userId);
   const limit = policies['ai.connections_per_person'].value;
   if (await liveCount(userId, db) >= limit) {
-    throw await refuseConsent(userId, 'AI_CONNECTION_LIMIT', 'You have as many AI connections as your administrator allows. Revoke one in Settings › AI access, then connect again.', 'limit');
+    throw await refuseConsent(userId, 'AI_CONNECTION_LIMIT', s('You have as many AI connections as your administrator allows. Revoke one in Settings › AI access, then connect again.'), 'limit');
   }
   const allowed = await ceilings(userId, policies);
   const adminAvailable = policies['ai.admin'].value === 'on' && can(person.role, 'server.settings');
   // A "No AI" group: nothing a connection could reach, so no connection.
   if (!adminAvailable && AI_MODULES.every(module => allowed[module] === 'off')) {
-    throw await refuseConsent(userId, 'AI_ACCESS_OFF', 'Your administrator has not allowed AI access for you.', 'off');
+    throw await refuseConsent(userId, 'AI_ACCESS_OFF', s('Your administrator has not allowed AI access for you.'), 'off');
   }
   const maxDays = policies['ai.connection_max_days'].value;
   const lifetimes = LIFETIMES.filter(days => days <= maxDays);
@@ -519,15 +521,18 @@ async function toolRefusal(caller: AiCaller, module: AiModule, need: 'read' | 'r
  * send, else the administrator's rule and the person's name for the notice.
  * A person sending a draft the AI made sends it from UniHub, without it.
  */
-async function aiOutgoing(userId: string): Promise<{ mode: 'drafts' | 'notice' | 'unmarked'; name: string } | null> {
+async function aiOutgoing(userId: string): Promise<{ mode: 'drafts' | 'notice' | 'unmarked'; name: string; lang: Lang } | null> {
   if (requestOrigin()?.source !== 'ai') return null;
   const mode = (await policyForEveryone('ai.outgoing')).everyone.value;
   const [[person]] = await db.execute<RowDataPacket[]>('SELECT full_name, email FROM users WHERE id = ?', [userId]);
-  return { mode, name: String(person?.full_name || person?.email || 'a UniHub user') };
+  // The notice speaks for the sender, so it is in the sender's language, as UniHub's own mails are.
+  const lang = await userLanguage(userId);
+  return { mode, name: String(person?.full_name || person?.email || tr(lang, s('a UniHub user'))), lang };
 }
 
-const aiNotice = (name: string) => `An AI assistant sent this message on behalf of ${name}.`;
-const aiInvitationPrefix = (name: string) => `[AI assistant for ${name}]`;
+const aiNotice = (name: string, lang: Lang) => tr(lang, msg`An AI assistant sent this message on behalf of ${name}.`);
+const aiInvitationPrefix = (name: string, lang: Lang) => tr(lang, msg`[AI assistant for ${name}]`);
+// i18n-skip: only an AI client's send reaches it, and the model reads it
 const draftsOnly = () => forbidden('AI_DRAFTS_ONLY', 'Your administrator allows AI assistants only to prepare drafts. A person sends them from UniHub.');
 
 // --- The person's connections, for Settings › AI access and the administrator ---------------

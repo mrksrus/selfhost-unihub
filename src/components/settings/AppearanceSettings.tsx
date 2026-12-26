@@ -9,13 +9,14 @@ import { ColorSwatch } from '@/components/ui/color-swatch';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { useAccent } from '@/components/theme/use-accent';
 import { useLook } from '@/components/theme/use-look';
+import { t } from '@/i18n';
 
-const THEMES = [{ value: 'dark', label: 'Dark', icon: Moon }, { value: 'light', label: 'Light', icon: Sun }, { value: 'system', label: 'System', icon: Monitor }] as const;
+const THEMES = [{ value: 'dark', label: t('Dark'), icon: Moon }, { value: 'light', label: t('Light'), icon: Sun }, { value: 'system', label: t('System'), icon: Monitor }] as const;
 
 function ThemeSwitch() {
   const { theme, setTheme } = useTheme();
   return (
-    <div role="radiogroup" aria-label="Theme" className="inline-flex rounded-full bg-muted p-0.5">
+    <div role="radiogroup" aria-label={t('Theme')} className="inline-flex rounded-full bg-muted p-0.5">
       {THEMES.map(({ value, label, icon: Icon }) => (
         <button key={value} type="button" role="radio" aria-checked={theme === value} onClick={() => setTheme(value)}
           className={cn('inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:h-10',
@@ -53,7 +54,7 @@ function LookPicker({ mode }: { mode: ThemeMode }) {
   const { looks, setLook } = useLook();
   const { accent } = useAccent();
   return (
-    <div role="radiogroup" aria-label={`${mode === 'dark' ? 'Dark' : 'Light'} look`} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <div role="radiogroup" aria-label={mode === 'dark' ? t('Dark look') : t('Light look')} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {themesFor(mode).map(theme => {
         const selected = looks[mode] === theme.id;
         return (
@@ -77,7 +78,7 @@ function AccentPicker({ value, onChange, disabled }: { value: AccentId; onChange
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme !== 'light';
   return (
-    <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap gap-2 touch:gap-3">
+    <div role="radiogroup" aria-label={t('Accent colour')} className="flex flex-wrap gap-2 touch:gap-3">
       {ACCENTS.map(accent => (
         <ColorSwatch key={accent.id} label={accent.label} selected={accent.id === value} disabled={disabled} onClick={() => onChange(accent.id)}
           color={`hsl(${dark ? accent.dark : accent.light})`} foreground={`hsl(${accentForeground(accent.id, dark)})`} />
@@ -92,26 +93,26 @@ export default function AppearanceSettings() {
   const mode: ThemeMode = resolvedTheme === 'light' ? 'light' : 'dark';
   return (
     <>
-      <SettingsSection title="Theme">
-        <SettingsRow label="Theme" description="Dark, light, or whatever the device uses.">
+      <SettingsSection title={t('Theme')}>
+        <SettingsRow label={t('Theme')} description={t('Dark, light, or whatever the device uses.')}>
           <ThemeSwitch />
         </SettingsRow>
         <SettingsBlock>
-          <p className="text-sm font-medium">{mode === 'dark' ? 'Dark look' : 'Light look'}</p>
+          <p className="text-sm font-medium">{mode === 'dark' ? t('Dark look') : t('Light look')}</p>
           <p className="mb-3 mt-0.5 text-sm text-muted-foreground">
-            Saved on this device.{theme === 'system' && ` The ${mode === 'dark' ? 'light' : 'dark'} theme has its own look; it shows when the device switches.`}
+            {t('Saved on this device.')}{theme === 'system' && (mode === 'dark' ? t(' The light theme has its own look; it shows when the device switches.') : t(' The dark theme has its own look; it shows when the device switches.'))}
           </p>
           <LookPicker mode={mode} />
         </SettingsBlock>
       </SettingsSection>
 
-      <SettingsSection title="Colour">
+      <SettingsSection title={t('Colour')}>
         {error && (
           <div className="py-4">
-            <ErrorState title="Could not load your preferences" error={error} onRetry={refetch} retrying={refetching} />
+            <ErrorState title={t('Could not load your preferences')} error={error} onRetry={refetch} retrying={refetching} />
           </div>
         )}
-        <SettingsRow label="Accent colour" description="Buttons, links, the selected page and the UniHub mark. Saved with your account, so every device follows.">
+        <SettingsRow label={t('Accent colour')} description={t('Buttons, links, the selected page and the UniHub mark. Saved with your account, so every device follows.')}>
           <AccentPicker value={preferences.accent_color} disabled={unavailable} onChange={id => change({ accent_color: id })} />
         </SettingsRow>
       </SettingsSection>

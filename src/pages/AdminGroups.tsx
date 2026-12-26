@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PageBody } from '@/components/layout/PageShell';
 import { SettingsShell } from '@/components/settings/SettingsPanel';
+import { t, tn } from '@/i18n';
 
 // Server › Groups: Everyone first (every active person; its rules are the
 // Policies page), then the groups an administrator made. A group gathers
@@ -31,34 +32,34 @@ const AdminGroups = () => {
   const active = people.data?.filter(person => person.is_active).length;
   const create = useSessionMutation({
     mutationFn: createGroup,
-    onSuccess: group => { void invalidateOrganisation(client); setCreating(false); toast({ title: `${group.name} created`, description: 'Add people to it next.' }); navigate(`/admin/groups/${encodeURIComponent(group.id)}`); },
-    onError: (error: Error) => toast({ title: 'Could not create the group', description: error.message, variant: 'destructive' }),
+    onSuccess: group => { void invalidateOrganisation(client); setCreating(false); toast({ title: t('{name} created', { name: group.name }), description: t('Add people to it next.') }); navigate(`/admin/groups/${encodeURIComponent(group.id)}`); },
+    onError: (error: Error) => toast({ title: t('Could not create the group'), description: error.message, variant: 'destructive' }),
   });
-  const newGroup = can(user, 'groups.manage') && <Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />New group</Button>;
+  const newGroup = can(user, 'groups.manage') && <Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t('New group')}</Button>;
 
   return (
-    <SettingsShell active="admin-groups" title="Groups">
+    <SettingsShell active="admin-groups" title={t('Groups')}>
       <PageBody width="reading">
-        {!can(user, 'users.read') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p> : (
+        {!can(user, 'users.read') ? <p className="text-sm text-muted-foreground">{t('Only administrators can see this page.')}</p> : (
           <>
             <div className="mb-4 flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <h2 className="sr-only">Groups</h2>
-                <p className="max-w-prose text-sm text-muted-foreground">People who share rules. A group can only make a rule stricter than it is for everyone, and its managers add and remove its members.</p>
+                <h2 className="sr-only">{t('Groups')}</h2>
+                <p className="max-w-prose text-sm text-muted-foreground">{t('People who share rules. A group can only make a rule stricter than it is for everyone, and its managers add and remove its members.')}</p>
               </div>
               {newGroup}
             </div>
-            {groups.isLoading ? <LoadingState label="Loading groups…" />
-              : groups.error ? <ErrorState title="Could not load groups" error={groups.error} onRetry={() => void groups.refetch()} retrying={groups.isFetching} />
+            {groups.isLoading ? <LoadingState label={t('Loading groups…')} />
+              : groups.error ? <ErrorState title={t('Could not load groups')} error={groups.error} onRetry={() => void groups.refetch()} retrying={groups.isFetching} />
               : (
                 <>
-                  <ul aria-label="Groups" className="rounded-card bg-card p-1.5">
-                    <GroupRow to="/admin/policies" name="Everyone" description="Every active person. Its rules are the Policies page."
-                      meta={active === undefined ? 'All active people' : `${active} ${active === 1 ? 'person' : 'people'}`} />
+                  <ul aria-label={t('Groups')} className="rounded-card bg-card p-1.5">
+                    <GroupRow to="/admin/policies" name={t('Everyone')} description={t('Every active person. Its rules are the Policies page.')}
+                      meta={active === undefined ? t('All active people') : tn('{count} person', '{count} people', active)} />
                     {groups.data!.map(group => <GroupRow key={group.id} to={`/admin/groups/${encodeURIComponent(group.id)}`} name={group.name} description={group.description} meta={groupMeta(group)} />)}
                   </ul>
                   {groups.data!.length === 0 && (
-                    <EmptyState icon={UsersRound} title="No groups yet" description="Make one for people who need stricter rules than everyone, such as required two-factor authentication for one team." action={newGroup || undefined} />
+                    <EmptyState icon={UsersRound} title={t('No groups yet')} description={t('Make one for people who need stricter rules than everyone, such as required two-factor authentication for one team.')} action={newGroup || undefined} />
                   )}
                 </>
               )}

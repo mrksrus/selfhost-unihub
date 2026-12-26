@@ -2,6 +2,7 @@ import { isOfflineMode, readOfflineResponse, setOfflineMode } from '@/lib/offlin
 import { emitAppEvent } from '@/lib/app-events';
 import { isOnline } from '@/lib/platform';
 import { APP_LOCK_REQUIRED, TWO_FACTOR_REQUIRED, appLockRequiredDetails, twoFactorRequiredDetails } from '@/lib/api-error';
+import { t, language } from '@/i18n';
 
 // API client for UniHub backend
 
@@ -30,23 +31,23 @@ function isBrowserOffline() {
 
 // A proxy answering 502-504 has not reached the API.
 const reachedApi = (status: number) => status < 502 || status > 504;
-const OFFLINE_WRITE_MESSAGE = 'Offline mode is read-only. Reconnect and sign in before making changes.';
+const OFFLINE_WRITE_MESSAGE = t('Offline mode is read-only. Reconnect and sign in before making changes.');
 
 function getNetworkErrorMessage(error: unknown) {
   if (isBrowserOffline()) {
-    return 'No network connection. Check Wi-Fi, mobile data, or local network access, then try again.';
+    return t('No network connection. Check Wi-Fi, mobile data, or local network access, then try again.');
   }
 
   if (error instanceof DOMException && error.name === 'AbortError') {
-    return 'The server was reached, but it did not respond before the request timed out.';
+    return t('The server was reached, but it did not respond before the request timed out.');
   }
 
   const message = error instanceof Error ? error.message : '';
   if (/failed to fetch|load failed|networkerror|network error/i.test(message)) {
-    return 'Could not reach the UniHub API. The browser is online, but the server did not respond.';
+    return t('Could not reach the UniHub API. The browser is online, but the server did not respond.');
   }
 
-  return message || 'Network request failed before the server returned a response.';
+  return message || t('Network request failed before the server returned a response.');
 }
 
 // Compose requests carry base64 attachments; anywhere else a refused size is
@@ -54,29 +55,29 @@ function getNetworkErrorMessage(error: unknown) {
 const COMPOSE_ENDPOINT = /^\/mail\/(send|drafts)(?:[/?]|$)/;
 
 function getHttpErrorMessage(status: number, statusText: string, endpoint = '') {
-  if (status === 401) return 'Session expired or authentication is required. Sign in again.';
-  if (status === 403) return 'Request rejected by the server. Refresh the app and try again.';
-  if (status === 404) return 'The requested API endpoint was not found.';
-  if (status === 408 || status === 504) return `The server or proxy did not respond in time (${status}).`;
+  if (status === 401) return t('Session expired or authentication is required. Sign in again.');
+  if (status === 403) return t('Request rejected by the server. Refresh the app and try again.');
+  if (status === 404) return t('The requested API endpoint was not found.');
+  if (status === 408 || status === 504) return t('The server or proxy did not respond in time ({status}).', { status });
   if (status === 413) {
-    const tooLarge = 'The request is too large for the server or proxy (413).';
-    return COMPOSE_ENDPOINT.test(endpoint) ? `${tooLarge} Reduce the attachment size and try again.` : tooLarge;
+    const tooLarge = t('The request is too large for the server or proxy (413).');
+    return COMPOSE_ENDPOINT.test(endpoint) ? t('{tooLarge} Reduce the attachment size and try again.', { tooLarge }) : tooLarge;
   }
-  if (status === 502 || status === 503) return `The API is temporarily unavailable (${status}). Check that the server is running.`;
-  if (status >= 500) return `The server returned an internal error (${status}).`;
-  if (status >= 400) return `Request failed (${status}${statusText ? ` ${statusText}` : ''}).`;
-  return `Unexpected response (${status}${statusText ? ` ${statusText}` : ''}).`;
+  if (status === 502 || status === 503) return t('The API is temporarily unavailable ({status}). Check that the server is running.', { status });
+  if (status >= 500) return t('The server returned an internal error ({status}).', { status });
+  if (status >= 400) return t('Request failed ({status}{value}).', { status, value: statusText ? ` ${statusText}` : '' });
+  return t('Unexpected response ({status}{value}).', { status, value: statusText ? ` ${statusText}` : '' });
 }
 
 function getUnexpectedResponseMessage(response: Response, contentType: string, endpoint = '') {
-  const received = contentType || 'no content type';
+  const received = contentType || t('no content type');
   if (response.ok) {
-    return `The server responded, but not with JSON (${received}). Check proxy or server routing.`;
+    return t('The server responded, but not with JSON ({received}). Check proxy or server routing.', { received });
   }
   if (response.status === 413) {
     return getHttpErrorMessage(response.status, response.statusText, endpoint);
   }
-  return `${getHttpErrorMessage(response.status, response.statusText)} The response was not JSON (${received}).`;
+  return t('{httpErrorMessage} The response was not JSON ({received}).', { httpErrorMessage: getHttpErrorMessage(response.status, response.statusText), received });
 }
 
 // 403 APP_LOCK_REQUIRED: the administrator requires an app lock this device
@@ -102,8 +103,9 @@ function sendWithProgress(url: string, method: string, headers: Record<string, s
     request.upload.onprogress = event => onProgress(event.loaded);
     request.onload = () => resolve(new Response(request.response as Blob, { status: request.status, statusText: request.statusText,
       headers: { 'content-type': request.getResponseHeader('content-type') ?? '' } }));
+    // i18n-skip: stands in for the browser's own fetch error
     request.onerror = () => reject(new TypeError('Failed to fetch'));
-    request.onabort = () => reject(new DOMException('The upload was cancelled.', 'AbortError'));
+    request.onabort = () => reject(new DOMException(t('The upload was cancelled.'), 'AbortError'));
     signal?.addEventListener('abort', () => request.abort(), { once: true });
     request.send(body);
   });
@@ -154,7 +156,7 @@ class ApiClient {
 
   private resolveUrl(endpoint: string): string {
     if (/^https?:\/\//i.test(endpoint)) {
-      throw new Error('Absolute API URLs are not allowed.');
+      throw new Error(t('Absolute API URLs are not allowed.'));
     }
     return `${this.baseUrl}${endpoint}`;
   }
@@ -168,13 +170,14 @@ class ApiClient {
       url = this.resolveUrl(endpoint);
     } catch (error) {
       return {
-        error: error instanceof Error ? error.message : 'Invalid API endpoint',
+        error: error instanceof Error ? error.message : t('Invalid API endpoint'),
       };
     }
     
     const { ready, etag, ...init } = options;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
+      'Accept-Language': language,
       ...options.headers,
       ...etag ? { 'If-None-Match': etag } : {},
     };
@@ -227,7 +230,7 @@ class ApiClient {
         return {
           status: response.status,
           undecodable: true,
-          error: 'The server responded with invalid JSON. Check the API logs or proxy configuration.',
+          error: t('The server responded with invalid JSON. Check the API logs or proxy configuration.'),
         };
       }
 
@@ -280,7 +283,7 @@ class ApiClient {
 
   private async fetchOk(endpoint: string, options: Pick<RequestInit, 'signal' | 'body'> & { method: 'GET' | 'POST' }): Promise<Response> {
     const url = this.resolveUrl(endpoint);
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { 'Accept-Language': language };
     if (options.method === 'POST') {
       headers['Content-Type'] = 'application/json';
       if (this.csrfToken) headers['X-CSRF-Token'] = this.csrfToken;
@@ -294,7 +297,7 @@ class ApiClient {
 
     if (!response.ok) {
       const contentType = response.headers.get('content-type') || '';
-      let message = `Request failed (${response.status})`;
+      let message = t('Request failed ({status})', { status: response.status });
       let refusal: Record<string, unknown> = {};
 
       try {
@@ -347,19 +350,20 @@ class ApiClient {
   async uploadBlob<T>(endpoint: string, blob: Blob, contentType = 'application/octet-stream', method: 'POST' | 'PUT' = 'POST', options: UploadOptions = {}): Promise<ApiResponse<T>> {
     if (isOfflineMode() || isBrowserOffline()) {
       this.probeConnection();
-      return { error: 'Offline mode is read-only. Reconnect and sign in before uploading.' };
+      return { error: t('Offline mode is read-only. Reconnect and sign in before uploading.') };
     }
     let url: string;
     try {
       url = this.resolveUrl(endpoint);
     } catch (error) {
       return {
-        error: error instanceof Error ? error.message : 'Invalid API endpoint',
+        error: error instanceof Error ? error.message : t('Invalid API endpoint'),
       };
     }
 
     const headers: Record<string, string> = {
       'Content-Type': contentType,
+      'Accept-Language': language,
     };
     if (this.csrfToken) headers['X-CSRF-Token'] = this.csrfToken;
 

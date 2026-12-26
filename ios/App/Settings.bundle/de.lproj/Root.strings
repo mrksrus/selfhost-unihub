@@ -1,0 +1,12 @@
+/* UniHub in the iPhone's Settings: the texts of Root.plist in German, with the keys of en.lproj/Root.strings. */
+
+"Server" = "Server";
+"With a server older than UniHub 0.44, UniHub works as in a browser: signing in, every page and calls in the page work. The app's own features, such as contacts on this iPhone and widgets, need UniHub 0.44 or later on the server." = "Mit einem Server, der älter ist als UniHub 0.44, funktioniert UniHub wie in einem Browser: Anmelden, alle Seiten und Anrufe in der Seite funktionieren. Die eigenen Funktionen der App, etwa Kontakte auf diesem iPhone und Widgets, brauchen UniHub 0.44 oder neuer auf dem Server.";
+"Address" = "Adresse";
+"Works as" = "Funktioniert als";
+"A browser" = "Browser";
+"The UniHub app" = "UniHub-App";
+"Not connected" = "Nicht verbunden";
+"Widgets" = "Widgets";
+"The next time UniHub opens, it shows the connect screen. The sign-in to this server stays until you connect to another one." = "Beim nächsten Öffnen zeigt UniHub den Bildschirm zum Verbinden. Die Anmeldung bei diesem Server bleibt, bis du dich mit einem anderen verbindest.";
+"Change server" = "Server wechseln";

@@ -7,6 +7,7 @@ import { layoutTexts, parseLayout, resolveLayout, type CalendarLayout } from '@/
 import { fetchCalendarLayouts, saveDeviceSettings, type DeviceCalendarLayout } from '@/lib/devices-api';
 import { hasCode } from '@/lib/api-error';
 import { toast } from '@/hooks/use-toast';
+import { t } from '@/i18n';
 
 // The browser's copy of the person's layout: Calendar draws from it at once, also offline.
 const LAYOUT_KEY = 'calendar_layout:';
@@ -80,7 +81,7 @@ export function useCalendarLayout(calendars: readonly CalendarCalendar[], known:
         if (sent?.text === text) sent = null;
         if (hasCode(error, 'SETTING_INVALID') && !toldRefused) {
           toldRefused = true;
-          toast({ title: 'This layout cannot be copied to another device', description: 'Another device can copy at most 64 strips of at most 256 calendars each. This device keeps its layout.', variant: 'destructive' });
+          toast({ title: t('This layout cannot be copied to another device'), description: t('Another device can copy at most 64 strips of at most 256 calendars each. This device keeps its layout.'), variant: 'destructive' });
         }
       }));
     }, 400);

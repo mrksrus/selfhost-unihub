@@ -61,6 +61,23 @@ fallbacks on every machine alike), animations disabled or `prefers-reduced-motio
 on, no hover state unless the scenario says so, sync and upload indicators in a
 settled state.
 
+## German
+
+A changed screen is also looked at in German (Settings › Profile ›
+Language, or `localStorage['unihub-language'] = 'de'` in a fixture; a signed-out
+screen needs a German browser locale, because signing out clears that key), at the
+Phone width and at 360 px, in Dark Default:
+
+- No label, button, tab or value is cut off or squeezed to one word a line;
+  a German text wraps where the English wraps or fits.
+- No English is left, except what is never translated
+  ([Languages](LOCALISATION.md#what-is-translated-and-what-never-is)): a
+  word the check misses stands out in a German page.
+- Dates, times and numbers are German (23.12.2026, 14:30, 1.234,5).
+
+German pictures are throwaway pictures for the review; the baselines stay
+English.
+
 ## Scenarios
 
 The IDs are stable; add new scenarios at the end of a group. The "Checks" column

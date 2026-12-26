@@ -7,6 +7,8 @@ import { isOnline, onConnectivityChange } from '@/lib/platform';
 import { captureOfflineSave, getOfflineSnapshotInfo, isOfflineMode, OFFLINE_CONFIRMED_KEY, saveOfflineSnapshot, type OfflineSnapshot } from '@/lib/offline';
 import { Button } from '@/components/ui/button';
 import { useAfterStart } from '@/lib/start-phase';
+import { t } from '@/i18n';
+import { formatDate } from '@/i18n/format';
 
 const REFRESH_EVERY_MS = 5 * 60_000;
 const CHECK_EVERY_MS = 60_000;
@@ -85,9 +87,9 @@ export default function OfflineBanner() {
     <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-muted px-4 py-2 text-sm">
       <CloudOff aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">
-        Offline. Some changes are sent when you are back online.{savedAt && <span className="text-muted-foreground"> Saved {new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.</span>}
+        {t('Offline. Some changes are sent when you are back online.')}{savedAt && <span className="text-muted-foreground"> {t('Saved {when}.', { when: formatDate(new Date(savedAt), { dateStyle: 'medium', timeStyle: 'short' }) })}</span>}
       </span>
-      <Button size="sm" variant="outline" type="button" onClick={() => emitAppEvent('unihub:retry-session')}>Try again</Button>
+      <Button size="sm" variant="outline" type="button" onClick={() => emitAppEvent('unihub:retry-session')}>{t('Try again')}</Button>
     </div>
   );
 }

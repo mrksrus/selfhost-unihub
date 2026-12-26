@@ -3,6 +3,7 @@ import { useUserSettings } from '@/hooks/use-settings';
 import { onAppEvent } from '@/lib/app-events';
 import { appNotify, iosApp } from '@/lib/platform';
 import { chatHref } from '@/components/chat/chat-state';
+import { t } from '@/i18n';
 
 // A message the engine only now opens, sent while the app was suspended long ago, is no news any more.
 const NEWS_MS = 5 * 60_000;
@@ -25,8 +26,8 @@ export function useAppChatNotices() {
         && new URLSearchParams(window.location.search).get('c') === message.conversation_id;
       if (shown || !(Date.now() - Date.parse(message.created_at) < NEWS_MS)) return;
       const title = message.chat === null ? message.sender
-        : message.mentioned ? `${message.sender} mentioned you in ${message.chat}` : `${message.sender} in ${message.chat}`;
-      const words = detail.current === 'none' ? { title: 'New message', body: '' } : { title, body: 'New message' };
+        : message.mentioned ? t('{sender} mentioned you in {chat}', { sender: message.sender, chat: message.chat }) : t('{sender} in {chat}', { sender: message.sender, chat: message.chat });
+      const words = detail.current === 'none' ? { title: t('New message'), body: '' } : { title, body: t('New message') };
       appNotify({ ...words, url: chatHref(message.conversation_id), thread: `chat:${message.conversation_id}` });
     });
   }, []);

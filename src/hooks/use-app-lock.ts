@@ -11,6 +11,7 @@ import { createContext, useContext } from 'react';
 import type { AppLockArea, AppLockRequiredDetails, LockMethod } from '../../api/src/contracts/devices';
 import type { DeviceSettingValues, ResolvedSettings } from '../../api/src/contracts/settings';
 import { DEFAULT_DEVICE_SETTINGS, defaultsResolved } from '@/lib/settings-defaults';
+import { t } from '@/i18n';
 
 export type { AppLockArea, LockMethod, RelockAfter } from '../../api/src/contracts/devices';
 export type DeviceSettings = ResolvedSettings<DeviceSettingValues>;
@@ -177,7 +178,7 @@ export const NO_APP_LOCK: AppLockValue = {
   confirm: off,
   lockNow: () => {},
   setPin: async () => ({ ok: false, reason: 'unsupported' }),
-  saveSettings: async () => { throw new Error('The app lock is not available here.'); },
+  saveSettings: async () => { throw new Error(t('The app lock is not available here.')); },
   signOut: async () => {},
 };
 

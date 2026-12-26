@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { ListChooser } from '@/components/todo/ListChooser';
 import { AssigneeField } from '@/components/todo/AssigneePicker';
+import { lower, t, tc } from '@/i18n';
 
 /** Who a task in a dialog is given to; `share` when the list is shared with them first. */
 type FormAssignee = (NonNullable<AssignTo> & { share?: boolean }) | null;
@@ -51,7 +52,7 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
     const fallback = defaultList && defaultList.id !== form.calendar_id ? defaultList : calendars.find(calendar => !listRefusal(calendar, { undated: !form.scheduled }));
     if (!fallback) return;
     setForm(prev => ({ ...prev, calendar_id: fallback.id }));
-    setListNote(current ? `${current.name} no longer takes this task (${blocked!.toLowerCase()}); ${fallback.name} is chosen instead.` : `The list chosen before is no longer available; ${fallback.name} is chosen instead.`);
+    setListNote(current ? t('{name} no longer takes this task ({reason}); {other} is chosen instead.', { name: current.name, reason: lower(blocked!), other: fallback.name }) : t('The list chosen before is no longer available; {name} is chosen instead.', { name: fallback.name }));
   }, [open, calendars, defaultList, form.calendar_id, form.scheduled]);
   // Taking the time away from a task in a server calendar sends it back to the default list.
   const setScheduled = (scheduled: boolean) => setForm(prev => {
@@ -63,10 +64,10 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
     event.preventDefault();
     if (!form.title.trim()) return;
     if (form.scheduled && (!form.start_time || !form.end_time)) {
-      toast({ title: 'Choose a start and an end', description: 'A scheduled task needs both.', variant: 'destructive' });
+      toast({ title: t('Choose a start and an end'), description: t('A scheduled task needs both.'), variant: 'destructive' });
       return;
     }
-    if (refusal) { toast({ title: 'Choose another list', description: `${chosen?.name}: ${refusal.toLowerCase()}.`, variant: 'destructive' }); return; }
+    if (refusal) { toast({ title: t('Choose another list'), description: `${chosen?.name}: ${lower(refusal)}.`, variant: 'destructive' }); return; }
     actions.create.mutate({
       title: form.title.trim(),
       description: form.description || null,
@@ -86,18 +87,18 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>New task</DialogTitle>
-          <DialogDescription>Without a date it waits under No date.</DialogDescription>
+          <DialogTitle>{t('New task')}</DialogTitle>
+          <DialogDescription>{t('Without a date it waits under No date.')}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="task-title">Title</Label>
-            <Input id="task-title" autoFocus required value={form.title} placeholder="What needs to be done?"
+            <Label htmlFor="task-title">{t('Title')}</Label>
+            <Input id="task-title" autoFocus required value={form.title} placeholder={t('What needs to be done?')}
               onChange={event => setForm(prev => ({ ...prev, title: event.target.value }))} />
           </div>
           {calendars.length > 0 && (
             <div className="space-y-2">
-              <Label htmlFor="task-list">List</Label>
+              <Label htmlFor="task-list">{t('List')}</Label>
               <ListChooser id="task-list" calendars={calendars} value={form.calendar_id} undated={!form.scheduled} forTask
                 onChange={calendar_id => { setForm(prev => ({ ...prev, calendar_id, assignee: null })); setListNote(null); }} />
               {listNote && <p role="status" className="text-xs text-warning">{listNote}</p>}
@@ -105,39 +106,39 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
           )}
           {chosen && (
             <div className="space-y-2">
-              <Label htmlFor="task-assignee">Assigned to</Label>
+              <Label htmlFor="task-assignee">{t('Assigned to')}</Label>
               <AssigneeField id="task-assignee" list={chosen} value={form.assignee} onChange={(person, share) => setForm(prev => ({ ...prev, assignee: formAssignee(person, share) }))} />
             </div>
           )}
           <div className="space-y-2">
-            <Label htmlFor="task-description">Notes</Label>
+            <Label htmlFor="task-description">{t('Notes')}</Label>
             <Textarea id="task-description" rows={3} value={form.description}
               onChange={event => setForm(prev => ({ ...prev, description: event.target.value }))} />
           </div>
           <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="task-scheduled" className="font-normal">Give it a time in the calendar</Label>
+            <Label htmlFor="task-scheduled" className="font-normal">{t('Give it a time in the calendar')}</Label>
             <Switch id="task-scheduled" checked={form.scheduled} onCheckedChange={setScheduled} />
           </div>
           {form.scheduled && <>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="task-start">Start</Label>
+                <Label htmlFor="task-start">{tc('time', 'Start')}</Label>
                 <Input id="task-start" type="datetime-local" required value={form.start_time} onChange={event => setForm(prev => ({ ...prev, start_time: event.target.value }))} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="task-end">End</Label>
+                <Label htmlFor="task-end">{t('End')}</Label>
                 <Input id="task-end" type="datetime-local" required value={form.end_time} onChange={event => setForm(prev => ({ ...prev, end_time: event.target.value }))} />
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="task-location">Location</Label>
-              <Input id="task-location" value={form.location} placeholder="Optional" onChange={event => setForm(prev => ({ ...prev, location: event.target.value }))} />
+              <Label htmlFor="task-location">{t('Location')}</Label>
+              <Input id="task-location" value={form.location} placeholder={t('Optional')} onChange={event => setForm(prev => ({ ...prev, location: event.target.value }))} />
             </div>
           </>}
           <DialogFooter className="gap-2 sm:gap-0">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t('Cancel')}</Button>
             <Button type="submit" disabled={actions.create.isPending}>
-              {actions.create.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}Create task
+              {actions.create.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Create task')}
             </Button>
           </DialogFooter>
         </form>
@@ -166,7 +167,7 @@ export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!task) return;
-    if (!form.title.trim()) { toast({ title: 'Add a title', variant: 'destructive' }); return; }
+    if (!form.title.trim()) { toast({ title: t('Add a title'), variant: 'destructive' }); return; }
     if ((form.assignee?.id ?? null) !== (task.assignee?.id ?? null)) actions.assign.mutate({ id: task.id, person: form.assignee, share: form.assignee?.share });
     actions.update.mutate({ id: task.id, update: {
       title: form.title.trim(), description: form.description || null, all_day: form.all_day, location: form.location || null,
@@ -178,65 +179,65 @@ export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
     <Dialog open={!!task} onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Edit task</DialogTitle>
-          <DialogDescription>Saving marks the task as changed.</DialogDescription>
+          <DialogTitle>{t('Edit task')}</DialogTitle>
+          <DialogDescription>{t('Saving marks the task as changed.')}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="edit-task-title">Title</Label>
+            <Label htmlFor="edit-task-title">{t('Title')}</Label>
             <Input id="edit-task-title" required value={form.title} onChange={event => setForm(prev => ({ ...prev, title: event.target.value }))} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="edit-task-description">Notes</Label>
+            <Label htmlFor="edit-task-description">{t('Notes')}</Label>
             <Textarea id="edit-task-description" rows={3} value={form.description} onChange={event => setForm(prev => ({ ...prev, description: event.target.value }))} />
           </div>
           {list && (
             <div className="space-y-2">
-              <Label htmlFor="edit-task-assignee">Assigned to</Label>
+              <Label htmlFor="edit-task-assignee">{t('Assigned to')}</Label>
               <AssigneeField id="edit-task-assignee" list={list} value={form.assignee} onChange={(person, share) => setForm(prev => ({ ...prev, assignee: formAssignee(person, share) }))} />
             </div>
           )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="edit-task-start">Start</Label>
+              <Label htmlFor="edit-task-start">{tc('time', 'Start')}</Label>
               <Input id="edit-task-start" type="datetime-local" required value={form.start_time} onChange={event => setForm(prev => ({ ...prev, start_time: event.target.value }))} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-task-end">End</Label>
+              <Label htmlFor="edit-task-end">{t('End')}</Label>
               <Input id="edit-task-end" type="datetime-local" required value={form.end_time} onChange={event => setForm(prev => ({ ...prev, end_time: event.target.value }))} />
             </div>
           </div>
           <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="edit-task-all-day" className="font-normal">All day</Label>
+            <Label htmlFor="edit-task-all-day" className="font-normal">{t('All day')}</Label>
             <Switch id="edit-task-all-day" checked={form.all_day} onCheckedChange={checked => setForm(prev => ({ ...prev, all_day: checked }))} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="edit-task-location">Location</Label>
-            <Input id="edit-task-location" value={form.location} placeholder="Optional" onChange={event => setForm(prev => ({ ...prev, location: event.target.value }))} />
+            <Label htmlFor="edit-task-location">{t('Location')}</Label>
+            <Input id="edit-task-location" value={form.location} placeholder={t('Optional')} onChange={event => setForm(prev => ({ ...prev, location: event.target.value }))} />
           </div>
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">Reminders (up to 3)</legend>
+            <legend className="text-sm font-medium">{t('Reminders (up to 3)')}</legend>
             {form.reminders.map((reminder, index) => (
               <div key={index} className="flex items-center gap-2">
                 <Select value={String(reminder)} onValueChange={value => setForm(prev => ({ ...prev, reminders: prev.reminders.map((item, at) => at === index ? Number(value) : item) }))}>
-                  <SelectTrigger className="flex-1" aria-label={`Reminder ${index + 1}`}><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="flex-1" aria-label={t('Reminder {number}', { number: index + 1 })}><SelectValue /></SelectTrigger>
                   <SelectContent>{REMINDER_OPTIONS.map(option => <SelectItem key={option.value} value={String(option.value)}>{option.label}</SelectItem>)}</SelectContent>
                 </Select>
                 {form.reminders.length > 1 && (
-                  <Button type="button" variant="ghost" size="icon" aria-label={`Remove reminder ${index + 1}`}
+                  <Button type="button" variant="ghost" size="icon" aria-label={t('Remove reminder {number}', { number: index + 1 })}
                     onClick={() => setForm(prev => ({ ...prev, reminders: prev.reminders.filter((_, at) => at !== index) }))}><X aria-hidden="true" /></Button>
                 )}
               </div>
             ))}
             {form.reminders.length < 3 && (
               <Button type="button" variant="outline" size="sm" onClick={() => setForm(prev => ({ ...prev, reminders: [...prev.reminders, 15] }))}>
-                <Plus aria-hidden="true" />Add reminder
+                <Plus aria-hidden="true" />{t('Add reminder')}
               </Button>
             )}
           </fieldset>
           <DialogFooter className="gap-2 sm:gap-0">
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={actions.update.isPending}>Save changes</Button>
+            <Button type="button" variant="outline" onClick={onClose}>{t('Cancel')}</Button>
+            <Button type="submit" disabled={actions.update.isPending}>{t('Save changes')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -264,21 +265,21 @@ export function MoveTaskDialog({ task, onClose, actions, timezone }: {
     <Dialog open={!!task} onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Move to another time</DialogTitle>
+          <DialogTitle>{t('Move to another time')}</DialogTitle>
           <DialogDescription>{task?.title}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="move-task-start">New start</Label>
+            <Label htmlFor="move-task-start">{t('New start')}</Label>
             <Input id="move-task-start" type="datetime-local" required value={form.start_time} onChange={event => setForm(prev => ({ ...prev, start_time: event.target.value }))} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="move-task-end">New end (optional)</Label>
+            <Label htmlFor="move-task-end">{t('New end (optional)')}</Label>
             <Input id="move-task-end" type="datetime-local" value={form.end_time} onChange={event => setForm(prev => ({ ...prev, end_time: event.target.value }))} />
           </div>
           <DialogFooter className="gap-2 sm:gap-0">
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={actions.setStatus.isPending}>Move</Button>
+            <Button type="button" variant="outline" onClick={onClose}>{t('Cancel')}</Button>
+            <Button type="submit" disabled={actions.setStatus.isPending}>{t('Move')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -341,36 +342,36 @@ export function MoveListDialog({ task, onClose, actions, calendars }: {
     <Dialog open={!!task} onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Move to another list</DialogTitle>
-          <DialogDescription>{task?.title}{current ? ` · now in ${current.name}` : ''}</DialogDescription>
+          <DialogTitle>{t('Move to another list')}</DialogTitle>
+          <DialogDescription>{task?.title}{current ? t(' · now in {name}', { name: current.name }) : ''}</DialogDescription>
         </DialogHeader>
         {pending ? (
           <div className="space-y-4">
             <p className="flex items-center gap-2 text-sm" role="status">
               <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
               {pending === 'creating'
-                ? `Moving… UniHub finishes this in the background and the task shows in ${target?.name ?? 'its new list'} once the calendar server has stored it.`
-                : `The server has not answered yet. If the move went through, the task shows in ${target?.name ?? 'its new list'} once the list is reloaded.`}
+                ? t('Moving… UniHub finishes this in the background and the task shows in {list} once the calendar server has stored it.', { list: target?.name ?? t('its new list') })
+                : t('The server has not answered yet. If the move went through, the task shows in {list} once the list is reloaded.', { list: target?.name ?? t('its new list') })}
             </p>
             <DialogFooter className="gap-2 sm:gap-0">
               <Button type="button" variant="outline" disabled={actions.cancelMove.isPending} onClick={cancelMove}>
-                {actions.cancelMove.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}Cancel move
+                {actions.cancelMove.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Cancel move')}
               </Button>
-              <Button type="button" onClick={onClose}>Close</Button>
+              <Button type="button" onClick={onClose}>{t('Close')}</Button>
             </DialogFooter>
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="move-task-list">New list</Label>
+              <Label htmlFor="move-task-list">{t('New list')}</Label>
               <ListChooser id="move-task-list" calendars={calendars} value={calendarId} onChange={setCalendarId} forTask
-                undated={!!task?.is_todo_only} planned={!!task && isPlanned(task)} unavailable={task?.calendar_id ? { [task.calendar_id]: 'Current list' } : {}} />
-              <p className="text-xs text-muted-foreground">Subtasks, the done state and the email stay with the task.</p>
+                undated={!!task?.is_todo_only} planned={!!task && isPlanned(task)} unavailable={task?.calendar_id ? { [task.calendar_id]: t('Current list') } : {}} />
+              <p className="text-xs text-muted-foreground">{t('Subtasks, the done state and the email stay with the task.')}</p>
             </div>
             <DialogFooter className="gap-2 sm:gap-0">
-              <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={onClose}>{t('Cancel')}</Button>
               <Button type="submit" disabled={!target || !!refusal || target.id === task?.calendar_id || actions.moveToList.isPending}>
-                {actions.moveToList.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}Move
+                {actions.moveToList.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Move')}
               </Button>
             </DialogFooter>
           </form>

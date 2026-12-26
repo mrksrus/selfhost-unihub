@@ -3,6 +3,7 @@ import { Phone, Users } from 'lucide-react';
 import type { ChatConversationSummary } from '@/lib/chat/types';
 import { cn } from '@/lib/utils';
 import { chatHref, lastMessageLine, listTime } from '@/components/chat/chat-state';
+import { t } from '@/i18n';
 
 /**
  * The person's initials in a circle (a dash for a deleted person, people for
@@ -24,7 +25,7 @@ export function PeerAvatar({ peer, group = false, small = false, className }: { 
 /** The person's conversations as rows, the latest activity first (the engine's order). */
 export function ConversationList({ conversations, activeId }: { conversations: ChatConversationSummary[]; activeId: string | null }) {
   return (
-    <ul aria-label="Chats" className="px-2 pb-2 md:px-3">
+    <ul aria-label={t('Chats')} className="px-2 pb-2 md:px-3">
       {conversations.map(conversation => {
         const { peer, unread } = conversation;
         const active = conversation.id === activeId;
@@ -37,9 +38,9 @@ export function ConversationList({ conversations, activeId }: { conversations: C
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2">
                   <span className={cn('min-w-0 flex-1 truncate text-sm', unread ? 'font-semibold' : 'font-medium')}>
-                    {peer.name}{peer.online && <span className="sr-only">, online</span>}
+                    {peer.name}{peer.online && <span className="sr-only">{t(', online')}</span>}
                   </span>
-                  {conversation.group?.call && <><Phone aria-hidden="true" className="h-3.5 w-3.5 shrink-0 self-center text-accent" /><span className="sr-only">, call going on</span></>}
+                  {conversation.group?.call && <><Phone aria-hidden="true" className="h-3.5 w-3.5 shrink-0 self-center text-accent" /><span className="sr-only">{t(', call going on')}</span></>}
                   {conversation.last_activity_at && (
                     <time dateTime={conversation.last_activity_at} className="shrink-0 text-xs tabular-nums text-muted-foreground">{listTime(conversation.last_activity_at)}</time>
                   )}
@@ -47,9 +48,9 @@ export function ConversationList({ conversations, activeId }: { conversations: C
                 <span className="flex items-center gap-2">
                   <span className={cn('min-w-0 flex-1 truncate text-xs', unread ? 'text-foreground' : 'text-muted-foreground')}>{lastMessageLine(conversation)}</span>
                   {unread > 0 && <>
-                    {conversation.mentioned && <><span aria-hidden="true" className="shrink-0 text-xs font-semibold text-accent">@</span><span className="sr-only">, mentions you</span></>}
+                    {conversation.mentioned && <><span aria-hidden="true" className="shrink-0 text-xs font-semibold text-accent">@</span><span className="sr-only">{t(', mentions you')}</span></>}
                     <span aria-hidden="true" className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold tabular-nums text-accent-foreground">{unread > 99 ? '99+' : unread}</span>
-                    <span className="sr-only">, {unread} unread</span>
+                    <span className="sr-only">{t(', {unread} unread', { unread })}</span>
                   </>}
                 </span>
               </span>

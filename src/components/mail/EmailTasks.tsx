@@ -5,6 +5,7 @@ import { calendarApi, calendarQueryKeys } from '@/lib/calendar-api';
 import type { EmailTaskSummary } from '@/lib/email-tasks';
 import { taskWhen } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
+import { t } from '@/i18n';
 
 /** The tasks made from the open email, each leading to the ToDo page. */
 export function EmailTasks({ tasks, timezone }: { tasks: EmailTaskSummary[]; timezone: string | null }) {
@@ -12,10 +13,10 @@ export function EmailTasks({ tasks, timezone }: { tasks: EmailTaskSummary[]; tim
   if (tasks.length === 0) return null;
   const listName = (id: string | null) => calendars.find(calendar => calendar.id === id)?.name;
   return (
-    <section aria-label="Tasks">
+    <section aria-label={t('Tasks')}>
       <div className="mb-1 flex items-center gap-2">
         <ListTodo aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
-        <span className="text-sm font-medium">{tasks.length === 1 ? 'Task' : 'Tasks'}</span>
+        <span className="text-sm font-medium">{tasks.length === 1 ? t('Task') : t('Tasks')}</span>
       </div>
       <ul>
         {tasks.map(task => {
@@ -31,7 +32,7 @@ export function EmailTasks({ tasks, timezone }: { tasks: EmailTaskSummary[]; tim
                 </span>
                 <span className={cn('min-w-0 flex-1 truncate', done && 'text-muted-foreground line-through')}>{task.title}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">{[listName(task.calendar_id), when].filter(Boolean).join(' · ')}</span>
-                {done && <span className="sr-only">(done)</span>}
+                {done && <span className="sr-only">{t('(done)')}</span>}
               </Link>
             </li>
           );

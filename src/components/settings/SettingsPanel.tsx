@@ -17,6 +17,7 @@ import { usePagePanel } from '@/components/layout/page-panel';
 import { useVisibleAttention } from '@/components/layout/visible-attention';
 import { ADMIN_GROUPS, FROM_ABOVE, MY_GROUPS_PAGE, PageTitleContext, SERVER_PAGES, SETTINGS_GROUPS, SETTINGS_SECTIONS, settingsHref } from '@/components/settings/settings-sections';
 import { useNotificationsBlocked, useSettingsValues } from '@/components/settings/settings-values';
+import { t } from '@/i18n';
 
 type Icon = typeof Search;
 
@@ -32,12 +33,12 @@ export function SettingsStrip({ area, className }: { area: 'settings' | 'admin';
   // What Server settings found from this browser, when it was open; never checked from here.
   const calls = useQuery({ queryKey: callsCheckQueryKey, queryFn: checkCallsBetweenNetworks, enabled: false }).data;
   const lines: { id: string; icon: Icon; title: string; href: string; action: string }[] = attention.map(item => ({ id: item.id, icon: TriangleAlert, title: item.title, href: item.href!, action: item.actionLabel }));
-  if (area === 'settings' && blocked) lines.push({ id: 'notifications', icon: BellOff, title: 'Notifications are blocked on this device', href: settingsHref('notifications'), action: 'Open' });
-  if (area === 'settings' && user?.two_factor_enabled === false) lines.push({ id: 'two-factor', icon: ShieldAlert, title: 'Two-factor authentication is off', href: settingsHref('security'), action: 'Set up' });
-  if (area === 'admin' && calls === 'blocked') lines.push({ id: 'calls', icon: TriangleAlert, title: 'Calls between networks are blocked by the reverse proxy', href: '/admin/settings', action: 'Open' });
+  if (area === 'settings' && blocked) lines.push({ id: 'notifications', icon: BellOff, title: t('Notifications are blocked on this device'), href: settingsHref('notifications'), action: t('Open') });
+  if (area === 'settings' && user?.two_factor_enabled === false) lines.push({ id: 'two-factor', icon: ShieldAlert, title: t('Two-factor authentication is off'), href: settingsHref('security'), action: t('Set up') });
+  if (area === 'admin' && calls === 'blocked') lines.push({ id: 'calls', icon: TriangleAlert, title: t('Calls between networks are blocked by the reverse proxy'), href: '/admin/settings', action: t('Open') });
   if (!lines.length) return null;
   return (
-    <ul aria-label="Needs your attention" className={cn('shrink-0 rounded-card bg-warning/10 p-1.5', className)}>
+    <ul aria-label={t('Needs your attention')} className={cn('shrink-0 rounded-card bg-warning/10 p-1.5', className)}>
       {lines.map(line => (
         <li key={line.id} className="flex items-center gap-2.5 px-2 py-1.5 text-[13px] leading-snug">
           <line.icon aria-hidden="true" className="h-4 w-4 shrink-0 text-warning" />
@@ -88,30 +89,31 @@ export function SettingsPanel({ active, page = false }: { active?: string; page?
   const [query, setQuery] = useState('');
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
   const marked = SETTINGS_SECTIONS.find(section => section.id === active)?.within ?? active;
-  const groups = SETTINGS_GROUPS.map(group => ({
+  const groups = SETTINGS_GROUPS.map((group, index) => ({
     label: group.label,
     entries: [
       ...group.sections.filter(section => !section.within && (!section.module || isEnabled(section.module)) && (section.id !== 'ai-access' || ai)).map(section => ({ ...section, href: settingsHref(section.id), value: values[section.id] })),
-      ...(group.label === 'You' && managesGroups(user) ? [{ ...MY_GROUPS_PAGE, words: 'members manager', value: undefined }] : []),
+      // The first group is the person's own ("You").
+      ...(index === 0 && managesGroups(user) ? [{ ...MY_GROUPS_PAGE, words: t('members manager'), value: undefined }] : []),
     // shortcut: names and a few words per entry only; search the rows themselves once someone misses one.
     ].filter(entry => tokens.every(token => `${entry.label} ${entry.words ?? ''}`.toLowerCase().includes(token))),
   })).filter(group => group.entries.length > 0);
   return (
     <div className={cn('flex flex-col', !page && 'min-h-0 flex-1 overflow-y-auto')}>
-      {!page && <PanelHeader title="Settings" />}
+      {!page && <PanelHeader title={t('Settings')} />}
       <div className={cn('relative shrink-0', page ? 'mb-3' : 'mx-2 mb-2')}>
         <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input type="search" aria-label="Search settings" placeholder="Search settings" value={query} onChange={event => setQuery(event.target.value)} className="rounded-full pl-10" />
+        <Input type="search" aria-label={t('Search settings')} placeholder={t('Search settings')} value={query} onChange={event => setQuery(event.target.value)} className="rounded-full pl-10" />
       </div>
       <SettingsStrip area="settings" className={page ? 'mb-5' : 'mx-2 mb-1'} />
-      <nav aria-label="Settings">
+      <nav aria-label={t('Settings')}>
         {groups.map(group => (
           <Group key={group.label} label={group.label} page={page}>
             {group.entries.map(entry => <Entry key={entry.id} href={entry.href} icon={entry.icon} active={marked === entry.id} value={entry.value} page={page}>{entry.label}</Entry>)}
           </Group>
         ))}
       </nav>
-      {groups.length === 0 && <p role="status" className="px-5 py-3 text-sm text-muted-foreground">No setting matches “{query.trim()}”.</p>}
+      {groups.length === 0 && <p role="status" className="px-5 py-3 text-sm text-muted-foreground">{t('No setting matches “{query}”.', { query: query.trim() })}</p>}
     </div>
   );
 }
@@ -121,9 +123,9 @@ export function AdminPanel({ active }: { active: string }) {
   const { user } = useAuth();
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <PanelHeader title="Admin" />
+      <PanelHeader title={t('Admin')} />
       <SettingsStrip area="admin" className="mx-2 mb-1" />
-      <nav aria-label="Admin">
+      <nav aria-label={t('Admin')}>
         {ADMIN_GROUPS.map(group => ({ ...group, pages: group.pages.filter(page => can(user, page.permission)) })).filter(group => group.pages.length > 0).map(group => (
           <Group key={group.label} label={group.label} page={false}>
             {group.pages.map(page => <Entry key={page.id} href={page.href} icon={page.icon} active={active === page.id} page={false}>{page.label}</Entry>)}
@@ -158,13 +160,13 @@ export function SettingsShell({ active, title, back, actions, header, children }
   const { user } = useAuth();
   const navigate = useNavigate();
   const fromAbove = !!(useLocation().state as { fromAbove?: boolean } | null)?.fromAbove;
-  const toList = <Button variant="ghost" size="icon" aria-label={up ? 'Back to Mail and rules' : 'Back to Settings'} asChild><Link to={up ? settingsHref(up) : '/settings'} replace={!fromAbove}
+  const toList = <Button variant="ghost" size="icon" aria-label={up ? t('Back to Mail and rules') : t('Back to Settings')} asChild><Link to={up ? settingsHref(up) : '/settings'} replace={!fromAbove}
     onClick={fromAbove ? event => { event.preventDefault(); navigate(-1); } : undefined}><ChevronLeft aria-hidden="true" /></Link></Button>;
   // Someone with no Admin permission has no list to show beside the page's refusal.
   const adminPanel = SERVER_PAGES.some(page => can(user, page.permission)) ? <AdminPanel active={active} /> : undefined;
   return (
-    <PageShell panel={onListPage ? undefined : admin ? adminPanel : <SettingsPanel active={active} />} panelLabel={admin ? 'Admin pages' : 'Settings sections'} panelBeside>
-      <Header area={admin ? 'Admin' : 'Settings'} title={title} back={back ?? (onListPage ? toList : undefined)} actions={actions}>{header}</Header>
+    <PageShell panel={onListPage ? undefined : admin ? adminPanel : <SettingsPanel active={active} />} panelLabel={admin ? t('Admin pages') : t('Settings sections')} panelBeside>
+      <Header area={admin ? t('Admin') : t('Settings')} title={title} back={back ?? (onListPage ? toList : undefined)} actions={actions}>{header}</Header>
       <PageTitleContext.Provider value={title}>{children}</PageTitleContext.Provider>
     </PageShell>
   );

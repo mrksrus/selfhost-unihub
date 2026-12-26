@@ -74,6 +74,7 @@ const binary = import.meta.glob<string>('./mls-module/chat_mls_bg.wasm', { query
 
 export class MlsUnavailableError extends Error {
   constructor() {
+    // i18n-skip: runs in Chat's worker too; the page words it where it is shown
     super('Chat needs WebAssembly, which this browser has switched off.');
   }
 }
@@ -103,6 +104,7 @@ export function loadMls(bytes?: BufferSource): Promise<MlsModule> {
     if (typeof WebAssembly !== 'object') throw new MlsUnavailableError();
     const [loadGlue] = Object.values(glue);
     const [loadUrl] = Object.values(binary);
+    // i18n-skip: a build error
     if (!loadGlue || !loadUrl) throw new Error('Chat\'s MLS module was not built (npm run build:crypto).');
     const mls = await loadGlue();
     await mls.default({ module_or_path: bytes ?? await loadUrl() });

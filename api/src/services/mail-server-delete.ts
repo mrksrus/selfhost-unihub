@@ -18,6 +18,7 @@ import { normalizeMailAccountId, isMailAccountSyncRunning } from './mail-durable
 import { rawRoot, mailPathUnderRoot } from './mail-storage';
 import { fileRemovalGate } from './file-removal-gate';
 import { withTransaction } from './transactions';
+import { msg } from '../i18n';
 
 interface QueueInput {
   connection?: SqlExecutor;
@@ -374,7 +375,7 @@ async function processMailServerDeletionForAccountUnlocked(accountId: string, { 
         if (currentUidValidity !== expectedEpoch) {
           await markMailServerMessageDeleteStatus({
             id: message.id, status: 'skipped',
-            error: `UIDVALIDITY unverified or changed for ${sourceFolder}.`,
+            error: String(msg`UIDVALIDITY unverified or changed for ${sourceFolder}.`),
           });
           skipped++; processed++; continue;
         }

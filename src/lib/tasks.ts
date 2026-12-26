@@ -1,17 +1,19 @@
-import { format, parseISO } from 'date-fns';
+import { parseISO } from 'date-fns';
 import { formatEventTime, localDatetimeToIso, zonedDayTime, type CalendarCalendar, type CalendarEvent, type CalendarSubtask } from '@/lib/calendar-api';
+import { t, tc } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
 
 /** Whether an instant falls on today in the person's zone (by calendar day, so a midnight skipped by DST cannot shift it). */
 const isToday = (iso: string, timezone: string | null, now: Date) => zonedDayTime(iso, timezone).day === zonedDayTime(now, timezone).day;
 
 /** "28 Sep, 18:00", "Today 11:00 to 11:30", "1 Oct" for all-day tasks. */
 export function taskWhen(task: Pick<CalendarEvent, 'is_todo_only' | 'all_day' | 'start_time' | 'end_time'>, timezone: string | null, now = new Date()) {
-  if (task.is_todo_only) return 'No date';
-  const dayLabel = isToday(task.start_time, timezone, now) ? 'Today' : formatEventTime(task.start_time, 'd MMM', timezone);
+  if (task.is_todo_only) return t('No date');
+  const dayLabel = isToday(task.start_time, timezone, now) ? t('Today') : formatEventTime(task.start_time, 'd MMM', timezone);
   if (task.all_day) return dayLabel;
   const start = zonedDayTime(task.start_time, timezone).time;
   const end = zonedDayTime(task.end_time, timezone).time;
-  return `${dayLabel} ${start}${end && end !== start ? ` to ${end}` : ''}`;
+  return end && end !== start ? t('{day} {start} to {end}', { day: dayLabel, start, end }) : `${dayLabel} ${start}`;
 }
 
 export const isOverdue = (task: CalendarEvent, now = Date.now()) => !task.is_todo_only && new Date(task.end_time).getTime() < now;
@@ -46,9 +48,9 @@ export function todayFor(task: Pick<CalendarEvent, 'is_todo_only' | 'all_day' | 
 
 /** What a task or subtask is in: the three columns of a board. */
 export type TaskState = 'open' | 'in_progress' | 'done';
-export const STATE_LABELS: Record<TaskState, string> = { open: 'To do', in_progress: 'In progress', done: 'Done' };
+export const STATE_LABELS: Record<TaskState, string> = { open: t('To do'), in_progress: t('In progress'), done: tc('state', 'Done') };
 /** The server's words for a list that takes no assignees or due dates (400 TASK_NOT_ASSIGNABLE). */
-export const TEAM_LISTS_ONLY = "Assignees and due dates are for UniHub's own task lists.";
+export const TEAM_LISTS_ONLY = t('Assignees and due dates are for UniHub\'s own task lists.');
 
 /** A changed or moved task is to do; a cancelled one is on no board. */
 export const taskState = (task: Pick<CalendarEvent, 'todo_status'>): TaskState =>
@@ -75,7 +77,7 @@ export const initialsOf = (name: string) => name.split(/\s+/).map(part => part[0
 /** A subtask's due day ("12 Dec") and where it falls against today in the person's zone. */
 export function dueDay(day: string, timezone: string | null, now = new Date()): { label: string; section: Exclude<TaskSection, 'undated'> } {
   const today = formatEventTime(now.toISOString(), 'yyyy-MM-dd', timezone);
-  return { label: day === today ? 'Today' : format(parseISO(day), 'd MMM'), section: day < today ? 'overdue' : day === today ? 'today' : 'later' };
+  return { label: day === today ? t('Today') : formatPattern(parseISO(day), 'd MMM'), section: day < today ? 'overdue' : day === today ? 'today' : 'later' };
 }
 
 /** A row of "Assigned to me": a task given to the person, or a subtask given to them in its project. */
@@ -122,7 +124,7 @@ export function onceInLater<T extends Pick<CalendarEvent, 'calendar_id' | 'serie
 export function movingTo(task: Pick<CalendarEvent, 'move_pending'>, calendars: readonly Pick<CalendarCalendar, 'id' | 'name'>[]): string | null {
   const pending = task.move_pending;
   if (pending?.state !== 'creating') return null;
-  return calendars.find(calendar => calendar.id === pending.target_calendar_id)?.name ?? 'another list';
+  return calendars.find(calendar => calendar.id === pending.target_calendar_id)?.name ?? t('another list');
 }
 
 // The server's rank scale (api/src/services/task-order.ts RANK_SCALE): one
@@ -208,16 +210,16 @@ export function neighboursAt<T extends { id: string }>(section: readonly T[], ta
 
 /** The reason a list cannot take a new item, in the words the chooser shows; null when it can. */
 export function listRefusal(calendar: CalendarCalendar, { undated, planned = false }: { undated: boolean; planned?: boolean }): string | null {
-  if (calendar.write_block === 'read_only') return 'Read-only';
-  if (calendar.write_block === 'sync_paused') return 'Sync is paused';
-  if (undated && !calendar.takes_undated_tasks) return 'Tasks without a date stay in UniHub';
-  if (planned && (calendar.account_provider ?? 'local') !== 'local') return "Assigned and planned tasks stay in UniHub's lists";
+  if (calendar.write_block === 'read_only') return t('Read-only');
+  if (calendar.write_block === 'sync_paused') return t('Sync is paused');
+  if (undated && !calendar.takes_undated_tasks) return t('Tasks without a date stay in UniHub');
+  if (planned && (calendar.account_provider ?? 'local') !== 'local') return t('Assigned and planned tasks stay in UniHub\'s lists');
   return null;
 }
 
 /** Why a task cannot lose its date, in the words its menu shows; null when it can. A date of a repeating task is one the server keeps. */
 export const undatedRefusal = (task: Pick<CalendarEvent, 'series_key'>, list?: CalendarCalendar) =>
-  task.series_key ? 'A repeating task keeps its date' : list ? listRefusal(list, { undated: true }) : null;
+  task.series_key ? t('A repeating task keeps its date') : list ? listRefusal(list, { undated: true }) : null;
 
 /** A task the server keeps in UniHub's lists (409 TASK_PLANNED): given to someone, or with a subtask given to someone or with a due day. */
 export const isPlanned = (task: Pick<CalendarEvent, 'assignee' | 'subtasks'>) => !!task.assignee || task.subtasks.some(subtask => subtask.assignee || subtask.due_date);
@@ -244,10 +246,10 @@ export function defaultEventCalendar(calendars: readonly CalendarCalendar[]) {
 /** The name of a calendar's account as the chooser groups it: the person's own UniHub, the server account, or whose calendar it is. */
 export function accountLabel(calendar: Pick<CalendarCalendar, 'account_provider' | 'account_display_name' | 'account_email' | 'owner_kind' | 'owner' | 'group'>) {
   if (calendar.owner_kind === 'group') return calendar.group?.name || 'A group';
-  if (calendar.owner_kind === 'organisation') return 'Organisation';
+  if (calendar.owner_kind === 'organisation') return t('Organisation');
   if (calendar.owner) return calendar.owner.full_name || calendar.owner.email;
-  if ((calendar.account_provider ?? 'local') === 'local') return 'On this UniHub';
-  return calendar.account_display_name || calendar.account_email || 'Calendar server';
+  if ((calendar.account_provider ?? 'local') === 'local') return t('On this UniHub');
+  return calendar.account_display_name || calendar.account_email || t('Calendar server');
 }
 
 /** Calendars grouped by account, in the order the server lists them (oldest account first). */

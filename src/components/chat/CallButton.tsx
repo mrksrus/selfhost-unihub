@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useCallTo, type CallChat, type CallPerson } from '@/components/chat/call-state';
+import { t } from '@/i18n';
 
 interface Props {
   person?: CallPerson | undefined;
@@ -26,9 +27,10 @@ export function CallButton({ person, chat, label, icon = false, quiet = false, p
   if (!call || !target) return null;
   const { reason } = call;
   // Someone in the chat's call is not offered to join it.
-  label ??= chat?.call && !call.here ? 'Join' : 'Call';
+  const joins = !!chat?.call && !call.here;
+  label ??= joins ? t('Join') : t('Call');
   const button = (
-    <Button variant={icon || quiet ? 'ghost' : primary ? 'default' : 'outline'} size={icon ? 'icon' : 'sm'} aria-label={icon ? `${label} ${target.name}` : undefined} aria-disabled={reason ? true : undefined} title={reason}
+    <Button variant={icon || quiet ? 'ghost' : primary ? 'default' : 'outline'} size={icon ? 'icon' : 'sm'} aria-label={icon ? (joins ? t('Join {name}', { name: target.name }) : t('Call {name}', { name: target.name })) : undefined} aria-disabled={reason ? true : undefined} title={reason}
       className={cn(reason && 'opacity-50', className)} onClick={reason ? undefined : call.start}>
       <Phone aria-hidden="true" />{!icon && label}
     </Button>

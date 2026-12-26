@@ -1,11 +1,12 @@
 import { CHAT_MANIFEST } from '../modules/chat';
+import { s } from '../i18n';
 
 // Built-in modules, then those with a manifest (modules/).
 const MODULE_CATALOG = Object.freeze([
-  { id: 'mail', label: 'Mail', backgroundSupported: true },
-  { id: 'calendar', label: 'Calendar and ToDo', backgroundSupported: true },
-  { id: 'contacts', label: 'Contacts', backgroundSupported: false },
-  { id: 'recordings', label: 'Recordings and Music', backgroundSupported: false },
+  { id: 'mail', label: s('Mail'), backgroundSupported: true },
+  { id: 'calendar', label: s('Calendar and ToDo'), backgroundSupported: true },
+  { id: 'contacts', label: s('Contacts'), backgroundSupported: false },
+  { id: 'recordings', label: s('Recordings and Music'), backgroundSupported: false },
   CHAT_MANIFEST.module,
 ].map(module => Object.freeze({ ...module, visible: true, enabled: true, background: true })));
 
@@ -13,14 +14,14 @@ const MODULE_CATALOG = Object.freeze([
 // hidden and ordered one by one, but enabling a module still enables all of
 // them. Today belongs to no module.
 const PAGE_CATALOG = Object.freeze([
-  { id: 'mail', label: 'Mail', module: 'mail' },
-  { id: 'calendar', label: 'Calendar', module: 'calendar' },
-  { id: 'todo', label: 'ToDo', module: 'calendar' },
-  { id: 'contacts', label: 'Contacts', module: 'contacts' },
-  { id: 'recordings', label: 'Recordings', module: 'recordings' },
-  { id: 'music', label: 'Music', module: 'recordings' },
+  { id: 'mail', label: s('Mail'), module: 'mail' },
+  { id: 'calendar', label: s('Calendar'), module: 'calendar' },
+  { id: 'todo', label: s('ToDo'), module: 'calendar' },
+  { id: 'contacts', label: s('Contacts'), module: 'contacts' },
+  { id: 'recordings', label: s('Recordings'), module: 'recordings' },
+  { id: 'music', label: s('Music'), module: 'recordings' },
   ...CHAT_MANIFEST.pages,
-  { id: 'today', label: 'Today', module: null },
+  { id: 'today', label: s('Today'), module: null },
 ].map(page => Object.freeze(page)));
 
 // Removed modules whose choices may still be stored in user_settings or backups.

@@ -12,21 +12,22 @@ import { ErrorState } from '@/components/ui/page-states';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { personName } from '@/components/admin/person-words';
 import { LogTable, logTime } from '@/components/security/LogTable';
+import { t } from '@/i18n';
 
-const KINDS: [AuditKind, string][] = [['signins', 'Sign-ins'], ['failed', 'Failed'], ['account', 'Account changes'], ['administration', 'Administration']];
-const SOURCES = { web: 'Browser', android: 'Android app', ios: 'iPhone app', ai: 'AI assistant' } as const;
+const KINDS: [AuditKind, string][] = [['signins', t('Sign-ins')], ['failed', t('Failed')], ['account', t('Account changes')], ['administration', t('Administration')]];
+const SOURCES = { web: t('Browser'), android: t('Android app'), ios: t('iPhone app'), ai: t('AI assistant') } as const;
 const ALL = 'all';
 
-const person = (who: NonNullable<AuditEntry['actor']>) => who.email ?? 'Deleted account';
+const person = (who: NonNullable<AuditEntry['actor']>) => who.email ?? t('Deleted account');
 // An action on one's own account names the person once; a failed sign-in for an unknown address has nobody.
 function who(entry: AuditEntry) {
   if (entry.target && entry.target.id === entry.actor?.id) return person(entry.target);
-  return [entry.target && person(entry.target), entry.actor && `by ${person(entry.actor)}`].filter(Boolean).join(' · ') || (entry.details?.unknown ? 'An address without an account' : 'Nobody signed in');
+  return [entry.target && person(entry.target), entry.actor && t('by {name}', { name: person(entry.actor) })].filter(Boolean).join(' · ') || (entry.details?.unknown ? t('An address without an account') : t('Nobody signed in'));
 }
 
 // An AI client's request is named by its connection, as the connection lists name it; its user agent is the client's own word.
 function origin(entry: AuditEntry) {
-  if (entry.source === 'ai') return typeof entry.details?.connection === 'string' ? `AI assistant (connection ${connectionRef(entry.details.connection)})` : SOURCES.ai;
+  if (entry.source === 'ai') return typeof entry.details?.connection === 'string' ? t('AI assistant (connection {ref})', { ref: connectionRef(entry.details.connection) }) : SOURCES.ai;
   return entry.userAgent ? describeUserAgent(entry.userAgent) : entry.source ? SOURCES[entry.source as keyof typeof SOURCES] ?? entry.source : null;
 }
 
@@ -63,36 +64,36 @@ export function SecurityEvents() {
   const entries = query.data?.pages.flatMap(page => page.entries) ?? [];
 
   return (
-    <section aria-label="Security events">
-      <p className="mb-3 max-w-prose px-3.5 text-sm text-muted-foreground">Sign-ins, refused requests and changes to accounts and server settings. Entries are kept for a year.</p>
-      <ChipGroup label="Kind" className="mb-3">
-        <Chip selected={!filter.kind} onSelect={() => setFilter(({ kind: _kind, ...rest }) => rest)}>All</Chip>
+    <section aria-label={t('Security events')}>
+      <p className="mb-3 max-w-prose px-3.5 text-sm text-muted-foreground">{t('Sign-ins, refused requests and changes to accounts and server settings. Entries are kept for a year.')}</p>
+      <ChipGroup label={t('Kind')} className="mb-3">
+        <Chip selected={!filter.kind} onSelect={() => setFilter(({ kind: _kind, ...rest }) => rest)}>{t('All')}</Chip>
         {KINDS.map(([kind, name]) => <Chip key={kind} selected={filter.kind === kind} onSelect={() => setFilter(current => ({ ...current, kind }))}>{name}</Chip>)}
       </ChipGroup>
       <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-        {!!people.length && <FilterSelect label="Person" all="Everyone" value={filter.user} onChange={user => setFilter(current => ({ ...current, user }))} options={people} className="w-full sm:w-56" />}
-        <FilterSelect label="Source" all="Every source" value={filter.source} onChange={source => setFilter(current => ({ ...current, source }))} options={Object.entries(SOURCES)} />
+        {!!people.length && <FilterSelect label={t('Person')} all={t('Everyone')} value={filter.user} onChange={user => setFilter(current => ({ ...current, user }))} options={people} className="w-full sm:w-56" />}
+        <FilterSelect label={t('Source')} all={t('Every source')} value={filter.source} onChange={source => setFilter(current => ({ ...current, source }))} options={Object.entries(SOURCES)} />
       </div>
       <div className="rounded-card bg-card p-1.5">
-        {query.isLoading && <p className="px-3.5 py-3 text-sm text-muted-foreground">Loading the events…</p>}
-        {query.error && <div className="px-3.5 py-3"><ErrorState title="Could not load the events" error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></div>}
-        {query.isSuccess && !entries.length && <p className="px-3.5 py-3 text-sm text-muted-foreground">No events match.</p>}
+        {query.isLoading && <p className="px-3.5 py-3 text-sm text-muted-foreground">{t('Loading the events…')}</p>}
+        {query.error && <div className="px-3.5 py-3"><ErrorState title={t('Could not load the events')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></div>}
+        {query.isSuccess && !entries.length && <p className="px-3.5 py-3 text-sm text-muted-foreground">{t('No events match.')}</p>}
         {!!entries.length && (
-          <LogTable label="Security events" columns={['When', 'What', 'Who', 'Device', 'Address']} rows={entries.map(entry => ({
+          <LogTable label={t('Security events')} columns={[t('When'), t('What'), t('Who'), t('Device'), t('Address')]} rows={entries.map(entry => ({
             key: entry.id,
             cells: [
               logTime(entry.createdAt),
-              <span className="font-medium">{auditActionLabel(entry)}{entry.details?.new_device === true && <Badge variant="secondary" className="ml-2">New device</Badge>}</span>,
+              <span className="font-medium">{auditActionLabel(entry)}{entry.details?.new_device === true && <Badge variant="secondary" className="ml-2">{t('New device')}</Badge>}</span>,
               who(entry),
               origin(entry),
-              entry.ipAddress && <>{entry.ipAddress}{entry.label && ` (${entry.label.name})`}{entry.details?.new_network === true && <Badge variant="secondary" className="ml-2">New network</Badge>}</>,
+              entry.ipAddress && <>{entry.ipAddress}{entry.label && ` (${entry.label.name})`}{entry.details?.new_network === true && <Badge variant="secondary" className="ml-2">{t('New network')}</Badge>}</>,
             ],
           }))} />
         )}
         {query.hasNextPage && (
           <div className="px-3.5 py-3">
             <Button variant="outline" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>
-              {query.isFetchingNextPage && <Loader2 aria-hidden="true" className="animate-spin" />}Show older
+              {query.isFetchingNextPage && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Show older')}
             </Button>
           </div>
         )}

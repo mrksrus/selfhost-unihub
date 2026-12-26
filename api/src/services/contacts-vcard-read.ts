@@ -12,6 +12,7 @@
 import { isUtf8 } from 'node:buffer';
 import type { ImportWarning } from '../contracts/contacts';
 import { badRequest } from '../http/errors';
+import { msg, s, type Msg } from '../i18n';
 
 const IMPORT_LIMITS = {
   fileBytes: 64 * 1024 * 1024,
@@ -50,7 +51,7 @@ interface VCardReadResult {
   encoding: string;
 }
 
-const warn = (card: number | null, property: string | null, code: string, message: string): ImportWarning => ({ card, property, code, message });
+const warn = (card: number | null, property: string | null, code: string, message: string | Msg): ImportWarning => ({ card, property, code, message: String(message) });
 
 // ── Bytes to the file's encoding ───────────────────────────────────────
 
@@ -329,7 +330,7 @@ function decodeBase64(text: string) {
 interface PropertyOutcome { property?: VCardProperty; warning?: ImportWarning }
 
 function parseProperty(line: Buffer, headEnd: number, fileEncoding: string, card: number): PropertyOutcome {
-  if (headEnd < 0) return { warning: warn(card, null, 'LINE_UNREADABLE', 'A line without a property name was skipped') };
+  if (headEnd < 0) return { warning: warn(card, null, 'LINE_UNREADABLE', s('A line without a property name was skipped')) };
   const fileDecoder = decoderFor(fileEncoding)!;
   const head = fileDecoder.decode(line.subarray(0, headEnd));
   const segments = splitOutsideQuotes(head, ';');
@@ -338,7 +339,7 @@ function parseProperty(line: Buffer, headEnd: number, fileEncoding: string, card
   const group = dot > 0 ? qualified.slice(0, dot) : null;
   const name = (dot > 0 ? qualified.slice(dot + 1) : qualified).toUpperCase();
   if (!NAME_PATTERN.test(name) || (group !== null && !NAME_PATTERN.test(group))) {
-    return { warning: warn(card, null, 'LINE_UNREADABLE', 'A line with an unreadable property name was skipped') };
+    return { warning: warn(card, null, 'LINE_UNREADABLE', s('A line with an unreadable property name was skipped')) };
   }
   const params = parseParams(segments.slice(1));
   const valueBytes = line.subarray(headEnd + 1);
@@ -349,7 +350,7 @@ function parseProperty(line: Buffer, headEnd: number, fileEncoding: string, card
   if (encoding === 'B' || encoding === 'BASE64') {
     const { compact, bytes } = decodeBase64(valueBytes.toString('latin1'));
     const limit = BIG_PROPERTIES.has(name) ? IMPORT_LIMITS.photoBytes : IMPORT_LIMITS.lineBytes;
-    if (bytes.length > limit) return { warning: warn(card, name, 'VALUE_TOO_LARGE', `${name} is larger than ${Math.round(limit / 1024 / 1024)} MB and was not read`) };
+    if (bytes.length > limit) return { warning: warn(card, name, 'VALUE_TOO_LARGE', msg`${name} is larger than ${Math.round(limit / 1024 / 1024)} MB and was not read`) };
     return { property: { group, name, params, value: compact, binary: bytes } };
   }
   const raw = encoding === 'QUOTED-PRINTABLE' ? decodeQuotedPrintable(valueBytes) : valueBytes;
@@ -358,7 +359,7 @@ function parseProperty(line: Buffer, headEnd: number, fileEncoding: string, card
   if (charset) {
     const named = decoderFor(charset);
     if (named) decoder = named;
-    else warning = warn(card, name, 'UNKNOWN_CHARSET', `${name} names a character set UniHub does not know; it was read as ${fileEncoding}`);
+    else warning = warn(card, name, 'UNKNOWN_CHARSET', msg`${name} names a character set UniHub does not know; it was read as ${fileEncoding}`);
   }
   return { property: { group, name, params, value: decoder.decode(raw) }, warning };
 }
@@ -390,13 +391,13 @@ function readVCards(input: Buffer): VCardReadResult {
   let propertyLimitWarned = false;
   const close = (closed: boolean) => {
     if (!card) return;
-    if (!closed) warnings.push(warn(card.number, null, 'CARD_NOT_CLOSED', 'The contact did not end with END:VCARD; what was read is kept'));
+    if (!closed) warnings.push(warn(card.number, null, 'CARD_NOT_CLOSED', s('The contact did not end with END:VCARD; what was read is kept')));
     cards.push(card);
     card = null;
   };
   for (const line of logicalLines(bytes)) {
     if (line.oversize) {
-      if (card) warnings.push(warn(card.number, line.name, 'LINE_TOO_LONG', `${line.name} is longer than the limit and was not read`));
+      if (card) warnings.push(warn(card.number, line.name, 'LINE_TOO_LONG', msg`${line.name} is longer than the limit and was not read`));
       continue;
     }
     const text = line.bytes();
@@ -420,7 +421,7 @@ function readVCards(input: Buffer): VCardReadResult {
       }
       close(false);
       if (cards.length >= IMPORT_LIMITS.cards) {
-        throw badRequest('IMPORT_TOO_MANY_CARDS', `The file holds more than ${IMPORT_LIMITS.cards.toLocaleString('en')} contacts. Split it and import the parts.`);
+        throw badRequest('IMPORT_TOO_MANY_CARDS', msg`The file holds more than ${IMPORT_LIMITS.cards.toLocaleString('en')} contacts. Split it and import the parts.`);
       }
       card = { number: cards.length + 1, version: null, properties: [] };
       propertyLimitWarned = false;
@@ -435,13 +436,13 @@ function readVCards(input: Buffer): VCardReadResult {
     if (!property) continue;
     if (property.name === 'VERSION') { open.version = VERSIONS[property.value.trim()] ?? open.version; continue; }
     if (open.properties.length >= IMPORT_LIMITS.propertiesPerCard) {
-      if (!propertyLimitWarned) warnings.push(warn(open.number, null, 'TOO_MANY_PROPERTIES', `The contact has more than ${IMPORT_LIMITS.propertiesPerCard} details; the rest were not read`));
+      if (!propertyLimitWarned) warnings.push(warn(open.number, null, 'TOO_MANY_PROPERTIES', msg`The contact has more than ${IMPORT_LIMITS.propertiesPerCard} details; the rest were not read`));
       propertyLimitWarned = true;
       continue;
     }
     open.properties.push(property);
   }
-  if (nested && card) warnings.push(warn((card as VCardCard).number, 'AGENT', 'CARD_NOT_CLOSED', 'A contact inside the contact did not end'));
+  if (nested && card) warnings.push(warn((card as VCardCard).number, 'AGENT', 'CARD_NOT_CLOSED', s('A contact inside the contact did not end')));
   close(false);
   return { cards, warnings, encoding };
 }

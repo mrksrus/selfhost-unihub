@@ -17,7 +17,8 @@ function recordingUploadsWorker(): Plugin {
       const result = await build({
         configFile: false,
         logLevel: "warn",
-        resolve: { alias },
+        // A classic script cannot wait for the German chunk: the worker gets its own small text layer.
+        resolve: { alias: [{ find: /^@\/i18n$/, replacement: path.resolve(__dirname, "src/i18n/worker.ts") }, { find: "@", replacement: alias["@"] }] },
         build: {
           write: false,
           minify: true,
@@ -180,4 +181,6 @@ export default defineConfig(() => ({
   resolve: {
     alias,
   },
+  // The page waits for the German chunk while it starts, so that chunk must not import from the page's own chunk: what both use of date-fns' locales gets a chunk of its own.
+  build: { rollupOptions: { output: { manualChunks: (id: string) => id.includes("/date-fns/locale/_lib/") ? "date-locale" : undefined } } },
 }));

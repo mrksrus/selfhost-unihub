@@ -4,13 +4,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { t } from '@/i18n';
+import { rich } from '@/i18n/rich';
 
 /** Whose data an action concerns: "For Alex Example (alex@example.com)". */
 export function TargetLine({ target }: { target: string }) {
   return (
     <p className="flex items-start gap-2 rounded-field bg-muted px-3 py-2 text-sm" data-testid="confirm-target">
       <UserRound aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-      <span><span className="text-muted-foreground">For </span><span className="break-words font-medium">{target}</span></span>
+      <span>{rich('<dim>For</dim> <name>{target}</name>', { dim: text => <span className="text-muted-foreground">{text}</span>, name: text => <span className="break-words font-medium">{text}</span> }, { target })}</span>
     </p>
   );
 }
@@ -53,11 +55,11 @@ export function PasswordConfirmDialog({ open, onClose, title, description, targe
         <form className="space-y-4 pt-2" onSubmit={event => { event.preventDefault(); if (!password || confirmDisabled) return; onConfirm(password); setPassword(''); }}>
           {children}
           <div className="space-y-2">
-            <Label htmlFor={id}>Your password</Label>
+            <Label htmlFor={id}>{t('Your password')}</Label>
             <Input id={id} type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={onClose} disabled={pending}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={onClose} disabled={pending}>{t('Cancel')}</Button>
             <Button type="submit" variant={destructive ? 'destructive' : 'default'} disabled={pending || !password || confirmDisabled}>
               {pending && <Loader2 aria-hidden="true" className="animate-spin" />}
               {actionLabel}

@@ -3,6 +3,7 @@ import { CheckCircle2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { AttentionItem } from '@/hooks/use-attention';
 import { cn } from '@/lib/utils';
+import { t } from '@/i18n';
 
 /** The decisions waiting for the user, used by the rail's tray and the More page. */
 export function AttentionList({ items, onNavigate, className }: { items: AttentionItem[]; onNavigate?: () => void; className?: string }) {
@@ -10,7 +11,7 @@ export function AttentionList({ items, onNavigate, className }: { items: Attenti
     return (
       <p className={cn('flex items-center gap-2 py-2 text-sm text-muted-foreground', className)}>
         <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-success" />
-        Nothing needs your attention.
+        {t('Nothing needs your attention.')}
       </p>
     );
   }
@@ -33,7 +34,7 @@ export function AttentionList({ items, onNavigate, className }: { items: Attenti
               </div>
             </div>
             {item.onDismiss && (
-              <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={`Dismiss: ${item.title}`} onClick={item.onDismiss}>
+              <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={t('Dismiss: {title}', { title: item.title })} onClick={item.onDismiss}>
                 <X aria-hidden="true" />
               </Button>
             )}

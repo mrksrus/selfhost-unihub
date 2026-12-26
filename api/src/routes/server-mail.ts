@@ -11,6 +11,8 @@ import { normalizeFingerprint } from '../security/mail-certificates';
 import { normalizeNetworkHost } from '../security/outbound-network';
 import { recordAuditAfter } from '../services/audit';
 import { loadServerMail, publicServerMail, saveServerMail, sendTestMail } from '../services/server-mail';
+import { trMaybe } from '../i18n';
+import { requestLanguage } from '../i18n/language';
 import type { StoredServerMail } from '../services/server-mail';
 
 // Server mail on the Server page (server.settings). Saving or removing is the
@@ -72,7 +74,8 @@ export = defineRoutes({
   } },
 
   // A fixed text to the administrator's own account address, never a typed one.
-  'POST /api/admin/server-mail/test': { ...admin, body: { kind: 'none' }, handler: async (_req: Request, userId: string) => {
-    return { ...await sendTestMail(userId) } satisfies ServerMailTestResponse;
+  'POST /api/admin/server-mail/test': { ...admin, body: { kind: 'none' }, handler: async (req: Request, userId: string) => {
+    const result = await sendTestMail(userId);
+    return (result.sent ? result : { ...result, message: trMaybe(await requestLanguage(req), result.message)! }) satisfies ServerMailTestResponse;
   } },
 });

@@ -9,6 +9,7 @@ import { badRequest } from '../http/errors';
 import { recordAudit } from './audit';
 import { withTransaction } from './transactions';
 import { assertCaller } from './caller-proof';
+import { msg } from '../i18n';
 
 // The installation's security configuration (system_settings): the checks
 // and each rule on or off, how long addresses are kept, and the trusted
@@ -91,11 +92,11 @@ async function saveSecuritySettings(adminId: string, input: unknown, req: AuthRe
 
 /** The ranges an administrator may save: valid for the resolver, at most /8 (IPv4) or /32 (IPv6) wide. */
 function validProxies(input: unknown): string[] {
-  if (!Array.isArray(input) || !input.length || input.length > MAX_PROXIES) throw badRequest('TRUSTED_PROXIES_INVALID', `Enter 1 to ${MAX_PROXIES} addresses or ranges`);
+  if (!Array.isArray(input) || !input.length || input.length > MAX_PROXIES) throw badRequest('TRUSTED_PROXIES_INVALID', msg`Enter 1 to ${MAX_PROXIES} addresses or ranges`);
   return [...new Set(input.map(value => {
     let range;
-    try { range = parseCidr(typeof value === 'string' ? value : ''); } catch { throw badRequest('TRUSTED_PROXIES_INVALID', `Not an address or range: ${String(value).slice(0, 64)}`); }
-    if (range.prefix < (range.family === 'ipv4' ? 8 : 32)) throw badRequest('TRUSTED_PROXIES_INVALID', `Too wide: ${String(value)}. At most /8 for IPv4 and /32 for IPv6.`);
+    try { range = parseCidr(typeof value === 'string' ? value : ''); } catch { throw badRequest('TRUSTED_PROXIES_INVALID', msg`Not an address or range: ${String(value).slice(0, 64)}`); }
+    if (range.prefix < (range.family === 'ipv4' ? 8 : 32)) throw badRequest('TRUSTED_PROXIES_INVALID', msg`Too wide: ${String(value)}. At most /8 for IPv4 and /32 for IPv6.`);
     return `${normalizeIp(range.address)}/${range.prefix}`;
   }))];
 }

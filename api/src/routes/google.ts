@@ -10,6 +10,8 @@ import { recordAuditAfter } from '../services/audit';
 import { connectedAccounts, engine, loadRegistration, publicRegistration, redirectUri, saveRegistration, usableOrigin } from '../services/google-oauth';
 import type { StoredRegistration } from '../services/google-oauth';
 import { signInFlow } from '../services/oauth-flow';
+import { msg } from '../i18n';
+import { requestLanguage } from '../i18n/language';
 
 // Google: the OAuth client on the Server page (server.settings), and a
 // person's sign-in that connects a mailbox (services/oauth-flow.ts). The
@@ -30,7 +32,7 @@ function redirectOrigins(req: Request) {
 async function accountsConfirmed(body: Body) {
   const accounts = await connectedAccounts();
   return !accounts || body?.confirm_accounts === accounts ? null
-    : { error: `${accounts} connected mailboxes will have to sign in again. Confirm to continue.`, code: 'GOOGLE_ACCOUNTS_CONFIRM', accounts, status: 409 };
+    : { error: msg`${accounts} connected mailboxes will have to sign in again. Confirm to continue.`, code: 'GOOGLE_ACCOUNTS_CONFIRM', accounts, status: 409 };
 }
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 
@@ -82,7 +84,7 @@ export = defineRoutes({
     return startSignIn(req, userId, body);
   } },
   'GET /api/mail/oauth/google/:flow': { auth: 'user', module: 'mail', handler: async (req: Request, userId: string) => {
-    return { ...signInStatus(userId, req.params.flow) };
+    return { ...signInStatus(userId, req.params.flow, await requestLanguage(req)) };
   } },
 
   // Navigations of the browser that signs in, the phone's browser too: no

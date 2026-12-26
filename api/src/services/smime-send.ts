@@ -4,6 +4,7 @@ import type Mail from 'nodemailer/lib/mailer';
 import { ApiError, badRequest } from '../http/errors';
 import { KEY_PATH, opensslStatus, runOpenssl } from '../security/openssl';
 import { currentCertificate, recipientCertificates } from './smime-certificates';
+import { msg } from '../i18n';
 
 // A signed message is clear-signed (multipart/signed, SHA-256): built once by
 // nodemailer, its Content-* headers and body signed by OpenSSL, the other
@@ -26,7 +27,7 @@ async function encryptionCertificates(userId: string, accountId: string, mail: M
   const found = await recipientCertificates([...new Set([...addressesIn(mail.to), ...addressesIn(mail.cc)])]);
   const own = await currentCertificate(userId, accountId, 'can_encrypt');
   const missing = [...found].filter(([, entry]) => !entry.certificate).map(([address]) => address).concat(own ? [] : [String((mail.from as Mail.Address).address).toLowerCase()]);
-  if (missing.length) throw badRequest('SMIME_NO_RECIPIENT_CERTIFICATE', `No certificate to encrypt to for ${missing.join(', ')}.`, { addresses: missing });
+  if (missing.length) throw badRequest('SMIME_NO_RECIPIENT_CERTIFICATE', msg`No certificate to encrypt to for ${missing.join(', ')}.`, { addresses: missing });
   return [...new Set([...[...found.values()].map(entry => entry.certificate!), own!.certificate])];
 }
 

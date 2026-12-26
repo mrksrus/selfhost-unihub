@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { format } from 'date-fns';
 import { Bot, Check, Copy, Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { useModules } from '@/hooks/use-modules';
@@ -27,8 +26,11 @@ import { AiIdentityFields, AiLevelsChoice } from '@/components/settings/AiLevels
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { settingsHref } from '@/components/settings/settings-sections';
 import { cn } from '@/lib/utils';
+import { t } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
+import { rich } from '@/i18n/rich';
 
-const day = (iso: string) => format(new Date(iso), 'd MMM yyyy');
+const day = (iso: string) => formatPattern(new Date(iso), 'd MMM yyyy');
 
 /** A connection's name as a row's label: what the application calls itself, the address it returns to, and its kind. */
 export function connectionLabel(connection: AiConnection) {
@@ -37,7 +39,7 @@ export function connectionLabel(connection: AiConnection) {
       <Bot aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 truncate">{connection.client_name}</span>
       <span className="min-w-0 truncate font-normal text-muted-foreground">{connection.redirect_host}</span>
-      {connection.kind === 'admin' && <Badge variant="secondary">Administration</Badge>}
+      {connection.kind === 'admin' && <Badge variant="secondary">{t('Administration')}</Badge>}
     </span>
   );
 }
@@ -46,9 +48,11 @@ export function connectionLabel(connection: AiConnection) {
 export function connectionFacts(connection: AiConnection) {
   return (
     <>
-      <span className="block">{connection.kind === 'admin' ? 'The administration tools of this server' : levelLines(connection.levels).join(' · ') || 'No module'}</span>
-      <span className="block">Connected {day(connection.created_at)} · {connection.last_used_at ? `last used ${lastActiveLabel(connection.last_used_at)}` : 'not used yet'} · ends {day(connection.expires_at)}</span>
-      <span className="block">In the logs: connection <span className="font-mono text-xs">{connectionRef(connection.id)}</span></span>
+      <span className="block">{connection.kind === 'admin' ? t('The administration tools of this server') : levelLines(connection.levels).join(' · ') || t('No module')}</span>
+      <span className="block">{connection.last_used_at
+        ? t('Connected {created} · last used {used} · ends {ends}', { created: day(connection.created_at), used: lastActiveLabel(connection.last_used_at), ends: day(connection.expires_at) })
+        : t('Connected {created} · not used yet · ends {ends}', { created: day(connection.created_at), ends: day(connection.expires_at) })}</span>
+      <span className="block">{rich('In the logs: connection <ref>{ref}</ref>', { ref: text => <span className="font-mono text-xs">{text}</span> }, { ref: connectionRef(connection.id) })}</span>
     </>
   );
 }
@@ -75,7 +79,7 @@ function ChangeLevels({ connection, ceilings, onClose }: { connection: AiConnect
     onSuccess: (levels, change) => {
       client.setQueryData<AiConnections>(aiConnectionsQueryKey, current => current && { ...current, connections: current.connections.map(entry => (entry.id === connection.id ? { ...entry, levels } : entry)) });
       if (change.password) { setMore({}); setPassword(''); setCode(''); }
-      setSaid({ error: false, text: 'Saved. The app follows it from its next request.' });
+      setSaid({ error: false, text: t('Saved. The app follows it from its next request.') });
     },
     onError: (refusal: Error) => {
       // A code works once; the password is asked again only when it was the one refused.
@@ -98,8 +102,8 @@ function ChangeLevels({ connection, ceilings, onClose }: { connection: AiConnect
     <Dialog open onOpenChange={open => { if (!open && !save.isPending) onClose(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Change the permissions of {connection.client_name}</DialogTitle>
-          <DialogDescription>Less access is saved at once. More access needs your password and an authentication code.</DialogDescription>
+          <DialogTitle>{t('Change the permissions of {client_name}', { client_name: connection.client_name })}</DialogTitle>
+          <DialogDescription>{t('Less access is saved at once. More access needs your password and an authentication code.')}</DialogDescription>
         </DialogHeader>
         <form className="space-y-4 pt-2" onSubmit={submit}>
           <AiLevelsChoice ceilings={ceilings} levels={Object.fromEntries(AI_MODULES.map(module => [module, more[module] ?? has(module)])) as Record<AiModule, AiLevel>}
@@ -107,10 +111,10 @@ function ChangeLevels({ connection, ceilings, onClose }: { connection: AiConnect
           {raising && <AiIdentityFields password={password} onPassword={setPassword} code={code} onCode={setCode} />}
           <p role={said?.error ? 'alert' : 'status'} className={cn('text-sm empty:hidden', said?.error ? 'text-destructive' : 'text-muted-foreground')}>{said?.text}</p>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={onClose} disabled={save.isPending}>{raising ? 'Cancel' : 'Close'}</Button>
+            <Button type="button" variant="outline" onClick={onClose} disabled={save.isPending}>{raising ? t('Cancel') : t('Close')}</Button>
             {raising && (
               <Button type="submit" disabled={save.isPending || !password || !code.trim()}>
-                {save.isPending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}Save
+                {save.isPending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{t('Save')}
               </Button>
             )}
           </div>
@@ -141,53 +145,53 @@ export default function AiAccessSettings() {
   const changing = query.data?.connections.find(connection => connection.id === changingId);
   const revoke = useSessionMutation({
     mutationFn: (id: string) => revokeAiConnection(id),
-    onSuccess: () => { toast({ title: 'Connection revoked' }); setRevoking(null); },
-    onError: (error: Error) => toast({ title: 'Could not revoke the connection', description: error.message, variant: 'destructive' }),
+    onSuccess: () => { toast({ title: t('Connection revoked') }); setRevoking(null); },
+    onError: (error: Error) => toast({ title: t('Could not revoke the connection'), description: error.message, variant: 'destructive' }),
     onSettled: () => client.invalidateQueries({ queryKey: aiConnectionsQueryKey }),
   });
 
   return (
     <>
       <div className="mb-8 rounded-card bg-warning/10 p-4">
-        <p className="max-w-prose text-sm">An app can use the data you allow and act for you. Hidden instructions can trick it into doing things you did not ask for. Your Activity log shows what it changed. Your administrator can see and revoke your connections. Check each app's permissions. Choose Revoke when you no longer need the app.</p>
+        <p className="max-w-prose text-sm">{t('An app can use the data you allow and act for you. Hidden instructions can trick it into doing things you did not ask for. Your Activity log shows what it changed. Your administrator can see and revoke your connections. Check each app\'s permissions. Choose Revoke when you no longer need the app.')}</p>
       </div>
 
-      <SettingsSection title="Connections" description={limit === 1 ? 'The AI app you let into your UniHub. You can have one at a time; it ends by itself on its date.'
-        : `The AI apps you let into your UniHub. You can have ${limit} at a time; each ends by itself on its date.`}>
-        {query.isLoading && <SettingsBlock><p className="text-sm text-muted-foreground">Loading the connections…</p></SettingsBlock>}
+      <SettingsSection title={t('Connections')} description={limit === 1 ? t('The AI app you let into your UniHub. You can have one at a time; it ends by itself on its date.')
+        : t('The AI apps you let into your UniHub. You can have {count} at a time; each ends by itself on its date.', { count: limit })}>
+        {query.isLoading && <SettingsBlock><p className="text-sm text-muted-foreground">{t('Loading the connections…')}</p></SettingsBlock>}
         {query.error && (
           <SettingsBlock>
-            <ErrorState title="Could not load the connections" error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+            <ErrorState title={t('Could not load the connections')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
           </SettingsBlock>
         )}
         {query.data?.connections.map(connection => (
           <SettingsRow key={connection.id} label={connectionLabel(connection)} description={connectionFacts(connection)}>
             {/* An administration connection has no module levels. */}
-            {connection.kind === 'personal' && <Button variant="outline" onClick={() => setChangingId(connection.id)} disabled={revoke.isPending} aria-label={`Change ${connection.client_name}`}>Change</Button>}
-            <Button variant="destructive" onClick={() => setRevoking(connection)} disabled={revoke.isPending} aria-label={`Revoke ${connection.client_name}`}>Revoke</Button>
+            {connection.kind === 'personal' && <Button variant="outline" onClick={() => setChangingId(connection.id)} disabled={revoke.isPending} aria-label={t('Change {client_name}', { client_name: connection.client_name })}>{t('Change')}</Button>}
+            <Button variant="destructive" onClick={() => setRevoking(connection)} disabled={revoke.isPending} aria-label={t('Revoke {client_name}', { client_name: connection.client_name })}>{t('Revoke')}</Button>
           </SettingsRow>
         ))}
-        {query.data?.connections.length === 0 && <SettingsBlock><p className="text-sm text-muted-foreground">Nothing is connected. To connect an AI app, give it the address below.</p></SettingsBlock>}
+        {query.data?.connections.length === 0 && <SettingsBlock><p className="text-sm text-muted-foreground">{t('Nothing is connected. To connect an AI app, give it the address below.')}</p></SettingsBlock>}
       </SettingsSection>
 
-      {offered && <SettingsSection title="Connect an AI app"
-        description="Add UniHub in the AI app as a connector (an MCP server) with this address. The app opens UniHub's Connect page, where you choose what it may do and confirm with your password and an authentication code.">
+      {offered && <SettingsSection title={t('Connect an AI app')}
+        description={t('Add UniHub in the AI app as a connector (an MCP server) with this address. The app opens UniHub\'s Connect page, where you choose what it may do and confirm with your password and an authentication code.')}>
         <SettingsBlock className="space-y-2">
           {address.data ? (
             <div className="flex items-stretch gap-2">
               {/* Selected whole by one press, so it can be copied by hand where the clipboard is refused. */}
-              <p aria-label="Address for AI apps" className="flex min-h-10 min-w-0 flex-1 select-all items-center break-all rounded-field bg-muted px-3 py-2 font-mono text-xs">{address.data}</p>
+              <p aria-label={t('Address for AI apps')} className="flex min-h-10 min-w-0 flex-1 select-all items-center break-all rounded-field bg-muted px-3 py-2 font-mono text-xs">{address.data}</p>
               <Button type="button" variant="outline" onClick={() => void copyText(address.data!).then(setCopied)}>
-                {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}{copied ? 'Copied' : 'Copy'}
+                {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}{copied ? t('Copied') : t('Copy')}
               </Button>
             </div>
-          ) : address.isLoading ? <p className="text-sm text-muted-foreground">Loading the address…</p>
-            : address.error ? <ErrorState title="Could not load the address" error={address.error} onRetry={() => void address.refetch()} retrying={address.isFetching} />
-            : <p className="text-sm text-muted-foreground">AI access is off on this server right now.</p>}
-          <p role="status" className="text-sm text-destructive empty:hidden">{copied === false ? 'Could not copy. Select the address and copy it by hand.' : ''}</p>
+          ) : address.isLoading ? <p className="text-sm text-muted-foreground">{t('Loading the address…')}</p>
+            : address.error ? <ErrorState title={t('Could not load the address')} error={address.error} onRetry={() => void address.refetch()} retrying={address.isFetching} />
+            : <p className="text-sm text-muted-foreground">{t('AI access is off on this server right now.')}</p>}
+          <p role="status" className="text-sm text-destructive empty:hidden">{copied === false ? t('Could not copy. Select the address and copy it by hand.') : ''}</p>
           {user?.two_factor_enabled === false && (
             <p className="text-sm text-warning">
-              Connecting needs two-factor authentication. <Link to={settingsHref('security')} className={cn(ROW_LINK, 'underline underline-offset-2')}>Set it up under Security and devices</Link>.
+              {rich('Connecting needs two-factor authentication. <a>Set it up under Security and devices</a>.', { a: text => <Link to={settingsHref('security')} className={cn(ROW_LINK, 'underline underline-offset-2')}>{text}</Link> })}
             </p>
           )}
         </SettingsBlock>
@@ -198,15 +202,15 @@ export default function AiAccessSettings() {
       <AlertDialog open={revoking !== null} onOpenChange={open => { if (!open && !revoke.isPending) setRevoking(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Revoke {revoking?.client_name ?? 'this connection'}?</AlertDialogTitle>
+            <AlertDialogTitle>{revoking?.client_name ? t('Revoke {name}?', { name: revoking.client_name }) : t('Revoke this connection?')}</AlertDialogTitle>
             <AlertDialogDescription>
-              It loses its access at once. Nothing in UniHub is deleted, and what it changed stays. To use it again, connect it again from the AI app.
+              {t('It loses its access at once. Nothing in UniHub is deleted, and what it changed stays. To use it again, connect it again from the AI app.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={revoke.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={revoke.isPending}>{t('Cancel')}</AlertDialogCancel>
             <AlertDialogAction onClick={event => { event.preventDefault(); if (revoking) revoke.mutate(revoking.id); }} disabled={revoke.isPending}>
-              {revoke.isPending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}Revoke
+              {revoke.isPending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{t('Revoke')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -9,6 +9,8 @@ import { consumeAuthAttempt } from '../security/login-limits';
 import { inspectMailCertificate, mailTlsOptions } from '../security/mail-certificates';
 import { resolveMailConnectionTarget } from '../security/outbound-network';
 import { isTlsTrustError } from './mail-host-policy';
+import { msg, s, tr, type Lang, type Msg } from '../i18n';
+import { userLanguage } from '../i18n/language';
 
 // The mail server UniHub itself sends from: one system_settings entry, the
 // password encrypted. Every mail goes through deliver(): stored recipients
@@ -25,13 +27,13 @@ interface Mail { subject: string; text: string }
 const KEY = 'server_mail';
 const TIMEOUT_MS = 15000;
 const MESSAGES: Record<ServerMailFailure, string> = {
-  not_set_up: 'Server mail is not set up. Save the settings first.',
-  host_blocked: 'The mail server is not allowed.',
-  tls_untrusted: 'The mail server\'s certificate could not be verified. Check it and confirm it if it is the right one.',
-  auth_failed: 'The mail server refused the user name or password.',
-  refused: 'The mail server refused the mail.',
-  unreachable: 'The mail server could not be reached. Check the host, port and security.',
-  limited: 'Too many mails went to this address in the last hour. Try again later.',
+  not_set_up: s('Server mail is not set up. Save the settings first.'),
+  host_blocked: s('The mail server is not allowed.'),
+  tls_untrusted: s('The mail server\'s certificate could not be verified. Check it and confirm it if it is the right one.'),
+  auth_failed: s('The mail server refused the user name or password.'),
+  refused: s('The mail server refused the mail.'),
+  unreachable: s('The mail server could not be reached. Check the host, port and security.'),
+  limited: s('Too many mails went to this address in the last hour. Try again later.'),
 };
 
 async function loadServerMail(): Promise<StoredServerMail | null> {
@@ -78,7 +80,7 @@ async function classify(error: unknown, settings: StoredServerMail): Promise<Ext
     return fail('tls_untrusted', certificate ? { certificate } : {});
   }
   const code = Number(failure?.responseCode);
-  if (code >= 400 && code < 600) return { ...fail('refused', { code }), message: `${MESSAGES.refused} (${code})` };
+  if (code >= 400 && code < 600) return { ...fail('refused', { code }), message: String(msg`The mail server refused the mail. (${code})`) };
   return fail('unreachable');
 }
 
@@ -113,40 +115,48 @@ async function deliver(to: string, compose: (settings: StoredServerMail) => Mail
   }
 }
 
-const until = (date: Date) => date.toUTCString().replace('GMT', 'UTC');
+// In UTC, as the server cannot know the reader's zone; German in its own date format.
+const until = (date: Date, lang: Lang) => lang === 'de'
+  ? `${new Intl.DateTimeFormat('de-DE', { dateStyle: 'full', timeStyle: 'short', timeZone: 'UTC' }).format(date)} UTC`
+  : date.toUTCString().replace('GMT', 'UTC');
+// Each mail in the recipient's language (i18n/language.ts userLanguage).
+const mail = (lang: Lang, subject: string | Msg, paragraphs: (string | Msg)[]): Mail =>
+  ({ subject: tr(lang, subject), text: paragraphs.map(paragraph => tr(lang, paragraph)).join('\n\n') });
 
-function invitationMail(settings: StoredServerMail, { name, adminName, note, token, expiresAt }:
+function invitationMail(settings: StoredServerMail, lang: Lang, { name, adminName, note, token, expiresAt }:
   { name: string | null; adminName: string; note: string | null; token: string; expiresAt: Date }): Mail {
-  return { subject: `Your UniHub account at ${settings.from_name}`, text: [
-    `Hello${name ? ` ${name}` : ''},`,
-    `${adminName} has set up a UniHub account for you at ${settings.from_name}.`,
-    ...(note ? [note] : []),
-    `Set your password here:\n${settings.public_origin}/invite#${token}`,
-    `It works once, until ${until(expiresAt)}.`,
-    'If you did not expect this, ignore this mail.',
-  ].join('\n\n') };
+  return mail(lang, msg`Your UniHub account at ${settings.from_name}`, [
+    name ? msg`Hello ${name},` : s('Hello,'),
+    msg`${adminName} has set up a UniHub account for you at ${settings.from_name}.`,
+    // The administrator's own words as they wrote them: a Msg is never matched against the catalogue's sentences.
+    ...(note ? [msg`${note}`] : []),
+    msg`Set your password here:\n${`${settings.public_origin}/invite#${token}`}`,
+    msg`It works once, until ${until(expiresAt, lang)}.`,
+    s('If you did not expect this, ignore this mail.'),
+  ]);
 }
 
-function resetMail(settings: StoredServerMail, token: string): Mail {
-  return { subject: 'Reset your UniHub password', text: [
-    `Someone asked to reset the password of your UniHub account at ${settings.from_name}.`,
-    `Choose a new password here:\n${settings.public_origin}/reset-password#${token}`,
-    'It works once, for 60 minutes.',
-    'If this was not you, ignore this mail: your password stays as it is.',
-  ].join('\n\n') };
+function resetMail(settings: StoredServerMail, lang: Lang, token: string): Mail {
+  return mail(lang, s('Reset your UniHub password'), [
+    msg`Someone asked to reset the password of your UniHub account at ${settings.from_name}.`,
+    msg`Choose a new password here:\n${`${settings.public_origin}/reset-password#${token}`}`,
+    s('It works once, for 60 minutes.'),
+    s('If this was not you, ignore this mail: your password stays as it is.'),
+  ]);
 }
 
-function passwordChangedMail(settings: StoredServerMail): Mail {
-  return { subject: 'Your UniHub password was changed', text: [
-    `The password of your UniHub account at ${settings.from_name} was changed through a reset link.`,
-    'If this was not you, tell your administrator.',
-  ].join('\n\n') };
+function passwordChangedMail(settings: StoredServerMail, lang: Lang): Mail {
+  return mail(lang, s('Your UniHub password was changed'), [
+    msg`The password of your UniHub account at ${settings.from_name} was changed through a reset link.`,
+    s('If this was not you, tell your administrator.'),
+  ]);
 }
 
 /** The Server page's test: a fixed text to the administrator's own account address. */
 async function sendTestMail(userId: string) {
   const [[own]] = await db.execute<RowDataPacket[]>('SELECT email FROM users WHERE id = ?', [userId]);
-  return deliver(String(own.email), settings => ({ subject: `UniHub test mail from ${settings.from_name}`, text: 'This is a test mail from UniHub. Server mail works.' }));
+  const lang = await userLanguage(userId);
+  return deliver(String(own.email), settings => mail(lang, msg`UniHub test mail from ${settings.from_name}`, [s('This is a test mail from UniHub. Server mail works.')]));
 }
 
 export type { StoredServerMail };

@@ -16,6 +16,7 @@ import { moveContactsToBin } from '../services/contact-merge';
 import { CONTACT_PHOTO_MAX_BYTES, contactPhotoFile, removeContactPhoto, setContactPhoto } from '../services/contact-photos';
 import { stageImport } from '../services/contacts-import';
 import { IMPORT_LIMITS } from '../services/contacts-vcard-read';
+import { msg } from '../i18n';
 
 // Shared address books (F4): the books, their shares and their contacts.
 // Every route asks the access service (services/address-books.ts) before
@@ -36,7 +37,7 @@ const query = (req: Request) => new URL(req.url, 'http://unihub.invalid').search
 function bulkIds(input: unknown): string[] {
   const ids = (input as { ids?: unknown } | null)?.ids;
   if (!Array.isArray(ids) || !ids.length || ids.length > BULK_MAX_IDS || !ids.every(id => typeof id === 'string' && id.length > 0 && id.length <= 64)) {
-    throw badRequest('INVALID_INPUT', `Expected { ids: [...] } with 1 to ${BULK_MAX_IDS} contacts.`);
+    throw badRequest('INVALID_INPUT', msg`Expected { ids: [...] } with 1 to ${BULK_MAX_IDS} contacts.`);
   }
   return ids as string[];
 }

@@ -6,6 +6,7 @@ import type { RouteRequest, ApiError, StoredFlag } from '../types';
 import type { CalendarAccount, CalendarCalendar, CalendarEvent, CalendarSubtask } from '../types/calendar';
 import crypto from 'crypto';
 import { db } from '../state';
+import { currentLanguage } from '../i18n/language';
 import { clientError, conflict, forbidden, notFound } from '../http/errors';
 import { withTransaction } from '../services/transactions';
 import { idempotencyKey } from './mail-route-helpers';
@@ -13,6 +14,7 @@ import { sourceEmailPresentSql, snapshotSourceEmail, sourceEmailLinkRefusal } fr
 import {
   CALENDAR_MULTI_ENABLED,
 } from '../config';
+import { tr } from '../i18n';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 interface Input extends Record<string, unknown> {
@@ -57,7 +59,7 @@ type CalendarRecordRow = RowDataPacket & CalendarCalendar;
 type EventRow = RowDataPacket & CalendarEvent;
 type SubtaskRow = RowDataPacket & CalendarSubtask;
 type CountRow = RowDataPacket & { count: number };
-type PushResult = Record<string, unknown> & { error?: string; status?: number; scope?: string; pending?: 'creating' | 'removing'; sourceKept?: boolean };
+type PushResult = Record<string, unknown> & { error?: string | import('../i18n').Msg; status?: number; scope?: string; pending?: 'creating' | 'removing'; sourceKept?: boolean };
 
 const {
   CALENDAR_PROVIDER_DEFAULT_CAPABILITIES,
@@ -328,7 +330,8 @@ export = {
          WHERE ca.user_id = ? ORDER BY ca.created_at ASC`,
         [userId]
       );
-      return { accounts: rows.map((row) => serializeCalendarAccount(row)) };
+      const lang = await currentLanguage();
+      return { accounts: rows.map((row) => serializeCalendarAccount(row, lang)) };
     } catch (error) {
       console.error('Get calendar accounts error:', error);
       return { error: 'Failed to get calendar accounts', status: 500 };
@@ -383,7 +386,7 @@ export = {
         delete result.status;
       }
       const [account] = await db.execute<AccountRow[]>('SELECT * FROM calendar_accounts WHERE id = ? AND user_id = ?', [id, userId]);
-      return { result, account: account[0] ? serializeCalendarAccount(account[0]) : null };
+      return { result, account: account[0] ? serializeCalendarAccount(account[0], await currentLanguage()) : null };
     } catch (error) {
       return calendarSync.calendarErrorResponse(error, 'Calendar sync failed');
     }
@@ -417,7 +420,7 @@ export = {
           const created = await calendarProviders.createProviderCalendarOnce(userId, account as unknown as Parameters<typeof calendarProviders.createProviderCalendar>[1], body, clientKey);
           if (created) await recordActivity({ module: 'calendar', action: 'created', itemType: 'calendar', ownerId: userId, itemId: created, resource: { kind: 'calendar', id: created } });
           const [rows] = created ? await db.execute<CalendarRecordRow[]>('SELECT * FROM calendar_calendars WHERE id = ? AND user_id = ? LIMIT 1', [created, userId]) : [[]];
-          return rows[0] ? { calendar: serializeCalendarCalendar(rows[0]) } : { calendar: null, message: 'Created at the server; it appears in UniHub with the next sync.' };
+          return rows[0] ? { calendar: serializeCalendarCalendar(rows[0]) } : { calendar: null, message: tr(await currentLanguage(), 'Created at the server; it appears in UniHub with the next sync.') };
         } catch (error) {
           return calendarSync.calendarErrorResponse(error, 'Could not create the calendar at its server');
         }

@@ -9,6 +9,7 @@ import { can } from '@/lib/permissions';
 import { useModules } from '@/hooks/use-modules';
 import type { EffectivePolicies } from '@/lib/policies-api';
 import type { AiLevel } from '../../api/src/contracts/policies';
+import { t, tc } from '@/i18n';
 
 export type { AiLevel };
 export type AiModule = 'mail' | 'contacts' | 'calendar' | 'recordings';
@@ -17,15 +18,15 @@ export type AiLevels = Partial<Record<AiModule, AiLevel>>;
 
 export const AI_MODULES: readonly AiModule[] = ['mail', 'contacts', 'calendar', 'recordings'];
 export const AI_LEVELS: readonly AiLevel[] = ['off', 'read', 'read_write'];
-export const AI_MODULE_NAMES: Record<AiModule, string> = { mail: 'Mail', contacts: 'Contacts', calendar: 'Calendar and ToDo', recordings: 'Recordings' };
-export const AI_LEVEL_NAMES: Record<AiLevel, string> = { off: 'Off', read: 'Read', read_write: 'Read and write' };
+export const AI_MODULE_NAMES: Record<AiModule, string> = { mail: t('Mail'), contacts: t('Contacts'), calendar: t('Calendar and ToDo'), recordings: t('Recordings') };
+export const AI_LEVEL_NAMES: Record<AiLevel, string> = { off: t('Off'), read: tc('level', 'Read'), read_write: t('Read and write') };
 export const aiRank = (level: AiLevel) => AI_LEVELS.indexOf(level);
 /** What a connection may do in a module, each a whole phrase of its own. */
 const LEVEL_LINES: Record<AiModule, Record<Exclude<AiLevel, 'off'>, string>> = {
-  mail: { read: 'Mail: read', read_write: 'Mail: read and write' },
-  contacts: { read: 'Contacts: read', read_write: 'Contacts: read and write' },
-  calendar: { read: 'Calendar and ToDo: read', read_write: 'Calendar and ToDo: read and write' },
-  recordings: { read: 'Recordings: read', read_write: 'Recordings: read and write' },
+  mail: { read: t('Mail: read'), read_write: t('Mail: read and write') },
+  contacts: { read: t('Contacts: read'), read_write: t('Contacts: read and write') },
+  calendar: { read: t('Calendar and ToDo: read'), read_write: t('Calendar and ToDo: read and write') },
+  recordings: { read: t('Recordings: read'), read_write: t('Recordings: read and write') },
 };
 
 /** GET /api/ai/authorize: the AI client's request as checked, and what the page may offer. */
@@ -51,7 +52,7 @@ const requestOf = (search: string) => Object.fromEntries(new URLSearchParams(sea
 export const authorizeQueryKey = (search: string) => ['ai', 'authorize', search] as const;
 export async function fetchAuthorizeRequest(search: string, signal?: AbortSignal): Promise<AuthorizeAnswer> {
   const answer = unwrap(await api.get<AuthorizeAnswer>(`/ai/authorize${search}`, { signal }));
-  if (!answer?.client) throw new Error('The server did not answer with the request.');
+  if (!answer?.client) throw new Error(t('The server did not answer with the request.'));
   return answer;
 }
 
@@ -60,7 +61,7 @@ export async function approveAuthorizeRequest(search: string, choice: { kind: Ai
   const answer = unwrap(await api.post<{ redirect: string }>('/ai/authorize', {
     request: requestOf(search), kind: choice.kind, levels: choice.levels, days: choice.days, current_password: choice.password, code: choice.code,
   }));
-  if (!answer?.redirect) throw new Error('The server did not say where to return to.');
+  if (!answer?.redirect) throw new Error(t('The server did not say where to return to.'));
   return answer.redirect;
 }
 
@@ -75,7 +76,7 @@ export async function fetchAiConnections(signal?: AbortSignal): Promise<AiConnec
 /** Other levels for the modules named. More than the connection has needs the password and a code; the server answers what it saved. */
 export async function changeAiConnection(id: string, change: { levels: AiLevels; password?: string; code?: string }): Promise<AiLevels> {
   const answer = unwrap(await api.put<{ levels: AiLevels }>(`/ai/connections/${encodeURIComponent(id)}`, { levels: change.levels, current_password: change.password, code: change.code }));
-  if (!answer?.levels) throw new Error('The server did not answer with what it saved.');
+  if (!answer?.levels) throw new Error(t('The server did not answer with what it saved.'));
   return answer.levels;
 }
 export const revokeAiConnection = async (id: string) => unwrap(await api.delete(`/ai/connections/${encodeURIComponent(id)}`));
@@ -97,7 +98,7 @@ export async function fetchMcpAddress(signal?: AbortSignal): Promise<string | nu
   const response = await fetch(new URL('/.well-known/oauth-protected-resource', new URL(import.meta.env.VITE_API_URL || '/api', location.href)), { signal, credentials: 'omit' });
   if (response.status === 404) return null;
   const resource = response.ok ? (await response.json().catch(() => null) as { resource?: unknown } | null)?.resource : null;
-  if (typeof resource !== 'string') throw new Error('The server did not answer with its address for AI clients.');
+  if (typeof resource !== 'string') throw new Error(t('The server did not answer with its address for AI clients.'));
   return resource;
 }
 

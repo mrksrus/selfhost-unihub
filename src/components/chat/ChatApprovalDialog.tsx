@@ -13,13 +13,14 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ChatDeviceCode } from '@/components/chat/ChatDeviceCode';
 import { useChatSnapshot } from '@/components/chat/chat-state';
+import { t, tn } from '@/i18n';
 
 const same = (one: ChatApprovalRequest, other: ChatApprovalRequest) => one.chat_device_id === other.chat_device_id && one.code === other.code;
 
 /** "just now", "3 minutes ago", then the day. */
 function ago(iso: string) {
   const minutes = Math.round((Date.now() - Date.parse(iso)) / 60_000);
-  return minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ago` : lastActiveLabel(iso);
+  return minutes < 1 ? t('just now') : minutes < 60 ? tn('{count} minute ago', '{count} minutes ago', minutes) : lastActiveLabel(iso);
 }
 
 /**
@@ -57,7 +58,7 @@ export function ChatApprovalDialog() {
       await run();
     } catch (failure) {
       if (scope.ended) return;
-      const message = failure instanceof Error && failure.message ? failure.message : 'That did not work. Try again.';
+      const message = failure instanceof Error && failure.message ? failure.message : t('That did not work. Try again.');
       // Gone from the list, the request ended or was asked again; still there, the same answer can be tried again.
       setShown({ request, error: message, step: step === 'ask' && !engine.snapshot().approvals.some(item => same(item, request)) ? 'ended' : step });
     } finally {
@@ -67,7 +68,7 @@ export function ChatApprovalDialog() {
   const approve = () => act('approve', async () => {
     await engine.approve(request.chat_device_id, request.code);
     if (scope.ended) return;
-    toast({ title: 'The device is in your chats now' });
+    toast({ title: t('The device is in your chats now') });
     close();
   });
   const notMe = () => act('not-me', async () => {
@@ -79,7 +80,7 @@ export function ChatApprovalDialog() {
     await removeDevice(request.device.id);
     if (scope.ended) return;
     void client.invalidateQueries({ queryKey: devicesQueryKey });
-    toast({ title: 'Device signed out' });
+    toast({ title: t('Device signed out') });
     close();
   });
   const spinner = <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />;
@@ -89,41 +90,41 @@ export function ChatApprovalDialog() {
       {/* The focus goes to the dialog, not to a button: Enter approves nothing that was not read. */}
       <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-y-auto outline-none" onOpenAutoFocus={event => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}>
         <DialogHeader>
-          <DialogTitle>{step === 'dropped' ? 'The request was removed' : 'A device asks to join your chats'}</DialogTitle>
+          <DialogTitle>{step === 'dropped' ? t('The request was removed') : t('A device asks to join your chats')}</DialogTitle>
           <DialogDescription role={step === 'ended' ? 'alert' : undefined}>
-            {step === 'dropped' ? 'That device is not in your chats. It is still signed in to your account.'
+            {step === 'dropped' ? t('That device is not in your chats. It is still signed in to your account.')
               : step === 'ended' ? error
-              : 'Approve it only if you are signing in on that device now. It then gets your chats and your earlier messages.'}
+              : t('Approve it only if you are signing in on that device now. It then gets your chats and your earlier messages.')}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
           <div className="rounded-row bg-muted px-3 py-2.5">
             <p className="break-words font-medium">{deviceLabel(request.device)}</p>
-            <p className="text-muted-foreground">{request.signed_in_at ? `Signed in ${ago(request.signed_in_at)}.` : 'When it signed in is not known.'} Asked {ago(request.requested_at)}.</p>
+            <p className="text-muted-foreground">{request.signed_in_at ? t('Signed in {ago}.', { ago: ago(request.signed_in_at) }) : t('When it signed in is not known.')} {t('Asked {ago}.', { ago: ago(request.requested_at) })}</p>
           </div>
           {step === 'ask' && (
             <p className="flex items-start gap-2.5 rounded-row bg-warning/10 px-3 py-2.5">
               <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-              <span>The name comes from that device and can be made up. Go by the code.</span>
+              <span>{t('The name comes from that device and can be made up. Go by the code.')}</span>
             </p>
           )}
-          {step === 'dropped' && <p>Sign it out if you do not know it. If you did not sign in there yourself, someone else knows your password: change it under Settings › Security and devices.</p>}
+          {step === 'dropped' && <p>{t('Sign it out if you do not know it. If you did not sign in there yourself, someone else knows your password: change it under Settings › Security and devices.')}</p>}
           {step !== 'ended' && <p role="alert" className="text-destructive empty:hidden">{error}</p>}
         </div>
         <div className="flex flex-col gap-4">
           {step === 'ask' && (
             <div>
-              <p className="text-sm text-muted-foreground">That device must show this code:</p>
+              <p className="text-sm text-muted-foreground">{t('That device must show this code:')}</p>
               <ChatDeviceCode code={request.code} className="mt-1" />
             </div>
           )}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             {step === 'ask' ? <>
-              <Button variant="outline" disabled={!!busy} onClick={() => void notMe()}>{busy === 'not-me' && spinner}This was not me</Button>
-              <Button disabled={!!busy} onClick={() => void approve()}>{busy === 'approve' && spinner}Approve</Button>
+              <Button variant="outline" disabled={!!busy} onClick={() => void notMe()}>{busy === 'not-me' && spinner}{t('This was not me')}</Button>
+              <Button disabled={!!busy} onClick={() => void approve()}>{busy === 'approve' && spinner}{t('Approve')}</Button>
             </> : <>
-              <Button variant="outline" disabled={!!busy} onClick={close}>{step === 'dropped' ? 'Keep it signed in' : 'OK'}</Button>
-              {step === 'dropped' && <Button variant="destructive" disabled={!!busy} onClick={() => void signOut()}>{busy && spinner}Sign that device out</Button>}
+              <Button variant="outline" disabled={!!busy} onClick={close}>{step === 'dropped' ? t('Keep it signed in') : t('OK')}</Button>
+              {step === 'dropped' && <Button variant="destructive" disabled={!!busy} onClick={() => void signOut()}>{busy && spinner}{t('Sign that device out')}</Button>}
             </>}
           </div>
         </div>

@@ -13,6 +13,7 @@ import { AssigneePicker } from '@/components/todo/AssigneePicker';
 import { AssigneeMark, StateCircle } from '@/components/todo/TaskMarks';
 import { assignItem, startsOnly, type Item, type Refocus } from '@/components/todo/board-item';
 import { DueDayForm } from '@/components/todo/TaskRow';
+import { t } from '@/i18n';
 
 const STATES = Object.keys(STATE_LABELS) as TaskState[];
 // The menu shows with the mouse on the line or the keyboard's focus in it, always on touch screens; its place is kept, so nothing moves.
@@ -82,8 +83,8 @@ export function BoardLine({ item, actions, timezone, me, drag, heading = false, 
   // A list from a calendar server takes no assignees: the entries stay in the menu, greyed, under the server's reason.
   const unassignable = item.edits && !!list && !item.mayAssign;
   const reasonId = `line-${item.id}-locked`, teamReasonId = `line-${item.id}-team`;
-  const hint = item.takes ? 'Move to In progress and take it'
-    : item.assignee && !mine && !item.locked ? `Move to ${STATE_LABELS[NEXT_STATE[state]]}. ${item.assignee.name} keeps it.` : undefined;
+  const hint = item.takes ? t('Move to In progress and take it')
+    : item.assignee && !mine && !item.locked ? t('Move to {stateLabel}. {name} keeps it.', { stateLabel: STATE_LABELS[NEXT_STATE[state]], name: item.assignee.name }) : undefined;
 
   const finish = (keep: boolean, back: boolean) => {
     if (!editing.current) return;
@@ -119,66 +120,66 @@ export function BoardLine({ item, actions, timezone, me, drag, heading = false, 
       {/* On a touch screen the title's tap area reaches 10 px above and below its text; the room for it is the line's own. */}
       <div className={cn('min-w-0 flex-1 py-1.5 touch:pt-2.5', heading && 'pt-[5px]', draft === null && (under || (!heading && when)) ? 'touch:pb-1' : 'touch:pb-2.5')}>
         {draft !== null ? <>
-          <Input autoFocus value={draft} aria-label={`Title of ${item.title}`} className={cn('-ml-1.5 h-8 w-[calc(100%+0.375rem)] rounded-lg bg-background px-1.5 focus-visible:ring-offset-0', heading && 'font-semibold md:text-base')}
+          <Input autoFocus value={draft} aria-label={t('Title of {title}', { title: item.title })} className={cn('-ml-1.5 h-8 w-[calc(100%+0.375rem)] rounded-lg bg-background px-1.5 focus-visible:ring-offset-0', heading && 'font-semibold md:text-base')}
             onChange={event => setDraft(event.target.value)} onFocus={event => event.currentTarget.select()} onBlur={() => finish(true, false)}
             onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); finish(true, true); } else if (event.key === 'Escape') { event.stopPropagation(); finish(false, true); } }} />
-          <p className="mt-1 text-xs text-muted-foreground">Enter saves, Escape cancels</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t('Enter saves, Escape cancels')}</p>
         </> : <>
           {/* The due day follows the title on its line, or starts the next one under a title that fills it. */}
           <div className="flex flex-wrap items-baseline gap-x-2.5">
             <Title>
               {renames
-                ? <button ref={titleButton} type="button" aria-label={`Rename ${title}`} title="Click to rename" onClick={() => { editing.current = true; setDraft(title); }}
+                ? <button ref={titleButton} type="button" aria-label={t('Rename {title}', { title })} title={t('Click to rename')} onClick={() => { editing.current = true; setDraft(title); }}
                   className={cn(text, 'cursor-text rounded-md touch:-my-2.5 touch:py-2.5 hover:bg-foreground/10 hover:shadow-[0_0_0_4px_hsl(var(--foreground)/0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}>{title}</button>
                 : <span className={text}>{title}</span>}
             </Title>
-            {!heading && when && <span className={cn('whitespace-nowrap text-xs', late ? 'text-warning' : 'text-muted-foreground')}>{late && <span className="sr-only">Overdue, </span>}{when}</span>}
+            {!heading && when && <span className={cn('whitespace-nowrap text-xs', late ? 'text-warning' : 'text-muted-foreground')}>{late && <span className="sr-only">{t('Overdue,')} </span>}{when}</span>}
           </div>
           {under && <div className="flex flex-wrap items-center gap-x-2.5 text-xs leading-[18px] text-muted-foreground">{under}</div>}
         </>}
       </div>
       {/* A mouse grips the whole line and a touch holds it, so the handle takes no room and shows only under keyboard focus. */}
-      {drag?.handle && <DragHandle {...drag.handle} label={`Move ${item.title}`}
+      {drag?.handle && <DragHandle {...drag.handle} label={t('Move {title}', { title: item.title })}
         className="sr-only !h-px !w-px focus-visible:not-sr-only focus-visible:absolute focus-visible:right-9 focus-visible:z-10 focus-visible:!h-8 focus-visible:!w-8 focus-visible:bg-popover touch:focus-visible:right-11" />}
       <span className={cn('flex shrink-0 items-center', heading && 'self-start', done && 'opacity-60')}>
         {item.assignee ? <AssigneeMark person={item.assignee} you={mine} onOpen={assigns ? openPicker : undefined} />
           : assigns ? (
-            <Button type="button" variant="ghost" size="icon-sm" className="rounded-full text-muted-foreground [&_svg]:size-3.5" aria-label={`Assign ${item.title}`} title="Assign…" onClick={event => openPicker(event.currentTarget)}>
+            <Button type="button" variant="ghost" size="icon-sm" className="rounded-full text-muted-foreground [&_svg]:size-3.5" aria-label={t('Assign {title}', { title: item.title })} title={t('Assign…')} onClick={event => openPicker(event.currentTarget)}>
               <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-muted-foreground/60"><UserPlus aria-hidden="true" /></span>
             </Button>
           ) : <span className="w-8 touch:w-10" />}
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button ref={menuButton} variant="ghost" size="icon-sm" className={cn('shrink-0 text-muted-foreground', heading ? 'self-start' : ON_LINE)} aria-label={`More actions for ${item.title}`}><MoreHorizontal aria-hidden="true" /></Button>
+          <Button ref={menuButton} variant="ghost" size="icon-sm" className={cn('shrink-0 text-muted-foreground', heading ? 'self-start' : ON_LINE)} aria-label={t('More actions for {title}', { title: item.title })}><MoreHorizontal aria-hidden="true" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
           {onOpen && <>
-            <DropdownMenuItem onClick={menu.then(onOpen)}>{subtask ? 'Open project' : 'Open task'}</DropdownMenuItem>
+            <DropdownMenuItem onClick={menu.then(onOpen)}>{subtask ? t('Open project') : t('Open task')}</DropdownMenuItem>
             <DropdownMenuSeparator />
           </>}
           {item.locked && <DropdownMenuItem id={reasonId} disabled className="max-w-64 whitespace-normal">{item.locked}</DropdownMenuItem>}
           {STATES.map(next => (
             <Fragment key={next}>
               {/* Someone who may only take a free item starts it; Done is for whoever holds or edits it. */}
-              <DropdownMenuItem disabled={!!item.locked || next === state || (startsOnly(item) && next !== 'in_progress')} aria-describedby={item.locked ? reasonId : undefined} onClick={() => onState(next, 'menu')}>Move to {STATE_LABELS[next]}</DropdownMenuItem>
-              {next === 'in_progress' && item.takes && item.edits && <DropdownMenuItem onClick={() => onState('in_progress', 'menu', true)}>Move to In progress, keep it free</DropdownMenuItem>}
+              <DropdownMenuItem disabled={!!item.locked || next === state || (startsOnly(item) && next !== 'in_progress')} aria-describedby={item.locked ? reasonId : undefined} onClick={() => onState(next, 'menu')}>{t('Move to {stateLabel}', { stateLabel: STATE_LABELS[next] })}</DropdownMenuItem>
+              {next === 'in_progress' && item.takes && item.edits && <DropdownMenuItem onClick={() => onState('in_progress', 'menu', true)}>{t('Move to In progress, keep it free')}</DropdownMenuItem>}
             </Fragment>
           ))}
           {(item.mayAssign || unassignable) && <>
             <DropdownMenuSeparator />
             {unassignable && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
-            <DropdownMenuItem disabled={unassignable || done} aria-describedby={unassignable ? teamReasonId : undefined} onClick={menu.then(() => openPicker(menuButton.current))}>Assign…</DropdownMenuItem>
-            {subtask && <DropdownMenuItem disabled={unassignable} aria-describedby={unassignable ? teamReasonId : undefined} onClick={menu.then(() => setDueDraft(subtask.due_date ?? ''))}>Due date…</DropdownMenuItem>}
+            <DropdownMenuItem disabled={unassignable || done} aria-describedby={unassignable ? teamReasonId : undefined} onClick={menu.then(() => openPicker(menuButton.current))}>{t('Assign…')}</DropdownMenuItem>
+            {subtask && <DropdownMenuItem disabled={unassignable} aria-describedby={unassignable ? teamReasonId : undefined} onClick={menu.then(() => setDueDraft(subtask.due_date ?? ''))}>{t('Due date…')}</DropdownMenuItem>}
           </>}
           {order && <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={!order.up} onClick={order.up}>Move up</DropdownMenuItem>
-            <DropdownMenuItem disabled={!order.down} onClick={order.down}>Move down</DropdownMenuItem>
+            <DropdownMenuItem disabled={!order.up} onClick={order.up}>{t('Move up')}</DropdownMenuItem>
+            <DropdownMenuItem disabled={!order.down} onClick={order.down}>{t('Move down')}</DropdownMenuItem>
           </>}
           {subtask && item.edits && <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => actions.deleteSubtask.mutate({ eventId: task.id, subtaskId: subtask.id })}>Delete</DropdownMenuItem>
+            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => actions.deleteSubtask.mutate({ eventId: task.id, subtaskId: subtask.id })}>{t('Delete')}</DropdownMenuItem>
           </>}
         </DropdownMenuContent>
       </DropdownMenu>

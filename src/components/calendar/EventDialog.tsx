@@ -1,7 +1,6 @@
 import { MeetingReply } from './MeetingReply';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { format } from 'date-fns';
 import { Loader2, Repeat } from 'lucide-react';
 import {
   REMINDER_OPTIONS, calendarApi, isRemoteCalendarAccount, localDatetimeToIso, toDatetimeLocalValue,
@@ -30,6 +29,8 @@ import { useTaskActions } from '@/hooks/use-task-actions';
 import { atLeast, isReached, readOnlyReason, sameOwner } from '@/components/calendar/calendar-access';
 import { RepeatField } from '@/components/calendar/RepeatField';
 import { followStart, isRepeating, sameRule, type RepeatRule } from '@/components/calendar/repeat';
+import { t, tc } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
 
 /** What the dialog shows: a new event (optionally on a day) or an existing one. */
 /** `timed`: the date's time of day is the new event's start; otherwise it starts at 09:00 of that day. */
@@ -57,7 +58,7 @@ function formFor(target: Exclude<EventDialogTarget, null>, timezone: string | nu
   const start = new Date(day);
   if (!target.timed) start.setHours(9, 0, 0, 0);
   const end = new Date(start.getTime() + 3_600_000);
-  return { ...emptyForm, calendar_id: calendarId, start_time: format(start, "yyyy-MM-dd'T'HH:mm"), end_time: format(end, "yyyy-MM-dd'T'HH:mm"),
+  return { ...emptyForm, calendar_id: calendarId, start_time: formatPattern(start, "yyyy-MM-dd'T'HH:mm"), end_time: formatPattern(end, "yyyy-MM-dd'T'HH:mm"),
     reminders: defaultReminder === null ? [] : [defaultReminder] };
 }
 
@@ -76,8 +77,8 @@ interface Props {
 function EventSubtasks({ event, level, list, timezone }: { event: CalendarEvent; level: 'read' | 'contribute' | 'edit'; list?: CalendarCalendar; timezone: string | null }) {
   const actions = useTaskActions();
   return (
-    <section aria-label="Subtasks" className="space-y-1">
-      <h3 className="text-sm font-medium">Subtasks</h3>
+    <section aria-label={t('Subtasks')} className="space-y-1">
+      <h3 className="text-sm font-medium">{t('Subtasks')}</h3>
       <Subtasks task={event} actions={actions} readOnly={level === 'read'} ownOnly={level === 'contribute'} canReorder={level === 'edit'} autoFocus={false}
         list={list?.takes_assignees ? list : undefined} timezone={timezone} />
     </section>
@@ -133,7 +134,8 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
   // A meeting is changed where its people are told of it; a Microsoft 365 or Exchange calendar keeps one reminder per event.
   const eventAccount = accountOf(editing?.calendar_id ?? form.calendar_id);
   const microsoft = eventAccount?.provider === 'graph' || eventAccount?.provider === 'ews';
-  const meetingApp = microsoft ? 'Outlook' : eventAccount?.provider_config?.server?.source === 'google' ? 'Google Calendar' : 'your calendar app';
+  // i18n-skip: product names
+  const meetingApp = microsoft ? 'Outlook' : eventAccount?.provider_config?.server?.source === 'google' ? 'Google Calendar' : t('your calendar app');
   const mailbox = eventAccount?.account_email?.toLowerCase();
   const organizer = !editing && mailbox && (eventAccount?.provider === 'graph' || eventAccount?.provider_config?.server?.source === 'google');
   const recipients = [...new Set(guests.split(',').map(value => value.trim().toLowerCase()).filter(Boolean))];
@@ -217,7 +219,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
 
   const save = (scope?: RecurrenceScope) => {
     if (editing) {
-      const submitted = { id: editing.id, opening: opening.current, calendarName: calendarById.get(form.calendar_id)?.name ?? 'its new calendar' };
+      const submitted = { id: editing.id, opening: opening.current, calendarName: calendarById.get(form.calendar_id)?.name ?? t('its new calendar') };
       actions.update.mutate({ id: editing.id, event: payload(scope), scope }, {
         onSuccess: result => {
           if (submitted.opening !== opening.current || formTarget?.kind !== 'edit' || formTarget.event.id !== submitted.id) return;
@@ -234,11 +236,11 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     // Below edit only the person's own reminders are sent.
     if (editing && ownReminders) { actions.update.mutate({ id: editing.id, event: { reminders: form.reminders } }, { onSuccess: onClose }); return; }
     if (actions.invite?.isPending) return;
-    if (sending && form.all_day) { toast({ title: 'Choose a start and end time to send invitations', variant: 'destructive' }); return; }
-    if (!form.title.trim()) { toast({ title: 'Add a title', variant: 'destructive' }); return; }
-    if (!form.start_time || !form.end_time) { toast({ title: 'Choose a start and an end', variant: 'destructive' }); return; }
-    if (!form.calendar_id) { toast({ title: 'Choose a calendar', variant: 'destructive' }); return; }
-    if (new Date(form.end_time).getTime() < new Date(form.start_time).getTime()) { toast({ title: 'The end must be after the start', variant: 'destructive' }); return; }
+    if (sending && form.all_day) { toast({ title: t('Choose a start and end time to send invitations'), variant: 'destructive' }); return; }
+    if (!form.title.trim()) { toast({ title: t('Add a title'), variant: 'destructive' }); return; }
+    if (!form.start_time || !form.end_time) { toast({ title: t('Choose a start and an end'), variant: 'destructive' }); return; }
+    if (!form.calendar_id) { toast({ title: t('Choose a calendar'), variant: 'destructive' }); return; }
+    if (new Date(form.end_time).getTime() < new Date(form.start_time).getTime()) { toast({ title: t('The end must be after the start'), variant: 'destructive' }); return; }
     // Server events that repeat ask whether the change applies to this occurrence or the series.
     if (editing?.recurrence && isRemote(editing) && form.calendar_id === editing.calendar_id) {
       setPendingScope({ kind: 'update', event: editing, recurring: true });
@@ -274,13 +276,13 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     <Dialog open={!!target} onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[560px]">
         <DialogHeader>
-          <DialogTitle>{busy ? 'Busy' : readOnly ? 'Event' : editing ? 'Edit event' : 'New event'}</DialogTitle>
+          <DialogTitle>{busy ? t('Busy') : readOnly ? t('Event') : editing ? t('Edit event') : t('New event')}</DialogTitle>
           {(readOnly || (editing && isRepeating(editing))) && (
             <DialogDescription>
               {editing && isRepeating(editing) && <Repeat className="mr-1.5 inline h-3.5 w-3.5 align-[-0.125em]" aria-hidden />}
-              {readOnly ? levelReason ?? (editing?.meeting ? `Meetings are changed in ${meetingApp}. Use the original calendar for changes to the meeting details.`
-                : 'This calendar is read-only. Change the event where the calendar is published.')
-                : 'Repeating event. Saving asks whether to change only this event or the whole series.'}
+              {readOnly ? levelReason ?? (editing?.meeting ? t('Meetings are changed in {meetingApp}. Use the original calendar for changes to the meeting details.', { meetingApp })
+                : t('This calendar is read-only. Change the event where the calendar is published.'))
+                : t('Repeating event. Saving asks whether to change only this event or the whole series.')}
             </DialogDescription>
           )}
         </DialogHeader>
@@ -289,7 +291,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
           <MeetingReply key={editing.id} id={editing.id} provider={meetingApp} timezone={timezone} />
         )}
         {editing && eventCalendar?.owner_kind === 'group' && editing.attendees.length > 0 && (
-          <p className="break-words text-sm text-muted-foreground">Previously listed · No invitations sent. {editing.attendees.map(person => person.email).join(', ')}</p>
+          <p className="break-words text-sm text-muted-foreground">{t('Previously listed · No invitations sent. {addresses}', { addresses: editing.attendees.map(person => person.email).join(', ') })}</p>
         )}
         {editing && !busy && eventAccount?.provider === 'ics' && (
           <div className="flex flex-wrap gap-2">
@@ -297,7 +299,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
               <Button key={cal.id} type="button" size="sm" variant="outline" disabled={personal || actions.create.isPending}
                 onClick={() => actions.create.mutate({ title: editing.title, start_time: editing.start_time, end_time: editing.end_time,
                   all_day: editing.all_day, calendar_id: cal.id, description: editing.description, location: editing.location }, { onSuccess: () => setPersonal(true) })}>
-                {personal ? 'Copied' : `Copy this date to ${cal.name}`}
+                {personal ? t('Copied') : t('Copy this date to {name}', { name: cal.name })}
               </Button>
             ))}
           </div>
@@ -310,13 +312,13 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
           <div className="space-y-4">
             <p className="flex items-center gap-2 text-sm" role="status">
               <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
-              Moving… UniHub finishes this in the background and the event shows in {movePending} once the calendar server has stored it. Until then it stays where it was.
+              {t('Moving… UniHub finishes this in the background and the event shows in {movePending} once the calendar server has stored it. Until then it stays where it was.', { movePending })}
             </p>
             <DialogFooter className="gap-2 sm:gap-0">
               <Button type="button" variant="outline" disabled={actions.cancelMove.isPending} onClick={cancelMove}>
-                {actions.cancelMove.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}Cancel move
+                {actions.cancelMove.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Cancel move')}
               </Button>
-              <Button type="button" onClick={onClose}>Close</Button>
+              <Button type="button" onClick={onClose}>{t('Close')}</Button>
             </DialogFooter>
           </div>
         ) : (
@@ -327,12 +329,12 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
         <form id="event-form" onSubmit={submit} className="space-y-4">
           <fieldset disabled={readOnly || actions.invite?.isPending} className="min-w-0 space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="event-title">Title</Label>
+              <Label htmlFor="event-title">{t('Title')}</Label>
               <Input id="event-title" autoFocus={!editing} value={form.title} onChange={event => setForm(prev => ({ ...prev, title: event.target.value }))} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="event-calendar">Calendar</Label>
-              <ListChooser id="event-calendar" calendars={options} value={form.calendar_id} placeholder="Choose a calendar"
+              <Label htmlFor="event-calendar">{t('Calendar')}</Label>
+              <ListChooser id="event-calendar" calendars={options} value={form.calendar_id} placeholder={t('Choose a calendar')}
                 onChange={value => {
                   setForm(prev => ({ ...prev, calendar_id: value }));
                   setGuests('');
@@ -342,54 +344,54 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="event-start">Start</Label>
+                <Label htmlFor="event-start">{tc('time', 'Start')}</Label>
                 <Input id="event-start" type="datetime-local" value={form.start_time}
                   onChange={event => setForm(prev => ({ ...prev, start_time: event.target.value, repeat: followStart(prev.repeat, new Date(prev.start_time), new Date(event.target.value)) }))} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="event-end">End</Label>
+                <Label htmlFor="event-end">{t('End')}</Label>
                 <Input id="event-end" type="datetime-local" value={form.end_time} onChange={event => setForm(prev => ({ ...prev, end_time: event.target.value }))} />
               </div>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="event-all-day" className="font-normal">All day</Label>
+              <Label htmlFor="event-all-day" className="font-normal">{t('All day')}</Label>
               <Switch id="event-all-day" checked={form.all_day} onCheckedChange={checked => setForm(prev => ({ ...prev, all_day: checked }))} />
             </div>
             {repeatable && <RepeatField key={editing?.id ?? 'new'} value={form.repeat} start={new Date(form.start_time)} disabled={stored === undefined}
               onChange={repeat => { setRuleTouched(true); setForm(prev => ({ ...prev, repeat })); }} />}
             {/* A free/busy holder gets the times only; below edit, a field nobody filled in is left out. */}
             {/* Read-only, the place and the notes are text whose web addresses can be pressed (a meeting's link); a field nobody filled in is left out. */}
-            {!busy && (readOnly ? <ReadText label="Location" text={form.location} /> : <div className="space-y-2">
-              <Label htmlFor="event-location">Location</Label>
+            {!busy && (readOnly ? <ReadText label={t('Location')} text={form.location} /> : <div className="space-y-2">
+              <Label htmlFor="event-location">{t('Location')}</Label>
               <Input id="event-location" value={form.location} onChange={event => setForm(prev => ({ ...prev, location: event.target.value }))} />
             </div>)}
-            {!busy && (readOnly ? <ReadText label="Notes" text={form.description} /> : <div className="space-y-2">
-              <Label htmlFor="event-description">Notes</Label>
+            {!busy && (readOnly ? <ReadText label={t('Notes')} text={form.description} /> : <div className="space-y-2">
+              <Label htmlFor="event-description">{t('Notes')}</Label>
               <Textarea id="event-description" rows={3} value={form.description} onChange={event => setForm(prev => ({ ...prev, description: event.target.value }))} />
             </div>)}
             {organizer && <div className="space-y-2">
-              <Label htmlFor="meeting-guests">Invite guests with {meetingApp}</Label>
-              <Input id="meeting-guests" value={guests} placeholder="Email addresses, separated by commas" onChange={event => setGuests(event.target.value)} />
+              <Label htmlFor="meeting-guests">{t('Invite guests with {meetingApp}', { meetingApp })}</Label>
+              <Input id="meeting-guests" value={guests} placeholder={t('Email addresses, separated by commas')} onChange={event => setGuests(event.target.value)} />
               {sending && <>
-                <Label className="flex items-center justify-between gap-2">Add {microsoft ? 'Microsoft Teams' : 'Google Meet'}
+                <Label className="flex items-center justify-between gap-2">{microsoft ? t('Add Microsoft Teams') : t('Add Google Meet')}
                   <Switch checked={conference} onCheckedChange={setConference} />
                 </Label>
-                <p className="break-words text-sm text-muted-foreground">Send from {mailbox} to {recipients.join(', ')}. Guests can see the meeting details and may see each other’s addresses.</p>
+                <p className="break-words text-sm text-muted-foreground">{t('Send from {mailbox} to {guests}. Guests can see the meeting details and may see each other’s addresses.', { mailbox, guests: recipients.join(', ') })}</p>
               </>}
             </div>}
             {/* Local people lists do not send invitations. */}
             {!busy && calendarById.get(form.calendar_id)?.owner_kind !== 'group' && !(levelReason && !form.attendee_emails) && !isRemoteCalendarAccount(accountOf(form.calendar_id)) && (
               <div className="space-y-2">
-                <Label htmlFor="event-attendees">Attendees</Label>
+                <Label htmlFor="event-attendees">{t('Attendees')}</Label>
                 <Input id="event-attendees" placeholder="alice@example.com, bob@example.com" value={form.attendee_emails}
                   onChange={event => setForm(prev => ({ ...prev, attendee_emails: event.target.value }))} />
-                <p className="text-xs text-muted-foreground">These addresses stay in UniHub. No invitation is sent.</p>
+                <p className="text-xs text-muted-foreground">{t('These addresses stay in UniHub. No invitation is sent.')}</p>
               </div>
             )}
           </fieldset>
           {!busy && (
             <fieldset disabled={readOnly && !ownReminders} className="min-w-0 space-y-2">
-              <legend className="text-sm font-medium">{maxReminders === 1 ? `Reminder (${accountOf(form.calendar_id)?.provider === 'ews' ? 'Exchange' : 'Microsoft 365'} keeps one)` : reached ? 'Your reminders (up to 3)' : 'Reminders (up to 3)'}</legend>
+              <legend className="text-sm font-medium">{maxReminders === 1 ? (accountOf(form.calendar_id)?.provider === 'ews' ? t('Reminder (Exchange keeps one)') : t('Reminder (Microsoft 365 keeps one)')) : reached ? t('Your reminders (up to 3)') : t('Reminders (up to 3)')}</legend>
               <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
                 {REMINDER_OPTIONS.map(option => (
                   <label key={option.value} className="flex items-center gap-2 text-sm touch:min-h-11">
@@ -409,11 +411,11 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
           <DialogFooter className="gap-2 sm:gap-0">
             {editing && !readOnly && (
               <Button type="button" variant="ghost" className="mr-auto text-destructive hover:text-destructive" disabled={actions.remove.isPending}
-                onClick={() => requestDelete(editing)}>Delete</Button>
+                onClick={() => requestDelete(editing)}>{t('Delete')}</Button>
             )}
-            <Button type="button" variant="outline" onClick={onClose}>{readOnly ? 'Close' : 'Cancel'}</Button>
+            <Button type="button" variant="outline" onClick={onClose}>{readOnly ? t('Close') : t('Cancel')}</Button>
             {(!readOnly || ownReminders) && (
-              <Button type="submit" form="event-form" disabled={saving}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}{ownReminders ? 'Save reminders' : editing ? 'Save' : sending ? `Send invitations (${recipients.length})` : 'Create'}</Button>
+              <Button type="submit" form="event-form" disabled={saving}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}{ownReminders ? t('Save reminders') : editing ? t('Save') : sending ? t('Send invitations ({count})', { count: recipients.length }) : t('Create')}</Button>
             )}
           </DialogFooter>
         </div>
@@ -424,29 +426,29 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     <AlertDialog open={pendingScope !== null} onOpenChange={open => { if (!open) setPendingScope(null); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{pendingScope?.kind === 'stop' ? 'Stop repeating?' : pendingScope?.kind === 'update' ? 'Change repeating event' : pendingScope?.recurring ? 'Delete repeating event' : 'Delete event'}</AlertDialogTitle>
+          <AlertDialogTitle>{pendingScope?.kind === 'stop' ? t('Stop repeating?') : pendingScope?.kind === 'update' ? t('Change repeating event') : pendingScope?.recurring ? t('Delete repeating event') : t('Delete event')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {pendingScope?.kind === 'stop' ? 'This event stays, as a single event. The other events of the series go to the bin together and can be restored from there.'
+            {pendingScope?.kind === 'stop' ? t('This event stays, as a single event. The other events of the series go to the bin together and can be restored from there.')
               : pendingScope?.kind === 'update' ? (!localSeries
-                ? `Apply the change to this event only, or to every event in the series? ${microsoft ? 'The time of every event is changed in Outlook.' : 'Changing the series time also resets ToDo progress of its events.'}`
+                ? [t('Apply the change to this event only, or to every event in the series?'), microsoft ? t('The time of every event is changed in Outlook.') : t('Changing the series time also resets ToDo progress of its events.')].join(' ')
                 : <>
-                  {!wholeOnly ? 'Apply the change to this event only, or to every event in the series? Each event keeps its ToDo progress and subtasks.'
-                    : ruleTouched && ruleChanged ? 'The new rule applies to every event in the series. Dates that no longer fit it are removed; those with ToDo progress, subtasks or attendees go to the bin as single events.'
-                    : 'A repeating event moves to another calendar only as a whole, with every event in the series.'}
-                  {form.all_day !== editing?.all_day && ' Switching all events between all-day and timed makes their dates anew: dates with ToDo progress, subtasks or attendees go to the bin as single events.'}
+                  {!wholeOnly ? t('Apply the change to this event only, or to every event in the series? Each event keeps its ToDo progress and subtasks.')
+                    : ruleTouched && ruleChanged ? t('The new rule applies to every event in the series. Dates that no longer fit it are removed; those with ToDo progress, subtasks or attendees go to the bin as single events.')
+                    : t('A repeating event moves to another calendar only as a whole, with every event in the series.')}
+                  {form.all_day !== editing?.all_day && t(' Switching all events between all-day and timed makes their dates anew: dates with ToDo progress, subtasks or attendees go to the bin as single events.')}
                 </>)
-              : localSeries ? 'Delete only this event, or every event in the series? What you delete goes to the bin.'
+              : localSeries ? t('Delete only this event, or every event in the series? What you delete goes to the bin.')
               : pendingScope?.recurring
-                ? 'Delete only this event, or every event in the series? It is also deleted on the calendar server.'
-                : `Delete “${pendingScope?.event.title ?? ''}”? It is also deleted on the calendar server.`}
+                ? t('Delete only this event, or every event in the series? It is also deleted on the calendar server.')
+                : t('Delete “{title}”? It is also deleted on the calendar server.', { title: pendingScope?.event.title ?? '' })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          {pendingScope?.kind === 'stop' ? <AlertDialogAction onClick={() => runScope()}>Stop repeating</AlertDialogAction> : pendingScope?.recurring ? <>
-            {!(pendingScope.kind === 'update' && wholeOnly) && <AlertDialogAction className={buttonVariants({ variant: 'outline' })} onClick={() => runScope('occurrence')}>This event</AlertDialogAction>}
-            <AlertDialogAction onClick={() => runScope('series')}>All events</AlertDialogAction>
-          </> : <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => runScope()}>Delete</AlertDialogAction>}
+          <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
+          {pendingScope?.kind === 'stop' ? <AlertDialogAction onClick={() => runScope()}>{t('Stop repeating')}</AlertDialogAction> : pendingScope?.recurring ? <>
+            {!(pendingScope.kind === 'update' && wholeOnly) && <AlertDialogAction className={buttonVariants({ variant: 'outline' })} onClick={() => runScope('occurrence')}>{t('This event')}</AlertDialogAction>}
+            <AlertDialogAction onClick={() => runScope('series')}>{t('All events')}</AlertDialogAction>
+          </> : <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => runScope()}>{t('Delete')}</AlertDialogAction>}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

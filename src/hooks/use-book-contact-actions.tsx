@@ -4,6 +4,7 @@ import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useBinActions } from '@/hooks/use-bin-actions';
 import { addressBooksApi, invalidateBookQueries } from '@/lib/address-books-api';
 import { ContactVersionConflict, type ContactInput } from '@/lib/contacts-api';
+import { t, tn } from '@/i18n';
 
 /**
  * Changes to one shared book's contacts, with their feedback, in the shape
@@ -21,18 +22,18 @@ export function useBookContactActions(bookId: string) {
 
   const create = useSessionMutation({
     mutationFn: (contact: ContactInput) => addressBooksApi.createContact(bookId, contact),
-    onSuccess: () => { refresh(); toast({ title: 'Contact added' }); },
-    onError: unlessConflict('Could not add the contact'),
+    onSuccess: () => { refresh(); toast({ title: t('Contact added') }); },
+    onError: unlessConflict(t('Could not add the contact')),
   });
   const update = useSessionMutation({
     mutationFn: ({ id, contact }: { id: string; contact: ContactInput }) => addressBooksApi.updateContact(bookId, id, contact),
-    onSuccess: () => { refresh(); toast({ title: 'Contact saved' }); },
-    onError: unlessConflict('Could not save the contact'),
+    onSuccess: () => { refresh(); toast({ title: t('Contact saved') }); },
+    onError: unlessConflict(t('Could not save the contact')),
   });
   const remove = useSessionMutation({
     mutationFn: (id: string) => addressBooksApi.removeContact(bookId, id),
-    onSuccess: binItemIds => { refresh(); bin.movedToBin('1 contact', binItemIds); },
-    onError: failed('Could not delete the contact'),
+    onSuccess: binItemIds => { refresh(); bin.movedToBin(tn('{count} contact', '{count} contacts', 1), binItemIds); },
+    onError: failed(t('Could not delete the contact')),
   });
   // The editor shows photo progress and errors in place; these only refresh.
   const setPhoto = useSessionMutation({

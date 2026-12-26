@@ -28,6 +28,7 @@ import {
 } from '../services/mail';
 import { validateUserMailFolder, routeError } from './mail-route-helpers';
 import { recordActivity } from '../services/activity';
+import { msg } from '../i18n';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 interface Input {
@@ -212,7 +213,7 @@ export = {
       // On the server a folder's name is its path: inside the chosen parent, or beside the account's other folders.
       const tree = await loadMailFolderTree(userId);
       const site = tree.sites.get(accountId) ?? { delimiter: '', root: '' };
-      if (site.delimiter && name.includes(site.delimiter)) return { error: `A folder name cannot contain "${site.delimiter}" on this mail server. To make a subfolder, choose the folder it goes inside.`, status: 400 };
+      if (site.delimiter && name.includes(site.delimiter)) return { error: msg`A folder name cannot contain "${site.delimiter}" on this mail server. To make a subfolder, choose the folder it goes inside.`, status: 400 };
       const parentId = String(body?.parent_id || '');
       const parentPath = tree.boxes.find(box => box.id === parentId && box.mail_account_id === accountId)?.remote_name
         ?? tree.parents.find(parent => parent.id === parentId && parent.mail_account_id === accountId)?.display_name;
@@ -248,7 +249,7 @@ export = {
       const remoteFolder = await createRemoteMailFolderForUserAccounts(userId, remoteName, accountId, remoteName === name ? undefined : site.delimiter);
       // A subfolder exists only on its server: one the server did not create is not kept.
       const refused = remoteName === name ? undefined : remoteFolder.accounts.find(account => account.status === 'failed');
-      if (refused) return { error: `The mail server did not create the folder: ${'error' in refused ? refused.error : 'unknown error'}`, status: 502 };
+      if (refused) return { error: msg`The mail server did not create the folder: ${'error' in refused ? refused.error : 'unknown error'}`, status: 502 };
       const folderId = crypto.randomUUID();
       const connection = await db.getConnection();
       try {

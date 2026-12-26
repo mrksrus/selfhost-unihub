@@ -83,6 +83,10 @@ export interface UserSettingValues {
   chat_read_receipts: boolean;
   /** How much a chat notification shows: the sender and the text, the sender only, or "New message". */
   chat_notification_detail: 'full' | 'sender' | 'none';
+  /** The language of the person's pages, notifications and mails; 'auto' follows each device. */
+  language: 'auto' | 'en' | 'de';
+  /** Not shown: the language a device last used with 'auto', else the installation's default; for pushes and mails. */
+  language_seen: 'en' | 'de';
 }
 
 /** A folder by its role (inbox, sent, drafts, archive, trash, junk, ...) or by id. */

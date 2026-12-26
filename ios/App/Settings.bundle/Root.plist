@@ -2,7 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- UniHub in the iPhone's Settings; the values are the app's own (Storage.swift). -->
+	<!-- UniHub in the iPhone's Settings; the values are the app's own (Storage.swift). The texts are in <language>.lproj/Root.strings. -->
+	<key>StringsTable</key>
+	<string>Root</string>
 	<key>PreferenceSpecifiers</key>
 	<array>
 		<dict>

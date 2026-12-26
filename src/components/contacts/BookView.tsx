@@ -33,7 +33,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { EmptyState, ErrorState, LoadingState, RefreshFailed } from '@/components/ui/page-states';
 import { PolicyNote } from '@/components/ui/policy-note';
 import { Switch } from '@/components/ui/switch';
-import { plural } from '@/lib/utils';
+import { t, tc, tn } from '@/i18n';
+import { rich } from '@/i18n/rich';
 
 // One shared address book, or the company directory, inside the Contacts
 // page: its contacts as the person's own are shown, what the person may do
@@ -41,8 +42,8 @@ import { plural } from '@/lib/utils';
 // again), the book's own bin for those who may edit, and the person's
 // choice of whether it goes to their phones.
 
-const READ_ONLY = 'You can read this book. Whoever manages it, or an administrator, decides who may change it.';
-const COMPANY_ENTRY = 'From the company directory. Each person changes their own entry under Settings › Profile.';
+const READ_ONLY = t('You can read this book. Whoever manages it, or an administrator, decides who may change it.');
+const COMPANY_ENTRY = t('From the company directory. Each person changes their own entry under Settings › Profile.');
 
 type Confirm = { title: string; description: string; action: string; run: () => void };
 
@@ -79,39 +80,39 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
 
   const rename = useSessionMutation({
     mutationFn: (input: { name: string; description: string | null }) => addressBooksApi.rename(book.id, input),
-    onSuccess: () => { void invalidateBookQueries(client); setDialog(null); toast({ title: 'Book saved' }); },
-    onError: (error: Error) => toast({ title: 'Could not save the book', description: error.message, variant: 'destructive' }),
+    onSuccess: () => { void invalidateBookQueries(client); setDialog(null); toast({ title: t('Book saved') }); },
+    onError: (error: Error) => toast({ title: t('Could not save the book'), description: error.message, variant: 'destructive' }),
   });
   const removeBook = useSessionMutation({
     mutationFn: () => addressBooksApi.remove(book.id),
     onSuccess: () => {
       void invalidateBookQueries(client);
-      toast({ title: `${book.name} deleted`, description: 'An administrator can restore it under Admin › Shared books.' });
+      toast({ title: t('{name} deleted', { name: book.name }), description: t('An administrator can restore it under Admin › Shared books.') });
       navigate('/contacts', { replace: true });
     },
-    onError: (error: Error) => toast({ title: 'Could not delete the book', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not delete the book'), description: error.message, variant: 'destructive' }),
   });
 
   const confirmDelete = (contact: Contact) => setConfirm({
-    title: `Delete ${contactName(contact)} from ${book.name}?`, description: 'It goes to this book\'s bin, where everyone who can edit the book can restore it.', action: 'Delete',
+    title: t('Delete {contactName} from {name}?', { contactName: contactName(contact), name: book.name }), description: t('It goes to this book\'s bin, where everyone who can edit the book can restore it.'), action: t('Delete'),
     run: () => actions.remove.mutate(contact.id, { onSuccess: () => { if (activeId === contact.id) openContact(null); } }),
   });
   const confirmDeleteBook = () => setConfirm({
-    title: `Delete ${book.name}?`, action: 'Delete book',
-    description: `The book and its ${plural(book.contact_count, 'contact', 'contacts')} disappear for everyone it is shared with, and from their phones at the next sync. An administrator can restore it under Admin › Shared books for at least 30 days.`,
+    title: t('Delete {name}?', { name: book.name }), action: t('Delete book'),
+    description: tn('The book and its {count} contact disappear for everyone it is shared with, and from their phones at the next sync. An administrator can restore it under Admin › Shared books for at least 30 days.', 'The book and its {count} contacts disappear for everyone it is shared with, and from their phones at the next sync. An administrator can restore it under Admin › Shared books for at least 30 days.', book.contact_count),
     run: () => removeBook.mutate(),
   });
 
   const binCount = binQuery.data?.pages[0]?.items.length ?? 0;
-  const empty = search ? { title: 'No contacts match', description: 'Try another name, address or number.' }
-    : company ? { title: 'Nobody is listed yet', description: undefined }
-    : { title: 'This book is empty', description: edits ? 'Add a contact, import a vCard or CSV file, or copy some of your own: select them under All contacts.' : undefined };
+  const empty = search ? { title: t('No contacts match'), description: t('Try another name, address or number.') }
+    : company ? { title: t('Nobody is listed yet'), description: undefined }
+    : { title: t('This book is empty'), description: edits ? t('Add a contact, import a vCard or CSV file, or copy some of your own: select them under All contacts.') : undefined };
   const list = view === 'bin' ? <BinView module="contacts" book={book} />
-    : contactsQuery.isLoading ? <LoadingState label="Loading contacts…" />
-    : contactsQuery.error && !contactsQuery.data ? <ErrorState title="Could not load this book" error={contactsQuery.error} onRetry={() => void contactsQuery.refetch()} retrying={contactsQuery.isFetching} />
+    : contactsQuery.isLoading ? <LoadingState label={t('Loading contacts…')} />
+    : contactsQuery.error && !contactsQuery.data ? <ErrorState title={t('Could not load this book')} error={contactsQuery.error} onRetry={() => void contactsQuery.refetch()} retrying={contactsQuery.isFetching} />
     : contacts.length === 0 ? (
       <EmptyState icon={company ? Building2 : BookUser} title={empty.title} description={empty.description}
-        action={edits && !search ? <Button variant="outline" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" />New contact</Button> : undefined} />
+        action={edits && !search ? <Button variant="outline" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" />{t('New contact')}</Button> : undefined} />
     ) : <ContactList contacts={contacts} activeId={activeId} bookId={book.id} onOpen={contact => openContact(contact)} />;
 
   return (
@@ -124,25 +125,27 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
                 <h2 className="break-words text-base font-semibold">{book.name}</h2>
                 {company ? (
                   <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-                    {book.description ?? 'Everyone with an account on this server.'} Each person fills in their own phone, job title and department under{' '}
-                    <Link to={settingsHref('account')} className={`${ROW_LINK} underline underline-offset-2 hover:text-foreground`}>Settings › Profile</Link>.
+                    {book.description ?? t('Everyone with an account on this server.')} {rich('Each person fills in their own phone, job title and department under <a>Settings › Profile</a>.', { a: text => <Link to={settingsHref('account')} className={`${ROW_LINK} underline underline-offset-2 hover:text-foreground`}>{text}</Link> })}
                   </p>
                 ) : book.description && <p className="mt-1 max-w-prose text-sm text-muted-foreground">{book.description}</p>}
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {company ? plural(book.contact_count, 'person', 'people') : `${plural(book.contact_count, 'contact', 'contacts')}${manages ? '. You manage this book.' : edits ? '. You can edit it.' : ''}`}
+                  {company ? tn('{count} person', '{count} people', book.contact_count)
+                    : manages ? tn('{count} contact. You manage this book.', '{count} contacts. You manage this book.', book.contact_count)
+                    : edits ? tn('{count} contact. You can edit it.', '{count} contacts. You can edit it.', book.contact_count)
+                    : tn('{count} contact', '{count} contacts', book.contact_count)}
                 </p>
                 {!company && !edits && <PolicyNote reason={READ_ONLY} />}
               </div>
               {edits && (
                 <div className="flex shrink-0 items-center gap-2">
-                  {manages && <Button variant="outline" onClick={() => setDialog('share')}><UserPlus aria-hidden="true" />Share</Button>}
-                  <Button onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" />New contact</Button>
+                  {manages && <Button variant="outline" onClick={() => setDialog('share')}><UserPlus aria-hidden="true" />{t('Share')}</Button>}
+                  <Button onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" />{t('New contact')}</Button>
                   <DropdownMenu>
-                    <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`More actions for ${book.name}`}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+                    <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={t('More actions for {name}', { name: book.name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => setDialog('import')}>Import from a file…</DropdownMenuItem>
-                      {manages && <DropdownMenuItem onClick={() => setDialog('rename')}>Rename</DropdownMenuItem>}
-                      {manages && <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={confirmDeleteBook}>Delete book</DropdownMenuItem>}
+                      <DropdownMenuItem onClick={() => setDialog('import')}>{t('Import from a file…')}</DropdownMenuItem>
+                      {manages && <DropdownMenuItem onClick={() => setDialog('rename')}>{t('Rename')}</DropdownMenuItem>}
+                      {manages && <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={confirmDeleteBook}>{t('Delete book')}</DropdownMenuItem>}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
@@ -150,9 +153,9 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-row bg-card px-3.5 py-3">
               {edits && (
-                <ChipGroup label="View">
-                  <Chip selected={view === 'contacts'} onSelect={() => showView('contacts')}>Contacts</Chip>
-                  <Chip selected={view === 'bin'} onSelect={() => showView('bin')} count={binCount} countLabel="deleted">Deleted</Chip>
+                <ChipGroup label={t('View')}>
+                  <Chip selected={view === 'contacts'} onSelect={() => showView('contacts')}>{t('Contacts')}</Chip>
+                  <Chip selected={view === 'bin'} onSelect={() => showView('bin')} count={binCount} countLabel={tc('count', 'deleted')}>{t('Deleted')}</Chip>
                 </ChipGroup>
               )}
               <div className="min-w-0">
@@ -160,7 +163,7 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
                   <Switch id={phoneId} checked={!phoneRule.lock && !phonesOff.includes(book.id)} disabled={!!phoneRule.lock || settings.unavailable}
                     onCheckedChange={on => settings.change({ contacts_phone_books_off: on ? phonesOff.filter(id => id !== book.id) : [...phonesOff, book.id] })} />
                   <label htmlFor={phoneId} className="text-sm">
-                    On my phones <span className="text-muted-foreground">(with the UniHub app; read-only on Android)</span>
+                    {t('On my phones')} <span className="text-muted-foreground">{t('(with the UniHub app; read-only on Android)')}</span>
                   </label>
                 </div>
                 {phoneRule.lock && <PolicyNote reason={phoneRule.lock} />}
@@ -190,7 +193,7 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
             <AlertDialogDescription>{confirm?.description}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
             <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => confirm?.run()}>{confirm?.action}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

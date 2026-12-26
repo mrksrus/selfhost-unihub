@@ -86,6 +86,7 @@ const moduleArg = (args: Args) => args.module as AiModule;
 async function assertCanSend() {
   // The tool says so before the send; mail-send.ts and meeting-invitations.ts refuse it again at the moment of sending.
   if ((await policyForEveryone('ai.outgoing')).everyone.value === 'drafts') {
+    // i18n-skip: only an AI client's call reaches it, and the model reads it
     throw forbidden('AI_DRAFTS_ONLY', 'Your administrator allows AI assistants only to prepare drafts. Save a draft with mail_save_draft; the person sends it from UniHub.');
   }
 }
@@ -344,6 +345,7 @@ const TOOLS: Tool[] = [
     run: async (args, { route }) => {
       const values = (args.values && typeof args.values === 'object' ? args.values : {}) as Json;
       const outside = Object.keys(values).filter(key => !MODULE_SETTINGS[moduleArg(args)].includes(key));
+      // i18n-skip: the model reads it, not a person
       if (!Object.keys(values).length || outside.length) throw badRequest('AI_SETTING_NOT_OFFERED', `These are not settings of this module that an AI assistant may change: ${outside.join(', ') || 'none given'}.`);
       const settings = (await route('PUT /api/settings/values', { body: { values } })).settings as Json;
       return { settings: pick(settings, MODULE_SETTINGS[moduleArg(args)]) };
@@ -379,6 +381,7 @@ function routeCaller(caller: AiCaller, original: IncomingMessage, module: AiModu
     const path = pattern.replace(/:([A-Za-z]+)/g, (_match, name: string) => encodeURIComponent(params[name] ?? ''));
     const policies = routePolicies(spec, search);
     if (policies.length) await assertAllowed(caller.userId, policies);
+    // i18n-skip: the model reads it, not a person
     if (body !== undefined && Buffer.byteLength(JSON.stringify(body)) > (spec.body?.limit ?? DEFAULT_BODY_LIMIT)) throw badRequest('AI_INPUT_TOO_LARGE', 'The input is larger than UniHub accepts for this step.');
     const headers = { host: 'unihub.invalid', 'user-agent': original.headers['user-agent'], 'x-forwarded-for': original.headers['x-forwarded-for'], 'x-real-ip': original.headers['x-real-ip'] };
     const req = Object.assign(Object.create(original) as RouteRequest, { method, url: `${path}${search.size ? `?${search}` : ''}`, params, headers, aiCaller: caller, sessionDeviceId: null });

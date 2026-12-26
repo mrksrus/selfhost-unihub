@@ -17,6 +17,7 @@ import { movePending } from './calendar-move-state';
 import { ensureDefaultLocalCalendarForUser } from './calendar';
 import { moveCalendarSettings } from './settings';
 import { hintCalendarReach, peopleReaching, summary } from './calendar-shares';
+import { msg, s } from '../i18n';
 
 // A calendar's change of owner (F4): an offer the recipient accepts or
 // declines, a group manager's hand-over at once, and an administrator's
@@ -29,7 +30,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LEVELS = ['freebusy', 'titles', 'read', 'contribute', 'edit', 'manage'];
 const calendar = (id: string) => ({ kind: 'calendar' as const, id });
 const hidden = () => notFound('CALENDAR_NOT_FOUND', 'Calendar not found');
-const refused = (message = 'You cannot change this calendar.') => forbidden('CALENDAR_FORBIDDEN', message);
+const refused = (message = s('You cannot change this calendar.')) => forbidden('CALENDAR_FORBIDDEN', message);
 const invalid = (message: string) => badRequest('OFFER_INVALID', message);
 const noOffer = () => notFound('OFFER_NOT_FOUND', 'There is no offer for this calendar.');
 
@@ -300,7 +301,7 @@ async function ownershipNotice(userId: string, calendarId: string, connection: S
     FROM calendar_calendars c LEFT JOIN users u ON u.id = ? WHERE c.id = ?`, [typeof payload.otherId === 'string' ? payload.otherId : null, calendarId]);
   const notice = String(payload.notice) as CalendarOwnershipNotice;
   if (!row || (notice === 'offered' && row.offer_to !== userId) || (notice === 'archived' && row.archived_at == null)) return null;
-  return { calendar_id: calendarId, name: String(row.name), other: row.other == null ? 'the organisation' : String(row.other), notice };
+  return { calendar_id: calendarId, name: String(row.name), other: row.other == null ? msg`the organisation` : String(row.other), notice };
 }
 
 export { offerCalendar, acceptOffer, withdrawOffer, adminHandOver, archiveCalendar, sharedCalendarsOf, withdrawOffersOf, ownershipNotice };

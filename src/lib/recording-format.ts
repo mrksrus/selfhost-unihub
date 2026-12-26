@@ -1,5 +1,7 @@
 import type { StoredRecording } from '@/lib/recording-queue';
 import type { Recording, RecordingCategory } from '@/lib/recordings-api';
+import { t } from '@/i18n';
+import { formatDate, formatNumber } from '@/i18n/format';
 
 export function formatBytes(value: number) {
   if (!Number.isFinite(value) || value <= 0) return '0 B';
@@ -10,11 +12,12 @@ export function formatBytes(value: number) {
     size /= 1024;
     index += 1;
   }
-  return `${size.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
+  const digits = index === 0 ? 0 : 1;
+  return `${formatNumber(size, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })} ${units[index]}`;
 }
 
 export function formatDuration(value: number | null) {
-  if (!value || value < 0) return 'Unknown length';
+  if (!value || value < 0) return t('Unknown length');
   const total = Math.round(value);
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
@@ -22,10 +25,10 @@ export function formatDuration(value: number | null) {
 }
 
 export function formatRecordedAt(value: string | null | undefined) {
-  if (!value) return 'No recording date';
+  if (!value) return t('No recording date');
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'No recording date';
-  return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  if (Number.isNaN(date.getTime())) return t('No recording date');
+  return formatDate(date, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 /** Comma-separated tags, trimmed, without case-insensitive duplicates, at most 20. */
@@ -45,7 +48,7 @@ export function parseTags(value: string) {
 }
 
 export function filenameWithoutExtension(filename: string) {
-  return filename.replace(/\.[^.]+$/, '').trim() || 'Recording';
+  return filename.replace(/\.[^.]+$/, '').trim() || t('Recording');
 }
 
 export function toDatetimeLocalValue(value: string | Date | null | undefined) {
@@ -62,10 +65,10 @@ export function datetimeLocalToIso(value: string) {
 }
 
 export function storedRecordingStatus(item: StoredRecording, bytesUploaded: number) {
-  if (item.state === 'draft') return item.recovered ? 'Recovered, not saved yet' : 'Not saved yet';
-  if (item.state === 'failed') return `Upload refused: ${item.error || 'unknown error'}`;
+  if (item.state === 'draft') return item.recovered ? t('Recovered, not saved yet') : t('Not saved yet');
+  if (item.state === 'failed') return item.error ? t('Upload refused: {error}', { error: item.error }) : t('Upload refused: unknown error');
   const percent = item.size ? Math.round((bytesUploaded / item.size) * 100) : 0;
-  return item.error ? `Waiting to upload (${percent}%): ${item.error}` : `Uploading (${percent}%)`;
+  return item.error ? t('Waiting to upload ({percent}%): {error}', { percent, error: item.error }) : t('Uploading ({percent}%)', { percent });
 }
 
 /** The editable details of a recording, as form text. */
@@ -98,7 +101,7 @@ export const MAX_CHORDS_LENGTH = 10000;
 export function chordsLengthError(form: Pick<RecordingDetailsForm, 'category' | 'chords'>) {
   const length = form.category === 'music' ? form.chords.trim().length : 0;
   if (length <= MAX_CHORDS_LENGTH) return null;
-  return `Chords can be up to ${MAX_CHORDS_LENGTH.toLocaleString('en')} characters long; these have ${length.toLocaleString('en')}. Shorten them and save again.`;
+  return t('Chords can be up to {most} characters long; these have {length}. Shorten them and save again.', { most: formatNumber(MAX_CHORDS_LENGTH), length: formatNumber(length) });
 }
 
 /** The server fields of a details form. */

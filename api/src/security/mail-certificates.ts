@@ -3,6 +3,7 @@ import type { ConnectionOptions, PeerCertificate, TLSSocket } from 'node:tls';
 import net from 'node:net';
 import tls from 'node:tls';
 import { resolveMailConnectionTarget } from './outbound-network';
+import { msg } from '../i18n';
 
 // A mail server the user confirmed (mail_accounts.allow_self_signed) is trusted
 // while its certificate either verifies normally or is exactly the one the user
@@ -168,7 +169,7 @@ async function inspectMailCertificate(host: unknown, port: number, protocol: 'im
 async function inspectMailCertificates({ imap_host, imap_port, smtp_host, smtp_port }: { imap_host: unknown; imap_port: unknown; smtp_host: unknown; smtp_port: unknown }) {
   const inspect = (host: unknown, port: number, protocol: 'imap' | 'smtp') => inspectMailCertificate(host, port, protocol)
     .catch((error: Error) => ({ authorized: false, authorizationError: null, subject: null, issuer: null, valid_to: null, fingerprint256: null,
-      error: `Could not read the certificate: ${error.message}` }) as CertificateReport);
+      error: String(msg`Could not read the certificate: ${error.message}`) }) as CertificateReport);
   const [imap, smtp] = await Promise.all([
     inspect(imap_host, Number(imap_port) || 993, 'imap'),
     inspect(smtp_host, Number(smtp_port) || 587, 'smtp'),

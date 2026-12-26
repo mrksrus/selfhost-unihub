@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import type { MailAccount } from '@/lib/mail-api';
 import { SIGN_IN_PROVIDERS, type SignInProvider } from '@/lib/sign-in-api';
 import type { MailAccountEditor } from '@/hooks/use-mail-account-editor';
+import { t } from '@/i18n';
+import { rich } from '@/i18n/rich';
 
 const LINK = 'rounded-sm text-accent underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:inline-block touch:py-3 touch:-my-3';
 
@@ -30,31 +32,31 @@ export function ProviderSignInNote({ provider, editor, account, available, conve
   const state = editor.signIn.state.phase !== 'idle' && editor.signIn.state.provider === provider ? editor.signIn.state : { phase: 'idle' as const };
   const again = !!account && !convert && !account.is_active;
 
-  if (available === undefined) return <p role="status" className="text-sm text-muted-foreground">Checking the {name} sign-in…</p>;
+  if (available === undefined) return <p role="status" className="text-sm text-muted-foreground">{t('Checking the {name} sign-in…', { name })}</p>;
   if (!available) return (
     <p className="rounded-row bg-muted p-3 text-sm">
-      {name} sign-in is not set up on this server.{' '}
-      {can(user, 'server.settings') ? <>{setUp} under <Link to={settings} className={LINK}>{settingsName}</Link>.</>
-        : provider === 'google' ? 'Your administrator has to set up Google first, under Server settings, Google.' : `An administrator sets it up under ${settingsName}.`}
+      {t('{name} sign-in is not set up on this server.', { name })}{' '}
+      {can(user, 'server.settings') ? rich('{setUp} under <a>{settingsName}</a>.', { a: text => <Link to={settings} className={LINK}>{text}</Link> }, { setUp, settingsName })
+        : provider === 'google' ? t('Your administrator has to set up Google first, under Server settings, Google.') : t('An administrator sets it up under {settingsName}.', { settingsName })}
     </p>
   );
   return (
     <div className={again ? 'space-y-2 rounded-row bg-warning/10 p-3 text-sm' : 'space-y-2 text-sm'}>
-      {account && !convert && <p className="break-words"><span className="text-muted-foreground">Mailbox </span><span className="font-medium">{account.email_address}</span></p>}
-      {again && <p>{account.disconnected_at ? 'Disconnected. Sign in again to go on syncing and sending.'
-        : `This mailbox waits for you to sign in at ${name} again. Your mail is kept, and changes you made meanwhile are applied afterwards.`}</p>}
+      {account && !convert && <p className="break-words"><span className="text-muted-foreground">{t('Mailbox')} </span><span className="font-medium">{account.email_address}</span></p>}
+      {again && <p>{account.disconnected_at ? t('Disconnected. Sign in again to go on syncing and sending.')
+        : t('This mailbox waits for you to sign in at {name} again. Your mail is kept, and changes you made meanwhile are applied afterwards.', { name })}</p>}
       {/* Which mailbox it is, the provider says only on the way back: the dialog names it before the person leaves. */}
       {(again || convert || !account) && <p className="text-muted-foreground">
-        {account ? `Sign in as ${account.username || account.email_address}: another account is refused.`
-          : `You sign in on ${name}'s page and come back here; UniHub never sees your ${name} password. The mailbox is the account you sign in with there.`}
+        {account ? t('Sign in as {address}: another account is refused.', { address: account.username || account.email_address })
+          : t('You sign in on {name}\'s page and come back here; UniHub never sees your {name} password. The mailbox is the account you sign in with there.', { name })}
         {/* Google lets a person untick single permissions; without mail's the sign-in is refused. */}
-        {provider === 'google' && ' Leave what Google asks about ticked: mail, and the calendar if you want it here.'}
-        {opensLinksOutside() && ` ${name}'s page opens in your phone's browser.`}
+        {provider === 'google' && t(' Leave what Google asks about ticked: mail, and the calendar if you want it here.')}
+        {opensLinksOutside() && t(' {name}\'s page opens in your phone\'s browser.', { name })}
       </p>}
       {state.phase === 'waiting' && !state.resumed && (
         <p role="status" className="flex items-start gap-2">
           <Loader2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" />
-          <span>Waiting for you at {name}. Finish the sign-in in your browser, then come back to UniHub.</span>
+          <span>{t('Waiting for you at {name}. Finish the sign-in in your browser, then come back to UniHub.', { name })}</span>
         </p>
       )}
       {state.phase === 'failed' && (
@@ -68,10 +70,10 @@ export function ProviderSignInNote({ provider, editor, account, available, conve
           {(again || convert) && (
             <Button type="button" size="sm" variant={convert ? 'outline' : 'default'} disabled={busy} onClick={() => editor.signInAgain(account!)}>
               {state.phase === 'starting' && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
-              {convert ? `Sign in with ${name} instead` : 'Sign in again'}
+              {convert ? t('Sign in with {name} instead', { name }) : t('Sign in again')}
             </Button>
           )}
-          {state.phase === 'waiting' && <Button type="button" size="sm" variant="outline" onClick={cancel}>Cancel sign-in</Button>}
+          {state.phase === 'waiting' && <Button type="button" size="sm" variant="outline" onClick={cancel}>{t('Cancel sign-in')}</Button>}
         </div>
       )}
       {note && <p className="text-muted-foreground">{note}</p>}

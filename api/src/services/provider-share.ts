@@ -17,6 +17,7 @@ export async function shareAtProvider(userId: string, calendarId: string, body: 
   // The provider mails its own invitation, which cannot carry UniHub's notice (ai-access.ts aiOutgoing).
   const outgoing = await (require('./ai-access') as typeof import('./ai-access')).aiOutgoing(userId);
   if (outgoing && outgoing.mode !== 'unmarked') {
+    // i18n-skip: only an AI client's call reaches it, and the model reads it
     throw forbidden('AI_PROVIDER_SHARE_REFUSED', 'Google or Microsoft would send this invitation without UniHub\'s notice that an AI assistant sent it. Share the calendar in UniHub instead, or ask the person to share it themselves.');
   }
   const target = await loadCalendarContext(userId, calendarId);

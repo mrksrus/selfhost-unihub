@@ -6,6 +6,40 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.46.0 German
+
+UniHub in English and German: each person chooses, or follows their device,
+and an administrator sets the default for devices in other languages. How it
+works is in [Languages](docs/LOCALISATION.md). No database upgrade. The
+Android and iPhone apps need an update: their own screens are now German on a
+German phone; older apps in the window keep working.
+
+- UniHub can speak German. Settings › Profile has "Language": Same as this
+  device (the default), English or Deutsch; the page reloads in the new
+  language. Administrators set the default language for devices in
+  another language under Admin › Server settings. Refusals, notifications
+  and UniHub's own mails follow each person's language.
+  Dates, times and numbers follow the language. What people and providers
+  wrote (names, subjects, folders) stays as it is. The Android app's own
+  screens and notification channels, and the iPhone app's own screens and
+  its page in the iPhone's Settings, follow the phone's language
+  ([Languages](docs/LOCALISATION.md)).
+- Reference pictures: the four Admin › Server settings pictures show the new
+  Language section.
+- Reference pictures: 45 screens in both themes changed by a few to 405
+  pixels, with the same words. Their English sentences are one text now where
+  they were several pieces, which moves letters by a fraction of a pixel:
+  first run, setup link, reset password, merge review, the ToDo board, the
+  assignee picker, a failed ToDo refresh, a shared book's share dialog, an
+  offered calendar, an account's calendars; in Admin backups, policies, a
+  group's policies, chat retention, security review, the activity log, server
+  mail, S/MIME, a person; a chat's earlier messages, the people of a chat, a
+  device that waits for Chat with and without its code, the devices list, a
+  mail conversation, pinned folders, a folder's Move, a Google, an Exchange
+  and a Microsoft mailbox on a phone, mail signing.
+- Reference pictures: a shared book's share dialog in both themes, where the
+  iPhone app's text for "On my phones" meets the one-text sentences.
+
 ## 0.44.2
 
 Repository layout only: nothing changes in the app. No database upgrade. The

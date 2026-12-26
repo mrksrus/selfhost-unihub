@@ -64,6 +64,12 @@ test('Add person: a setup link works once and only for its person, or the admini
   assert.equal(checked.status, 200);
   assert.deepEqual([checked.body.email, checked.body.full_name, checked.body.rules_revision], ['eve@example.test', 'Eve Example', revision]);
   assert.ok((checked.body.data_rules as string[]).length > 0);
+  // In the page's language, with the same revision: accepting confirms the English rules.
+  const { trMaybe } = require('../dist/src/i18n') as typeof import('../src/i18n');
+  const german = await anonymous.request('POST', '/api/auth/invite/check', { token }, { 'accept-language': 'de' });
+  assert.equal(german.body.rules_revision, revision);
+  assert.deepEqual(german.body.data_rules, (checked.body.data_rules as string[]).map(rule => trMaybe('de', rule)));
+  assert.notDeepEqual(german.body.data_rules, checked.body.data_rules);
   assert.deepEqual(await status(anonymous.request('POST', '/api/auth/invite/check', { token: token.replace(/^./, token[0] === 'A' ? 'B' : 'A') })), [404, 'INVITE_INVALID']);
 
   // A password below her minimum is refused; then she is signed in, with the revision confirmed.

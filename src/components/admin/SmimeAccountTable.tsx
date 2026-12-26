@@ -2,6 +2,7 @@ import { useId, type ReactNode, type Ref } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { accountWho, type SmimeAccountRow } from '@/lib/smime-api';
 import { cn } from '@/lib/utils';
+import { t, tc } from '@/i18n';
 
 /** One mail account of the table, with what the page says about it. */
 export interface AccountLine extends SmimeAccountRow {
@@ -33,7 +34,7 @@ function Cell({ label, value, note }: { label: string; value: string | null; not
   return (
     <span className="block min-w-0 break-words">
       {/* The headings above the columns say it on a wide window; on a phone each value carries its own. */}
-      <span className="text-muted-foreground lg:sr-only">{label}: </span>{value ? soft(value) : 'None'}
+      <span className="text-muted-foreground lg:sr-only">{label}: </span>{value ? soft(value) : tc('no value', 'None')}
       {note && <span className="block text-warning">{note}</span>}
     </span>
   );
@@ -65,26 +66,26 @@ export function SmimeAccountTable({ label, stateHeading, lines, selected, onSele
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-3">
         <div className="flex items-center gap-3">
           <Checkbox id={`${id}-all`} disabled={open.length === 0} checked={chosen === 0 ? false : chosen === open.length ? true : 'indeterminate'} onCheckedChange={() => set(open, chosen < open.length)} />
-          <label htmlFor={`${id}-all`} className="text-sm font-medium">Select all</label>
+          <label htmlFor={`${id}-all`} className="text-sm font-medium">{t('Select all')}</label>
         </div>
-        <p ref={statusRef} tabIndex={-1} role="status" className="text-sm text-muted-foreground">{chosen} of {open.length} selected{elsewhere > 0 && `, and ${elsewhere} more that this filter does not show`}</p>
+        <p ref={statusRef} tabIndex={-1} role="status" className="text-sm text-muted-foreground">{elsewhere > 0 ? t('{chosen} of {count} selected, and {elsewhere} more that this filter does not show', { chosen, count: open.length, elsewhere }) : t('{chosen} of {count} selected', { chosen, count: open.length })}</p>
         <div className="ml-auto">{action}</div>
       </div>
       <div aria-hidden="true" className="hidden gap-3 px-3.5 py-2 text-sm text-muted-foreground lg:flex">
         <span className={BOX} />
-        <div className={cn('flex-1', COLUMNS)}><span>Person</span><span>Login</span><span>Email Address</span><span>Mail server</span><span>{stateHeading}</span></div>
+        <div className={cn('flex-1', COLUMNS)}><span>{t('Person')}</span><span>{t('Login')}</span><span>{t('Email Address')}</span><span>{t('Mail server')}</span><span>{stateHeading}</span></div>
       </div>
       <ul aria-label={label} className="px-3.5">
         {lines.map(line => {
           const cells = (
             <>
               <span className="block min-w-0 break-words">
-                <span className={line.full_name ? 'font-medium' : 'text-muted-foreground'}>{line.full_name || 'No name'}</span>
+                <span className={line.full_name ? 'font-medium' : 'text-muted-foreground'}>{line.full_name || t('No name')}</span>
                 {line.under && <span className="block text-xs text-muted-foreground">{line.under}</span>}
               </span>
-              <Cell label="Login" value={line.username} note={line.loginNote} />
-              <Cell label="Email Address" value={line.email_address} />
-              <Cell label="Mail server" value={line.imap_host} note={line.serverNote} />
+              <Cell label={t('Login')} value={line.username} note={line.loginNote} />
+              <Cell label={t('Email Address')} value={line.email_address} />
+              <Cell label={t('Mail server')} value={line.imap_host} note={line.serverNote} />
               <span className="block min-w-0 break-words">{line.state}</span>
               {line.note && <span className="block min-w-0 break-words text-xs text-muted-foreground lg:col-span-full lg:mt-1">{line.note}</span>}
             </>

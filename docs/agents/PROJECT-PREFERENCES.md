@@ -222,6 +222,30 @@ window size; nothing folds away"), `src/components/todo/TaskRow.tsx`,
 `src/components/ui/chips.tsx`, `src/components/ui/row-actions.tsx`, CHANGELOG
 0.20.0 (collapsed panels removed).
 
+#### P-93 English and German, in each person's language
+
+Accepted 2026-12-23 (maintainer, D301 to D311, for 0.46.0). Being built in
+0.46.0; not yet runtime-tested.
+
+UniHub speaks English and German, English by default. Each person chooses
+their language in Settings › Profile: "Same as this device" (the default),
+English or Deutsch. With "Same as this device" the page follows the
+device's languages, the first that is English or German. An administrator
+sets the installation's default language in Admin › Server settings; it
+applies on a device whose language is neither, and to mails and
+notifications until a device of the person has used UniHub. Pages,
+refusals, notifications and UniHub's own mails follow the person's
+language; a change reloads the page. German addresses people with "du".
+Dates and numbers follow the language. What people named themselves
+(calendars, folders, lists) is never translated; folders UniHub recognises
+by role show the role's name in the person's language. The phone apps' own
+screens follow the phone's language. Documentation, logs and the API's
+machine fields stay English.
+
+Evidence: `src/i18n/`, `api/src/i18n/`, `api/src/services/settings-registry.ts`
+(`language`, `language_seen`), `api/tests/language-mysql-integration.test.cts`,
+`src/test/language.test.tsx`.
+
 #### P-94 AI access: OAuth only, denied by default, never chat
 
 Accepted 2026-12-23 (maintainer, for 0.43.0). Built in 0.43.0

@@ -35,7 +35,7 @@ test('GET /api/start answers what the five start routes answer, for the session\
     const { security, ...parts } = start;
     assert.deepEqual(Object.keys(security).sort(), ['activity', 'findings', 'new_sign_ins']);
     assert.deepEqual({ ...parts, device: steady(current), view_key: undefined },
-      { user: me.user, csrfToken: me.csrfToken, modules: modules.modules, pages: modules.pages, policies, settings: settings.settings, device: steady(device), view_key: undefined });
+      { user: me.user, csrfToken: me.csrfToken, modules: modules.modules, pages: modules.pages, policies, settings: settings.settings, default_language: 'en', device: steady(device), view_key: undefined });
     assert.match(start.view_key, /^[A-Za-z0-9_-]{43}$/);
     return start;
   };

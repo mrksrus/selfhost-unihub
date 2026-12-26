@@ -90,6 +90,12 @@
     <string name="notifications_blocked">Allow notifications for UniHub in Android\'s settings, then turn them on again.</string>
     <string name="notifications_superseded">Try again.</string>
     <string name="notifications_unknown">This app does not know that request.</string>
+    <string name="notifications_sign_in_first">Sign in to UniHub first.</string>
+    <string name="notifications_server_failed">The server could not turn on notifications.</string>
+    <string name="notifications_server_too_old">This UniHub server does not send notifications to the app yet. Update the server first.</string>
+    <string name="notifications_session_changed">You signed in or out meanwhile. Try again.</string>
+    <string name="notifications_unreachable">Could not reach the server. Check your connection and try again.</string>
+    <string name="account_not_added">Not added</string>
     <!-- The app lock (AppLock). The prompt title is what the e2e tests wait for. -->
     <string name="app_lock_prompt_title">Unlock UniHub</string>
     <string name="app_lock_cover">UniHub is locked</string>
@@ -113,6 +119,9 @@
     <string name="widget_today">Today</string>
     <string name="widget_tomorrow">Tomorrow</string>
     <string name="widget_all_day">All day</string>
+    <!-- Date patterns of java.time, with the phone's names of days and months. -->
+    <string name="widget_date_pattern">EEE d MMM</string>
+    <string name="widget_date_time_pattern">EEE d MMM, HH:mm</string>
     <string name="widget_agenda_empty">Nothing in the next 14 days</string>
     <string name="widget_tasks_empty">No open tasks</string>
     <string name="widget_signed_out">Sign in to UniHub to see this</string>

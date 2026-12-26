@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { t } from '@/i18n';
 
 /** A voice message stops by itself at this length. */
 export const MAX_VOICE_SECONDS = 600;
@@ -45,7 +46,7 @@ export function useVoiceCapture(onRecorded: (recording: VoiceRecording) => void)
     if (session.current) return;
     const type = typeof MediaRecorder === 'undefined' ? undefined : TYPES.find(item => MediaRecorder.isTypeSupported(item));
     if (!navigator.mediaDevices?.getUserMedia || !type) {
-      toast({ title: 'Voice messages cannot be recorded in this browser', variant: 'destructive' });
+      toast({ title: t('Voice messages cannot be recorded in this browser'), variant: 'destructive' });
       return;
     }
     const current: Session = { recorder: null, stream: null, keep: false, cancelled: false, startedAt: 0 };
@@ -57,9 +58,9 @@ export function useVoiceCapture(onRecorded: (recording: VoiceRecording) => void)
     } catch (error) {
       if (session.current === current) { session.current = null; setState('idle'); }
       const name = (error as { name?: string } | null)?.name;
-      toast({ title: 'Could not start recording', variant: 'destructive', description: name === 'NotAllowedError' || name === 'SecurityError'
-        ? 'UniHub may not use the microphone. Allow the microphone for this site in the browser, or for the app in the phone\'s settings, then try again.'
-        : name === 'NotFoundError' ? 'No microphone was found on this device.' : error instanceof Error ? error.message : 'Microphone access failed' });
+      toast({ title: t('Could not start recording'), variant: 'destructive', description: name === 'NotAllowedError' || name === 'SecurityError'
+        ? t('UniHub may not use the microphone. Allow the microphone for this site in the browser, or for the app in the phone\'s settings, then try again.')
+        : name === 'NotFoundError' ? t('No microphone was found on this device.') : error instanceof Error ? error.message : t('Microphone access failed') });
       return;
     }
     const stream = current.stream;
@@ -73,7 +74,7 @@ export function useVoiceCapture(onRecorded: (recording: VoiceRecording) => void)
       // The microphone must not stay on behind a recorder that never started.
       stream.getTracks().forEach(track => track.stop());
       if (session.current === current) { session.current = null; setState('idle'); }
-      toast({ title: 'Could not start recording', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast({ title: t('Could not start recording'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
       return;
     }
     current.recorder = recorder;
@@ -84,7 +85,7 @@ export function useVoiceCapture(onRecorded: (recording: VoiceRecording) => void)
       if (!current.keep) return;
       const chosen = recorder.mimeType || type;
       const length = Math.min(MAX_VOICE_SECONDS, Math.round((Date.now() - current.startedAt) / 1000));
-      recorded.current({ blob: new Blob(chunks, { type: chosen }), type: chosen, name: `Voice message.${chosen.startsWith('audio/mp4') ? 'm4a' : 'webm'}`, seconds: length });
+      recorded.current({ blob: new Blob(chunks, { type: chosen }), type: chosen, name: t('Voice message.{extension}', { extension: chosen.startsWith('audio/mp4') ? 'm4a' : 'webm' }), seconds: length });
     };
     current.startedAt = Date.now();
     setState('recording');

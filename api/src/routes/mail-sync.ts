@@ -8,6 +8,8 @@ import {
   cancelMailAccountSync,
 } from '../services/mail';
 import { routeError } from './mail-route-helpers';
+import { tr } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 interface Input { account_id?: string }
@@ -48,7 +50,7 @@ export = {
         if (result?.success === false) log.error('SYNC', 'Account sync failed', 'error' in result ? result.error : undefined, { account_id, provider: 'imap' });
       });
       return { success: true, started: job.started, alreadyRunning: job.alreadyRunning,
-        account_id, message: job.started ? 'Sync queued; check status for progress.' : 'This account is already queued or syncing.',
+        account_id, message: tr(await currentLanguage(), job.started ? 'Sync queued; check status for progress.' : 'This account is already queued or syncing.'),
         status: job.started ? 202 : 200 };
     } catch (error) {
       console.error('[SYNC] Sync error:', error);

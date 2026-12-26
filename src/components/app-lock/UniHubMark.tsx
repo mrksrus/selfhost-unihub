@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 export function UniHubMark({ className }: { className?: string }) {
   return (
     <div aria-hidden="true" className={cn('flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-2xl font-semibold text-accent-foreground', className)}>
+      {/* i18n-skip: the mark */}
       U
     </div>
   );

@@ -9,6 +9,7 @@ import { GripVertical } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { t } from '@/i18n';
 
 // The one place dnd-kit is used (0.27.0): rows a person can reorder by their
 // ≡ handle. With a mouse the drag starts after 4 px; on a touch screen after
@@ -61,7 +62,7 @@ interface Props<T> {
 }
 
 const INSTRUCTIONS: ScreenReaderInstructions = {
-  draggable: 'Press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.',
+  draggable: t('Press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.'),
 };
 
 /** The input a pointer drag started with, so only its own events are followed. */
@@ -143,7 +144,7 @@ export function SortableList<T>({ items, getId, getName, label, onReorder, disab
   const position = useCallback((id: UniqueIdentifier) => ids.indexOf(String(id)) + 1, [ids]);
   const nameOf = useCallback((id: UniqueIdentifier) => {
     const item = items.find(entry => getId(entry) === String(id));
-    return item ? getName(item) : 'Row';
+    return item ? getName(item) : t('Row');
   }, [items, getId, getName]);
 
   // Picking a row up puts it over itself first; that is not a move worth announcing.
@@ -151,21 +152,21 @@ export function SortableList<T>({ items, getId, getName, label, onReorder, disab
   const announcements = useMemo<Announcements>(() => ({
     onDragStart: ({ active }) => {
       moved.current = false;
-      return `Picked up ${nameOf(active.id)}, position ${position(active.id)} of ${ids.length} in ${label}.`;
+      return t('Picked up {nameOf}, position {position} of {count} in {label}.', { nameOf: nameOf(active.id), position: position(active.id), count: ids.length, label });
     },
     onDragOver: ({ active, over }) => {
-      if (!over) return `${nameOf(active.id)} is no longer over the list.`;
-      if (over.id === active.id) return moved.current ? `${nameOf(active.id)} is back at position ${position(active.id)} of ${ids.length} in ${label}.` : undefined;
+      if (!over) return t('{nameOf} is no longer over the list.', { nameOf: nameOf(active.id) });
+      if (over.id === active.id) return moved.current ? t('{nameOf} is back at position {position} of {count} in {label}.', { nameOf: nameOf(active.id), position: position(active.id), count: ids.length, label }) : undefined;
       moved.current = true;
-      return `${nameOf(active.id)} moved to position ${position(over.id)} of ${ids.length} in ${label}.`;
+      return t('{nameOf} moved to position {position} of {count} in {label}.', { nameOf: nameOf(active.id), position: position(over.id), count: ids.length, label });
     },
     onDragEnd: ({ active, over }) => {
-      if (outside.current) return `Dropped outside ${label}. ${nameOf(active.id)} is back at position ${position(active.id)} of ${ids.length} in ${label}.`;
+      if (outside.current) return t('Dropped outside {label}. {nameOf} is back at position {position} of {count} in {label}.', { label, nameOf: nameOf(active.id), position: position(active.id), count: ids.length });
       return over && over.id !== active.id
-        ? `${nameOf(active.id)} dropped at position ${position(over.id)} of ${ids.length} in ${label}.`
-        : `${nameOf(active.id)} stays at position ${position(active.id)} of ${ids.length} in ${label}.`;
+        ? t('{nameOf} dropped at position {position} of {count} in {label}.', { nameOf: nameOf(active.id), position: position(over.id), count: ids.length, label })
+        : t('{nameOf} stays at position {position} of {count} in {label}.', { nameOf: nameOf(active.id), position: position(active.id), count: ids.length, label });
     },
-    onDragCancel: ({ active }) => `Reordering cancelled. ${nameOf(active.id)} is back at position ${position(active.id)} of ${ids.length} in ${label}.`,
+    onDragCancel: ({ active }) => t('Reordering cancelled. {nameOf} is back at position {position} of {count} in {label}.', { nameOf: nameOf(active.id), position: position(active.id), count: ids.length, label }),
   }), [nameOf, position, ids.length, label]);
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
@@ -231,7 +232,7 @@ interface DragHandleProps extends HandleProps {
  */
 export const DragHandle = forwardRef<HTMLButtonElement, DragHandleProps>(function DragHandle({ label, revealOnHover = false, dragging = false, className, ...props }, ref) {
   return (
-    <Button ref={ref} type="button" variant="ghost" size="icon-sm" aria-label={label} title="Drag to reorder"
+    <Button ref={ref} type="button" variant="ghost" size="icon-sm" aria-label={label} title={t('Drag to reorder')}
       onContextMenu={event => event.preventDefault()}
       className={cn('shrink-0 touch-manipulation select-none text-muted-foreground [-webkit-touch-callout:none]',
         dragging ? 'cursor-grabbing' : 'cursor-grab',

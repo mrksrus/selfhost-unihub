@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Play, Square } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { t } from '@/i18n';
 
 export function RecordingPlayer({ id, autoPlay = false }: { id: string; autoPlay?: boolean }) {
   const [useMp3, setUseMp3] = useState(false);
@@ -19,13 +20,13 @@ export function RecordingPlayer({ id, autoPlay = false }: { id: string; autoPlay
       />
       {playbackFailed && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <span>{useMp3 ? 'MP3 playback is unavailable. You can still download the original.' : 'This browser could not play the original audio.'}</span>
+          <span>{useMp3 ? t('MP3 playback is unavailable. You can still download the original.') : t('This browser could not play the original audio.')}</span>
           {!useMp3 && (
             <Button size="sm" variant="outline" onClick={() => {
               setPlaybackFailed(false);
               setUseMp3(true);
             }}>
-              Try MP3 playback
+              {t('Try MP3 playback')}
             </Button>
           )}
         </div>
@@ -41,7 +42,7 @@ export function RecordingPlayer({ id, autoPlay = false }: { id: string; autoPlay
  */
 export function PlayButton({ title, playing, onToggle }: { title: string; playing: boolean; onToggle: () => void }) {
   return (
-    <button type="button" onClick={onToggle} aria-pressed={playing} aria-label={playing ? `Close the player for ${title}` : `Play ${title}`}
+    <button type="button" onClick={onToggle} aria-pressed={playing} aria-label={playing ? t('Close the player for {title}', { title }) : t('Play {title}', { title })}
       className={cn('tap-area mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] touch:h-6 touch:w-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         playing ? 'border-accent bg-accent text-accent-foreground' : 'border-muted-foreground/60 text-muted-foreground hover:border-accent hover:text-accent')}>
       {playing

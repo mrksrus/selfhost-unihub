@@ -10,6 +10,7 @@ import { recordAudit, recordAuditAfter } from './audit';
 import { assertPasswordLength, createResetLink, endLiveLink, personOfResetLink } from './invites';
 import { realtime } from './realtime';
 import { deliver, passwordChangedMail, resetMail, serverMailReady } from './server-mail';
+import { userLanguage } from '../i18n/language';
 import { endUserSessions } from './sessions';
 import { resolvePolicy } from './settings';
 import { passwordMinimum } from './sign-in-policies';
@@ -41,7 +42,8 @@ async function sendResetLink(email: string, req: AuthRequest | null) {
   const token = await createResetLink(userId);
   if (!token) return;
   await recordAuditAfter({ action: 'auth.password_reset_requested', actorId: userId, targetUserId: userId, req });
-  await deliver(String(person.email), settings => resetMail(settings, token));
+  const lang = await userLanguage(userId);
+  await deliver(String(person.email), settings => resetMail(settings, lang, token));
 }
 
 /** Starts sendResetLink once the answer is sent; its failures are logged, never thrown. */
@@ -80,7 +82,8 @@ async function completePasswordReset(input: { token: unknown; password: string; 
     return linked;
   });
   realtime.closeUser(person.userId);
-  deliver(person.email, passwordChangedMail).catch(error => log.error('AUTH', 'The password-changed mail failed', error));
+  userLanguage(person.userId).then(lang => deliver(person.email, settings => passwordChangedMail(settings, lang)))
+    .catch(error => log.error('AUTH', 'The password-changed mail failed', error));
 }
 
 export { passwordResetOffered, requestPasswordReset, checkResetLink, resetPersonOf, completePasswordReset };

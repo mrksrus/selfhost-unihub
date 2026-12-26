@@ -20,6 +20,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { t, tn } from '@/i18n';
 
 // What a group's manager and an administrator do to a calendar no person
 // owns (new, name and colour, share, delete), and an administrator to any
@@ -32,11 +33,10 @@ export type SharedCalendar = Pick<SharedCalendarSummary, 'id' | 'name' | 'color'
 type Open = { action: 'edit' | 'share' | 'delete' | 'hand-over' | 'archive'; calendar: SharedCalendar }
   | { action: 'new'; calendar?: undefined; groupId: string | null; groups?: readonly { id: string; name: string }[] };
 
-const count = (number: number, one: string, many: string) => `${number} ${number === 1 ? one : many}`;
 /** "Group Support, 3 shares, 12 events, archived", as administrators see a calendar. */
 export const calendarMeta = (calendar: SharedCalendarSummary) => [
-  calendar.owner_kind === 'group' ? `Group ${calendar.group?.name ?? ''}` : calendar.owner_kind === 'organisation' ? 'Organisation' : calendar.owner?.full_name || calendar.owner?.email,
-  count(calendar.share_count, 'share', 'shares'), count(calendar.event_count, 'event', 'events'), calendar.archived_at && 'archived',
+  calendar.owner_kind === 'group' ? t('Group {name}', { name: calendar.group?.name ?? '' }) : calendar.owner_kind === 'organisation' ? t('Organisation') : calendar.owner?.full_name || calendar.owner?.email,
+  tn('{count} share', '{count} shares', calendar.share_count), tn('{count} event', '{count} events', calendar.event_count), calendar.archived_at && t('archived'),
 ].filter(Boolean).join(', ');
 
 /**
@@ -50,12 +50,12 @@ export function NewOwnerSelect({ id, value, onChange, first = [], last = [], exc
   const people = (usePeople().data ?? []).filter(person => person.is_active && person.id !== except);
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger id={id}><SelectValue placeholder="Choose what happens to it" /></SelectTrigger>
+      <SelectTrigger id={id}><SelectValue placeholder={t('Choose what happens to it')} /></SelectTrigger>
       <SelectContent>
         {first.map(([choice, label]) => <SelectItem key={choice} value={choice}>{label}</SelectItem>)}
-        {organisation && <SelectItem value="organisation">Make it an organisation calendar</SelectItem>}
+        {organisation && <SelectItem value="organisation">{t('Make it an organisation calendar')}</SelectItem>}
         <SelectGroup>
-          <SelectLabel>Hand it to</SelectLabel>
+          <SelectLabel>{t('Hand it to')}</SelectLabel>
           {people.map(person => <SelectItem key={person.id} value={person.id}>{personTarget(person)}</SelectItem>)}
         </SelectGroup>
         {last.map(([choice, label]) => <SelectItem key={choice} value={choice}>{label}</SelectItem>)}
@@ -88,22 +88,22 @@ export function useSharedCalendarActions() {
   const save = useSessionMutation({
     mutationFn: () => calendar ? calendarSharesApi.update(calendar.id, { name: form.name.trim(), color: form.color })
       : calendarSharesApi.create({ name: form.name.trim(), color: form.color, group_id: form.groupId || null, ...(form.groupId ? { group_tasks: tasks, notify_members: notifyMembers } : {}) }),
-    onSuccess: saved => done(calendar ? `${saved.name} saved` : `${saved.name} created`,
-      calendar ? undefined : saved.group && tasks ? `Members of ${saved.group.name} can claim unassigned tasks in ToDo.` : saved.group ? `Every member of ${saved.group.name} finds it in their Calendar panel.` : 'Share it with people or groups next.'),
-    onError: failed('Could not save the calendar'),
+    onSuccess: saved => done(calendar ? t('{name} saved', { name: saved.name }) : t('{name} created', { name: saved.name }),
+      calendar ? undefined : saved.group && tasks ? t('Members of {name} can claim unassigned tasks in ToDo.', { name: saved.group.name }) : saved.group ? t('Every member of {name} finds it in their Calendar panel.', { name: saved.group.name }) : t('Share it with people or groups next.')),
+    onError: failed(t('Could not save the calendar')),
   });
   const remove = useSessionMutation({
     mutationFn: (target: SharedCalendar) => calendarSharesApi.remove(target.id),
-    onSuccess: (_answer, target) => done(`${target.name} deleted`, 'An administrator can restore it under Admin › Calendars.'),
-    onError: failed('Could not delete the calendar'),
+    onSuccess: (_answer, target) => done(t('{name} deleted', { name: target.name }), t('An administrator can restore it under Admin › Calendars.')),
+    onError: failed(t('Could not delete the calendar')),
   });
   // The administrator's two changes carry their password.
   const change = useSecretMutation({
     mutationFn: ({ target, password, handTo }: { target: SharedCalendar; password: string; handTo: string | null }) =>
       handTo ? calendarSharesApi.adminHandOver(target.id, handTo, password) : calendarSharesApi.adminArchive(target.id, !target.archived_at, password),
-    onSuccess: (_answer, { target, handTo }) => done(handTo ? `${target.name} handed over` : target.archived_at ? `${target.name} can be changed again` : `${target.name} archived`,
-      handTo && target.owner ? 'Its former owner was told and can still edit it.' : undefined),
-    onError: failed('Could not change the calendar'),
+    onSuccess: (_answer, { target, handTo }) => done(handTo ? t('{name} handed over', { name: target.name }) : target.archived_at ? t('{name} can be changed again', { name: target.name }) : t('{name} archived', { name: target.name }),
+      handTo && target.owner ? t('Its former owner was told and can still edit it.') : undefined),
+    onError: failed(t('Could not change the calendar')),
   });
 
   /** One calendar as a row: its colour, name and numbers, and its actions in a menu. */
@@ -115,13 +115,13 @@ export function useSharedCalendarActions() {
         {meta && <span className="block truncate text-sm text-muted-foreground">{meta}</span>}
       </span>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={`Actions for ${target.name}`}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={t('Actions for {name}', { name: target.name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {may.manage && <DropdownMenuItem onClick={() => open({ action: 'edit', calendar: target })}>Name and color</DropdownMenuItem>}
-          {may.manage && <DropdownMenuItem onClick={() => open({ action: 'share', calendar: target })}>Share</DropdownMenuItem>}
-          {may.admin && <DropdownMenuItem onClick={() => open({ action: 'hand-over', calendar: target })}>Hand over…</DropdownMenuItem>}
-          {may.admin && <DropdownMenuItem onClick={() => open({ action: 'archive', calendar: target })}>{target.archived_at ? 'Unarchive' : 'Archive'}</DropdownMenuItem>}
-          {may.manage && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => open({ action: 'delete', calendar: target })}>Delete</DropdownMenuItem></>}
+          {may.manage && <DropdownMenuItem onClick={() => open({ action: 'edit', calendar: target })}>{t('Name and color')}</DropdownMenuItem>}
+          {may.manage && <DropdownMenuItem onClick={() => open({ action: 'share', calendar: target })}>{t('Share')}</DropdownMenuItem>}
+          {may.admin && <DropdownMenuItem onClick={() => open({ action: 'hand-over', calendar: target })}>{t('Hand over…')}</DropdownMenuItem>}
+          {may.admin && <DropdownMenuItem onClick={() => open({ action: 'archive', calendar: target })}>{target.archived_at ? t('Unarchive') : t('Archive')}</DropdownMenuItem>}
+          {may.manage && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => open({ action: 'delete', calendar: target })}>{t('Delete')}</DropdownMenuItem></>}
         </DropdownMenuContent>
       </DropdownMenu>
     </li>
@@ -133,54 +133,54 @@ export function useSharedCalendarActions() {
       <Dialog open={naming} onOpenChange={next => { if (!next && !save.isPending) close(); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{calendar ? `Name and color of ${calendar.name}` : 'New calendar'}</DialogTitle>
+            <DialogTitle>{calendar ? t('Name and color of {name}', { name: calendar.name }) : t('New calendar')}</DialogTitle>
             <DialogDescription>
-              {calendar ? 'For everyone who has this calendar. Each person can still pick a color of their own.'
-                : form.groupId ? tasks ? 'Every member can edit this list in ToDo: add tasks, give them to each other and move them.' : 'Everyone in the group can see events. No replies or automatic tasks.'
-                : 'A calendar of the organisation. Nobody sees it until you share it with people or groups.'}
+              {calendar ? t('For everyone who has this calendar. Each person can still pick a color of their own.')
+                : form.groupId ? tasks ? t('Every member can edit this list in ToDo: add tasks, give them to each other and move them.') : t('Everyone in the group can see events. No replies or automatic tasks.')
+                : t('A calendar of the organisation. Nobody sees it until you share it with people or groups.')}
             </DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (form.name.trim() && !save.isPending) save.mutate(); }}>
             <div className="space-y-2">
-              <Label htmlFor="shared-calendar-name">Name</Label>
+              <Label htmlFor="shared-calendar-name">{t('Name')}</Label>
               <Input id="shared-calendar-name" value={form.name} maxLength={100} autoComplete="off" onChange={event => setForm(prev => ({ ...prev, name: event.target.value }))} />
             </div>
             {dialog?.action === 'new' && dialog.groups && (
               <div className="space-y-2">
-                <Label htmlFor="shared-calendar-for">For</Label>
+                <Label htmlFor="shared-calendar-for">{t('For')}</Label>
                 <Select value={form.groupId || 'organisation'} onValueChange={next => setForm(prev => ({ ...prev, groupId: next === 'organisation' ? '' : next }))}>
                   <SelectTrigger id="shared-calendar-for"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="organisation">The organisation</SelectItem>
-                    {dialog.groups.map(group => <SelectItem key={group.id} value={group.id}>The group {group.name}</SelectItem>)}
+                    <SelectItem value="organisation">{t('The organisation')}</SelectItem>
+                    {dialog.groups.map(group => <SelectItem key={group.id} value={group.id}>{t('The group {name}', { name: group.name })}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
             )}
             {dialog?.action === 'new' && form.groupId && (
               <div className="space-y-2">
-                <Label htmlFor="group-calendar-purpose">Create</Label>
+                <Label htmlFor="group-calendar-purpose">{t('Create')}</Label>
                 <Select value={tasks ? 'tasks' : 'calendar'} onValueChange={value => setTasks(value === 'tasks')}>
                   <SelectTrigger id="group-calendar-purpose"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="calendar">Group calendar</SelectItem>
-                    <SelectItem value="tasks">Group ToDo list</SelectItem>
+                    <SelectItem value="calendar">{t('Group calendar')}</SelectItem>
+                    <SelectItem value="tasks">{t('Group ToDo list')}</SelectItem>
                   </SelectContent>
                 </Select>
                 <label className="flex items-start gap-2 text-sm">
                   <input className="mt-1" type="checkbox" checked={notifyMembers} onChange={event => setNotifyMembers(event.target.checked)} />
-                  Start current members with change notifications on. Each person can change this in calendar settings.
+                  {t('Start current members with change notifications on. Each person can change this in calendar settings.')}
                 </label>
               </div>
             )}
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="shared-calendar-color" className="font-normal">Color</Label>
+              <Label htmlFor="shared-calendar-color" className="font-normal">{t('Color')}</Label>
               <input id="shared-calendar-color" type="color" className="h-8 w-14 cursor-pointer rounded-field bg-transparent touch:h-10" value={form.color}
                 onChange={event => setForm(prev => ({ ...prev, color: event.target.value }))} />
             </div>
             <DialogFooter className="gap-2 sm:gap-0">
-              <Button type="button" variant="ghost" onClick={close} disabled={save.isPending}>Cancel</Button>
-              <Button type="submit" disabled={!form.name.trim() || save.isPending}>{save.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{calendar ? 'Save' : form.groupId && tasks ? 'Create list' : 'Create calendar'}</Button>
+              <Button type="button" variant="ghost" onClick={close} disabled={save.isPending}>{t('Cancel')}</Button>
+              <Button type="submit" disabled={!form.name.trim() || save.isPending}>{save.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{calendar ? t('Save') : form.groupId && tasks ? t('Create list') : t('Create calendar')}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -189,25 +189,25 @@ export function useSharedCalendarActions() {
       <AlertDialog open={dialog?.action === 'delete'} onOpenChange={next => { if (!next) close(); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {calendar?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>It disappears at once for everyone, with its events and tasks. An administrator can restore it under Admin › Calendars until the bin's time is over.</AlertDialogDescription>
+            <AlertDialogTitle>{t('Delete {name}?', { name: calendar?.name ?? '' })}</AlertDialogTitle>
+            <AlertDialogDescription>{t('It disappears at once for everyone, with its events and tasks. An administrator can restore it under Admin › Calendars until the bin\'s time is over.')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => { if (calendar) remove.mutate(calendar); }}>Delete calendar</AlertDialogAction>
+            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
+            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => { if (calendar) remove.mutate(calendar); }}>{t('Delete calendar')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
       <PasswordConfirmDialog open={dialog?.action === 'hand-over' || dialog?.action === 'archive'} onClose={close} pending={change.isPending}
-        title={dialog?.action === 'hand-over' ? `Hand over ${calendar?.name}?` : `${archived ? 'Unarchive' : 'Archive'} ${calendar?.name}?`}
-        description={dialog?.action === 'hand-over' ? 'It changes hands at once, with all its events. Everyone it is shared with keeps it; a person who owned it is told and can still edit it.'
-          : archived ? 'Everyone who could change it before can change it again.'
-          : 'Nobody can change an archived calendar, its owner included: no event, task, subtask or share. Everyone still sees it. Its owner is told.'}
-        actionLabel={dialog?.action === 'hand-over' ? 'Hand over' : archived ? 'Unarchive' : 'Archive'} confirmDisabled={dialog?.action === 'hand-over' && !to}
+        title={dialog?.action === 'hand-over' ? t('Hand over {name}?', { name: calendar?.name ?? '' }) : archived ? t('Unarchive {name}?', { name: calendar?.name ?? '' }) : t('Archive {name}?', { name: calendar?.name ?? '' })}
+        description={dialog?.action === 'hand-over' ? t('It changes hands at once, with all its events. Everyone it is shared with keeps it; a person who owned it is told and can still edit it.')
+          : archived ? t('Everyone who could change it before can change it again.')
+          : t('Nobody can change an archived calendar, its owner included: no event, task, subtask or share. Everyone still sees it. Its owner is told.')}
+        actionLabel={dialog?.action === 'hand-over' ? t('Hand over') : archived ? t('Unarchive') : t('Archive')} confirmDisabled={dialog?.action === 'hand-over' && !to}
         onConfirm={password => { if (calendar) change.mutate({ target: calendar, password, handTo: dialog.action === 'hand-over' ? to : null }); }}>
         {dialog?.action === 'hand-over' && (
           <div className="space-y-2">
-            <Label htmlFor="calendar-new-owner">New owner</Label>
+            <Label htmlFor="calendar-new-owner">{t('New owner')}</Label>
             <NewOwnerSelect id="calendar-new-owner" value={to} onChange={setTo} except={calendar?.owner?.id} organisation={calendar?.owner_kind !== 'organisation'} />
           </div>
         )}

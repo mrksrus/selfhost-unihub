@@ -20,6 +20,7 @@ import { publishBooksChanged } from './realtime';
 import { attachContactPhoto, photoPath, withContactPhotoLock, writePhotoFiles } from './contact-photos';
 import { recordDraft } from './contacts-import';
 import { utcIso as iso } from './sql';
+import { msg } from '../i18n';
 
 // Shared address books (F4): a book belongs to the organisation, its
 // creator manages it through a grant, and administrators with
@@ -240,7 +241,7 @@ async function managedBooksOf(userId: string): Promise<ManagedBook[]> {
 function idsInput(input: unknown): string[] {
   const ids = (input && typeof input === 'object' ? input as { ids?: unknown } : {}).ids;
   if (!Array.isArray(ids) || !ids.length || ids.length > COPY_MAX || !ids.every(id => typeof id === 'string' && id.length > 0 && id.length <= 64)) {
-    throw badRequest('INVALID_INPUT', `Expected { ids: [...] } with 1 to ${COPY_MAX} contacts.`);
+    throw badRequest('INVALID_INPUT', msg`Expected { ids: [...] } with 1 to ${COPY_MAX} contacts.`);
   }
   return [...new Set(ids as string[])];
 }

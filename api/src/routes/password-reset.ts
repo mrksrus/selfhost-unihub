@@ -6,6 +6,7 @@ import { consumeAuthAttempt, getClientIP, hashPassword } from '../auth';
 import { defineRoutes } from '../http/route';
 import { assertPasswordLength } from '../services/invites';
 import { checkResetLink, completePasswordReset, requestPasswordReset, resetPersonOf } from '../services/password-reset';
+import { msg } from '../i18n';
 
 // Password reset by mail (services/password-reset.ts): public, no session,
 // no CSRF token. The token travels in the body, never in the address.
@@ -16,7 +17,7 @@ async function overBudget(res: ServerResponse, scope: Parameters<typeof consumeA
   const retryAfter = await consumeAuthAttempt(scope, identity);
   if (!retryAfter) return null;
   res.setHeader('Retry-After', String(retryAfter));
-  return { error: `Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 };
+  return { error: msg`Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 };
 }
 const ipOf = (req: Request) => getClientIP(req as Parameters<typeof getClientIP>[0]);
 const route = { auth: 'public', module: null, csrf: 'none' } as const;

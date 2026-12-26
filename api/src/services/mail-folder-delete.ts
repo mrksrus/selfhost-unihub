@@ -1,7 +1,7 @@
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { ApiError, SqlExecutor } from '../types';
 import type { FolderCopyOutcome, FolderPartlyDeletedDetails, FolderServerCopy } from '../contracts/mail';
-import { ApiError as HttpError, badRequest, conflict } from '../http/errors';
+import { ApiError as HttpError, badRequest, conflict, refusalError, type Message } from '../http/errors';
 import type { ProtocolConnection, ProtocolError } from '../types/imap-protocol';
 
 import { db } from '../state';
@@ -19,6 +19,7 @@ import { accountSnapshot } from './account-identity';
 import { withPersonLock } from './person-lock';
 import { publishMailChanged } from './realtime';
 import { log } from '../log';
+import { msg } from '../i18n';
 
 type AccountRow = RowDataPacket & { id: string; user_id: string; email_address: string };
 type FolderConnection = Pick<ProtocolConnection, 'mailboxDelete' | 'exec' | 'capabilities' | 'enabled' | 'list'>;
@@ -30,7 +31,7 @@ interface Options {
   connect?: (account: AccountRow) => Promise<FolderConnection>;
 }
 
-const fail = (status: number, message: string): ApiError => Object.assign(new Error(message), { status });
+const fail = (status: number, message: Message): ApiError => refusalError(message, { status });
 const settled = SETTLED.map(() => '?').join(',');
 
 async function connectToAccount(account: AccountRow) {
@@ -208,8 +209,9 @@ async function deleteMailFolder(request: DeleteRequest, options: Options = {}) {
   return withPersonLock(request.userId, () => deleteNow(request, options));
 }
 
-const changed = (addresses: string[]) => conflict('FOLDER_CHANGED',
-  `The folder changed on the mail server${addresses.length ? ` (${addresses.join(', ')})` : ''} since it was shown. Nothing was deleted there. Sync the account, then refresh the folders and try again.`, { changed_on: addresses });
+const changed = (addresses: string[]) => conflict('FOLDER_CHANGED', addresses.length
+  ? msg`The folder changed on the mail server (${addresses.join(', ')}) since it was shown. Nothing was deleted there. Sync the account, then refresh the folders and try again.`
+  : 'The folder changed on the mail server since it was shown. Nothing was deleted there. Sync the account, then refresh the folders and try again.', { changed_on: addresses });
 
 async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest, { pool = db, connect = connectToAccount }: Options) {
   const [folders] = await pool.execute<RowDataPacket[]>('SELECT * FROM mail_folders WHERE user_id = ? AND slug = ? LIMIT 1', [userId, slug]);
@@ -219,7 +221,7 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
   // What a mail server does with the subfolders of a deleted folder differs, so they go first.
   const tree = await loadMailFolderTree(userId, pool);
   const subfolders = [...tree.places.values(), ...tree.parents].filter(place => place.parent_id === folder.id).length;
-  if (subfolders) throw fail(409, subfolders === 1 ? 'This folder has a subfolder. Delete the subfolder first.' : `This folder has ${subfolders} subfolders. Delete them first.`);
+  if (subfolders) throw fail(409, subfolders === 1 ? 'This folder has a subfolder. Delete the subfolder first.' : msg`This folder has ${subfolders} subfolders. Delete them first.`);
   const boxes: RemoteBox[] = (await serverCopies(pool, userId, folder.id)).map(({ slug: _slug, ...box }) => box);
   if (boxes.length && !server) throw fail(409, 'This folder is on the mail server. Delete it there as well, or keep it.');
   if (boxes.length && copies === undefined) throw badRequest('FOLDER_COPIES_REQUIRED', 'This page is older than the server. Reload UniHub, then delete the folder again.');
@@ -243,7 +245,7 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
     const addressOf = (box: RemoteBox) => chosen.get(box.mail_account_id)!.account.email_address;
     // Exactly the copies shown, each still of the generation shown, as far as UniHub knows.
     const unread = boxes.filter(box => box.uidvalidity === null);
-    if (unread.length) throw conflict('FOLDER_CHANGED', `UniHub has not read this folder on the mail server (${unread.map(addressOf).join(', ')}) yet. Sync the account, then try again.`,
+    if (unread.length) throw conflict('FOLDER_CHANGED', msg`UniHub has not read this folder on the mail server (${unread.map(addressOf).join(', ')}) yet. Sync the account, then try again.`,
       { changed_on: unread.map(addressOf) });
     const stale = boxes.filter(box => {
       const copy = shown.find(item => item.account_id === box.mail_account_id && item.remote_name === box.remote_name);
@@ -256,7 +258,7 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
         entry.connection = await connect(entry.account);
       } catch (error) {
         log.warn('MAIL', 'Could not connect to delete a folder', { provider: 'imap' }, error);
-        throw serverFailure(`Could not connect to the mail server (${entry.account.email_address}). Nothing was changed.`);
+        throw serverFailure(msg`Could not connect to the mail server (${entry.account.email_address}). Nothing was changed.`);
       }
     }
 
@@ -289,25 +291,24 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
       const changedBoxes = boxes.filter(box => states.get(box) === 'changed'), unreadBoxes = boxes.filter(box => states.get(box) === 'unread');
       for (const box of [...changedBoxes, ...unreadBoxes]) outcomes.set(box, 'changed');
       if (changedBoxes.length) return changed(changedBoxes.map(addressOf));
-      return conflict('FOLDER_CHANGED', `UniHub has not read this folder's identity on the mail server (${unreadBoxes.map(addressOf).join(', ')}) yet, so nothing was deleted there. Sync the account, then refresh the folders and try again.`,
+      return conflict('FOLDER_CHANGED', msg`UniHub has not read this folder's identity on the mail server (${unreadBoxes.map(addressOf).join(', ')}) yet, so nothing was deleted there. Sync the account, then refresh the folders and try again.`,
         { changed_on: unreadBoxes.map(addressOf) });
     };
     // A STATUS or DELETE the server failed. "Does not exist" without the
     // NONEXISTENT code while the server still lists the folder is no proof the copy went.
-    const failed = (box: RemoteBox, error: unknown, doing: string) => {
+    const failed = (box: RemoteBox, error: unknown, doing: 'check' | 'delete') => {
       log.warn('MAIL', `The mail server did not ${doing} a folder`, { provider: 'imap' }, error);
       if (missingWording(error)) {
         outcomes.set(box, 'changed');
-        return conflict('FOLDER_CHANGED', `The mail server (${addressOf(box)}) answered that this folder does not exist, but without confirming it, so nothing was deleted there. `
-          + 'Sync the account, then refresh the folders and try again. If the folder is gone at the provider, its mail leaves the folder at that sync.', { changed_on: [addressOf(box)] });
+        return conflict('FOLDER_CHANGED', msg`The mail server (${addressOf(box)}) answered that this folder does not exist, but without confirming it, so nothing was deleted there. Sync the account, then refresh the folders and try again. If the folder is gone at the provider, its mail leaves the folder at that sync.`, { changed_on: [addressOf(box)] });
       }
       // A DELETE sent without a tagged answer (connection lost, no reply in time) may have run: unknown, not refused.
       if (doing === 'delete' && !(error as ProtocolError)?.responseStatus) {
         outcomes.set(box, 'unknown');
-        return serverFailure(`The mail server (${addressOf(box)}) did not answer whether it deleted the folder. Refresh the folders to see whether it is still there.`);
+        return serverFailure(msg`The mail server (${addressOf(box)}) did not answer whether it deleted the folder. Refresh the folders to see whether it is still there.`);
       }
       outcomes.set(box, 'failed');
-      return serverFailure(`Could not ${doing} the folder on the mail server (${addressOf(box)}).`);
+      return serverFailure(doing === 'delete' ? msg`Could not delete the folder on the mail server (${addressOf(box)}).` : msg`Could not check the folder on the mail server (${addressOf(box)}).`);
     };
 
     // The provider's commands under one final check (final-step.ts): the
@@ -391,7 +392,7 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
 
 // A deliberate 502: the mail server's failure in UniHub's words (the
 // server's own text goes to the log), with nothing changed.
-const serverFailure = (message: string): ApiError => Object.assign(new HttpError(502, 'MAIL_SERVER_ERROR', message), { expose: true });
+const serverFailure = (message: Message): ApiError => Object.assign(new HttpError(502, 'MAIL_SERVER_ERROR', message), { expose: true });
 
 // The local side of what the server deleted: the items of each deleted box
 // settled, its link to the folder gone. `all`: every server copy is gone,

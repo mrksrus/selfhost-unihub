@@ -7,6 +7,7 @@ import {
   browserTimeZone, calendarApi, calendarQueryKeys, invalidateCalendarQueries,
   type CalendarAccount, type CalendarCalendar, type CalendarProvider,
 } from '@/lib/calendar-api';
+import { t, tn } from '@/i18n';
 
 export interface NewCalendarAccount {
   provider: CalendarProvider;
@@ -45,28 +46,29 @@ export function useCalendarAccounts() {
       refresh();
       const count = data.calendars?.length;
       toast({
-        title: data.account.provider === 'local' ? 'Calendar account created' : 'Calendar connected',
+        title: data.account.provider === 'local' ? t('Calendar account created') : t('Calendar connected'),
         description: data.account.provider === 'local' ? undefined
-          : `${count !== undefined ? `${count} calendar${count === 1 ? '' : 's'}${data.server?.label ? ` on ${data.server.label}` : ''}. ` : ''}Events appear as the first sync finishes.`,
+          : [count !== undefined && (data.server?.label ? tn('{count} calendar on {label}.', '{count} calendars on {label}.', count, { label: data.server.label }) : tn('{count} calendar.', '{count} calendars.', count)),
+            t('Events appear as the first sync finishes.')].filter(Boolean).join(' '),
       });
     },
     onError: error => {
       // accounts.add refused at the final check (403): the rules are read again, so the add control greys out with its reason.
       if (hasCode(error, 'POLICY_FORBIDS')) void client.invalidateQueries({ queryKey: policiesQueryKey });
-      failed('Could not add the calendar account')(error);
+      failed(t('Could not add the calendar account'))(error);
     },
   });
 
   const deleteAccount = useMutation({
     mutationFn: (id: string) => calendarApi.deleteAccount(id),
-    onSuccess: () => { refresh(); toast({ title: 'Account removed' }); },
-    onError: failedOrChanged('Could not remove the account'),
+    onSuccess: () => { refresh(); toast({ title: t('Account removed') }); },
+    onError: failedOrChanged(t('Could not remove the account')),
   });
 
   const syncAccount = useMutation({
     mutationFn: (id: string) => calendarApi.syncAccount(id),
     onSettled: refresh,
-    onError: failed('Calendar sync failed'),
+    onError: failed(t('Calendar sync failed')),
   });
 
   const setAccountActive = useMutation({
@@ -74,36 +76,36 @@ export function useCalendarAccounts() {
     onSuccess: (account) => {
       refresh();
       void client.invalidateQueries({ queryKey: ['mail-calendar'] });
-      toast({ title: account.is_active ? 'Sync resumed' : 'Sync paused' });
+      toast({ title: account.is_active ? t('Sync resumed') : t('Sync paused') });
     },
     // A Microsoft 365 or Exchange calendar has no password of its own to enter: it syncs with its mailbox's login.
     onError: (error: Error, { id }) => {
       const provider = hasCode(error, 'CALDAV_NO_PASSWORD') ? accountsQuery.data?.find(account => account.id === id)?.provider : null;
-      if (provider === 'graph') toast({ title: 'Could not resume sync', description: 'A Microsoft 365 calendar syncs with its mailbox\'s sign-in. Connect the mailbox again in Mail, then turn its calendar on there.', variant: 'destructive' });
-      else if (provider === 'ews') toast({ title: 'Could not resume sync', description: 'Enter the mailbox\'s password in its mail account.', variant: 'destructive' });
-      else failedOrChanged('Could not change sync')(error);
+      if (provider === 'graph') toast({ title: t('Could not resume sync'), description: t('A Microsoft 365 calendar syncs with its mailbox\'s sign-in. Connect the mailbox again in Mail, then turn its calendar on there.'), variant: 'destructive' });
+      else if (provider === 'ews') toast({ title: t('Could not resume sync'), description: t('Enter the mailbox\'s password in its mail account.'), variant: 'destructive' });
+      else failedOrChanged(t('Could not change sync'))(error);
     },
   });
 
   const createCalendar = useMutation({
     mutationFn: (form: { account_id: string; name: string; color: string; auto_todo_enabled: boolean }) =>
       calendarApi.createCalendar({ ...form, name: form.name.trim() }),
-    onSuccess: () => { refresh(); toast({ title: 'Calendar created' }); },
-    onError: failed('Could not create the calendar'),
+    onSuccess: () => { refresh(); toast({ title: t('Calendar created') }); },
+    onError: failed(t('Could not create the calendar')),
   });
 
   const updateCalendar = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<Pick<CalendarCalendar, 'is_visible' | 'auto_todo_enabled'> & { color: string | null }> }) =>
       calendarApi.updateCalendar(id, data),
     onSuccess: refresh,
-    onError: failed('Could not update the calendar'),
+    onError: failed(t('Could not update the calendar')),
   });
 
   const deleteCalendar = useMutation({
     mutationFn: (id: string) => calendarApi.deleteCalendar(id),
     // The calendar and its events wait in the bin as one group; the notice offers Undo.
-    onSuccess: binItemIds => { refresh(); bin.movedToBin('The calendar with its events', binItemIds); },
-    onError: failed('Could not delete the calendar'),
+    onSuccess: binItemIds => { refresh(); bin.movedToBin(t('The calendar with its events'), binItemIds); },
+    onError: failed(t('Could not delete the calendar')),
   });
 
   return {

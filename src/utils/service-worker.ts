@@ -1,5 +1,6 @@
 import { api } from '@/lib/api';
 import { emitAppEvent } from '@/lib/app-events';
+import { t } from '@/i18n';
 
 
 export const BACKGROUND_NOTIFICATION_SYNC_TAG = 'unihub-notification-check';
@@ -76,27 +77,27 @@ function decodeKey(value: string) {
 // dropped it or the server key changed. Needs permission already granted.
 async function ensureBrowserSubscription(registration: ServiceWorkerRegistration) {
   const config = await api.get<{ publicKey: string }>('/notifications/config');
-  if (config.error || !config.data?.publicKey) throw new Error(config.error || 'Notification service is unavailable.');
+  if (config.error || !config.data?.publicKey) throw new Error(config.error || t('Notification service is unavailable.'));
   const publicKey = decodeKey(config.data.publicKey);
   let subscription = await registration.pushManager.getSubscription();
   const existingKey = subscription?.options.applicationServerKey;
   if (subscription && existingKey && String(new Uint8Array(existingKey)) !== String(publicKey)) { await subscription.unsubscribe(); subscription = null; }
   return subscription || registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey }).catch(() => {
     // The browser's own reason ("Registration failed - push service error") does not say what to do.
-    throw new Error('This browser could not turn on notifications. Check the browser’s and the system’s notification settings, then try again.');
+    throw new Error(t('This browser could not turn on notifications. Check the browser’s and the system’s notification settings, then try again.'));
   });
 }
 export async function enablePushSubscription(userId: string, permission: NotificationPermission | 'unsupported') {
   const generation = identityGeneration;
-  if (permission !== 'granted') throw new Error('Allow notifications in your browser settings to enable them.');
+  if (permission !== 'granted') throw new Error(t('Allow notifications in your browser settings to enable them.'));
   const registration = await initServiceWorker();
-  if (!registration || !('pushManager' in registration)) throw new Error('Notifications require an installed app or supported browser over HTTPS.');
+  if (!registration || !('pushManager' in registration)) throw new Error(t('Notifications require an installed app or supported browser over HTTPS.'));
   const subscription = await ensureBrowserSubscription(registration);
-  if (generation !== identityGeneration) throw new Error('Your session changed. Enable notifications again after signing in.');
-  if (!await setNotificationUser(userId)) throw new Error('The app is updating. Refresh and enable notifications again.');
+  if (generation !== identityGeneration) throw new Error(t('Your session changed. Enable notifications again after signing in.'));
+  if (!await setNotificationUser(userId)) throw new Error(t('The app is updating. Refresh and enable notifications again.'));
   const response = await api.post('/notifications/subscription', { subscription: subscription.toJSON() });
   if (response.error) throw new Error(response.error);
-  if (generation !== identityGeneration) throw new Error('Your session changed. Enable notifications again after signing in.');
+  if (generation !== identityGeneration) throw new Error(t('Your session changed. Enable notifications again after signing in.'));
   setPushEnabledForUser(userId, true);
   return subscription;
 }
@@ -132,7 +133,7 @@ export async function revokeDevicePushSubscription() {
 export async function sendTestPush() {
   const registration = await initServiceWorker();
   const subscription = await registration?.pushManager?.getSubscription();
-  if (!subscription) throw new Error('Enable notifications on this device first.');
+  if (!subscription) throw new Error(t('Enable notifications on this device first.'));
   const result = await api.post<{ queued: boolean }>('/notifications/test', { endpoint: subscription.endpoint });
   if (result.error) throw new Error(result.error);
   return result.data?.queued === true;

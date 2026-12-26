@@ -1,7 +1,7 @@
 {
   "name": "selfhost-unihub",
   "private": true,
-  "version": "0.44.2",
+  "version": "0.46.0",
   "type": "module",
   "scripts": {
     "dev": "npm run build:workers && vite",
@@ -10,7 +10,7 @@
     "build:frontend": "npm run typecheck:frontend && npm run build:workers && vite build",
     "build:workers": "tsc -p tsconfig.workers.json",
     "build:crypto": "sh scripts/build-crypto.sh",
-    "lint": "eslint . && node scripts/import-graph.mts",
+    "lint": "eslint . && node scripts/import-graph.mts && node scripts/i18n.mts check",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -10,6 +10,7 @@ import { toBase64Url } from './bytes';
 import type { DeviceAnswer, DeviceRequest, MlsCall } from './device.worker';
 import { MLS_SUITES, MlsError, MlsUnavailableError, type KemCall, type MlsErrorKind, type MlsSuite } from './mls';
 import type { ChatDeviceRecord, ChatStore, ChatWrite } from './store';
+import { t } from '@/i18n';
 
 /** Unclaimed key packages the server keeps for a device, per suite: a hybrid one is 25 times larger. */
 export const KEY_PACKAGES = { [MLS_SUITES.classic]: 100, [MLS_SUITES.hybrid]: 25 } as const;
@@ -36,10 +37,10 @@ async function connect(): Promise<Port> {
     waiting.delete(data.id);
     if ('ok' in data) item?.resolve(data.ok); else item?.reject(revive(data.error));
   };
-  worker.onerror = event => { event.preventDefault(); end(new Error('Chat\'s encryption stopped. Reload the page.')); };
+  worker.onerror = event => { event.preventDefault(); end(new Error(t('Chat\'s encryption stopped. Reload the page.'))); };
   return {
     send: request => ended ? Promise.reject(ended) : new Promise((resolve, reject) => { waiting.set(++next, { resolve, reject }); worker.postMessage({ id: next, request }); }),
-    close: () => { worker.terminate(); end(new Error('Chat\'s device was closed.')); },
+    close: () => { worker.terminate(); end(new Error(t('Chat\'s device was closed.'))); },
   };
 }
 

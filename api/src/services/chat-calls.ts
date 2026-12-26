@@ -16,6 +16,7 @@ import { isModuleEnabled } from './module-settings';
 import { publishChatChanged, realtime } from './realtime';
 import { enqueueFromSource, processNotificationJobs } from './notifications';
 import { callMedia } from './call-media';
+import { msg } from '../i18n';
 
 // Voice calls (contracts/chat.ts): between the two people of a direct chat,
 // or the call of a group chat with its people in chat_call_members. The
@@ -193,7 +194,7 @@ async function callable(userId: string, peerId: string | null) {
   if (peer.reason) throw forbidden('CHAT_UNAVAILABLE', peer.reason);
   const mine = await resolvePolicy(userId, 'chat.calls');
   if (!mine.allowed) throw policyForbids('chat.calls', mine.reason ?? 'Your administrator turned calls off.');
-  if (!(await resolvePolicy(peer.user_id!, 'chat.calls')).allowed) throw policyForbids('chat.calls', `Calls are off for ${peer.name}.`);
+  if (!(await resolvePolicy(peer.user_id!, 'chat.calls')).allowed) throw policyForbids('chat.calls', msg`Calls are off for ${peer.name}.`);
   return peer;
 }
 
@@ -284,7 +285,7 @@ async function startCall(userId: string, token: string | null, input: unknown) {
   if (started) await recordActivity({ module: 'chat', action: 'call_started', itemType: 'call', ownerId: userId, itemId: id, to: conversationId });
   const row = await loadCall(userId, id);
   await announce(row, row.state === 'ended');
-  if (row.outcome === 'busy') throw conflict('CHAT_CALL_BUSY', `${peer?.name} is on another call.`);
+  if (row.outcome === 'busy') throw conflict('CHAT_CALL_BUSY', msg`${peer?.name} is on another call.`);
   return { call: await toCall(row, own), started };
 }
 

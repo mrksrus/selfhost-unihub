@@ -17,7 +17,7 @@ import {
   clearCsrfCookie,
   SESSION_DAYS,
 } from '../auth';
-import { acknowledgeAtSignup, getSignupMode, signupRules } from '../services/settings';
+import { acknowledgeAtSignup, getDefaultLanguage, getSignupMode, settingValues, signupRules } from '../services/settings';
 import { passwordMinimum } from '../services/sign-in-policies';
 import { passwordResetOffered } from '../services/password-reset';
 import { endLiveLink } from '../services/invites';
@@ -50,6 +50,8 @@ import { defineRoutes } from '../http/route';
 import { currentUser, openSession, signInEntry } from '../services/sign-in';
 import { recordUnknownSignIn } from '../services/security-events';
 import { removeChatDeviceOfSession } from '../services/chat-devices';
+import { msg } from '../i18n';
+import { requestLanguage } from '../i18n/language';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 interface Input {
@@ -101,6 +103,8 @@ async function createSessionResponse(user: Pick<UserRow, 'id' | 'email' | 'full_
       two_factor_enabled: !!user.two_factor_enabled,
       ...await organisationOf(user.id, user.role, connection),
     },
+    // The person's own language, so a page still in the previous person's changes to it.
+    language: (await settingValues('user', user.id, user.id, connection)).language,
   };
 }
 
@@ -114,7 +118,7 @@ async function checkLoginBudget(res: ServerResponse, scope: Parameters<typeof co
   const retryAfter = await consumeAuthAttempt(scope, identity);
   if (!retryAfter) return null;
   res?.setHeader('Retry-After', String(retryAfter));
-  return { error: `Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 };
+  return { error: msg`Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 };
 }
 
 const UNREADABLE_SECRET_MESSAGE = 'The authenticator key can no longer be read because the server encryption key changed. '
@@ -131,10 +135,14 @@ export = defineRoutes({
   // bodies allow a 1024-character passphrase.
   // With the data rules that would limit a new person (contracts/policies.ts
   // SignupDataRules), so the form can list them before anyone signs up.
-  'GET /api/auth/signup-mode': { auth: 'public', module: null, handler: async () => {
+  // `language`: the installation's default, for a device that never used UniHub.
+  'GET /api/auth/signup-mode': { auth: 'public', module: null, handler: async (req: Request) => {
     try {
-      return { signup_mode: await getSignupMode(), ...await signupRules(), password_reset: await passwordResetOffered() };
+      const { data_rules, rules_revision } = await signupRules(await requestLanguage(req));
+      return { signup_mode: await getSignupMode(), data_rules, rules_revision,
+        password_reset: await passwordResetOffered(), language: await getDefaultLanguage() };
     } catch {
+      // No language: a page keeps the one it has rather than switch to English.
       return { signup_mode: 'disabled', data_rules: [], password_reset: false };
     }
   } },
@@ -147,7 +155,7 @@ export = defineRoutes({
     // Check signup mode
     const signupMode = await getSignupMode();
     if (signupMode === 'disabled') {
-      return { error: 'Signups are currently disabled. Contact an administrator if you need an account.', status: 403 };
+      return { error: 'Signups are currently disabled. Contact an administrator if you need an account.', code: 'SIGNUPS_DISABLED', status: 403 };
     }
 
     const { email, password, full_name } = body || {};
@@ -158,7 +166,7 @@ export = defineRoutes({
     }
     const minimum = await passwordMinimum(null);
     if (String(password).length < minimum) {
-      return { error: `Password must be at least ${minimum} characters`, status: 400 };
+      return { error: msg`Password must be at least ${minimum} characters`, status: 400 };
     }
     const device = deviceClaim(body?.device);
 
@@ -170,7 +178,7 @@ export = defineRoutes({
       );
 
       if (existing.length > 0) {
-        return { error: 'User already exists', status: 400 };
+        return { error: 'User already exists', code: 'USER_EXISTS', status: 400 };
       }
 
       // Create user (active if mode is 'open', inactive if 'approval')
@@ -245,7 +253,7 @@ export = defineRoutes({
       if (accountLimited) return accountLimited;
       if (users.length === 0) {
         await recordUnknownSignIn(email);
-        return { error: 'Invalid credentials', status: 401 };
+        return { error: 'Invalid credentials', code: 'INVALID_CREDENTIALS', status: 401 };
       }
 
       const user = users[0];
@@ -253,7 +261,7 @@ export = defineRoutes({
 
       if (!isValid) {
         await recordAuditAfter({ action: 'auth.signin_failed', actorId: null, targetUserId: user.id, req });
-        return { error: 'Invalid credentials', status: 401 };
+        return { error: 'Invalid credentials', code: 'INVALID_CREDENTIALS', status: 401 };
       }
 
       if (!user.is_active) {
@@ -565,7 +573,7 @@ export = defineRoutes({
     }
     const minimum = await passwordMinimum(userId);
     if (typeof new_password !== 'string' || new_password.length < minimum) {
-      return { error: `New password must be at least ${minimum} characters`, status: 400 };
+      return { error: msg`New password must be at least ${minimum} characters`, status: 400 };
     }
 
     try {

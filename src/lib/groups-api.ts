@@ -3,6 +3,7 @@ import { unwrap } from '@/lib/api-error';
 import type {
   AddMembersRequest, GroupCandidatesResponse, GroupInput, GroupResponse, GroupSummary, MyGroupsResponse,
 } from '../../api/src/contracts/organisation';
+import { t } from '@/i18n';
 
 export type { GroupCandidate, GroupMember, GroupResponse, GroupRole, GroupSummary, MyGroupsResponse } from '../../api/src/contracts/organisation';
 
@@ -26,7 +27,7 @@ export async function fetchMyGroups(signal?: AbortSignal): Promise<MyGroupsRespo
 /** The group with its members and the rules it adds (read-only) for those who may manage it; others see its managers. */
 export async function fetchGroup(groupId: string, signal?: AbortSignal): Promise<GroupResponse> {
   const answer = unwrap(await api.get<GroupResponse>(groupPath(groupId), { signal }));
-  if (!answer?.group) throw new Error('The server did not answer with the group.');
+  if (!answer?.group) throw new Error(t('The server did not answer with the group.'));
   return { group: answer.group, can_manage: !!answer.can_manage, members: answer.members ?? [], rules: Array.isArray(answer.rules) ? answer.rules : null };
 }
 
@@ -38,7 +39,7 @@ export async function updateGroup(groupId: string, input: GroupInput) {
 export const MAX_MEMBERS_PER_ADD = 200;
 
 export async function addGroupMembers(groupId: string, userIds: string[]) {
-  if (userIds.length > MAX_MEMBERS_PER_ADD) throw new Error(`Add at most ${MAX_MEMBERS_PER_ADD} people at once.`);
+  if (userIds.length > MAX_MEMBERS_PER_ADD) throw new Error(t('Add at most {most} people at once.', { most: MAX_MEMBERS_PER_ADD }));
   return unwrap(await api.post<GroupResponse>(groupPath(groupId, '/members'), { user_ids: userIds } satisfies AddMembersRequest));
 }
 

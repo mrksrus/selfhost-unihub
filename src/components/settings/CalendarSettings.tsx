@@ -11,23 +11,24 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { ADMIN_REASON } from '@/components/settings/setting-policy';
 import { ListChooser } from '@/components/todo/ListChooser';
+import { t } from '@/i18n';
 
 const WEEK_STARTS: { value: UserSettingValues['week_start']; label: string }[] = [
-  { value: 'monday', label: 'Monday' },
-  { value: 'sunday', label: 'Sunday' },
-  { value: 'saturday', label: 'Saturday' },
+  { value: 'monday', label: t('Monday') },
+  { value: 'sunday', label: t('Sunday') },
+  { value: 'saturday', label: t('Saturday') },
 ];
 // What Calendar shows when it comes back on screen, with what the choice does.
 const RETURNS: { value: UserSettingValues['calendar_return']; label: string; does: string }[] = [
-  { value: 'stay', label: 'Stay where I was', does: 'Nothing moves.' },
-  { value: 'period', label: 'Show this week', does: 'This week, or this month in the month view. The day you had picked stays picked if it lies in it.' },
-  { value: 'today', label: 'Show today', does: 'This week or month, with today picked.' },
+  { value: 'stay', label: t('Stay where I was'), does: t('Nothing moves.') },
+  { value: 'period', label: t('Show this week'), does: t('This week, or this month in the month view. The day you had picked stays picked if it lies in it.') },
+  { value: 'today', label: t('Show today'), does: t('This week or month, with today picked.') },
 ];
 const MOST_MINUTES = 1440;
 // The event dialog's choices plus "none"; null is stored for none.
 const NO_REMINDER = 'none';
 // '' is stored for UniHub's choice; the chooser needs a value of its own for it.
-const UNIHUB_CHOICE = { value: 'auto', label: 'Let UniHub choose' };
+const UNIHUB_CHOICE = { value: 'auto', label: t('Let UniHub choose') };
 
 // A list qualifies as the default task list when every task can go there,
 // also one without a date, and it shows in ToDo (the server checks the same).
@@ -58,13 +59,13 @@ export default function CalendarSettings() {
   };
 
   return (
-    <SettingsSection title="Calendar and ToDo" description="Saved with your account, so every device follows.">
+    <SettingsSection title={t('Calendar and ToDo')} description={t('Saved with your account, so every device follows.')}>
       {error && (
         <div className="py-4">
-          <ErrorState title="Could not load your preferences" error={error} onRetry={refetch} retrying={refetching} />
+          <ErrorState title={t('Could not load your preferences')} error={error} onRetry={refetch} retrying={refetching} />
         </div>
       )}
-      <SettingsRow label="Week starts on" description="For the calendar and date pickers." htmlFor="week-start" lock={lock('week_start')}>
+      <SettingsRow label={t('Week starts on')} description={t('For the calendar and date pickers.')} htmlFor="week-start" lock={lock('week_start')}>
         <Select value={preferences.week_start} disabled={disabled('week_start')}
           onValueChange={value => change({ week_start: value as UserSettingValues['week_start'] })}>
           <SelectTrigger id="week-start" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
@@ -73,8 +74,8 @@ export default function CalendarSettings() {
           </SelectContent>
         </Select>
       </SettingsRow>
-      <SettingsRow label="When you come back to Calendar" htmlFor="calendar-return" lock={lock('calendar_return')}
-        description={<>What it shows when you open it again. {RETURNS.find(choice => choice.value === preferences.calendar_return)?.does}</>}>
+      <SettingsRow label={t('When you come back to Calendar')} htmlFor="calendar-return" lock={lock('calendar_return')}
+        description={<>{t('What it shows when you open it again.')} {RETURNS.find(choice => choice.value === preferences.calendar_return)?.does}</>}>
         <Select value={preferences.calendar_return} disabled={disabled('calendar_return')}
           onValueChange={value => change({ calendar_return: value as UserSettingValues['calendar_return'] })}>
           <SelectTrigger id="calendar-return" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
@@ -83,52 +84,52 @@ export default function CalendarSettings() {
           </SelectContent>
         </Select>
       </SettingsRow>
-      <SettingsRow label="After" htmlFor={stays ? undefined : 'calendar-return-after'} lock={lock('calendar_return_after')} className={stays ? 'opacity-60' : undefined}
-        description={stays ? 'Calendar stays where you were, so there is nothing to wait for.' : 'How long Calendar has to be out of sight first: another page open, or UniHub in the background or closed.'}>
+      <SettingsRow label={t('After')} htmlFor={stays ? undefined : 'calendar-return-after'} lock={lock('calendar_return_after')} className={stays ? 'opacity-60' : undefined}
+        description={stays ? t('Calendar stays where you were, so there is nothing to wait for.') : t('How long Calendar has to be out of sight first: another page open, or UniHub in the background or closed.')}>
         {/* Nothing to choose while Calendar stays where it was: the row says why. */}
         {!stays && <>
           <Select value={after === 0 ? 'every' : 'after'} disabled={disabled('calendar_return_after')}
             onValueChange={value => change({ calendar_return_after: value === 'every' ? 0 : DEFAULT_USER_SETTINGS.calendar_return_after })}>
             <SelectTrigger id="calendar-return-after" className="w-full sm:w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="every">Every time</SelectItem>
-              <SelectItem value="after">After a while away</SelectItem>
+              <SelectItem value="every">{t('Every time')}</SelectItem>
+              <SelectItem value="after">{t('After a while away')}</SelectItem>
             </SelectContent>
           </Select>
           {after > 0 && <>
-            <Input type="number" inputMode="numeric" min={1} max={MOST_MINUTES} aria-label="Minutes away" className="w-20" disabled={disabled('calendar_return_after')}
+            <Input type="number" inputMode="numeric" min={1} max={MOST_MINUTES} aria-label={t('Minutes away')} className="w-20" disabled={disabled('calendar_return_after')}
               value={minutes ?? String(after)} onChange={event => setMinutes(event.target.value)} onBlur={saveMinutes}
               onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
-            <span className="text-sm text-muted-foreground">minutes</span>
+            <span className="text-sm text-muted-foreground">{t('minutes')}</span>
           </>}
         </>}
       </SettingsRow>
-      <SettingsRow label="Reminder for new events" description="What a new event starts with. Each event can still be changed." htmlFor="default-reminder" lock={lock('default_event_reminder')}>
+      <SettingsRow label={t('Reminder for new events')} description={t('What a new event starts with. Each event can still be changed.')} htmlFor="default-reminder" lock={lock('default_event_reminder')}>
         <Select value={preferences.default_event_reminder === null ? NO_REMINDER : String(preferences.default_event_reminder)} disabled={disabled('default_event_reminder')}
           onValueChange={value => change({ default_event_reminder: value === NO_REMINDER ? null : Number(value) })}>
           <SelectTrigger id="default-reminder" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value={NO_REMINDER}>No reminder</SelectItem>
+            <SelectItem value={NO_REMINDER}>{t('No reminder')}</SelectItem>
             {REMINDER_OPTIONS.map(option => <SelectItem key={option.value} value={String(option.value)}>{option.label}</SelectItem>)}
           </SelectContent>
         </Select>
       </SettingsRow>
-      <SettingsRow label="New tasks go to" htmlFor="default-task-list" lock={lock('default_task_list_id')}
+      <SettingsRow label={t('New tasks go to')} htmlFor="default-task-list" lock={lock('default_task_list_id')}
         description={<>
-          The list a new task starts in, in ToDo and from an email; each task can still go elsewhere. Only your own UniHub lists shown in ToDo can take every task. Where mail is sent from is chosen under Settings, Mail.
-          {staleList && <span className="block text-warning">The list chosen before is no longer available; new tasks go to {listInEffect?.name ?? 'UniHub’s choice'}.</span>}
+          {t('The list a new task starts in, in ToDo and from an email; each task can still go elsewhere. Only your own UniHub lists shown in ToDo can take every task. Where mail is sent from is chosen under Settings, Mail.')}
+          {staleList && <span className="block text-warning">{listInEffect?.name ? t('The list chosen before is no longer available; new tasks go to {name}.', { name: listInEffect.name }) : t('The list chosen before is no longer available; new tasks go to UniHub’s choice.')}</span>}
         </>}>
         <ListChooser id="default-task-list" calendars={taskLists} value={staleList ? UNIHUB_CHOICE.value : storedList || UNIHUB_CHOICE.value} undated extra={UNIHUB_CHOICE}
           disabled={disabled('default_task_list_id')} className="w-full sm:w-64"
           onChange={value => change({ default_task_list_id: value === UNIHUB_CHOICE.value ? '' : value })} />
       </SettingsRow>
-      <SettingsRow label="New events go to" htmlFor="default-calendar" lock={lock('default_calendar_id')}
+      <SettingsRow label={t('New events go to')} htmlFor="default-calendar" lock={lock('default_calendar_id')}
         description={<>
-          The calendar a new event starts in; any writable calendar, also on a calendar server.
-          {staleCalendar && <span className="block text-warning">The calendar chosen before is no longer available; new events go to {calendarInEffect?.name ?? 'UniHub’s choice'}.</span>}
+          {t('The calendar a new event starts in; any writable calendar, also on a calendar server.')}
+          {staleCalendar && <span className="block text-warning">{calendarInEffect?.name ? t('The calendar chosen before is no longer available; new events go to {name}.', { name: calendarInEffect.name }) : t('The calendar chosen before is no longer available; new events go to UniHub’s choice.')}</span>}
         </>}>
         <ListChooser id="default-calendar" calendars={calendars} value={staleCalendar ? UNIHUB_CHOICE.value : storedCalendar || UNIHUB_CHOICE.value} extra={UNIHUB_CHOICE}
-          disabled={disabled('default_calendar_id')} className="w-full sm:w-64" placeholder="Choose a calendar"
+          disabled={disabled('default_calendar_id')} className="w-full sm:w-64" placeholder={t('Choose a calendar')}
           onChange={value => change({ default_calendar_id: value === UNIHUB_CHOICE.value ? '' : value })} />
       </SettingsRow>
     </SettingsSection>

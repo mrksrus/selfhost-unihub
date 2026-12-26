@@ -14,6 +14,7 @@ import { normalizeRecipients } from './mail-recipients';
 import { adoptReplies, boundReferences, messageIds, normalizeMessageId, resolveThreadKey, storedReferences } from './mail-threading';
 import { signedMessage } from './smime-send';
 import { recordActivity } from './activity';
+import { s } from '../i18n';
 
 interface SmtpAccount {
   id: string;
@@ -89,7 +90,7 @@ function draftThreading(draft: { in_reply_to?: unknown; references_header?: unkn
     threadKey: typeof draft.thread_key === 'string' && /^[0-9a-f]{64}$/.test(draft.thread_key) ? draft.thread_key : null };
 }
 
-const outcomeUnknown = () => Object.assign(new Error('The connection to the mail server was lost after the message was handed over, so it may have been sent. Check Sent, or ask a recipient, before sending it again.'),
+const outcomeUnknown = () => Object.assign(new Error(s('The connection to the mail server was lost after the message was handed over, so it may have been sent. Check Sent, or ask a recipient, before sending it again.')),
   { status: 409, code: 'SEND_OUTCOME_UNKNOWN' });
 
 // Once DATA has been sent, a lost connection or timeout does not prove that
@@ -99,8 +100,8 @@ const outcomeUnknown = () => Object.assign(new Error('The connection to the mail
 // RCPT TO, so a refused envelope arrives after DATA went out.
 // The provider's token is its own: a refusal means sending from other apps is off for the mailbox.
 const SMTP_REFUSED: Record<string, string> = {
-  microsoft: 'Microsoft refused sending from this mailbox. "Authenticated SMTP" has to be switched on for it at Microsoft (Microsoft 365 admin center, Mail, Manage email apps).',
-  google: 'Google refused sending from this mailbox. In an organisation, IMAP and SMTP have to be allowed for it.',
+  microsoft: s('Microsoft refused sending from this mailbox. "Authenticated SMTP" has to be switched on for it at Microsoft (Microsoft 365 admin center, Mail, Manage email apps).'),
+  google: s('Google refused sending from this mailbox. In an organisation, IMAP and SMTP have to be allowed for it.'),
 };
 const REFUSABLE_COMMANDS = new Set(['MAIL FROM', 'RCPT TO', 'DATA']);
 function refusedByServer(error: unknown) {
@@ -147,7 +148,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
     const outgoing = await ai.aiOutgoing(account.user_id);
     if (outgoing?.mode === 'drafts') throw ai.draftsOnly();
     if (outgoing?.mode === 'notice') {
-      const notice = ai.aiNotice(outgoing.name);
+      const notice = ai.aiNotice(outgoing.name, outgoing.lang);
       if (isHtml) {
         body = `<p>${notice.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>\n${body}`;
         if (text) text = `${notice}\n\n${text}`;
@@ -321,7 +322,7 @@ async function sendOnce<T extends Record<string, unknown>>({ userId, clientKey, 
     claim = await withTransaction(connection => recordReceipt({ userId, clientKey, requestHash, response: SEND_PENDING }, connection));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'IDEMPOTENCY_KEY_REUSED') {
-      throw Object.assign(new Error('This message was already sent, or may have been, with different content. Check Sent before sending again.'), { status: 409, code: 'IDEMPOTENCY_KEY_REUSED' });
+      throw Object.assign(new Error(s('This message was already sent, or may have been, with different content. Check Sent before sending again.')), { status: 409, code: 'IDEMPOTENCY_KEY_REUSED' });
     }
     throw error;
   }
@@ -330,7 +331,7 @@ async function sendOnce<T extends Record<string, unknown>>({ userId, clientKey, 
     if (response.send_unknown) throw outcomeUnknown();
     if (response.send_pending) {
       if (await settleStalePending({ userId, clientKey, requestHash })) throw outcomeUnknown();
-      throw Object.assign(new Error('This message is still being sent. Wait a moment, then check Sent.'), { status: 409, code: 'SEND_IN_PROGRESS' });
+      throw Object.assign(new Error(s('This message is still being sent. Wait a moment, then check Sent.')), { status: 409, code: 'SEND_IN_PROGRESS' });
     }
     return claim.response as T;
   }

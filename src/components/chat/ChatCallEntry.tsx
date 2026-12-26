@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { CallButton } from '@/components/chat/CallButton';
 import type { CallChat } from '@/components/chat/call-state';
 import { callEntryLine, messageTime, missedCall } from '@/components/chat/chat-state';
+import { t } from '@/i18n';
 
 /**
  * A call's line in the chat, on the caller's side like a message: how it
@@ -22,9 +23,9 @@ export function ChatCallEntry({ item, peer, chat, starter }: { item: ChatThreadC
         <Icon aria-hidden="true" className={cn('h-4 w-4 shrink-0', missed ? 'text-destructive' : 'text-muted-foreground')} />
         <div className="min-w-0">
           <p className="font-medium">{callEntryLine(call, mine, !!chat)}</p>
-          <p className="truncate text-xs text-muted-foreground">{mine ? 'You called' : `${chat ? starter ?? 'Someone' : peer.name} called`}, <time dateTime={call.started_at} className="tabular-nums">{messageTime(call.started_at)}</time></p>
+          <p className="truncate text-xs text-muted-foreground">{mine ? t('You called') : chat && !starter ? t('Someone called') : t('{name} called', { name: chat ? starter! : peer.name })}, <time dateTime={call.started_at} className="tabular-nums">{messageTime(call.started_at)}</time></p>
         </div>
-        <CallButton quiet person={chat ? undefined : peer} chat={chat} label="Call back" className="shrink-0 text-accent" />
+        <CallButton quiet person={chat ? undefined : peer} chat={chat} label={t('Call back')} className="shrink-0 text-accent" />
       </div>
     </li>
   );

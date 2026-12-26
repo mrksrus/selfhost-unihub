@@ -31,6 +31,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, StartingScreen } from '@/components/ui/page-states';
 import { useKeptView } from '@/lib/kept-view';
 import { fetchInstanceBackup, firstRunQueryKey } from '@/lib/instance-backup-api';
+import { t } from '@/i18n';
 
 const FirstRun = lazy(() => import('@/pages/FirstRun'));
 
@@ -47,9 +48,9 @@ function ServerUnavailable({ onRetry, retrying }: { onRetry: () => Promise<void>
   }, [onRetry, retrying]);
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-6">
-      <EmptyState icon={ServerOff} title="UniHub's server is not answering"
-        description="It may be restarting or busy. This page keeps trying; your session is kept."
-        action={<Button variant="outline" disabled={retrying} onClick={() => { void onRetry(); }}>{retrying ? 'Trying…' : 'Try again'}</Button>} />
+      <EmptyState icon={ServerOff} title={t('UniHub\'s server is not answering')}
+        description={t('It may be restarting or busy. This page keeps trying; your session is kept.')}
+        action={<Button variant="outline" disabled={retrying} onClick={() => { void onRetry(); }}>{retrying ? t('Trying…') : t('Try again')}</Button>} />
     </div>
   );
 }

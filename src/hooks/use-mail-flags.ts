@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isOfflineMode } from '@/lib/offline';
 import { acceptMailCommand, newMailCommand, UnknownMailAcceptance, type MailCommand } from '@/lib/mail-operations';
 import { adjustMailUnreadCounts, mailQueryKeys, recordMailFlagEdit, scheduleMailFlagRefresh, type Email, type MailFlagKind, type MailFlagPatch } from '@/lib/mail-api';
+import { t } from '@/i18n';
 
 const fields = {
   read: { value: 'is_read', pending: 'read_sync_pending' },
@@ -67,7 +68,7 @@ export function useMailFlags(setSelectedEmail: Dispatch<SetStateAction<Email | n
           if (slot.desired === value) {
             slot.desired = slot.confirmed;
             publish(slot, kind, { [field.value]: slot.confirmed, [field.pending]: slot.providerPending }, false);
-            onError(kind, error instanceof Error ? error.message : 'Change was rejected');
+            onError(kind, error instanceof Error ? error.message : t('Change was rejected'));
             return;
           }
           // A newer click still needs admission even if the first was rejected.

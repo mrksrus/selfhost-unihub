@@ -3,6 +3,7 @@ import { useAppLock, type DeviceSettings } from '@/hooks/use-app-lock';
 import type { DeviceSettingValues } from '../../../api/src/contracts/settings';
 import { PinDialog } from '@/components/app-lock/PinDialog';
 import { unlockMessage } from '@/components/app-lock/unlock-message';
+import { t } from '@/i18n';
 
 export type TurnOnOutcome = { ok: true; settings: DeviceSettings } | { ok: false; message: string | null };
 type Pending = { patch: Partial<DeviceSettingValues>; resolve: (outcome: TurnOnOutcome) => void };
@@ -24,7 +25,7 @@ export function useTurnOnAppLock() {
     try {
       return { ok: true, settings: await lock.saveSettings(patch) };
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'The settings were not saved.' };
+      return { ok: false, message: error instanceof Error ? error.message : t('The settings were not saved.') };
     } finally {
       setBusy(false);
     }

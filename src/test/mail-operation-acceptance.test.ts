@@ -38,4 +38,19 @@ describe('mail HTTP acceptance recovery (not provider confirmation)', () => {
     expect(api.put).toHaveBeenCalledTimes(3);
     expect(new Set(vi.mocked(api.put).mock.calls.map(([, , options]) => (options?.headers as Record<string, string>)['Idempotency-Key']))).toEqual(new Set([command.key]));
   });
+  it('reads a lost answer by its missing status, whatever the language, and a refusal with a status as a refusal', async () => {
+    const command = newMailCommand('POST', '/mail/emails/bulk-move', { email_ids: ['m1'], folder: 'trash' });
+    vi.mocked(api.post).mockResolvedValueOnce({ error: 'Die Netzwerkanfrage hat nicht geantwortet.' });
+    vi.mocked(api.get).mockResolvedValue({ data: { found: true, response: { operation_ids: ['op3'] }, operations: [] } });
+    expect(await acceptMailCommand(command)).toMatchObject({ operation_ids: ['op3'] });
+    vi.mocked(api.post).mockResolvedValueOnce({ status: 409, error: 'Der Ordner existiert nicht mehr.' });
+    await expect(acceptMailCommand(command)).rejects.toThrow('Der Ordner existiert nicht mehr.');
+    expect(api.get).toHaveBeenCalledTimes(1);
+  });
+  it('takes an answer without data as a refusal, without a lookup or a repeat', async () => {
+    vi.mocked(api.put).mockResolvedValue({});
+    await expect(acceptMailCommand(newMailCommand('PUT', '/mail/emails/m1/read', { is_read: true }))).rejects.toThrow('Invalid mail acceptance response');
+    expect(api.put).toHaveBeenCalledTimes(1);
+    expect(api.get).not.toHaveBeenCalled();
+  });
 });

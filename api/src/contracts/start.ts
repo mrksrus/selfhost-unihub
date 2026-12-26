@@ -63,6 +63,8 @@ export interface StartResponse {
   pages: StartPage[];
   policies: EffectivePoliciesResponse;
   settings: ResolvedSettings<UserSettingValues>;
+  /** The installation's default language, for a device in neither English nor German. */
+  default_language: 'en' | 'de';
   device: StartDevice;
   /** The bell's security facts (contracts/security.ts). */
   security: StartSecurity;

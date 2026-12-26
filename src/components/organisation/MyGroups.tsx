@@ -2,6 +2,7 @@ import { useMyGroups } from '@/hooks/use-organisation';
 import { GroupRow } from '@/components/organisation/GroupRow';
 import { SettingsBlock, SettingsSection } from '@/components/settings/SettingsLayout';
 import { ErrorState } from '@/components/ui/page-states';
+import { t, tn } from '@/i18n';
 
 /**
  * "Your groups": the groups the signed-in person is in, with their role in
@@ -11,15 +12,15 @@ import { ErrorState } from '@/components/ui/page-states';
 export function MyGroups() {
   const query = useMyGroups();
   return (
-    <SettingsSection title="Your groups" description="An administrator puts people in groups; a group's rules apply to its members. You can add and remove members of a group you manage.">
-      {query.isLoading ? <SettingsBlock><p role="status" className="text-sm text-muted-foreground">Loading your groups…</p></SettingsBlock>
-        : query.error ? <SettingsBlock><ErrorState title="Could not load your groups" error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>
-        : !query.data?.length ? <SettingsBlock><p className="text-sm text-muted-foreground">You are in no group. The rules for everyone apply to you.</p></SettingsBlock>
+    <SettingsSection title={t('Your groups')} description={t('An administrator puts people in groups; a group\'s rules apply to its members. You can add and remove members of a group you manage.')}>
+      {query.isLoading ? <SettingsBlock><p role="status" className="text-sm text-muted-foreground">{t('Loading your groups…')}</p></SettingsBlock>
+        : query.error ? <SettingsBlock><ErrorState title={t('Could not load your groups')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>
+        : !query.data?.length ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('You are in no group. The rules for everyone apply to you.')}</p></SettingsBlock>
         : (
-          <ul aria-label="Your groups">
+          <ul aria-label={t('Your groups')}>
             {query.data.map(group => (
               <GroupRow key={group.id} to={`/groups/${encodeURIComponent(group.id)}`} name={group.name} description={group.description}
-                meta={group.role === 'manager' ? `You manage it, ${group.member_count} ${group.member_count === 1 ? 'member' : 'members'}` : 'Member'} />
+                meta={group.role === 'manager' ? tn('You manage it, {count} member', 'You manage it, {count} members', group.member_count) : t('Member')} />
             ))}
           </ul>
         )}

@@ -7,6 +7,7 @@ import { normalizeIp, parseCidr, rangeMatcher } from '../security/client-ip';
 import { badRequest, notFound } from '../http/errors';
 import { recordAudit } from './audit';
 import { withTransaction } from './transactions';
+import { msg } from '../i18n';
 
 // Named address ranges an administrator imports: an Allowed
 // label is never flagged, a Flag label flags every sign-in from it; both
@@ -75,7 +76,7 @@ async function saveLabel(adminId: string, name: unknown, input: unknown, req: Au
   if (typeof text !== 'string' || Buffer.byteLength(text) > MAX_BYTES) throw badRequest('LABEL_INVALID', 'The ranges are text of at most 2 MB');
   const { ranges, skipped } = parseRanges(text);
   if (!ranges.length) throw badRequest('LABEL_EMPTY', 'No line holds an address or range');
-  if (ranges.length > MAX_RANGES) throw badRequest('LABEL_TOO_LARGE', `A label holds at most ${MAX_RANGES} ranges`);
+  if (ranges.length > MAX_RANGES) throw badRequest('LABEL_TOO_LARGE', msg`A label holds at most ${MAX_RANGES} ranges`);
   const label = name.trim();
   await withTransaction(async cx => {
     await cx.execute(`INSERT INTO network_labels (name, mode, ranges, range_count, updated_at, updated_by) VALUES (?, ?, ?, ?, UTC_TIMESTAMP(), ?)

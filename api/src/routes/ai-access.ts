@@ -12,6 +12,7 @@ import {
 } from '../services/ai-access';
 import type { AuthorizeParams } from '../services/ai-access';
 import { serveMcp } from '../services/mcp';
+import { msg } from '../i18n';
 
 // AI access over MCP (services/ai-access.ts): the OAuth metadata and
 // endpoints the AI clients call, the consent page's API, the person's
@@ -22,6 +23,7 @@ type Form = Record<string, unknown>;
 const query = (req: Request) => Object.fromEntries(new URL(req.url, 'http://unihub.invalid').searchParams) as AuthorizeParams;
 const notAllowed = async (_req: Request, _userId: string | null, _body: unknown, res: ServerResponse) => {
   res.setHeader('Allow', 'POST');
+  // i18n-skip: an AI client reads it, not a person
   return { error: 'Use POST: UniHub answers each MCP request on its own, without streams or sessions.', status: 405 };
 };
 const resourceMetadata = async () => ({ ...await protectedResourceMetadata() });
@@ -40,7 +42,7 @@ async function identityRefusal(userId: string, body: Form | null, res: ServerRes
   const retryAfter = await consumeAuthAttempt('secondFactor', userId);
   if (retryAfter) {
     res.setHeader('Retry-After', String(retryAfter));
-    return { error: `Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 };
+    return { error: msg`Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 };
   }
   const confirmed = await confirmPasswordHash(userId, body?.current_password, res, OWN_CODES);
   return 'refused' in confirmed ? confirmed.refused : secondFactorRefusal(userId, body?.code);

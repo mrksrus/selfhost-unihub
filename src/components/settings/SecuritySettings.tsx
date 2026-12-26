@@ -17,9 +17,10 @@ import { Devices } from '@/components/settings/Devices';
 import { RecentSignIns } from '@/components/settings/RecentSignIns';
 import { YourActivity } from '@/components/settings/YourActivity';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
+import { t, tn } from '@/i18n';
 
 
-const message = (error: unknown) => error instanceof Error ? error.message : 'Unknown error';
+const message = (error: unknown) => error instanceof Error ? error.message : t('Unknown error');
 const emptyPasswordForm = { current_password: '', new_password: '', confirm_password: '' };
 
 function Field({ id, label, ...props }: { id: string; label: string } & React.ComponentProps<typeof Input>) {
@@ -42,16 +43,16 @@ function PasswordDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
   const close = (next: boolean) => { onOpenChange(next); if (!next) setForm(emptyPasswordForm); };
 
   const submit = async () => {
-    if (form.new_password !== form.confirm_password) { toast({ title: 'The new passwords do not match', variant: 'destructive' }); return; }
-    if (form.new_password.length < minimum.value) { toast({ title: `Use at least ${minimum.value} characters for the new password`, variant: 'destructive' }); return; }
+    if (form.new_password !== form.confirm_password) { toast({ title: t('The new passwords do not match'), variant: 'destructive' }); return; }
+    if (form.new_password.length < minimum.value) { toast({ title: t('Use at least {minimum} characters for the new password', { minimum: minimum.value }), variant: 'destructive' }); return; }
     setBusy(true);
     try {
       await changePassword(form.current_password, form.new_password);
-      toast({ title: 'Password changed', description: 'All devices were signed out. Sign in again with your new password.' });
+      toast({ title: t('Password changed'), description: t('All devices were signed out. Sign in again with your new password.') });
       close(false);
       await signOut();
     } catch (error) {
-      toast({ title: 'Could not change the password', description: message(error), variant: 'destructive' });
+      toast({ title: t('Could not change the password'), description: message(error), variant: 'destructive' });
     } finally {
       setBusy(false);
     }
@@ -61,26 +62,27 @@ function PasswordDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Change password</DialogTitle>
-          <DialogDescription>Every device, including this one, is signed out afterwards.{modules.isEnabled('chat') && ' Chat then shows your earlier messages only after you enter your chat passphrase.'}</DialogDescription>
+          <DialogTitle>{t('Change password')}</DialogTitle>
+          <DialogDescription>{modules.isEnabled('chat') ? t('Every device, including this one, is signed out afterwards. Chat then shows your earlier messages only after you enter your chat passphrase.')
+            : t('Every device, including this one, is signed out afterwards.')}</DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={event => { event.preventDefault(); void submit(); }}>
-          <Field id="current-password" label="Current password" type="password" autoComplete="current-password"
+          <Field id="current-password" label={t('Current password')} type="password" autoComplete="current-password"
             value={form.current_password} onChange={event => setForm(prev => ({ ...prev, current_password: event.target.value }))} />
           <div>
-            <Field id="new-password" label="New password" type="password" autoComplete="new-password" aria-describedby="new-password-hint"
+            <Field id="new-password" label={t('New password')} type="password" autoComplete="new-password" aria-describedby="new-password-hint"
               value={form.new_password} onChange={event => setForm(prev => ({ ...prev, new_password: event.target.value }))} />
             <div id="new-password-hint">
               {minimum.source === 'policy' && minimum.reason
                 ? <PolicyNote reason={minimum.reason} />
-                : <p className="mt-1 text-xs text-muted-foreground">At least {minimum.value} characters.</p>}
+                : <p className="mt-1 text-xs text-muted-foreground">{t('At least {minimum} characters.', { minimum: minimum.value })}</p>}
             </div>
           </div>
-          <Field id="confirm-password" label="New password again" type="password" autoComplete="new-password"
+          <Field id="confirm-password" label={t('New password again')} type="password" autoComplete="new-password"
             value={form.confirm_password} onChange={event => setForm(prev => ({ ...prev, confirm_password: event.target.value }))} />
           <DialogFooter className="gap-2 sm:gap-0">
-            <Button type="button" variant="ghost" onClick={() => close(false)}>Cancel</Button>
-            <Button type="submit" disabled={busy}>{busy && <Loader2 aria-hidden="true" className="animate-spin" />}Change password</Button>
+            <Button type="button" variant="ghost" onClick={() => close(false)}>{t('Cancel')}</Button>
+            <Button type="submit" disabled={busy}>{busy && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Change password')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -120,68 +122,68 @@ export default function SecuritySettings() {
 
   // Required by the administrator: turning it off is refused by the server, and the button says why.
   const requirement = usePolicy('auth.two_factor');
-  const required = requirement.value === 'required' ? requirement.reason ?? 'Your administrator requires two-factor authentication.' : undefined;
+  const required = requirement.value === 'required' ? requirement.reason ?? t('Your administrator requires two-factor authentication.') : undefined;
 
   const startSetup = () => {
     setNewCodes(null);
-    void run<TwoFactorSetup | null>('Could not start two-factor authentication setup', startTwoFactorSetup, setSetup);
+    void run<TwoFactorSetup | null>(t('Could not start two-factor authentication setup'), startTwoFactorSetup, setSetup);
   };
 
-  const disable = () => void run('Could not turn off two-factor authentication', () => disableTwoFactor(disableForm), async () => {
+  const disable = () => void run(t('Could not turn off two-factor authentication'), () => disableTwoFactor(disableForm), async () => {
     setDisableOpen(false);
     setDisableForm({ current_password: '', code: '' });
     setNewCodes(null);
     setUser(user ? { ...user, two_factor_enabled: false } : user);
     await statusQuery.refetch();
-    toast({ title: 'Two-factor authentication is off' });
+    toast({ title: t('Two-factor authentication is off') });
   });
 
-  const regenerate = () => void run('Could not create new recovery codes',
+  const regenerate = () => void run(t('Could not create new recovery codes'),
     () => regenerateRecoveryCodes(code), async recoveryCodes => {
       setNewCodes(recoveryCodes);
       setRecoveryOpen(false);
       setCode('');
       await statusQuery.refetch();
-      toast({ title: 'New recovery codes created' });
+      toast({ title: t('New recovery codes created') });
     });
 
 
   return (
     <>
-      <SettingsSection title="Sign-in">
-        <SettingsRow label="Password" description="Changing it signs out every device.">
-          <Button variant="outline" onClick={() => setPasswordOpen(true)}>Change password</Button>
+      <SettingsSection title={t('Sign-in')}>
+        <SettingsRow label={t('Password')} description={t('Changing it signs out every device.')}>
+          <Button variant="outline" onClick={() => setPasswordOpen(true)}>{t('Change password')}</Button>
         </SettingsRow>
-        <SettingsRow label="Two-factor authentication" lock={required}
-          description={statusQuery.isLoading ? 'Checking…'
-            : status?.enabled ? `On. ${status.recoveryCodesRemaining} recovery code${status.recoveryCodesRemaining === 1 ? '' : 's'} left.`
-            : 'Ask for a code from an authenticator app when signing in.'}>
+        <SettingsRow label={t('Two-factor authentication')} lock={required}
+          description={statusQuery.isLoading ? t('Checking…')
+            : status?.enabled ? tn('On. {count} recovery code left.', 'On. {count} recovery codes left.', status.recoveryCodesRemaining)
+            : t('Ask for a code from an authenticator app when signing in.')}>
           {status?.enabled ? (
             <>
               {/* New codes need a readable authenticator key; without one the server refuses. */}
-              {status.secretReadable !== false && <Button variant="outline" onClick={() => setRecoveryOpen(true)}>New recovery codes</Button>}
-              <Button variant="outline" onClick={() => setDisableOpen(true)} disabled={!!required}>Turn off</Button>
+              {status.secretReadable !== false && <Button variant="outline" onClick={() => setRecoveryOpen(true)}>{t('New recovery codes')}</Button>}
+              <Button variant="outline" onClick={() => setDisableOpen(true)} disabled={!!required}>{t('Turn off')}</Button>
             </>
           ) : statusQuery.isLoading || statusQuery.error ? null : (
-            <Button variant="outline" onClick={startSetup} disabled={busy}>{busy && <Loader2 aria-hidden="true" className="animate-spin" />}Set up</Button>
+            <Button variant="outline" onClick={startSetup} disabled={busy}>{busy && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Set up')}</Button>
           )}
         </SettingsRow>
         {status?.enabled && status.secretReadable === false && (
           <SettingsBlock>
             <p role="alert" className="text-sm text-destructive">
-              Authenticator codes cannot be checked because the server encryption key changed. Turn two-factor authentication off with a recovery code and set it up again.
+              {t('Authenticator codes cannot be checked because the server encryption key changed. Turn two-factor authentication off with a recovery code and set it up again.')}
             </p>
           </SettingsBlock>
         )}
         {statusQuery.error && (
           <SettingsBlock>
-            <ErrorState title="Could not check two-factor authentication" error={statusQuery.error} onRetry={() => void statusQuery.refetch()} retrying={statusQuery.isFetching} />
+            <ErrorState title={t('Could not check two-factor authentication')} error={statusQuery.error} onRetry={() => void statusQuery.refetch()} retrying={statusQuery.isFetching} />
           </SettingsBlock>
         )}
         {newCodes && newCodes.length > 0 && !setup && (
           <SettingsBlock>
-            <p className="mb-1 text-sm font-medium">Your new recovery codes</p>
-            <p className="mb-3 text-sm text-muted-foreground">Keep them somewhere safe. Each one signs you in once if you lose your authenticator app.</p>
+            <p className="mb-1 text-sm font-medium">{t('Your new recovery codes')}</p>
+            <p className="mb-3 text-sm text-muted-foreground">{t('Keep them somewhere safe. Each one signs you in once if you lose your authenticator app.')}</p>
             <RecoveryCodes codes={newCodes} />
           </SettingsBlock>
         )}
@@ -196,14 +198,14 @@ export default function SecuritySettings() {
       <Dialog open={recoveryOpen} onOpenChange={open => { setRecoveryOpen(open); if (!open) setCode(''); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>New recovery codes</DialogTitle>
-            <DialogDescription>Enter a code from your authenticator app. Unused old recovery codes stop working.</DialogDescription>
+            <DialogTitle>{t('New recovery codes')}</DialogTitle>
+            <DialogDescription>{t('Enter a code from your authenticator app. Unused old recovery codes stop working.')}</DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={event => { event.preventDefault(); regenerate(); }}>
-            <Field id="recovery-verify-code" label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={event => setCode(event.target.value)} />
+            <Field id="recovery-verify-code" label={t('Authenticator code')} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={event => setCode(event.target.value)} />
             <DialogFooter className="gap-2 sm:gap-0">
-              <Button type="button" variant="ghost" onClick={() => setRecoveryOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={busy || !code.trim()}>{busy && <Loader2 aria-hidden="true" className="animate-spin" />}Create new codes</Button>
+              <Button type="button" variant="ghost" onClick={() => setRecoveryOpen(false)}>{t('Cancel')}</Button>
+              <Button type="submit" disabled={busy || !code.trim()}>{busy && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Create new codes')}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -211,15 +213,15 @@ export default function SecuritySettings() {
 
       <Dialog open={disableOpen} onOpenChange={open => { setDisableOpen(open); if (!open) setDisableForm({ current_password: '', code: '' }); }}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Turn off two-factor authentication</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{t('Turn off two-factor authentication')}</DialogTitle></DialogHeader>
           <form className="space-y-4" onSubmit={event => { event.preventDefault(); disable(); }}>
-            <Field id="disable-2fa-password" label="Current password" type="password" autoComplete="current-password"
+            <Field id="disable-2fa-password" label={t('Current password')} type="password" autoComplete="current-password"
               value={disableForm.current_password} onChange={event => setDisableForm(prev => ({ ...prev, current_password: event.target.value }))} />
-            <Field id="disable-2fa-code" label="Authenticator or recovery code" autoComplete="one-time-code"
+            <Field id="disable-2fa-code" label={t('Authenticator or recovery code')} autoComplete="one-time-code"
               value={disableForm.code} onChange={event => setDisableForm(prev => ({ ...prev, code: event.target.value }))} />
             <DialogFooter className="gap-2 sm:gap-0">
-              <Button type="button" variant="ghost" onClick={() => setDisableOpen(false)}>Cancel</Button>
-              <Button type="submit" variant="destructive" disabled={busy}>{busy && <Loader2 aria-hidden="true" className="animate-spin" />}Turn off</Button>
+              <Button type="button" variant="ghost" onClick={() => setDisableOpen(false)}>{t('Cancel')}</Button>
+              <Button type="submit" variant="destructive" disabled={busy}>{busy && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Turn off')}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

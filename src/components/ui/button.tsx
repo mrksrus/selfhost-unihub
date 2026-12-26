@@ -17,6 +17,6 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />;
   },
 );
-Button.displayName = "Button";
+Button.displayName = 'Button'; // i18n-skip: a component's name
 
 export { Button };

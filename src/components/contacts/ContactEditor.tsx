@@ -14,6 +14,7 @@ import { AddressRows, CategoryField, DateField, Field, PhotoField, ValueRows } f
 import {
   emptyAddress, emptyForm, emptyValue, formForNew, formOf, OPTIONAL_FIELDS, toInput, validate, type ContactForm, type OptionalField,
 } from '@/components/contacts/contact-editor-form';
+import { t } from '@/i18n';
 
 export type ContactEditorTarget = { kind: 'new'; name?: string; email?: string } | { kind: 'edit'; contact: Contact } | null;
 
@@ -86,19 +87,19 @@ export function ContactEditor({ target, onClose, actions, onSaved, book }: {
 
   const finishPhoto = async (id: string, before: Contact | null) => {
     if (form.photo.kind === 'file') {
-      setPhotoStatus('Converting…');
+      setPhotoStatus(t('Converting…'));
       try { await actions.setPhoto.mutateAsync({ id, file: form.photo.file }); }
       catch (error) {
         setPhotoStatus(null);
-        setPhotoError(error instanceof Error ? error.message : 'The picture could not be saved.');
+        setPhotoError(error instanceof Error ? error.message : t('The picture could not be saved.'));
         return false;
       }
     } else if (form.photo.kind === 'remove' && before?.photo) {
-      setPhotoStatus('Removing…');
+      setPhotoStatus(t('Removing…'));
       try { await actions.removePhoto.mutateAsync(id); }
       catch (error) {
         setPhotoStatus(null);
-        setPhotoError(error instanceof Error ? error.message : 'The photo could not be removed.');
+        setPhotoError(error instanceof Error ? error.message : t('The photo could not be removed.'));
         return false;
       }
     }
@@ -127,7 +128,7 @@ export function ContactEditor({ target, onClose, actions, onSaved, book }: {
     } catch (error) {
       if (scope.ended) return;
       if (error instanceof ContactVersionConflict) setConflict(error.current);
-      else setSaveError(error instanceof Error ? error.message : 'The contact could not be saved.');
+      else setSaveError(error instanceof Error ? error.message : t('The contact could not be saved.'));
       // The hook's notice names the failure too; the inline text keeps it next to the fields after the notice is gone.
     } finally {
       setBusy(false);
@@ -142,14 +143,14 @@ export function ContactEditor({ target, onClose, actions, onSaved, book }: {
     void save(undefined);
   };
 
-  const title = editing ? 'Edit contact' : book ? `New contact in ${book.name}` : 'New contact';
-  const saveLabel = editing ? 'Save' : 'Add contact';
+  const title = editing ? t('Edit contact') : book ? t('New contact in {name}', { name: book.name }) : t('New contact');
+  const saveLabel = editing ? t('Save') : t('Add contact');
   const pending = busy || !!photoStatus;
 
   const addField = hidden.length > 0 && (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="sm"><Plus aria-hidden="true" />Add field</Button>
+        <Button type="button" variant="outline" size="sm"><Plus aria-hidden="true" />{t('Add field')}</Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         {hidden.map(field => <DropdownMenuItem key={field.id} onClick={() => show(field.id)}>{field.label}</DropdownMenuItem>)}
@@ -164,24 +165,24 @@ export function ContactEditor({ target, onClose, actions, onSaved, book }: {
       <div className="space-y-3">
         {shown('name_details') && (
           <div className="grid grid-cols-[1fr_auto] gap-2">
-            <Field id="contact-prefix" label="Title"><Input id="contact-prefix" value={form.prefix} placeholder="Dr." onChange={event => set('prefix', event.target.value)} /></Field>
-            <Button type="button" variant="ghost" size="icon-sm" className="mt-7 text-muted-foreground" aria-label="Remove name details" onClick={() => hide('name_details')}><X aria-hidden="true" /></Button>
+            <Field id="contact-prefix" label={t('Title')}><Input id="contact-prefix" value={form.prefix} placeholder={t('Dr.')} onChange={event => set('prefix', event.target.value)} /></Field>
+            <Button type="button" variant="ghost" size="icon-sm" className="mt-7 text-muted-foreground" aria-label={t('Remove name details')} onClick={() => hide('name_details')}><X aria-hidden="true" /></Button>
           </div>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <Field id="contact-first-name" label="First name">
+          <Field id="contact-first-name" label={t('First name')}>
             <Input id="contact-first-name" value={form.given} autoFocus={!editing && !isMobile} autoComplete="off" onChange={event => set('given', event.target.value)} />
           </Field>
-          <Field id="contact-last-name" label="Last name">
+          <Field id="contact-last-name" label={t('Last name')}>
             <Input id="contact-last-name" value={form.family} autoComplete="off" onChange={event => set('family', event.target.value)} />
           </Field>
         </div>
         {shown('name_details') && (
           <div className="grid grid-cols-2 gap-3">
-            <Field id="contact-middle-name" label="Middle name"><Input id="contact-middle-name" value={form.middle} onChange={event => set('middle', event.target.value)} /></Field>
-            <Field id="contact-suffix" label="Suffix"><Input id="contact-suffix" value={form.suffix} placeholder="Jr." onChange={event => set('suffix', event.target.value)} /></Field>
-            <Field id="contact-display-name" label="Shown as" className="col-span-2">
-              <Input id="contact-display-name" value={form.display} placeholder="Leave empty to use the name parts" onChange={event => set('display', event.target.value)} />
+            <Field id="contact-middle-name" label={t('Middle name')}><Input id="contact-middle-name" value={form.middle} onChange={event => set('middle', event.target.value)} /></Field>
+            <Field id="contact-suffix" label={t('Suffix')}><Input id="contact-suffix" value={form.suffix} placeholder={t('Jr.')} onChange={event => set('suffix', event.target.value)} /></Field>
+            <Field id="contact-display-name" label={t('Shown as')} className="col-span-2">
+              <Input id="contact-display-name" value={form.display} placeholder={t('Leave empty to use the name parts')} onChange={event => set('display', event.target.value)} />
             </Field>
           </div>
         )}
@@ -194,21 +195,21 @@ export function ContactEditor({ target, onClose, actions, onSaved, book }: {
       {errors.labels && <p role="alert" className="text-sm text-destructive">{errors.labels}</p>}
 
       <div className="grid grid-cols-2 gap-3">
-        <Field id="contact-company" label="Company"><Input id="contact-company" value={form.company} onChange={event => set('company', event.target.value)} /></Field>
-        <Field id="contact-job-title" label="Job title"><Input id="contact-job-title" value={form.job_title} onChange={event => set('job_title', event.target.value)} /></Field>
+        <Field id="contact-company" label={t('Company')}><Input id="contact-company" value={form.company} onChange={event => set('company', event.target.value)} /></Field>
+        <Field id="contact-job-title" label={t('Job title')}><Input id="contact-job-title" value={form.job_title} onChange={event => set('job_title', event.target.value)} /></Field>
         {shown('department') && (
-          <Field id="contact-department" label="Department" className="col-span-2">
+          <Field id="contact-department" label={t('Department')} className="col-span-2">
             <div className="flex gap-2">
               <Input id="contact-department" value={form.department} onChange={event => set('department', event.target.value)} />
-              <Button type="button" variant="ghost" size="icon-sm" className="shrink-0 self-center text-muted-foreground" aria-label="Remove department" onClick={() => hide('department')}><X aria-hidden="true" /></Button>
+              <Button type="button" variant="ghost" size="icon-sm" className="shrink-0 self-center text-muted-foreground" aria-label={t('Remove department')} onClick={() => hide('department')}><X aria-hidden="true" /></Button>
             </div>
           </Field>
         )}
       </div>
 
       {shown('addresses') && <AddressRows addresses={form.addresses} onChange={addresses => set('addresses', addresses)} onAdded={setFocusId} onAllRemoved={() => hide('addresses')} />}
-      {shown('birthday') && <DateField id="contact-birthday" label="Birthday" value={form.birthday} onChange={value => set('birthday', value)} error={errors.birthday} onRemove={() => hide('birthday')} />}
-      {shown('anniversary') && <DateField id="contact-anniversary" label="Anniversary" value={form.anniversary} onChange={value => set('anniversary', value)} error={errors.anniversary} onRemove={() => hide('anniversary')} />}
+      {shown('birthday') && <DateField id="contact-birthday" label={t('Birthday')} value={form.birthday} onChange={value => set('birthday', value)} error={errors.birthday} onRemove={() => hide('birthday')} />}
+      {shown('anniversary') && <DateField id="contact-anniversary" label={t('Anniversary')} value={form.anniversary} onChange={value => set('anniversary', value)} error={errors.anniversary} onRemove={() => hide('anniversary')} />}
       {shown('urls') && <ValueRows kind="urls" values={form.urls} onChange={values => set('urls', values)} keepOne={false} onAdded={setFocusId} onAllRemoved={() => hide('urls')} />}
       {shown('impp') && <ValueRows kind="impp" values={form.impp} onChange={values => set('impp', values)} keepOne={false} onAdded={setFocusId} onAllRemoved={() => hide('impp')} />}
       {shown('related') && <ValueRows kind="related" values={form.related} onChange={values => set('related', values)} keepOne={false} onAdded={setFocusId} onAllRemoved={() => hide('related')} />}
@@ -217,22 +218,22 @@ export function ContactEditor({ target, onClose, actions, onSaved, book }: {
           onDraftChange={draft => set('categoryDraft', draft)} onRemoveAll={() => hide('categories')} />
       )}
 
-      <Field id="contact-notes" label="Notes">
+      <Field id="contact-notes" label={t('Notes')}>
         <Textarea id="contact-notes" rows={3} value={form.notes} onChange={event => set('notes', event.target.value)} />
       </Field>
 
       {addField}
 
       {editing && editing.kept_properties > 0 && (
-        <p className="text-xs text-muted-foreground">{editing.kept_properties} other details from imports stay with the contact and are not edited here.</p>
+        <p className="text-xs text-muted-foreground">{t('{kept_properties} other details from imports stay with the contact and are not edited here.', { kept_properties: editing.kept_properties })}</p>
       )}
       {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
       {conflict && (
         <div role="alert" className="space-y-2 rounded-row bg-warning/10 px-3 py-2 text-sm">
-          <p>This contact was changed on another device meanwhile. Your changes are not saved yet.</p>
+          <p>{t('This contact was changed on another device meanwhile. Your changes are not saved yet.')}</p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => { setSaved(conflict); setForm(formOf(conflict)); setConflict(null); }}>Load their version</Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => void save(conflict.version)}>Save mine anyway</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => { setSaved(conflict); setForm(formOf(conflict)); setConflict(null); }}>{t('Load their version')}</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => void save(conflict.version)}>{t('Save mine anyway')}</Button>
           </div>
         </div>
       )}
@@ -250,10 +251,10 @@ export function ContactEditor({ target, onClose, actions, onSaved, book }: {
           <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
             <DialogHeader className="flex h-12 shrink-0 flex-row items-center gap-1 space-y-0 pl-1 pr-2 text-left">
               <DialogClose asChild>
-                <Button type="button" variant="ghost" size="icon" aria-label="Close" disabled={pending}><X aria-hidden="true" /></Button>
+                <Button type="button" variant="ghost" size="icon" aria-label={t('Close')} disabled={pending}><X aria-hidden="true" /></Button>
               </DialogClose>
               <DialogTitle className="min-w-0 flex-1 truncate text-base leading-tight">{title}</DialogTitle>
-              <DialogDescription className="sr-only">Contact fields</DialogDescription>
+              <DialogDescription className="sr-only">{t('Contact fields')}</DialogDescription>
               <Button type="submit" size="sm" disabled={pending}>
                 {pending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{saveLabel}
               </Button>
@@ -265,12 +266,12 @@ export function ContactEditor({ target, onClose, actions, onSaved, book }: {
         <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-2xl">
           <DialogHeader className="px-6 pb-3 pt-6">
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription className="sr-only">Contact fields</DialogDescription>
+            <DialogDescription className="sr-only">{t('Contact fields')}</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-2">{fields}</div>
             <DialogFooter className="gap-2 px-6 py-4 sm:gap-0">
-              <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>Cancel</Button>
+              <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>{t('Cancel')}</Button>
               <Button type="submit" disabled={pending}>
                 {pending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{saveLabel}
               </Button>

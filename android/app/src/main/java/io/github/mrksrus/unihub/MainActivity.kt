@@ -623,7 +623,7 @@ class MainActivity : Activity() {
                 putString(AccountManager.KEY_ACCOUNT_TYPE, account.type)
             })
         } else {
-            response.onError(AccountManager.ERROR_CODE_CANCELED, "Not added")
+            response.onError(AccountManager.ERROR_CODE_CANCELED, getString(R.string.account_not_added))
         }
     }
 

@@ -15,12 +15,13 @@ import { appNotifications } from '@/lib/platform';
 import { DEFAULT_THEME, themeById } from '@/lib/theme';
 import { useLook } from '@/components/theme/use-look';
 import type { SettingsSectionId } from '@/components/settings/settings-sections';
+import { t, tn } from '@/i18n';
 
 /** The Bin lists deleted items of these modules (Mail keeps its Trash folders). */
 export const BIN_MODULES = ['calendar', 'contacts', 'recordings'] as const;
 
-const METHODS: Record<LockMethod, string> = { biometric: 'Fingerprint or face', device_credential: 'Phone PIN', pin: 'PIN' };
-const count = (number: number, word: string) => `${number} ${word}${number === 1 ? '' : 's'}`;
+const METHODS: Record<LockMethod, string> = { biometric: t('Fingerprint or face'), device_credential: t('Phone PIN'), pin: 'PIN' };
+
 
 /** This device refuses notifications: the browser's permission, or Android's inside the app. */
 export function useNotificationsBlocked() {
@@ -72,14 +73,14 @@ export function useSettingsValues(): Partial<Record<SettingsSectionId, string>> 
   const binItems = bin?.reduce((sum, page) => sum + page.items.length, 0) ?? 0;
   const readyExports = exports?.filter(job => job.status === 'ready').length ?? 0;
   return {
-    security: devices?.length ? count(devices.length, 'device') : undefined,
-    notifications: blocked ? 'Blocked here' : undefined,
-    appearance: look.id === DEFAULT_THEME ? (mode === 'dark' ? 'Dark' : 'Light') : look.label,
-    'app-lock': lock.status === 'off' ? 'Off' : lock.status === 'setup' ? undefined : METHODS[lock.method.method],
-    offline: offlineCopy === null ? undefined : offlineCopy ? 'On' : 'Off',
+    security: devices?.length ? tn('{count} device', '{count} devices', devices.length) : undefined,
+    notifications: blocked ? t('Blocked here') : undefined,
+    appearance: look.id === DEFAULT_THEME ? (mode === 'dark' ? t('Dark') : t('Light')) : look.label,
+    'app-lock': lock.status === 'off' ? t('Off') : lock.status === 'setup' ? undefined : METHODS[lock.method.method],
+    offline: offlineCopy === null ? undefined : offlineCopy ? t('On') : t('Off'),
     // What was loaded before a lock came back stays in the cache: the lock decides again here.
-    mail: mailShown && accounts?.length ? count(accounts.length, 'account') : undefined,
+    mail: mailShown && accounts?.length ? tn('{count} account', '{count} accounts', accounts.length) : undefined,
     bin: binShown && binItems ? `${binItems}${bin?.[bin.length - 1]?.next_cursor ? '+' : ''}` : undefined,
-    export: !anyLocked && readyExports ? `${readyExports} ready` : undefined,
+    export: !anyLocked && readyExports ? t('{count} ready', { count: readyExports }) : undefined,
   };
 }

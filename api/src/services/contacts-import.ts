@@ -28,6 +28,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db } from '../state';
 import { log } from '../log';
+import { msg, s, trMaybe, type Lang, type Msg } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 import { ApiError, badRequest, notFound } from '../http/errors';
 import { withTransaction } from './transactions';
 import { isModuleEnabled } from './module-settings';
@@ -65,7 +67,9 @@ function ownedPath(stored: unknown, userId: string, id: string) {
   return stored === expected ? expected : null;
 }
 
-const warn = (card: number | null, property: string | null, code: string, message: string): ImportWarning => ({ card, property, code, message });
+const warn = (card: number | null, property: string | null, code: string, message: string | Msg): ImportWarning => ({ card, property, code, message: String(message) });
+// Warnings stay English where they are kept (a commit's state) and are read in the reader's language.
+const warningsIn = (lang: Lang, warnings: readonly ImportWarning[]) => warnings.map(warning => ({ ...warning, message: trMaybe(lang, warning.message)! }));
 
 // ── Reading a file ─────────────────────────────────────────────────────
 
@@ -118,7 +122,9 @@ function boundKept(properties: readonly KeptPropertyDraft[], card: number, warni
     kept.push(property);
     bytes += size;
   }
-  if (dropped) warnings.push(warn(card, null, 'KEPT_LIMIT', `${dropped} other detail${dropped === 1 ? '' : 's'} did not fit the 256 KB kept for each contact and ${dropped === 1 ? 'was' : 'were'} not kept`));
+  if (dropped) warnings.push(warn(card, null, 'KEPT_LIMIT', dropped === 1
+    ? s('1 other detail did not fit the 256 KB kept for each contact and was not kept')
+    : msg`${dropped} other details did not fit the 256 KB kept for each contact and were not kept`));
   return kept;
 }
 
@@ -423,7 +429,7 @@ async function stageImport(userId: string, upload: { path: string; size: number 
     id, format: parsed.format, expires_at: expiresAt.toISOString(),
     counts: { cards: parsed.cards.length, new: count(['new']), present: count(['uid', 'identical']), duplicates: count(['duplicate']) },
     groups: groups.map(({ cardIndexes: _unused, ...group }) => group),
-    warnings,
+    warnings: warningsIn(await currentLanguage(), warnings),
     sample_names: parsed.cards.slice(0, 5).map(card => displayName(card.draft, card.draft.values)),
   };
   try {
@@ -463,7 +469,7 @@ const parseResult = (value: unknown): CommitState | null => {
 };
 const toDate = (value: Date | string) => (value instanceof Date ? value : new Date(`${String(value).replace(' ', 'T')}Z`));
 
-function statusOf(row: ImportRow): ImportStatus {
+async function statusOf(row: ImportRow): Promise<ImportStatus> {
   const state = parseResult(row.result);
   const expired = toDate(row.expires_at).getTime() <= Date.now() && (row.status === 'staged' || row.status === 'failed');
   return {
@@ -471,7 +477,7 @@ function statusOf(row: ImportRow): ImportStatus {
     state: expired ? 'expired' : row.status as ImportStatus['state'],
     progress: Math.min(1, Number(row.progress) / 100),
     expires_at: toDate(row.expires_at).toISOString(),
-    result: state ? { added: state.added, merged: state.merged, skipped: state.skipped, kept_conflicts: state.kept_conflicts, warnings: state.warnings } : null,
+    result: state ? { added: state.added, merged: state.merged, skipped: state.skipped, kept_conflicts: state.kept_conflicts, warnings: warningsIn(await currentLanguage(), state.warnings) } : null,
     error: row.status === 'failed' ? state?.error ?? { code: 'IMPORT_FAILED', message: 'The import stopped. Import again to continue.' } : null,
   };
 }
@@ -523,7 +529,7 @@ async function readStaged(userId: string, id: string, stored: unknown): Promise<
  */
 async function commitImport(userId: string, id: string, body: unknown): Promise<ImportStatus> {
   const row = await importRow(userId, id);
-  const current = statusOf(row);
+  const current = await statusOf(row);
   if (current.state === 'expired') throw new ApiError(410, 'IMPORT_EXPIRED', 'This import has expired. Choose the file again.');
   if (row.status === 'committed') return current;
   if (row.status === 'committing') { if (!running.has(id)) startCommit(userId, id); return current; }
@@ -588,7 +594,7 @@ async function convertPhotos(cards: readonly ImportedCard[]): Promise<ChunkPhoto
       // Base64 holds 3 bytes in 4 characters: a picture past the limit is not even decoded.
       const bytes = Math.floor((photo.data.length * 3) / 4);
       if (bytes > CONTACT_PHOTO_MAX_BYTES) {
-        photos.failed.set(card.number, { warning: warn(card.number, 'PHOTO', 'PHOTO_TOO_LARGE', `The photo is larger than ${CONTACT_PHOTO_MAX_BYTES / 1024 / 1024} MB and was not imported`), kept: null });
+        photos.failed.set(card.number, { warning: warn(card.number, 'PHOTO', 'PHOTO_TOO_LARGE', msg`The photo is larger than ${CONTACT_PHOTO_MAX_BYTES / 1024 / 1024} MB and was not imported`), kept: null });
         continue;
       }
       try {
@@ -597,7 +603,7 @@ async function convertPhotos(cards: readonly ImportedCard[]): Promise<ChunkPhoto
         if (!(error instanceof ApiError)) log.warn('contacts', 'An imported photo could not be converted', {}, error);
         const kept = bytes <= KEEP_UNREADABLE_PHOTO_BYTES ? photoAsProperty(photo) : null;
         photos.failed.set(card.number, { kept, warning: warn(card.number, 'PHOTO', 'PHOTO_UNREADABLE',
-          kept ? 'The photo could not be read; it was kept as it was in the file' : 'The photo could not be read and was not imported') });
+          s(kept ? 'The photo could not be read; it was kept as it was in the file' : 'The photo could not be read and was not imported')) });
       }
     }
   };
@@ -713,7 +719,7 @@ async function applyGroup(cx: SqlExecutor, owner: ContactOwner, group: StagedImp
   if (group.existing_ids[0]) {
     const [[exists]] = await cx.execute<RowDataPacket[]>('SELECT id FROM contacts WHERE id = ? AND user_id = ? FOR UPDATE', [group.existing_ids[0], userId]);
     if (exists) targetId = group.existing_ids[0];
-    else state.warnings.push(warn(cards[0].number, null, 'MERGE_TARGET_GONE', 'The contact to merge into was deleted meanwhile; the card was added'));
+    else state.warnings.push(warn(cards[0].number, null, 'MERGE_TARGET_GONE', s('The contact to merge into was deleted meanwhile; the card was added')));
   }
   if (!targetId) {
     targetId = await insert(cards[0]);
@@ -732,7 +738,7 @@ async function applyGroup(cx: SqlExecutor, owner: ContactOwner, group: StagedImp
     if ((error as { code?: string }).code !== 'TOO_MANY_VALUES') throw error;
     state.added += rest.length;
     for (const card of rest) {
-      state.warnings.push(warn(card.number, null, 'TOO_MANY_VALUES', 'Merged, the contact would hold more values than one contact can (100 of each kind); the card was added as its own contact'));
+      state.warnings.push(warn(card.number, null, 'TOO_MANY_VALUES', s('Merged, the contact would hold more values than one contact can (100 of each kind); the card was added as its own contact')));
     }
   }
 }

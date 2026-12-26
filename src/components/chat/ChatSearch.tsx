@@ -6,6 +6,7 @@ import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { Input } from '@/components/ui/input';
 import { PeerAvatar } from '@/components/chat/ConversationList';
 import { chatHref, listTime } from '@/components/chat/chat-state';
+import { t } from '@/i18n';
 
 const ROW = 'flex items-center gap-3 rounded-row px-3 py-2 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:py-2.5';
 
@@ -49,15 +50,15 @@ export function ChatSearch({ engine, conversations, children }: { engine: ChatEn
     <>
       <div role="search" className="relative shrink-0 px-4 pb-2 md:px-6" onKeyDown={onKeyDown}>
         <Search aria-hidden="true" className="pointer-events-none absolute left-7 top-[calc(50%-0.25rem)] md:left-9 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input ref={field} type="search" autoComplete="off" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search chats and messages" aria-label="Search chats and messages" className="h-9 pl-9 touch:h-10" />
+        <Input ref={field} type="search" autoComplete="off" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('Search chats and messages')} aria-label={t('Search chats and messages')} className="h-9 pl-9 touch:h-10" />
       </div>
       <div ref={box} className="min-h-0 flex-1 overflow-y-auto pb-mobile-nav md:pb-0" onKeyDown={onKeyDown}>
         {!searching ? children : (
-          <div role="region" aria-label="Search results" className="px-2 pb-2 md:px-3">
-            {results.length === 0 && <p role="status" className="px-2 py-3 text-sm text-muted-foreground">Nothing in your chats matches.</p>}
+          <div role="region" aria-label={t('Search results')} className="px-2 pb-2 md:px-3">
+            {results.length === 0 && <p role="status" className="px-2 py-3 text-sm text-muted-foreground">{t('Nothing in your chats matches.')}</p>}
             {chats.length > 0 && <>
-              <h3 className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">Chats</h3>
-              <ul aria-label="Chats found">
+              <h3 className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">{t('Chats')}</h3>
+              <ul aria-label={t('Chats found')}>
                 {chats.map(result => {
                   const conversation = conversations.find(item => item.id === result.conversation_id);
                   return (
@@ -72,8 +73,8 @@ export function ChatSearch({ engine, conversations, children }: { engine: ChatEn
               </ul>
             </>}
             {messages.length > 0 && <>
-              <h3 className="px-2 pb-1 pt-3 text-xs font-medium text-muted-foreground">Messages</h3>
-              <ul aria-label="Messages found">
+              <h3 className="px-2 pb-1 pt-3 text-xs font-medium text-muted-foreground">{t('Messages')}</h3>
+              <ul aria-label={t('Messages found')}>
                 {messages.map(result => (
                   <li key={result.message_id}>
                     <Link to={`${chatHref(result.conversation_id)}&m=${encodeURIComponent(result.message_id!)}`} className={ROW}>
@@ -89,7 +90,7 @@ export function ChatSearch({ engine, conversations, children }: { engine: ChatEn
                 ))}
               </ul>
             </>}
-            <p className="px-2 pb-2 pt-4 text-xs text-muted-foreground">Search looks through the chats on this device. The server cannot read them.</p>
+            <p className="px-2 pb-2 pt-4 text-xs text-muted-foreground">{t('Search looks through the chats on this device. The server cannot read them.')}</p>
           </div>
         )}
       </div>

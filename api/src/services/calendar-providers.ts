@@ -19,12 +19,13 @@ import * as ews from './calendar-ews';
 import * as googleApi from './google-calendar-api';
 import * as google from './google-oauth';
 import { finishReceipt, recordReceipt } from './mail-engine/repository';
+import { msg, s } from '../i18n';
 
 type Account = sync.SyncAccount;
 type Login = Parameters<typeof sync.listRemoteCalendars>[1];
 
 const COLOR = /^#[0-9a-f]{6}$/i;
-const ONE_CALENDAR = 'A subscription is one calendar.';
+const ONE_CALENDAR = s('A subscription is one calendar.');
 const LEFT_OUT_MAX = 500;
 // How long a change waits for a sync of the account that is running.
 const SYNC_WAIT_SECONDS = 30;
@@ -120,7 +121,7 @@ async function switchProviderCalendar(userId: string, accountId: string, input: 
       FROM calendar_events e WHERE e.user_id = ? AND e.calendar_id IN (${ids.map(() => '?').join(', ')})`, [userId, ...ids]) : [[{ events: 0, additions: 0 }]];
     const events = Number(count.events), additions = Number(count.additions);
     if (additions && body.confirm !== additions) {
-      throw conflict('CALENDAR_OUT_CONFIRM', `UniHub added something of its own to ${additions} of its events (ticks, subtasks, linked emails, people invited); that is removed with it.`, { events, additions });
+      throw conflict('CALENDAR_OUT_CONFIRM', msg`UniHub added something of its own to ${additions} of its events (ticks, subtasks, linked emails, people invited); that is removed with it.`, { events, additions });
     }
     leftOut.add(externalId);
     await writeLeftOut(cx, account, row.provider_config, leftOut);
