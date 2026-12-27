@@ -221,8 +221,8 @@ recorded as the AI's:
 
 It never deletes, never changes roles, backups, policies, sign-in methods or
 invites, and never reaches chat. It cannot act on its own person
-(deactivate, sign out, change their groups), so it cannot lift its own
-limits. Text from logs and people comes back as data fields cut to length.
+(deactivate, sign out, also by ending a finding about them, change their
+groups), so it cannot lift its own limits. Text from logs and people comes back as data fields cut to length.
 
 ## Prompt injection
 
