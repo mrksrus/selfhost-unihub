@@ -25,8 +25,7 @@ chat, AI access, two-factor sign-in, the bin and backups. No database upgrade.
   browser does not say where a share comes from, UniHub shows it and asks
   first.
 - Mail: very large or oddly built emails, contact files and calendar files
-  are read many times faster, so they no longer hold up the server for
-  everyone.
+  are read many times faster and hold up the server for everyone far less.
 - Mail: remote images load only from the web ports 80 and 443.
 - Mail: an email link fills in only the bare addresses, not names.
 - Mail: an inline picture whose name starts like another's shows its own
