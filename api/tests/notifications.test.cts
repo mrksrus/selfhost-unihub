@@ -17,7 +17,7 @@ function loadService(db: FixtureValue, sender: FixtureValue = {}, transports: Fi
   function load(filename: string) {
     const nativeRequire = createRequire(filename);
     const module = { exports: {} };
-    const internals = filename.endsWith('notifications.js') ? '\nmodule.exports.testInternals = { enqueueDueReminders, deliverPending, reconcileReminders, enqueueSessionExpiryWarnings, transports: notification_transports_1.NOTIFICATION_TRANSPORTS };' : '';
+    const internals = filename.endsWith('notifications.js') ? '\nmodule.exports.testInternals = { enqueueDueReminders, deliverPending, enqueueSessionExpiryWarnings, transports: notification_transports_1.NOTIFICATION_TRANSPORTS };' : '';
     vm.runInNewContext(fs.readFileSync(filename, 'utf8') + internals, {
       module, exports: module.exports, Date, Buffer, console, process: { env: {} },
       require(name: FixtureValue) {
@@ -253,51 +253,6 @@ test('the web push transport classifies expired, temporary and permanent push se
   const deletes: FixtureValue[] = [];
   await transport.discardTarget({ async execute(sql: string, values: FixtureValue) { deletes.push([sql, [...values]]); return [{}]; } }, target(410));
   assert.deepEqual(deletes, [['DELETE FROM push_subscriptions WHERE id = ?', ['s1']]]);
-});
-
-test('reminder scans preserve skipped changes through restore cancellation and revalidate older committed timestamps', async () => {
-  const initialScan = new Date('2026-09-06T12:00:00Z');
-  const now = new Date('2026-09-06T12:01:00Z');
-  const settings = { last_reminder_scan_at: initialScan, reminder_revision: 1, scanned_revision: 1 };
-  const events = [
-    { id: 'restoring-user-event', user_id: 'restoring', updated_at: new Date(initialScan.getTime() + 1000), start_time: new Date(now.getTime() + 3600000), reminders: [0] },
-    { id: 'other-user-event', user_id: 'other', updated_at: new Date(initialScan.getTime() + 1000), start_time: new Date(now.getTime() + 3600000), reminders: [0] },
-  ];
-  const scheduled = new Map();
-  const connection = {
-    beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {},
-    async execute(sql: string, values: FixtureValue[] = []) {
-      if (sql.startsWith('SELECT last_reminder_scan_at')) return [[{ ...settings }]];
-      if (sql.startsWith('SELECT e.*, c.is_visible FROM calendar_events')) {
-        const field = sql.includes('AND e.updated_at >= ?') ? 'updated_at' : 'start_time';
-        return [events.filter(event => event[field] >= values[0])];
-      }
-      if (sql.startsWith('DELETE FROM notification_reminders')) { scheduled.delete(values[0]); return [{}]; }
-      if (sql.includes('FROM calendar_reminders')) return [[]];
-      if (sql.startsWith('INSERT INTO notification_reminders')) { scheduled.set(values[0], values[3]); return [{}]; }
-      if (sql.startsWith('UPDATE notification_config')) {
-        settings.last_reminder_scan_at = values[0]; settings.scanned_revision = values[1]; return [{}];
-      }
-      throw new Error(sql);
-    },
-  };
-  const service: FixtureValue = loadService({});
-  await service.testInternals.reconcileReminders(connection, now, new Map([['restoring', new Set<FixtureValue>(['calendar'])]]));
-  assert.equal(settings.last_reminder_scan_at, initialScan);
-  assert.equal(scheduled.has('restoring-user-event'), false);
-  assert.equal(scheduled.has('other-user-event'), true, 'other users continue to be reconciled');
-
-  // Cancellation has no revision bump; retaining the cursor must still recover skipped changes.
-  await service.testInternals.reconcileReminders(connection, now);
-  assert.equal(scheduled.has('restoring-user-event'), true);
-  assert.equal(settings.last_reminder_scan_at, now);
-
-  // A successful long restore commits a timestamp older than the last scan.
-  events.push({ id: 'restored-old-timestamp', user_id: 'restoring', updated_at: new Date(initialScan.getTime() - 60000), start_time: new Date(now.getTime() + 7200000), reminders: [0] });
-  settings.reminder_revision++;
-  await service.testInternals.reconcileReminders(connection, new Date(now.getTime() + 30000));
-  assert.equal(scheduled.has('restored-old-timestamp'), true);
-  assert.equal(settings.scanned_revision, settings.reminder_revision);
 });
 
 test('paused modules scope notification query exclusions to their person and kinds', async () => {

@@ -650,7 +650,10 @@ reminders they send as their own. Events of group and organisation
 calendars have only personal reminders. The scheduler queues reminders per
 person and checks the person's access again when one is queued and when it
 is delivered, so a person whose access ended gets nothing; nothing is
-deleted when access ends.
+deleted when access ends. It reads only events written since its last pass
+and schedules them for everyone; whether Calendar is on, the calendar shown
+and a device registered is asked when a reminder is due, so changing those
+schedules nothing again. One's own reminders mark the event as written.
 
 ### Notifications of others' changes
 

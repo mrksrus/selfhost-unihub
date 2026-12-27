@@ -123,8 +123,8 @@ async function setOwnReminders(cx: SqlExecutor, userId: string, target: string |
   const [eventId, seriesId] = typeof target === 'string' ? [target, null] : [null, target.seriesId];
   await cx.execute(`INSERT INTO calendar_reminders (id, user_id, event_id, series_id, reminders) VALUES (?, ?, ?, ?, ?)
     ON DUPLICATE KEY UPDATE reminders = VALUES(reminders)`, [crypto.randomUUID(), userId, eventId, seriesId, JSON.stringify(Array.isArray(reminders) ? reminders : [])]);
-  // The scheduler reads reminders again.
-  await cx.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
+  // Marks the event (or the series' dates) written, so the reminder scan reads them again.
+  await cx.execute(`UPDATE calendar_events SET updated_at = CURRENT_TIMESTAMP WHERE ${eventId ? 'id' : 'series_id'} = ?`, [eventId ?? seriesId]);
 }
 
 /** Whether a reminder change of this person goes to their own row: they do not own the event, or already have one. */
@@ -286,8 +286,6 @@ async function setCalendarView(userId: string, calendarId: string, input: unknow
   await db.execute(`INSERT INTO calendar_views (calendar_id, user_id, is_visible, color, notify_changes) VALUES (?, ?, ?, ?, ?)
     ON DUPLICATE KEY UPDATE is_visible = IF(?, VALUES(is_visible), is_visible), color = IF(?, VALUES(color), color), notify_changes = IF(?, VALUES(notify_changes), notify_changes)`,
   [calendarId, userId, visible ?? true, color ?? null, notify ?? false, visible !== undefined, color !== undefined, notify !== undefined]);
-  // Reminders follow what a person has on.
-  if (visible !== undefined) await db.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
   return (await viewsOfCalendars(userId, [calendarId])).get(calendarId)!;
 }
 

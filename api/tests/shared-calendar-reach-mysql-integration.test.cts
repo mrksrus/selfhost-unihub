@@ -126,4 +126,53 @@ test('shared calendars beyond the page: reminders, change notifications, revocat
     .filter((event: FixtureValue) => event.calendar_id === team.id).sort((a: FixtureValue, b: FixtureValue) => a.sort_rank - b.sort_rank).map((event: FixtureValue) => event.id);
   assert.equal((await ordered(alex))[0], last.id, 'Alex placed it first');
   assert.equal((await ordered(blair))[0], top.id, 'Blair\'s order is her own');
+
+  // ── The reminder scan: finished whoever has Calendar off, and each change touches only its own reminders ──
+  const drew = clients.revoked;
+  const from = (client: Client, title: string, minutes: number, extra: Record<string, unknown> = {}) => call(client, 'POST', '/api/calendar/events',
+    { title, start_time: soon(minutes), end_time: soon(minutes + 60), reminders: [10], ...extra }).then(answer => answer.event);
+  const day = 24 * 60;
+  const [untouched, hidden] = [await from(blair, 'Untouched', day, { calendar_id: team.id }), await from(blair, 'Hidden', day, { calendar_id: unshared.id })];
+  const [own, paused, late, early] = [await from(blair, 'Own', day, { calendar_id: team.id }), await from(casey, 'Paused', day), await from(drew, 'Late', 5), await from(drew, 'Early', day)];
+  await pool.query('UPDATE notification_config SET last_reminder_scan_at = NOW() - INTERVAL 1 HOUR');
+  await call(casey, 'PUT', '/api/modules', { modules: { calendar: { enabled: false } } });
+  await pass();
+  assert.equal((await rows('SELECT last_reminder_scan_at > NOW() - INTERVAL 30 MINUTE AS recorded FROM notification_config'))[0].recorded, 1, 'recorded while Casey has Calendar off');
+  // An event nobody touches is not read again: its reminder, taken away here, stays away.
+  await pool.query('DELETE FROM notification_reminders WHERE event_id = ?', [untouched.id]);
+  await pool.query('UPDATE calendar_events SET updated_at = updated_at - INTERVAL 1 HOUR WHERE id IN (?)', [[untouched.id, hidden.id, own.id, paused.id, late.id, early.id]]);
+  const scheduled = async (id: string) => (await rows('SELECT user_id, minutes FROM notification_reminders WHERE event_id = ? ORDER BY minutes', [id])).map(row => [row.user_id, row.minutes]);
+  await share(unshared.id, 'read');
+  await call(blair, 'PUT', `/api/calendar/calendars/${unshared.id}`, { is_visible: false });
+  await call(alex, 'PUT', `/api/calendar/calendars/${unshared.id}/view`, { is_visible: false });
+  await call(alex, 'PUT', `/api/calendar/events/${own.id}`, { reminders: [20] });
+  endpoints.drew = 'https://fcm.googleapis.com/fcm/send/shared-calendar-drew';
+  const drewKeys = crypto.createECDH('prime256v1');
+  await call(drew, 'POST', '/api/notifications/subscription', { subscription: { endpoint: endpoints.drew, keys: { p256dh: drewKeys.generateKeys().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') } } });
+  await pass();
+  assert.deepEqual(await scheduled(untouched.id), [], 'an eye, a new device and another event\'s reminder leave it alone');
+  assert.deepEqual(await scheduled(own.id), [[ids.member, 10], [ids.manager, 20]]);
+  assert.deepEqual(sentTo(endpoints.drew, 'reminder'), [], 'a reminder already past when the device registered is not sent late');
+  assert.deepEqual(await scheduled(early.id), [[ids.revoked, 10]], 'one made before the first device is there for it');
+  // Moved so that they are due: the hidden calendar's stays silent, and the next one comes once it is shown again.
+  const move = (client: Client, event: FixtureValue, minutes: number) => call(client, 'PUT', `/api/calendar/events/${event.id}`, { start_time: soon(minutes), end_time: soon(minutes + 60) });
+  const reminded = (name: string, event: FixtureValue) => sentTo(endpoints[name], 'reminder').filter(payload => payload.eventId === event.id).length;
+  await call(blair, 'PUT', '/api/settings/values', { values: { reminder_notification_detail: 'full' } });
+  await move(blair, hidden, 5);
+  await move(drew, early, 5);
+  await pass();
+  assert.deepEqual([reminded('blair', hidden), reminded('drew', early)], [0, 1]);
+  await call(blair, 'PUT', `/api/calendar/calendars/${unshared.id}`, { is_visible: true });
+  await call(alex, 'PUT', `/api/calendar/calendars/${unshared.id}/view`, { is_visible: true });
+  await move(blair, hidden, 7);
+  await move(blair, own, 5);
+  await pass();
+  assert.deepEqual([reminded('blair', hidden), reminded('blair', own), reminded('alex', own)], [1, 1, 1]);
+  // Casey's: nothing while Calendar is off, all of it after switching it on.
+  await pool.query('UPDATE calendar_events SET start_time = ?, end_time = ? WHERE id = ?', [new Date(Date.now() + 300000), new Date(Date.now() + 3900000), paused.id]);
+  await pass();
+  assert.equal(reminded('casey', paused), 0);
+  await call(casey, 'PUT', '/api/modules', { modules: { calendar: { enabled: true } } });
+  await pass();
+  assert.equal(reminded('casey', paused), 1);
 });

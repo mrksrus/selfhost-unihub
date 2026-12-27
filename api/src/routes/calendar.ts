@@ -513,9 +513,6 @@ export = {
       if (updates.length) await db.execute(`UPDATE calendar_calendars SET ${updates.join(', ')} WHERE id = ? AND user_id = ?`, params);
       // The calendar's own colour is shown again (one the person had for it while it was shared with them).
       if (!remote && has(body, 'color')) await db.execute('UPDATE calendar_views SET color = NULL WHERE calendar_id = ? AND user_id = ?', [id, userId]);
-      if (Object.prototype.hasOwnProperty.call(body, 'is_visible')) {
-        await db.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
-      }
       // Showing, hiding and the primary mark are the person's own view, not a change people the calendar is shared with need to see.
       const fields = ['name', 'color', 'auto_todo_enabled'].filter(key => has(body, key) && !(key === 'name' && remote));
       if (fields.length) await recordActivity({ module: 'calendar', action: 'changed', itemType: 'calendar', ownerId: userId, itemId: id, resource: { kind: 'calendar', id }, details: { fields } });

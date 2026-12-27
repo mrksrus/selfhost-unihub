@@ -6,6 +6,18 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.49.2 Calendar and ToDo
+
+Fixes for the calendar, tasks and their reminders. The first start runs a
+short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
+
+- Reminders and other notifications no longer wait while the server prepares
+  everybody's reminders again: showing or hiding a calendar, a new device or a
+  reminder of your own touches only what it concerns, and one person who has
+  Calendar switched off no longer slows it down for all.
+- A device that turns notifications on is no longer sent reminders that were
+  due before.
+
 ## 0.49.1 Mail
 
 Fixes for reading, answering, writing and sending mail. No database upgrade.
