@@ -12,6 +12,7 @@ import { msg, s } from '../i18n';
 import { isPublicNetworkAddress, networkPolicyError, normalizeNetworkHost, resolveNetworkHost } from '../security/outbound-network';
 import { isModuleEnabled } from './module-settings';
 import { appLockRefusal } from './devices';
+import { twoFactorRequirement } from './sign-in-policies';
 import { smimeDetail } from './smime-open';
 
 // Remote images of a message, fetched by the server so the reader's browser
@@ -21,9 +22,10 @@ import { smimeDetail } from './smime-open';
 // cookie, so each image URL carries a ticket: an HMAC over the person, their
 // session, the message and an expiry. Nothing is stored. Every use checks
 // again that the session is live, the person active, Mail on, the device not
-// short of a required app lock, the message theirs, and that the URL is one
-// of that message's images, so the route fetches nothing a sender did not
-// put into this person's message. Nothing is cached on disk.
+// short of a required app lock nor the person of a required two-factor
+// sign-in, the message theirs, and that the URL is one of that message's
+// images, so the route fetches nothing a sender did not put into this
+// person's message. Nothing is cached on disk.
 
 const TICKET_SECONDS = 30 * 60;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -277,6 +279,8 @@ async function fetchRemoteImage(ticketValue: unknown, address: unknown, signal: 
   if (!await isModuleEnabled(ticket.u, 'mail')) throw forbidden('MODULE_DISABLED', 'This module is disabled. Enable it in Settings.', { module: 'mail' });
   const refusal = await appLockRefusal(ticket.u, row.device_id === null ? null : String(row.device_id), ['mail']);
   if (refusal) throw forbidden('APP_LOCK_REQUIRED', refusal.reason ?? 'Your administrator requires the app lock on this device.', refusal);
+  const { refused } = await twoFactorRequirement(ticket.u);
+  if (refused) throw forbidden('TWO_FACTOR_REQUIRED', refused.reason, refused);
   if (!row.email_id) throw notFound('EMAIL_NOT_FOUND', 'Email not found');
   if (couldBeChanged(row.smime_detail)) throw unsafe();
   if (!messageHasImage(String(row.body_html || ''), url.href)) throw notFound('REMOTE_IMAGE_NOT_IN_MESSAGE', 'This image is not in the message.');

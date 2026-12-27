@@ -11,6 +11,7 @@ import { exportArchiveFile, markExportDownloaded } from './export-jobs';
 import { isModuleEnabled } from './module-settings';
 import { liveSessionId } from './sessions';
 import { appLockRefusal } from './devices';
+import { twoFactorRequirement } from './sign-in-policies';
 import { appLogFile, recordLogDownload } from './app-log';
 import { can } from '../security/permissions';
 import { backupFileForDownload } from './instance-backup';
@@ -151,8 +152,8 @@ async function useGrant(ticket: TicketRow, hash: string, executor: SqlExecutor) 
  * refusal. A single-use ticket is gone afterwards whatever the outcome; a
  * grant stays until it expires. Everything a signed-in request would be
  * checked for is checked again here, for the ticket's user: the session is
- * live, the user active, the module on, no restore of its section running,
- * the file theirs.
+ * live, the user active, the module on, the app lock and two-factor sign-in
+ * the person's policies require in place, the file theirs.
  */
 async function redeemFileTicket(token: string, executor: SqlExecutor = db): Promise<TicketFile & { ranges: boolean }> {
   if (!TOKEN_PATTERN.test(token)) throw gone();
@@ -181,6 +182,8 @@ async function redeemFileTicket(token: string, executor: SqlExecutor = db): Prom
   // grant, refuses it.
   const refusal = await appLockRefusal(ticket.user_id, ticket.device_id, policy.module ? [policy.module] : []);
   if (refusal) throw forbidden('APP_LOCK_REQUIRED', refusal.reason ?? 'Your administrator requires the app lock on this device.', refusal);
+  const { refused } = await twoFactorRequirement(ticket.user_id);
+  if (refused) throw forbidden('TWO_FACTOR_REQUIRED', refused.reason, refused);
   const file = await policy.file(ticket.user_id, ticket.resource_id);
   if (!file) throw notFound('FILE_NOT_FOUND', 'File not found');
   if (policy.sent) await policy.sent(ticket.user_id, ticket.resource_id);

@@ -175,6 +175,11 @@ test('remote images through UniHub: owner and message only, no private address, 
     await setUserModules(ids.member, { modules: { mail: { enabled: false } } });
     await refused(`${images.base}/photo.png`, 403, 'MODULE_DISABLED');
     await setUserModules(ids.member, { modules: { mail: { enabled: true } } });
+    // Two-factor sign-in required, the days to set it up over: refused as on every other route.
+    await pool.execute("INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES ('installation', '', 'policy.auth.two_factor', 'required', 0)");
+    await pool.execute('UPDATE users SET two_factor_required_since = UTC_TIMESTAMP() - INTERVAL 8 DAY WHERE id = ?', [ids.member]);
+    await refused(`${images.base}/photo.png`, 403, 'TWO_FACTOR_REQUIRED');
+    await pool.execute("DELETE FROM setting_policies WHERE setting_key = 'policy.auth.two_factor'");
     assert.equal((await load(`${images.base}/photo.png`)).status, 200);
     assert.equal((await blair.request('POST', '/api/auth/signout', {})).status, 200);
     await refused(`${images.base}/photo.png`, 410, 'REMOTE_IMAGE_TICKET_INVALID');
