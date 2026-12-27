@@ -2,7 +2,7 @@ import { test } from '@e2e-dev/web';
 import { expect, type Screen } from 'e2e';
 import { ok, signIn } from '../support/api.ts';
 import { people, runId, signInPassword, stack } from '../support/env.ts';
-import { mouseDrag, onlyOn } from '../support/ui.ts';
+import { centreOf, mouseDrag, onlyOn } from '../support/ui.ts';
 import { confirmRules, removePeople, secondBrowser, shows } from '../chat/chat-helpers.ts';
 import { addPerson, createGroup, seededId } from '../organisation/organisation-helpers.ts';
 import { makeCalendar, removeCalendars, share } from './shared-helpers.ts';
@@ -61,9 +61,10 @@ test('a calendar gets a strip of its own by menu and by dragging, joins another 
     await expect(all).toHaveAccessibleName(new RegExp(escaped(home)));
 
     // By dragging: the calendar's row from the list onto the lower edge of the last strip is a strip of its own there.
-    const row = (await screen.getByRole('listitem').filter({ hasText: club }).boundingBox())!;
+    // The list scrolls under the pages, so the row is brought into view first.
+    const row = await centreOf(screen.getByRole('listitem').filter({ hasText: club }));
     const week = (await all.boundingBox())!;
-    await mouseDrag(browser as never, { x: Math.round(row.x + row.width / 2), y: Math.round(row.y + row.height / 2) }, { x: Math.round(week.x + week.width / 2), y: Math.round(week.y + week.height - 8) });
+    await mouseDrag(browser as never, row, { x: Math.round(week.x + week.width / 2), y: Math.round(week.y + week.height - 8) });
     await expect(strip(screen, club)).toBeVisible();
 
     // The device's layout is on the server, where the person's other devices read it (the helper has the browser's session, so its device).
