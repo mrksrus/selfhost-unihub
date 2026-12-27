@@ -55,6 +55,7 @@ Settings › Bin holds a person's deleted items of every module; Contacts, Calen
 - With deleting for good forbidden, **Delete for good** and **Empty bin** are greyed with "Your administrator does not allow deleting items from the bin for good." The shorter times are greyed with "Your administrator keeps deleted items at least <n> days." or "… until they are restored."
 - While deleting for good is not allowed, people also cannot delete from the Trash of a Download-mode mail account.
 - **Delete all** under Settings › Delete data does not go through the bin.
+- In the bin of another person's calendar, deleting for good needs the owner's rule too: "The rules for this calendar's owner do not allow deleting its items for good."
 - A locked module's bin asks for the unlock. The bin needs a connection.
 
 ### When it fails

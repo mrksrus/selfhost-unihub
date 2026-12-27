@@ -55,6 +55,7 @@ Einstellungen › Papierkorb enthält die gelöschten Einträge einer Person aus
 - Ist das endgültige Löschen verboten, sind **Endgültig löschen** und **Papierkorb leeren** ausgegraut, mit „Deine Administration erlaubt nicht, Einträge endgültig aus dem Papierkorb zu löschen.“ Die kürzeren Zeiten sind ausgegraut, mit „Deine Administration behält Gelöschtes mindestens <n> Tage.“ oder „Deine Administration behält Gelöschtes, bis es wiederhergestellt wird.“
 - Solange das endgültige Löschen nicht erlaubt ist, kann auch niemand aus dem Ordner Gelöscht eines E-Mail-Kontos im Download-Modus löschen.
 - **Alles löschen** unter Einstellungen › Daten löschen geht nicht über den Papierkorb.
+- Im Papierkorb des Kalenders einer anderen Person muss auch die Regel des Inhabers das endgültige Löschen erlauben: „Die Regeln für den Inhaber dieses Kalenders erlauben nicht, seine Einträge endgültig zu löschen.“
 - Der Papierkorb eines gesperrten Moduls verlangt das Entsperren. Der Papierkorb braucht eine Verbindung.
 
 ### Wenn es fehlschlägt

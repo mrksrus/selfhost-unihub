@@ -1050,6 +1050,7 @@ export default {
   'The restored contacts are back as they were; the merged contact was deleted since.': 'Die wiederhergestellten Kontakte sind wieder, wie sie waren; der zusammengeführte Kontakt wurde inzwischen gelöscht.',
   'The role is user or admin.': 'Die Rolle ist user oder admin.',
   'The rule applies to the next send attempt. The security log records who saved the change.': 'Die Regel gilt ab dem nächsten Sendeversuch. Das Sicherheitsprotokoll hält fest, wer die Änderung gespeichert hat.',
+  'The rules for this calendar\'s owner do not allow deleting its items for good.': 'Die Regeln für den Inhaber dieses Kalenders erlauben nicht, seine Einträge endgültig zu löschen.',
   'The server is starting its background work; try again in a minute.': 'Der Server startet gerade seine Hintergrundarbeit; versuche es in einer Minute erneut.',
   'The sign-in did not come back to the browser it was started in.': 'Die Anmeldung kam nicht in dem Browser zurück, in dem sie gestartet wurde.',
   'The sign-in expired. Start it again.': 'Die Anmeldung ist abgelaufen. Starte sie erneut.',

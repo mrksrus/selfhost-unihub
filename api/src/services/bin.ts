@@ -11,7 +11,7 @@ import { isModuleEnabled } from './module-settings';
 import { utcIso as iso, placeholders } from './sql';
 import { recordActivity } from './activity';
 import type { Activity } from './activity';
-import { msg, trMaybe } from '../i18n';
+import { msg, s, trMaybe } from '../i18n';
 import { currentLanguage } from '../i18n/language';
 
 // The bin (0.28, D13, P-31): what a person deletes in UniHub that has no
@@ -41,7 +41,8 @@ import { currentLanguage } from '../i18n/language';
 // calendar sees and restores what was deleted from it. An item of a person's
 // calendar stays theirs too (user_id and calendar_id); one of a calendar no
 // person owns has no user_id, keeps the shared retention and goes with its
-// calendar when the purge takes a deleted one.
+// calendar when the purge takes a deleted one. Deleting an item of a
+// person's calendar for good needs that person's bin.delete rule too.
 
 interface BinRow extends RowDataPacket {
   id: string;
@@ -496,8 +497,9 @@ interface BinDeleteActor {
  * it); a copy the server took meanwhile shows with the next sync as an item
  * of its own. Each transaction ends with the final step (final-step.ts)
  * after its row locks: bin.delete for the person (the request boundary's
- * answer may be older than an administrator's save), and the switch and
- * restore lock of every module the items belong to.
+ * answer may be older than an administrator's save) and for the owner of a
+ * calendar they share, and the switch and restore lock of every module the
+ * items belong to.
  */
 async function deleteForGood(userId: string, rows: readonly BinRow[], { adminId, record }: BinDeleteActor = {}) {
   if (!rows.length) return 0;
@@ -515,6 +517,13 @@ async function deleteForGood(userId: string, rows: readonly BinRow[], { adminId,
     if (!locked.length) return [];
     const { assertFinalStep } = require('./final-step') as typeof import('./final-step');
     await assertFinalStep(connection, { userId, policies: ['bin.delete'], actor: { adminId }, modules: [...new Set(locked.map(row => row.module))] });
+    // An item of another person's calendar is in their bin too, so their rule holds as well: the stricter of the two.
+    const { lockedPolicies, policyForbids } = require('./settings') as typeof import('./settings');
+    for (const itemOwner of new Set(locked.map(row => row.user_id))) {
+      if (itemOwner && itemOwner !== userId && !(await lockedPolicies(connection, itemOwner))('bin.delete').allowed) {
+        throw policyForbids('bin.delete', s('The rules for this calendar\'s owner do not allow deleting its items for good.'));
+      }
+    }
     await connection.execute(`DELETE FROM bin_items WHERE ${column} = ? AND id IN (${placeholders(locked.map(row => row.id))})`, [ownerId, ...locked.map(row => row.id)]);
     if (record) await record(connection, locked);
     // An administrator's deletion is their security entry (`record`).
