@@ -36,7 +36,8 @@ test('large content of any shape is read within two seconds', async () => {
   for (const text of ['cid:=', `cid:${'y'.repeat(255)}`]) await quickly(`inline images of every id length, ${text.length}`, () => rewriteInlineAttachments(filled(text), lengths));
   for (const text of ['<img ', ' src=', '<img src="data:image/png;base64,']) await quickly(`the files beside HTML of ${text}`, () => filesNotShown(images, `<img${filled(text)}`));
   const part = `--b\r\nContent-Type: text/html\r\n\r\n${filled('synthetic<td>', MB / 10)}\r\n`;
-  await quickly('forty parts of one long word each', () => parseMessage(Buffer.from(`Content-Type: multipart/mixed; boundary=b\r\n\r\n${part.repeat(40)}--b--`)));
+  // Beside a text part the parser turns every HTML part into text itself.
+  await quickly('forty parts of one long word each', () => parseMessage(Buffer.from(`Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nx\r\n${part.repeat(40)}--b--`)));
   await quickly('HTML of one long word', () => parseMessage(Buffer.from(`Content-Type: text/html\r\n\r\n${filled('synthetic<td>')}`)));
 });
 

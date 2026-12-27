@@ -59,7 +59,8 @@ App und Server prüfen dieselben Grenzen.
 
 ### Wenn es fehlschlägt
 
-- „Anhang nicht hinzugefügt“ mit dem Namen der Datei und „Du kannst höchstens 20 Dateien anhängen.“, „Größer als die Anhangsgrenze von 15 MB.“ „Die Anhänge überschreiten die Gesamtgrenze von 25 MB.“ oder „Die Datei ist leer.“ „Die Datei ‚<Name>‘ ist nicht mehr in UniHub. Entferne sie aus der Nachricht, um weiterzumachen.“: Die weitergeleitete E-Mail wurde inzwischen endgültig gelöscht. Der Server sagt dazu: „Zu viele Anhänge (höchstens 20)“, „Der Anhang ‚<Name>‘ überschreitet die Grenze von 15 MB“, „Die Gesamtgröße der Anhänge überschreitet die Grenze von 25 MB“.
+- „Anhang nicht hinzugefügt“ mit dem Namen der Datei und „Du kannst höchstens 20 Dateien anhängen.“, „Größer als die Anhangsgrenze von 15 MB.“, „Die Anhänge überschreiten die Gesamtgrenze von 25 MB.“ oder „Die Datei ist leer.“ Der Server sagt zu diesen Grenzen: „Zu viele Anhänge (höchstens 20)“, „Der Anhang ‚<Name>‘ überschreitet die Grenze von 15 MB“, „Die Gesamtgröße der Anhänge überschreitet die Grenze von 25 MB“.
+- „Die Datei ‚<Name>‘ ist nicht mehr in UniHub. Entferne sie aus der Nachricht, um weiterzumachen.“: Die weitergeleitete E-Mail wurde inzwischen endgültig gelöscht.
 - „Fehler beim Anhang“ / „Anhänge konnten nicht vorbereitet werden“: Eine Datei ließ sich nicht lesen.
 - „Dieser Anhang konnte nicht geladen werden“ mit der Ursache: „Sitzung abgelaufen. Melde dich erneut an und versuche es noch einmal.“, „Anhang nicht gefunden (vielleicht liegt er nicht mehr auf dem Datenträger).“, „Serverfehler beim Laden des Anhangs.“ oder „Prüfe deine Verbindung und versuche es erneut.“
 - „Dieses PDF konnte nicht angezeigt werden“: beschädigt, oder es nutzt Funktionen, die die Anzeige nicht unterstützt.

@@ -59,7 +59,8 @@ The app and the server check the same limits.
 
 ### When it fails
 
-- "Attachment not added" with the file's name and "You can attach at most 20 files.", "Larger than the 15 MB attachment limit." "Attachments exceed the 25 MB total limit." or "The file is empty.". "The file “<name>” is no longer in UniHub. Remove it from the message to go on.": the email being forwarded was deleted for good meanwhile. The server's own wording: "Too many attachments (max 20)", "Attachment “<name>” exceeds 15MB limit", "Total attachment size exceeds 25MB limit".
+- "Attachment not added" with the file's name and "You can attach at most 20 files.", "Larger than the 15 MB attachment limit.", "Attachments exceed the 25 MB total limit." or "The file is empty.". The server's own wording for the limits: "Too many attachments (max 20)", "Attachment “<name>” exceeds 15MB limit", "Total attachment size exceeds 25MB limit".
+- "The file “<name>” is no longer in UniHub. Remove it from the message to go on.": the email being forwarded was deleted for good meanwhile.
 - "Attachment error" / "Failed to prepare attachments": a file could not be read.
 - "Could not load this attachment" with the cause: "Session expired. Please sign in again and retry.", "Attachment not found (it may not be available on disk).", "Server error while loading the attachment." or "Check your connection and try again."
 - "Could not show this PDF": damaged, or it uses features the viewer does not support.
