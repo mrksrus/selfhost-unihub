@@ -47,16 +47,32 @@ function hiddenStyle(style: CSSStyleDeclaration) {
     || ['width', 'height', 'max-width', 'max-height'].some(property => tiny(style.getPropertyValue(property)));
 }
 
+/** Style sheet text without its comments; one that is never closed stays. */
+function withoutComments(css: string) {
+  let result = '';
+  let at = 0;
+  for (;;) {
+    const start = css.indexOf('/*', at);
+    const end = start < 0 ? -1 : css.indexOf('*/', start + 2);
+    if (end < 0) return result + css.slice(at);
+    result += css.slice(at, start);
+    at = end + 2;
+  }
+}
+
 function hiddenSelectors(content: DocumentFragment) {
   const selectors: string[] = [];
   // Classification only: never attach a stylesheet to a live document. This is a
   // conservative heuristic, not a complete CSS cascade implementation.
   for (const sheet of content.querySelectorAll('style')) {
-    const css = (sheet.textContent || '').replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    // Split instead of matched by a pattern: the time must grow only with the length of the sheet.
+    for (const rule of withoutComments(sheet.textContent || '').split('}').slice(0, -1)) {
+      const open = rule.lastIndexOf('{');
+      const selector = open > 0 ? rule.slice(rule.lastIndexOf('{', open - 1) + 1, open) : '';
+      if (!selector) continue;
       const probe = document.createElement('span');
-      probe.style.cssText = match[2];
-      if (hiddenStyle(probe.style)) selectors.push(match[1].trim());
+      probe.style.cssText = rule.slice(open + 1);
+      if (hiddenStyle(probe.style)) selectors.push(selector.trim());
     }
   }
   return selectors;

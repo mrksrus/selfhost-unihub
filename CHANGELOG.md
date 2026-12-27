@@ -61,6 +61,7 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
   **Your rules**, also paused ones and those for one account, and **Add rule…**
   takes any address or domain. A second rule for the same sender and account is
   refused.
+- Opening a message with very large styles no longer freezes the page.
 
 ## 0.49.0 Security
 
