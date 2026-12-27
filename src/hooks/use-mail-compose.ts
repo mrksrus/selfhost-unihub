@@ -872,12 +872,11 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     const composition = ++compositionRef.current;
     try {
       // A send or schedule on its way ends first: what is out cannot be discarded.
-      if (owner.id && submittingRef.current) {
-        await submittingRef.current;
-        if (draftRef.current !== owner) return;
-      }
+      if (owner.id && submittingRef.current) await submittingRef.current;
       // A save still running may be creating the draft, or changing the one opened.
       if ((!owner.id || owner.opened) && pendingSavesRef.current) await savesRef.current.catch(() => {});
+      // Sent meanwhile, kept after all (Keep editing, Save draft), or Discard was pressed again and that one goes on.
+      if (composition !== compositionRef.current) return;
       if (owner.opened) {
         await restoreOpenedDraft(owner, owner.opened).catch(error => {
           if (!(error instanceof ApiError) || error.status !== 404) throw error;
@@ -886,7 +885,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         });
       }
       else if (owner.id) await deleteDraftById(owner.id);
-      if (composition !== compositionRef.current) return;
+      if (draftRef.current !== owner) return;
       setComposeClosePromptOpen(false);
       closeComposeFlow({ force: true });
     } catch (error) {
@@ -900,7 +899,16 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     }
   };
 
+  /** Discard was pressed for this message and has not ended: nothing else saves, sends or closes it meanwhile. */
+  const discarding = (owner: typeof draftRef.current) => draftRef.current === owner && owner.composition !== compositionRef.current;
+
+  /** Keep editing and Save draft: a Discard that still waits for a send to end is taken back, and the message is kept. */
+  const keepMessage = () => {
+    if (discarding(draftRef.current)) draftRef.current.composition = ++compositionRef.current;
+  };
+
   const saveAndClose = () => {
+    keepMessage();
     const composition = compositionRef.current;
     const revision = revisionRef.current;
     saveCurrentDraft({ includeAttachments: true })
@@ -1055,8 +1063,6 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       const schedule = await scheduleMailDraft(draftId, when);
       if (scope.ended) return;
       void invalidateMailQueries(queryClient);
-      // Discard was pressed meanwhile and takes the schedule back.
-      if (composition !== compositionRef.current && draftRef.current === owner) return;
       // Typed while the schedule was set: saved too (a scheduled draft can still
       // change) before the composer closes; if that fails, it stays open.
       let current = composition === compositionRef.current;
@@ -1069,6 +1075,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         }
       }
       if (scope.ended) return;
+      // Discard waits for this to end and takes the schedule back. Taken back itself, it leaves the notice with its Undo.
+      if (discarding(owner)) return;
       if (current) closeComposeFlow({ force: true });
       const id = draftId;
       const undo = async () => {
@@ -1145,7 +1153,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     activeDraftId, isDirty: isComposeDirty || attachmentsDirty, isDraftSaving, draftSavedAt,
     isSending: sending,
     openDraftForCompose, startResponse, resetComposeState, closeComposeFlow, saveCurrentDraft,
-    composeClosePromptOpen, setComposeClosePromptOpen, discardCurrentCompose, saveAndClose,
+    composeClosePromptOpen, setComposeClosePromptOpen: (open: boolean) => { if (!open) keepMessage(); setComposeClosePromptOpen(open); },
+    discardCurrentCompose, saveAndClose,
     /** The open message is a draft opened from Drafts: Discard drops the changes since then, not the draft. */
     isOpenedDraft: !!draftRef.current.opened,
     draftToDelete, setDraftToDelete, confirmDeleteDraft,

@@ -183,6 +183,27 @@ describe('Discard after the opened draft was scheduled here', () => {
     expect(hook.result.current.isComposeOpen).toBe(false);
   });
 
+  it.each(['Keep editing', 'Save draft'])('%s takes back a Discard that waits for a send: nothing is restored or deleted, and what is written since is saved', async choice => {
+    const answer = deferred<Awaited<ReturnType<typeof api.post>>>();
+    vi.mocked(api.post).mockReturnValueOnce(answer.promise);
+    const hook = scheduled(draft);
+    send(hook);
+    await waitFor(() => expect(writes()).toEqual([save, 'POST /mail/drafts/draft-a/send']));
+    let discarding!: Promise<void>;
+    act(() => { discarding = hook.result.current.discardCurrentCompose(); });
+    if (choice === 'Save draft') {
+      // The server refuses a save while it sends the draft.
+      vi.mocked(api.put).mockResolvedValueOnce({ error: 'This message is being sent now.', status: 409, code: 'SCHEDULED_SEND_IN_PROGRESS' });
+      await act(async () => hook.result.current.saveAndClose());
+    } else act(() => hook.result.current.setComposeClosePromptOpen(false));
+    act(() => hook.result.current.updateComposeForm({ subject: 'A written on' }));
+    await act(async () => { answer.resolve(lost); await discarding; });
+    expect(writes()).toEqual([save, 'POST /mail/drafts/draft-a/send', ...(choice === 'Save draft' ? [save] : [])]);
+    expect(hook.result.current.isComposeOpen).toBe(true);
+    await waitFor(() => expect(vi.mocked(api.put).mock.lastCall?.[1]).toEqual(expect.objectContaining({ subject: 'A written on' })), { timeout: 2500 });
+    expect(api.delete).not.toHaveBeenCalled();
+  });
+
   it('waits for a schedule still on its way, and says nothing of sending', async () => {
     const answer = deferred<Awaited<ReturnType<typeof api.post>>>();
     vi.mocked(api.post).mockReturnValueOnce(answer.promise);
@@ -195,6 +216,21 @@ describe('Discard after the opened draft was scheduled here', () => {
     expect(writes()).toEqual([save, schedule, cancel, save]);
     expect(state.toast).not.toHaveBeenCalled();
     expect(hook.result.current.isComposeOpen).toBe(false);
+  });
+
+  it('taken back while the schedule is on its way, the Discard leaves the schedule and the notice with its Undo', async () => {
+    const answer = deferred<Awaited<ReturnType<typeof api.post>>>();
+    vi.mocked(api.post).mockReturnValueOnce(answer.promise);
+    const hook = scheduled(draft);
+    act(() => { void hook.result.current.scheduleSend(at); });
+    await waitFor(() => expect(writes()).toEqual([save, schedule]));
+    let discarding!: Promise<void>;
+    act(() => { discarding = hook.result.current.discardCurrentCompose(); });
+    act(() => hook.result.current.setComposeClosePromptOpen(false));
+    await act(async () => { answer.resolve({ data: { schedule: { email_id: 'draft-a', send_at: at.toISOString(), status: 'scheduled', last_error: null } } }); await discarding; });
+    expect(writes()).toEqual([save, schedule]);
+    expect(state.toast.mock.calls).toEqual([[expect.objectContaining({ description: 'The message waits in Drafts until then.' })]]);
+    expect(hook.result.current.isComposeOpen).toBe(true);
   });
 });
 
