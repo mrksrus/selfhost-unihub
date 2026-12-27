@@ -1062,6 +1062,7 @@ export default {
   'The time must be HH:MM, 24-hour, in UTC.': 'Die Uhrzeit muss HH:MM sein, im 24-Stunden-Format, in UTC.',
   'The upload is empty.': 'Der Upload ist leer.',
   'The user name or password is too long.': 'Der Benutzername oder das Passwort ist zu lang.',
+  'There is already a rule for this sender.': 'Für diesen Absender gibt es schon eine Regel.',
   'There is no key yet; it is made when the first run is over.': 'Es gibt noch keinen Schlüssel; er wird erstellt, wenn der erste Start abgeschlossen ist.',
   'There is no offer for this calendar.': 'Für diesen Kalender gibt es kein Angebot.',
   'These calendars are already connected as "{0}".': 'Diese Kalender sind bereits als „{0}“ verbunden.',

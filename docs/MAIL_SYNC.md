@@ -857,11 +857,13 @@ Resolution order:
 4. older creation time first
 5. ID tie-breaker
 
+A second rule for the same type, value and account is refused with 409, on create and on an edit that would make one.
+
 Rule endpoints:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/mail/sender-rules` | List rules |
+| GET | `/api/mail/sender-rules` | List every rule of the person, paused and account-scoped ones too |
 | POST | `/api/mail/sender-rules` | Create rule |
 | PUT | `/api/mail/sender-rules/:id` | Update rule |
 | DELETE | `/api/mail/sender-rules/:id` | Delete rule |

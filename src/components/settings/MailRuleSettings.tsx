@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
-import { mailRulesApi, senderCandidatesQueryKey, type MailSenderRule, type RuleInput } from '@/lib/mail-rules-api';
+import { mailRulesApi, senderCandidatesQueryKey, senderRulesQueryKey, type MailSenderRule, type RuleInput } from '@/lib/mail-rules-api';
 import { invalidateMailQueries } from '@/lib/mail-api';
 import { useMailAccounts, useMailFolders } from '@/hooks/use-mail-queries';
+import { looksLikeAddress, recipientAddress } from '@/lib/recipient-chips';
 import { orderMailFolders } from '@/components/mail/mail-page-model';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -17,11 +18,20 @@ import { t, tn } from '@/i18n';
 import { formatDate } from '@/i18n/format';
 import { rich } from '@/i18n/rich';
 
+/** `rule.match_value` is empty for a rule whose sender is typed in the dialog. */
 type Editing = { id?: string; rule: RuleInput } | null;
 
 const selectClass = 'h-10 w-full rounded-field bg-muted px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring';
 
 const strong = (text: string) => <span className="font-medium text-foreground">{text}</span>;
+
+/** What was typed as "Sender or domain": an address is one sender, a bare domain everyone at it; null for neither. */
+function typedSender(text: string): Pick<RuleInput, 'match_type' | 'match_value'> | null {
+  const value = recipientAddress(text).toLowerCase();
+  if (looksLikeAddress(value)) return { match_type: 'email', match_value: value };
+  const domain = value.replace(/^@/, '');
+  return /^[^\s@.]+(\.[^\s@.]+)+$/.test(domain) ? { match_type: 'domain', match_value: domain } : null;
+}
 
 function lastSeen(value: string | null) {
   if (!value) return null;
@@ -35,6 +45,7 @@ export default function MailRuleSettings() {
   const [editing, setEditing] = useState<Editing>(null);
   const [sortCursor, setSortCursor] = useState<string | null>(null);
   const candidates = useQuery({ queryKey: senderCandidatesQueryKey, queryFn: ({ signal }) => mailRulesApi.candidates(signal) });
+  const rules = useQuery({ queryKey: senderRulesQueryKey, queryFn: ({ signal }) => mailRulesApi.list(signal) });
   const { data: accounts = [] } = useMailAccounts();
   const { data: folderRows = [] } = useMailFolders();
   // Folders are listed per account; a rule names the folder by its slug.
@@ -43,7 +54,7 @@ export default function MailRuleSettings() {
     .map(row => ({ slug: row.folder.slug, path: row.path, name: row.name, depth: row.depth, container: row.folder.selectable === false })), [folderRows]);
   const folderName = (slug: string) => folders.find(folder => folder.slug === slug)?.path || slug;
 
-  const refresh = () => client.invalidateQueries({ queryKey: senderCandidatesQueryKey });
+  const refresh = () => client.invalidateQueries({ queryKey: senderRulesQueryKey });
   const failed = (title: string) => (error: Error) => toast({ title, description: error.message, variant: 'destructive' });
 
   const save = useMutation({
@@ -61,7 +72,6 @@ export default function MailRuleSettings() {
     onSuccess: result => {
       setSortCursor(result?.complete === false && result.next_cursor ? result.next_cursor : null);
       void invalidateMailQueries(client);
-      void refresh();
       const details = [
         t('{moved} of {scanned} inbox emails moved.', { moved: result?.applied ?? 0, scanned: result?.scanned ?? 0 }),
         result?.queued ? t('{queued} also move on the mail server.', { queued: result.queued }) : '',
@@ -83,29 +93,45 @@ export default function MailRuleSettings() {
     },
   });
 
-  const ruleText = (rule?: MailSenderRule | null) => {
-    if (!rule) return null;
+  const ruleText = (rule: MailSenderRule) => {
     const folder = folderName(rule.target_folder);
     if (!rule.is_active) return t('Rule paused ({folder})', { folder });
     if (!rule.mail_account_id) return t('Moves to {folder}', { folder });
     return rule.account_email ? t('Moves to {folder} in {account}', { folder, account: rule.account_email }) : t('Moves to {folder} in one account', { folder });
   };
 
+  const ruleButton = (label: string, onClick: () => void) => <Button variant="ghost" size="sm" className="text-accent hover:text-accent" onClick={onClick}>{label}</Button>;
+
+  const ruleRows = () => {
+    if (rules.isLoading) return <SettingsBlock><LoadingState compact label={t('Loading…')} /></SettingsBlock>;
+    if (rules.error) return <SettingsBlock><ErrorState title={t('Could not load the rules')} error={rules.error} onRetry={() => void rules.refetch()} retrying={rules.isFetching} /></SettingsBlock>;
+    if (!rules.data?.length) return <SettingsBlock><p className="text-sm text-muted-foreground">{t('No rules yet. Add one here, or from a sender below.')}</p></SettingsBlock>;
+    // By sender; the rule for all accounts before those for one.
+    return [...rules.data].sort((a, b) => a.match_value.localeCompare(b.match_value) || (a.account_email ?? '').localeCompare(b.account_email ?? '')).map(rule => (
+      <SettingsRow key={rule.id} label={<span className="break-all">{rule.match_value}</span>} description={ruleText(rule)}>
+        {ruleButton(t('Edit rule'), () => edit(rule.match_type, rule.match_value, rule))}
+      </SettingsRow>
+    ));
+  };
+
   const list = (kind: 'domains' | 'senders') => {
-    if (candidates.isLoading) return <SettingsBlock><LoadingState compact label={t('Loading…')} /></SettingsBlock>;
+    // Without the rules a row could not say whether its sender has one.
+    if (candidates.isLoading || rules.isLoading) return <SettingsBlock><LoadingState compact label={t('Loading…')} /></SettingsBlock>;
+
     if (candidates.error) return <SettingsBlock><ErrorState title={t('Could not load senders')} error={candidates.error} onRetry={() => void candidates.refetch()} retrying={candidates.isFetching} /></SettingsBlock>;
     const rows = kind === 'domains'
       ? (candidates.data?.domains ?? []).map(entry => ({ key: entry.domain, label: entry.domain, sub: null as string | null, type: 'domain' as const, value: entry.domain, ...entry }))
       : (candidates.data?.senders ?? []).map(entry => ({ key: entry.sender_email, label: entry.sender_name || entry.sender_email, sub: entry.sender_name ? entry.sender_email : null, type: 'email' as const, value: entry.sender_email, ...entry }));
     if (rows.length === 0) return <SettingsBlock><p className="text-sm text-muted-foreground">{t('Nothing yet. Senders appear here once mail has synced.')}</p></SettingsBlock>;
-    return rows.map(row => (
+    return rows.map(row => ({ ...row, rules: (rules.data ?? []).filter(rule => rule.match_type === row.type && rule.match_value === row.value) })).map(row => (
       <SettingsRow key={row.key} label={row.label}
         description={<>
           {row.sub && <span className="block truncate">{row.sub}</span>}
           <span>{[tn('{count} email', '{count} emails', row.email_count), lastSeen(row.last_received_at)].filter(Boolean).join(', ')}</span>
-          {row.matching_rule && <span className="block text-foreground">{ruleText(row.matching_rule)}</span>}
+          {row.rules.length > 0 && <span className="block text-foreground">{row.rules.length === 1 ? ruleText(row.rules[0]) : tn('{count} rule', '{count} rules', row.rules.length)}</span>}
         </>}>
-        <Button variant="ghost" size="sm" className="text-accent hover:text-accent" onClick={() => edit(row.type, row.value, row.matching_rule)}>{row.matching_rule ? t('Edit rule') : t('Add rule')}</Button>
+        {/* Several, one per account, are edited under Your rules. */}
+        {row.rules.length < 2 && ruleButton(row.rules.length ? t('Edit rule') : t('Add rule'), () => edit(row.type, row.value, row.rules[0]))}
       </SettingsRow>
     ));
   };
@@ -119,12 +145,17 @@ export default function MailRuleSettings() {
           </Button>
         </SettingsRow>
       </SettingsSection>
-      <SettingsSection title={t('Frequent domains')}>
-        {list('domains')}
+      <SettingsSection title={t('Your rules')} action={<Button variant="outline" size="sm" onClick={() => edit('email', '')}>{t('Add rule…')}</Button>}>
+        {ruleRows()}
       </SettingsSection>
-      <SettingsSection title={t('Frequent senders')}>
-        {list('senders')}
-      </SettingsSection>
+      {!rules.error && <>
+        <SettingsSection title={t('Frequent domains')}>
+          {list('domains')}
+        </SettingsSection>
+        <SettingsSection title={t('Frequent senders')}>
+          {list('senders')}
+        </SettingsSection>
+      </>}
 
       <RuleDialog editing={editing} onClose={() => setEditing(null)} accounts={accounts} folders={folders}
         saving={save.isPending || remove.isPending}
@@ -140,7 +171,10 @@ function RuleDialog({ editing, onClose, accounts, folders, saving, onSave, onDel
   onSave: (id: string | undefined, rule: RuleInput) => void; onDelete: (id: string) => void;
 }) {
   const [rule, setRule] = useState<RuleInput | null>(editing?.rule ?? null);
-  useEffect(() => { setRule(editing?.rule ?? null); }, [editing]);
+  const [typed, setTyped] = useState('');
+  const [refused, setRefused] = useState(false);
+  useEffect(() => { setRule(editing?.rule ?? null); setTyped(''); setRefused(false); }, [editing]);
+  const typing = !!editing && !editing.rule.match_value;
   const set = <K extends keyof RuleInput>(key: K, value: RuleInput[K]) => setRule(prev => prev && { ...prev, [key]: value });
 
   return (
@@ -148,10 +182,21 @@ function RuleDialog({ editing, onClose, accounts, folders, saving, onSave, onDel
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{editing?.id ? t('Edit rule') : t('Add rule')}</DialogTitle>
-          <DialogDescription>{rule?.match_type === 'domain' ? rich('Mail from any address at <b>{sender}</b>', { b: strong }, { sender: rule.match_value }) : rich('Mail from <b>{sender}</b>', { b: strong }, { sender: rule?.match_value ?? '' })}</DialogDescription>
+          <DialogDescription>{typing ? t('Move mail from a domain or sender into a folder when you press Sort now.') : rule?.match_type === 'domain' ? rich('Mail from any address at <b>{sender}</b>', { b: strong }, { sender: rule.match_value }) : rich('Mail from <b>{sender}</b>', { b: strong }, { sender: rule?.match_value ?? '' })}</DialogDescription>
         </DialogHeader>
         {rule && (
-          <form className="space-y-4" onSubmit={event => { event.preventDefault(); onSave(editing?.id, { ...rule, priority: Number(rule.priority) || 100 }); }}>
+          <form className="space-y-4" onSubmit={event => {
+            event.preventDefault();
+            const sender = typing ? typedSender(typed) : rule;
+            if (!sender) { setRefused(true); return; }
+            onSave(editing?.id, { ...rule, match_type: sender.match_type, match_value: sender.match_value, priority: Number(rule.priority) || 100 });
+          }}>
+            {typing && <div className="space-y-2">
+              <Label htmlFor="rule-sender">{t('Sender or domain')}</Label>
+              <Input id="rule-sender" value={typed} autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={refused} aria-describedby={refused ? 'rule-sender-error' : undefined}
+                onChange={event => { setTyped(event.target.value); setRefused(false); }} />
+              {refused && <p id="rule-sender-error" role="alert" className="text-sm text-destructive">{t('Enter an email address or a domain.')}</p>}
+            </div>}
             <div className="space-y-2">
               <Label htmlFor="rule-folder">{t('Move to')}</Label>
               <select id="rule-folder" className={selectClass} value={rule.target_folder} onChange={event => set('target_folder', event.target.value)}>

@@ -57,6 +57,10 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
 - **Forward** takes the message's files along; each can be removed. A reply or
   forward in formatted text quotes the message with its formatting and its own
   pictures. Remote images stay behind, so no tracking image is passed on.
+- Settings › **Mail and rules** › **Open rules** lists every sender rule under
+  **Your rules**, also paused ones and those for one account, and **Add rule…**
+  takes any address or domain. A second rule for the same sender and account is
+  refused.
 
 ## 0.49.0 Security
 

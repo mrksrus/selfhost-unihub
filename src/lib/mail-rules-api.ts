@@ -11,7 +11,7 @@ export interface MailSenderRule {
   account_email?: string | null;
 }
 
-interface Candidate { email_count: number; last_received_at: string | null; has_rule: number; matching_rule?: MailSenderRule | null }
+interface Candidate { email_count: number; last_received_at: string | null }
 export interface DomainCandidate extends Candidate { domain: string }
 export interface SenderCandidate extends Candidate { sender_email: string; sender_name: string | null }
 
@@ -27,6 +27,7 @@ export interface RuleInput {
 export interface SortResult { scanned: number; matched: number; applied: number; queued?: number; skipped?: number; complete?: boolean; next_cursor?: string | null }
 
 export const senderCandidatesQueryKey = ['mail-sender-candidates'] as const;
+export const senderRulesQueryKey = ['mail-sender-rules'] as const;
 
 async function send<T>(request: Promise<{ data?: T; error?: string }>) {
   const response = await request;
@@ -35,6 +36,8 @@ async function send<T>(request: Promise<{ data?: T; error?: string }>) {
 }
 
 export const mailRulesApi = {
+  /** Every rule of the person: paused ones and those for one account too. */
+  list: async (signal?: AbortSignal) => (await send(api.get<{ rules: MailSenderRule[] }>('/mail/sender-rules', { signal })))?.rules ?? [],
   candidates: async (signal?: AbortSignal) => (await send(api.get<{ domains: DomainCandidate[]; senders: SenderCandidate[] }>(
     '/settings/mail-sender-candidates?domain_limit=20&sender_limit=20', { signal }))) ?? { domains: [], senders: [] },
   save: (id: string | undefined, rule: RuleInput) => send(id ? api.put(`/mail/sender-rules/${id}`, rule) : api.post('/mail/sender-rules', rule)),
