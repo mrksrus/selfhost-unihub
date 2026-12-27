@@ -13,6 +13,8 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
 - A formatted message with an attachment and no plain-text version has its
   text in the list, in the search and in a reply or forward. This holds for
   mail that arrives from now on.
+- The mail list shows text and no HTML tags for a message whose plain-text
+  version holds HTML.
 - A picture inside a message shows when the message writes its name with
   percent codes. An SVG inside a message stays left out: a small one can
   freeze the page.

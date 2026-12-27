@@ -567,5 +567,15 @@ test('the message list pages by one row past the page and counts only when asked
   assert.deepEqual(await list({ search: 'invoice', limit: '2' }), { rows: 2, hasMore: true, total: null });
   assert.deepEqual(await list({ is_read: 'false', limit: '3' }), { rows: 3, hasMore: false, total: null });
   assert.deepEqual(await list({ is_read: 'false', limit: '2' }), { rows: 2, hasMore: true, total: null });
-});
 
+  // A text part that holds HTML is previewed as its text, also behind a long style sheet; text that names a tag stays as written.
+  const preview = async (text: string) => {
+    await pool.execute("UPDATE emails SET body_text = ? WHERE user_id = ? AND subject = 'Invoice 0'", [text, ownerId]);
+    const reply = await owner.request('GET', '/api/mail/emails?folder=inbox&search=invoice%200');
+    return (reply.body as unknown as List).emails[0].body_text;
+  };
+  assert.equal(await preview(`\r\n<!DOCTYPE html><html><head><style>${'p{color:red}'.repeat(200)}</style></head><body><p>Hello&nbsp;Alice,</p><b>your</b> order</body></html>`), 'Hello Alice,\nyour order');
+  assert.equal(await preview(`<p>${'x'.repeat(900)}</p>`), `${'x'.repeat(700)}...`);
+  assert.equal(await preview('<alice@example.test> wrote: use <b> for bold'), '<alice@example.test> wrote: use <b> for bold');
+  assert.equal(await preview('y'.repeat(900)), `${'y'.repeat(700)}...`);
+});

@@ -10,6 +10,7 @@ import { escapeLike, placeholders } from './sql';
 import { EMAIL_TASK_COUNT_SQL } from './email-tasks';
 import { isModuleEnabled } from './module-settings';
 import { badRequest, notFound } from '../http/errors';
+import { textOf } from './html-text';
 import { keepsSnoozedInLists, NOT_SNOOZED_SQL, SNOOZED_SQL } from './mail-snooze';
 
 // The mail list's view (folder, account, read/star and search filters) and
@@ -18,6 +19,9 @@ import { keepsSnoozedInLists, NOT_SNOOZED_SQL, SNOOZED_SQL } from './mail-snooze
 
 // Enough for five preview lines on a wide list (Settings, Mail: preview lines).
 const MAIL_LIST_PREVIEW_LENGTH = 700;
+// Some senders put HTML into the text part. Its words can stand after a long style sheet, so more of it is read.
+const HTML_PREVIEW_LENGTH = 32_000;
+const HOLDS_HTML = /^\s*<(?:!doctype html|!--|(?:html|head|meta|title|style|body|div|p|span|font|table|center|a|b|strong|br|img|h[1-6])[\s/>])/i;
 const MAIL_THREAD_MAX_MESSAGES = 200;
 const PARTICIPANTS_PER_THREAD = 5;
 
@@ -111,6 +115,7 @@ async function mailListColumns(userId: string) {
           to_addresses,
           CASE
             WHEN body_text IS NULL THEN NULL
+            WHEN LEFT(body_text, 100) RLIKE '^[[:space:]]*<' THEN LEFT(body_text, ${HTML_PREVIEW_LENGTH})
             WHEN CHAR_LENGTH(body_text) > ${MAIL_LIST_PREVIEW_LENGTH}
               THEN CONCAT(LEFT(body_text, ${MAIL_LIST_PREVIEW_LENGTH}), '...')
             ELSE body_text
@@ -139,10 +144,18 @@ async function mailListColumns(userId: string) {
           ${taskCountSql} AS task_count`;
 }
 
+/** The preview column: HTML in the text part reads as its text, cut like any other. */
+function previewOf(text: unknown) {
+  if (typeof text !== 'string' || !/^\s*</.test(text)) return text;
+  const shown = HOLDS_HTML.test(text) ? textOf(text) : text;
+  return shown.length > MAIL_LIST_PREVIEW_LENGTH ? `${shown.slice(0, MAIL_LIST_PREVIEW_LENGTH)}...` : shown;
+}
+
 function presentMailListRow(email: RowDataPacket, view?: Pick<MailListView, 'folder' | 'hasFolderFilter'>) {
   return {
     ...presentMailFiling(email),
     ...(view?.hasFolderFilter && view.folder !== 'starred' && view.folder !== 'snoozed' ? { folder: view.folder } : {}),
+    body_text: previewOf(email.body_text),
     to_addresses: typeof email.to_addresses === 'string' ? JSON.parse(email.to_addresses || '[]') : email.to_addresses,
     is_read: toBooleanFlag(email.is_read),
     is_starred: toBooleanFlag(email.is_starred),
