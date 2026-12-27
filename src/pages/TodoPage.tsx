@@ -149,11 +149,12 @@ const TodoPage = () => {
   // The chips scroll sideways on a phone: the chosen list's is brought into view, also when a link chose it.
   const listChips = useRef<HTMLDivElement>(null);
   const chipsShown = shownLists.length > 1 && !listsInSidebar;
+  const hasTasks = !!taskList;
+  // Again with the tasks: their counts make the chips wider.
   useEffect(() => {
     if (chipsShown && calendarId) listChips.current?.querySelector('[aria-checked="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
-  }, [chipsShown, calendarId]);
+  }, [chipsShown, calendarId, hasTasks]);
   const [allRows, setAllRows] = useState(false);
-  const hasTasks = !!taskList;
   useEffect(() => {
     if (!hasTasks || allRows) return;
     let timer = 0;
