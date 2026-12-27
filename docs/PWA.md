@@ -42,7 +42,8 @@ UniHub shows an **Install UniHub** card where there is something to install: the
 
 An email link (`mailto:`) opens UniHub's composer, filled with the link's
 to, cc, bcc, subject and body as plain text (`src/lib/mailto.ts`, the same
-rules as the Android app's `Mailto.kt`). Other headers are ignored, nothing
+rules as the Android app's `Mailto.kt`). Of the recipients only the bare
+addresses are kept, not a name the link gives them. Other headers are ignored, nothing
 is attached and nothing is sent by itself. This holds for an address in
 Contacts, a link inside a message and a `mailto:` link or a plain email
 address in a chat message. Settings › Mail › **Email addresses** (the user
