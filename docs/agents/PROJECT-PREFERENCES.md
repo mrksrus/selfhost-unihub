@@ -1416,6 +1416,9 @@ key" is refused while another device of the person is in Chat and signed in;
 it asks for the account password only, never around two-factor sign-in (the
 session needed it), and an administrator can sign a lost device out.
 
+A new chat passphrase rated "Weak" is refused; one chosen earlier still opens
+the chats (maintainer, 2026-12-27, for 0.49.0).
+
 #### P-48 Calls are internal and can be answered while UniHub is locked
 
 Accepted, 2026-11-21 (maintainer, for 0.35.0). Built in 0.35.0 for 1:1 voice

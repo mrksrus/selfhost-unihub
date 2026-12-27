@@ -17,8 +17,9 @@ const FIELD = { autoComplete: 'off', autoCapitalize: 'off', spellCheck: false } 
 
 /**
  * A new chat passphrase, typed twice, with the strength hint under it.
- * `onChange` gets the passphrase once it is long enough and both fields
- * agree, and null until then.
+ * `onChange` gets the passphrase once it is not weak and both fields agree,
+ * and null until then. Only a new one is judged: an earlier weak one still
+ * opens the chats.
  */
 export function PassphraseFields({ onChange, disabled, autoFocus }: { onChange: (passphrase: string | null) => void; disabled?: boolean; autoFocus?: boolean }) {
   const id = useId();
@@ -30,7 +31,7 @@ export function PassphraseFields({ onChange, disabled, autoFocus }: { onChange: 
   const change = (nextFirst: string, nextAgain: string) => {
     setFirst(nextFirst);
     setAgain(nextAgain);
-    onChange(passphraseStrength(nextFirst).level > 0 && nextFirst === nextAgain ? nextFirst : null);
+    onChange(passphraseStrength(nextFirst).level > 1 && nextFirst === nextAgain ? nextFirst : null);
   };
   return (
     <div className="space-y-4">
