@@ -335,6 +335,36 @@ test('a Sent copy and a reply draft keep the conversation of the message they an
   const second = await call('POST /api/mail/drafts', {}, owner, { account_id: account, to: 'alice@example.test', subject: 'Re: Plan', body: '<p>x</p>', in_reply_to_email_id: parent });
   await call('PUT /api/mail/drafts/:id', { id: second.draft.id }, owner, { in_reply_to_email_id: null, subject: 'Another topic' });
   assert.deepEqual(await row(second.draft.id), { in_reply_to: null, references_header: null, thread_key: sha(`<draft-${second.draft.id}@unihub.local>`) });
+
+  // A forward names the original's files; the server copies them into the draft, and only the person's own.
+  const root = path.join(process.env.MAIL_ATTACHMENT_UPLOAD_ROOT!, owner), original = path.join(root, 'original.pdf'), fileId = crypto.randomUUID();
+  await fs.mkdir(root, { recursive: true });
+  await fs.writeFile(original, 'synthetic invoice');
+  await pool.execute("INSERT INTO email_attachments (id, email_id, user_id, filename, content_type, size_bytes, storage_path) VALUES (?, ?, ?, 'invoice.pdf', 'application/pdf', 17, ?)", [fileId, parent, owner, original]);
+  const taken = [{ attachment_id: fileId, filename: 'invoice.pdf', client_id: 'c-1' }];
+  const refused = await call('POST /api/mail/drafts', {}, stranger, { account_id: strangerAccount, to: 'x@example.test', subject: 'Fwd: Plan', body: '<p>x</p>', attachments: taken });
+  assert.equal(refused.status, 400);
+  assert.match(String(refused.error), /"invoice\.pdf" is no longer in UniHub/);
+  const tooMany = await call('POST /api/mail/drafts', {}, owner, { account_id: account, to: 'x@example.test', subject: 'Fwd: Plan', body: '<p>x</p>', attachments: Array(21).fill(taken[0]) });
+  assert.equal(tooMany.error, 'Too many attachments (max 20)');
+
+  const picture = Buffer.from('synthetic picture').toString('base64');
+  const forward = await call('POST /api/mail/drafts', {}, owner, { account_id: account, to: 'x@example.test', subject: 'Fwd: Plan',
+    body: `<p>See</p><blockquote><img alt="Logo" src="data:image/png;base64,${picture}"></blockquote>`, attachments: taken });
+  assert.equal(forward.error, undefined, forward.error);
+  const [[copied]] = await pool.execute<RowDataPacket[]>('SELECT id, storage_path, filename, content_type FROM email_attachments WHERE email_id = ?', [forward.draft.id]);
+  assert.deepEqual(forward.uploaded, [{ client_id: 'c-1', id: copied.id }]);
+  assert.notEqual(copied.storage_path, original);
+  assert.equal(await fs.readFile(copied.storage_path, 'utf8'), 'synthetic invoice');
+  // The original can go: the draft holds its own copy. The quoted picture leaves as a part of its own.
+  await fs.rm(original);
+  assert.equal((await call('POST /api/mail/drafts/:id/send', { id: forward.draft.id }, owner, undefined)).success, true);
+  const wire = await (require('mailparser') as typeof import('mailparser')).simpleParser(messages.at(-1)!, { keepCidLinks: true });
+  const cid = /<img alt="Logo" src="cid:([^"]+)">/.exec(wire.html || '')?.[1];
+  assert.deepEqual(wire.attachments.map(part => [part.contentType, part.cid, part.content.toString()]).sort(),
+    [['application/pdf', undefined, 'synthetic invoice'], ['image/png', cid, 'synthetic picture']]);
+  const again = await call('POST /api/mail/drafts', {}, owner, { account_id: account, to: 'x@example.test', subject: 'Fwd: Plan', body: '<p>x</p>', attachments: taken });
+  assert.match(String(again.error), /"invoice\.pdf" is no longer in UniHub/);
 });
 
 test('the backfill threads older mail from the header part of its raw files, resumes in slices, waits for restores and changes nothing on a second run', {

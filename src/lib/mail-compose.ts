@@ -30,6 +30,25 @@ export const plainTextToHtml = (value: string) =>
 export const sanitizeComposeHtml = (html: string) =>
   html ? prepareEmailHtml(html, { allowRemoteImages: true, blockSuspectedTrackers: false }).html : '';
 
+/**
+ * A message's HTML as a reply or forward quotes it: the reader's projection
+ * with the pictures the message carries itself, and no other. The composer
+ * would load a remote one straight from the sender's server, and a tracking
+ * image would go on to the next reader. Its description stays as text.
+ */
+export const quotedHtml = (html: string) => {
+  const template = document.createElement('template');
+  template.innerHTML = prepareEmailHtml(html, { allowRemoteImages: false, blockSuspectedTrackers: true }).html;
+  for (const image of template.content.querySelectorAll('img')) {
+    if (!image.getAttribute('src')?.startsWith('data:')) image.replaceWith(image.alt);
+  }
+  return template.innerHTML;
+};
+
+/** The size in bytes of the pictures written into a body: they are sent as files and count as such. */
+export const pictureBytes = (html: string) =>
+  Array.from(html.matchAll(/"data:image\/\w+;base64,([^"]+)"/g), ([, data]) => data.length * 3 / 4).reduce((total, size) => total + size, 0);
+
 export const sanitizeReturnTo = (value: string | null) => {
   if (!value) return null;
   if (!value.startsWith('/') || value.startsWith('//') || /[\\\t\r\n]/.test(value) || /^https?:\/\//i.test(value)) return null;
@@ -65,8 +84,9 @@ export const isComposeMeaningful = (
     existingAttachmentsCount > 0
   );
 
-/** Why a file cannot be attached beside files of these sizes; null when it can. */
-export const attachmentRefusal = (sizes: number[], file: { size: number }) =>
-  file.size > MAIL_ATTACHMENT_MAX_BYTES ? t('Larger than the 15 MB attachment limit.')
+/** Why a file cannot be attached beside files of these sizes and the pictures in the text; null when it can. */
+export const attachmentRefusal = (sizes: number[], file: { size: number }, pictures = 0) =>
+  file.size === 0 ? t('The file is empty.')
+    : file.size > MAIL_ATTACHMENT_MAX_BYTES ? t('Larger than the 15 MB attachment limit.')
     : sizes.length >= MAIL_ATTACHMENT_MAX_COUNT ? t('You can attach at most {mailAttachmentMaxCount} files.', { mailAttachmentMaxCount: MAIL_ATTACHMENT_MAX_COUNT })
-    : sizes.reduce((total, size) => total + size, file.size) > MAIL_ATTACHMENTS_TOTAL_MAX_BYTES ? t('Attachments exceed the 25 MB total limit.') : null;
+    : sizes.reduce((total, size) => total + size, file.size + pictures) > MAIL_ATTACHMENTS_TOTAL_MAX_BYTES ? t('Attachments exceed the 25 MB total limit.') : null;

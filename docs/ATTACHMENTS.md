@@ -124,6 +124,13 @@ from a data URL instead of a blob URL.
 }
 ```
 
+Or, for a file of one of the person's own stored messages (a forward), the
+server copies it; a file of somebody else or one that is gone is refused:
+
+```json
+{ "filename": "report.pdf", "attachment_id": "..." }
+```
+
 Limits enforced by the backend:
 
 - max 20 attachments

@@ -16,6 +16,7 @@ import { deleteDraftUnlessSending, loadDraftEmail, loadMailAccountForDraft, save
 import { assertDraftEditable, releaseStoppedSend, sendDraftNow } from '../services/mail-scheduled-send';
 import { withoutStyles, withoutTags } from '../services/html-text';
 import { normalizeRecipients } from '../services/mail-recipients';
+import { filesFromStorage } from '../services/mail-attachments';
 import { extractMailRouteId, routeError, idempotencyKey } from './mail-route-helpers';
 import { smimeRequest } from '../services/smime-send';
 
@@ -31,6 +32,7 @@ interface Input {
   body_html?: string;
   /** A formatted body's plain-text version, from the composer. */
   text?: unknown;
+  /** Files with their content (dataBase64), or `attachment_id`: a file of one of the person's stored messages, copied here. */
   attachments?: unknown;
   existing_attachment_ids?: unknown[] | null;
   /** The UniHub id of the message a reply answers; on a draft, null or '' removes the reply link. */
@@ -116,7 +118,8 @@ export = {
       const smime = smimeRequest(body?.smime);
 
       await ensureDefaultMailFoldersForUser(userId);
-      const ids = await saveDraftMutation({ db, userId, emailId: draftId, isNew: true, body,
+      const attachments = await filesFromStorage(userId, body?.attachments);
+      const ids = await saveDraftMutation({ db, userId, emailId: draftId, isNew: true, body: { ...body, attachments },
         deleteFiles: deleteStoredAttachmentFiles,
         mutate: async (connection) => {
         const thread = await draftThreadColumns(connection, { userId, draftId, threading, subject: subject || null, participants });
@@ -215,7 +218,8 @@ export = {
       const relink = replyLinkGiven(body?.in_reply_to_email_id);
       const threading = relink && !replyLinkRemoved(body?.in_reply_to_email_id) ? await replyThreading(userId, body?.in_reply_to_email_id) : null;
 
-      const ids = await saveDraftMutation({ db, userId, emailId: draftId, body,
+      const attachments = await filesFromStorage(userId, body?.attachments);
+      const ids = await saveDraftMutation({ db, userId, emailId: draftId, body: { ...body, attachments },
         deleteFiles: deleteStoredAttachmentFiles,
         mutate: async (connection) => {
           const thread = relink ? await draftThreadColumns(connection, { userId, draftId, threading,
@@ -297,7 +301,7 @@ export = {
       const message = { to: to || '', cc, bcc, subject, body: emailBody, isHtml, ...(typeof text === 'string' ? { text } : {}), attachments: attachments || [],
         ...(smime.sign ? { smime } : {}) };
       return await sendOnce({ userId, clientKey: idempotencyKey(req), request: { account_id, ...message, in_reply_to_email_id } }, async () => {
-        const result = await sendEmail({ userId, accountId: account_id }, { ...message, ...(await replyThreading(userId, in_reply_to_email_id) ?? {}) });
+        const result = await sendEmail({ userId, accountId: account_id }, { ...message, attachments: await filesFromStorage(userId, message.attachments), ...(await replyThreading(userId, in_reply_to_email_id) ?? {}) });
         return { ...result, success: true, messageId: result.messageId };
       });
     } catch (error) {

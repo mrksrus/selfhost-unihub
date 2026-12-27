@@ -13,7 +13,7 @@ import { SessionScopeContext } from '@/lib/session-scope';
 import { handShared } from '@/lib/share';
 import { userSettingsAnswer } from './settings-fixtures';
 
-const state = vi.hoisted(() => ({ toast: vi.fn(), settings: {} as Partial<UserSettingValues>, mailBackground: true }));
+const state = vi.hoisted(() => ({ toast: vi.fn(), settings: {} as Partial<UserSettingValues>, mailBackground: true, message: null as Email | null }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: state.toast }) }));
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
@@ -38,6 +38,7 @@ function Host() {
       <p>{loaded} accounts{settingsLoaded ? ', settings' : ''}</p>
       <button type="button" onClick={compose.openCompose}>New message</button>
       <button type="button" onClick={() => compose.startResponse(received, 'replyAll')}>Reply all</button>
+      <button type="button" onClick={() => compose.startResponse(state.message!, 'forward')}>Forward</button>
       <button type="button" onClick={() => compose.setFromAccount('acc-b')}>Send from work</button>
       <button type="button" onClick={() => compose.applyTemplate({ id: 't-1', name: 'Report', subject: 'Weekly report', body_html: '<p>Numbers attached.</p>', body_text: 'Numbers attached.', updated_at: '' })}>Use template</button>
       <MailComposeDialog compose={compose} accounts={accounts} isMobile={false} />
@@ -99,6 +100,50 @@ describe('reply all', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reply all' }));
     expect(await screen.findByLabelText('To')).toHaveValue('sparks@example.test, Bo <bo@example.test>');
     expect(screen.getByLabelText('Cc')).toHaveValue('cy@example.test');
+  });
+});
+
+describe('a forward and its quote', () => {
+  const picture = 'data:image/png;base64,iVBORw0KGgo=';
+  const formatted = { ...received, body_html: `<style>.x{color:red}</style><p onclick="steal()">Total <b>due</b></p><script>steal()</script>
+    <table><tr><td>Net</td><td>100</td></tr></table><img src="${picture}" alt="Logo"><img src="https://sender.example/pixel.gif?open=1" width="1"><img src="https://sender.example/banner.png" alt="Banner"><img src="/api/mail/attachments/other">`,
+    attachments: [{ id: 'att-1', filename: 'invoice.pdf', content_type: 'application/pdf', size_bytes: 2048 }, { id: 'att-2', filename: 'film.mov', content_type: 'video/quicktime', size_bytes: 16 * 1024 * 1024 }] } as Email;
+
+  it('keeps the message\'s formatting and its own pictures, cleaned as the reader cleans it, and no remote image', () => {
+    const quote = quoteOf(formatted, 'forward', null);
+    const { content } = Object.assign(document.createElement('template'), { innerHTML: quote.html });
+    expect(content.querySelector('blockquote b')?.textContent).toBe('due');
+    expect(Array.from(content.querySelectorAll('img'), image => image.getAttribute('src'))).toEqual([picture]);
+    expect(quote.html).toContain('Banner');
+    expect(quote.html).not.toMatch(/sender\.example|steal|\/api\/mail\/attachments/);
+    // Plain text is quoted as text.
+    expect(quote.text).toMatch(/> Here is the quote$/);
+  });
+
+  it('in the plain-text version every paragraph and every quote keeps its own line', () => {
+    expect(htmlToPlainText('<p>Fine.</p><hr><blockquote>\n  <p>One\n  line</p>\n  <p>Two</p>\n  <blockquote><div>Older</div></blockquote>\n <table>\n<tr>\n<td>Net</td>\n<td>100</td></tr></table></blockquote>'))
+      .toBe('Fine.\n\n--------\n\n> One line\n> Two\n> \n> > Older\n> Net  100');
+  });
+
+  it('takes the files along, shown and removable, names one that does not fit, and leaves the copying to the server', async () => {
+    state.message = formatted;
+    wrap();
+    await screen.findByText('2 accounts, settings');
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    expect(await screen.findByText('invoice.pdf')).toBeInTheDocument();
+    expect(screen.queryByText('film.mov')).not.toBeInTheDocument();
+    expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Attachment not added', description: 'film.mov: Larger than the 15 MB attachment limit.' }));
+    // Untouched, it closes without a question and leaves no draft.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('invoice.pdf')).not.toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    fireEvent.change(await screen.findByLabelText('To'), { target: { value: 'cy@example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/mail/send', expect.objectContaining({ subject: 'Fwd: Quote',
+      attachments: [expect.objectContaining({ filename: 'invoice.pdf', attachment_id: 'att-1' })] }), expect.anything()));
+    expect(vi.mocked(api.post).mock.calls[0][1]).not.toHaveProperty('in_reply_to_email_id');
   });
 });
 

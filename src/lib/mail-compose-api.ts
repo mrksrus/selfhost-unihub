@@ -3,8 +3,11 @@ import { unwrap } from '@/lib/api-error';
 import type { Email } from '@/lib/mail-api';
 import { t } from '@/i18n';
 
-/** A file to upload; client_id names it so a draft save can answer which attachment it became. */
-export type AttachmentPayload = Array<{ filename: string; contentType: string; size: number; dataBase64: string; client_id?: string }>;
+/**
+ * A file to upload, or with `attachment_id` a received message's file the server copies itself; client_id names it so a
+ * draft save can answer which attachment it became.
+ */
+export type AttachmentPayload = Array<{ filename: string; contentType: string; size: number; client_id?: string } & ({ dataBase64: string } | { attachment_id: string })>;
 
 export interface OutgoingMessage {
   account_id: string;

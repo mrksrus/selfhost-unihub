@@ -1,5 +1,5 @@
 import type { Email, MailAccount } from '@/lib/mail-api';
-import { escapeHtml, plainTextToHtml, sanitizeComposeHtml } from '@/lib/mail-compose';
+import { escapeHtml, plainTextToHtml, quotedHtml, sanitizeComposeHtml } from '@/lib/mail-compose';
 import { t } from '@/i18n';
 import { messageDate } from '@/lib/mail-times';
 
@@ -16,28 +16,40 @@ export interface BodyParts {
   quote?: { html: string; text: string } | null;
 }
 
-/** Text of composed HTML: paragraphs and line breaks become new lines. */
+// Marks where a block starts until the lines are made.
+const BLOCK_START = '\uE000';
+
+/** The lines of a text with block marks: a block starts a new line only after text on the same line. */
+const tidyLines = (text: string) => text.split('\n')
+  .flatMap(line => { const parts = line.split(BLOCK_START); return parts.filter((part, index) => part.trim() || index === parts.length - 1); })
+  .map(line => line.replace(/^ +/, '')).join('\n')
+  .replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+
+/** Text of composed HTML: paragraphs and line breaks become new lines, a quote's lines start with "> ". */
 export function htmlToPlainText(html: string) {
   if (!html) return '';
   const template = document.createElement('template');
-  template.innerHTML = html.replace(/\uE000/g, '');
+  template.innerHTML = html.split(BLOCK_START).join('');
   const content = template.content;
   content.querySelectorAll('script, style, noscript, template').forEach(node => node.remove());
+  // A line break in the source is a space on the screen; a quoted message brings many.
+  const texts = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const text = texts.currentNode as Text;
+    if (!text.parentElement?.closest('pre')) text.data = text.data.replace(/[ \t\r\n]+/g, ' ');
+  }
   content.querySelectorAll('br').forEach(node => node.replaceWith('\n'));
   content.querySelectorAll('hr').forEach(node => node.replaceWith('\n--------\n'));
-  content.querySelectorAll('blockquote').forEach(node => {
-    node.replaceWith(`\n${(node.textContent || '').split('\n').map(line => `> ${line}`).join('\n')}\n`);
-  });
+  content.querySelectorAll('td, th').forEach(node => node.append(' '));
   // A block ends its line, and starts a new one after text on the same line
-  // ("Name<div>Company</div>", as the editor writes a second line). The start
-  // is marked first and becomes a line break only where no break precedes it.
+  // ("Name<div>Company</div>", as the editor writes a second line).
   content.querySelectorAll('p, div, li, tr, h1, h2, h3, h4').forEach(node => { node.prepend(BLOCK_START); node.append('\n'); });
-  return (content.textContent || '')
-    .replace(/\uE000+/g, (_, offset: number, text: string) => offset === 0 || text[offset - 1] === '\n' ? '' : '\n')
-    .replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  // The inner quotes first: a quote in a quote is marked twice.
+  Array.from(content.querySelectorAll('blockquote')).reverse().forEach(node => {
+    node.replaceWith(`\n${tidyLines(node.textContent || '').split('\n').map(line => `> ${line}`).join('\n')}\n`);
+  });
+  return tidyLines(content.textContent || '');
 }
-
-const BLOCK_START = '\uE000';
 
 /** The account's signature in the given format, with the usual "-- " separator; empty without one. */
 export function signatureFor(account: Pick<MailAccount, 'signature_html' | 'signature_text'> | null | undefined, bodyFormat: ComposeFormat) {
@@ -72,7 +84,7 @@ export function responseSubject(mode: ResponseMode, subject: string | null | und
   return existing.test(text) ? text : `${forward ? 'Fwd' : 'Re'}: ${text}`;
 }
 
-/** The quoted message for a reply or forward, in both formats. */
+/** The quoted message for a reply or forward, in both formats; rich text keeps the message's own formatting and pictures. */
 export function quoteOf(email: Email, mode: ResponseMode, timeZone: string | null) {
   const label = mode === 'forward' ? t('Forwarded Message') : t('Original Message');
   const sender = email.from_name || email.from_address;
@@ -80,7 +92,7 @@ export function quoteOf(email: Email, mode: ResponseMode, timeZone: string | nul
   const body = email.body_text || '';
   return {
     // i18n-skip: markup around the words
-    html: `<p><strong>${label}</strong><br>${t('From:')} ${escapeHtml(sender)}<br>${t('Date:')} ${escapeHtml(date)}</p><blockquote>${plainTextToHtml(body)}</blockquote>`,
+    html: `<p><strong>${label}</strong><br>${t('From:')} ${escapeHtml(sender)}<br>${t('Date:')} ${escapeHtml(date)}</p><blockquote>${email.body_html ? quotedHtml(email.body_html) : plainTextToHtml(body)}</blockquote>`,
     text: `-------- ${label} --------\n${t('From:')} ${sender}\n${t('Date:')} ${date}\n\n${body.split('\n').map(line => `> ${line}`).join('\n')}`,
   };
 }

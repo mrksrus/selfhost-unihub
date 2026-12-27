@@ -125,6 +125,17 @@ function dataPhaseWatcher() {
   return watcher;
 }
 
+/** The pictures written into an HTML body (a quoted message's) as parts of their own: most mail programs show no `data:` picture. */
+function picturesAsParts(body: string) {
+  const parts: { cid: string; filename: string; contentType: string; contentDisposition: 'inline'; content: Buffer }[] = [];
+  const html = body.replace(/(<img\b[^<>]*?\ssrc=")data:(image\/(png|jpeg|gif|webp|avif|bmp));base64,([a-z0-9+/=\s]+)"/gi, (_picture, start: string, contentType: string, type: string, data: string) => {
+    const cid = `${crypto.randomUUID()}@unihub.local`;
+    parts.push({ cid, filename: `picture-${parts.length + 1}.${type.toLowerCase()}`, contentType, contentDisposition: 'inline', content: Buffer.from(data, 'base64') });
+    return `${start}cid:${cid}"`;
+  });
+  return { html, parts };
+}
+
 // The account is looked up with its owner: a stored reference (a draft's
 // account) cannot send from another user's account.
 async function sendEmail({ userId, accountId }: { userId: string; accountId: string }, { subject, body, isHtml = false, text = null, attachments = [], inReplyTo = null, references = [], threadKey = null, answeredId = null, smime, ...recipients }: OutgoingEmail) {
@@ -157,6 +168,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
         if (text) text = `${notice}\n\n${text}`;
       } else body = `${notice}\n\n${body}`;
     }
+    const pictures = isHtml ? picturesAsParts(body) : null;
     const message = {
       from: { name: account.display_name || '', address: account.email_address },
       to: to.length ? to : undefined,
@@ -164,8 +176,8 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       bcc: bcc.length ? bcc : undefined,
       subject,
       text: isHtml ? text || undefined : body,
-      html: isHtml ? body : undefined,
-      attachments: smtpAttachments.length > 0 ? smtpAttachments : undefined,
+      html: pictures?.html,
+      attachments: smtpAttachments.length || pictures?.parts.length ? [...smtpAttachments, ...pictures?.parts ?? []] : undefined,
       ...(inReplyTo ? { inReplyTo, references: references.length ? references : [inReplyTo] } : {}),
       disableFileAccess: true,
       disableUrlAccess: true,

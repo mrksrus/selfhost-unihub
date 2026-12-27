@@ -29,13 +29,34 @@ function normalizeComposerAttachments(attachments: unknown = []) {
   const normalized = attachments.map((attachment, index) => {
     if (!attachment || typeof attachment !== 'object') throw attachmentError(msg`Invalid attachment at index ${index}`);
     const filename = String(attachment.filename || `attachment-${index + 1}`);
-    const encoded = String(attachment.dataBase64 || '');
-    const content = Buffer.from(encoded, 'base64');
-    if (!encoded || !content.length) throw attachmentError(msg`Attachment "${filename}" is empty`);
+    // A Buffer comes from filesFromStorage; JSON cannot hold one.
+    const content = Buffer.isBuffer(attachment.content) ? attachment.content : Buffer.from(String(attachment.dataBase64 || ''), 'base64');
+    if (!content.length) throw attachmentError(msg`Attachment "${filename}" is empty`);
     return { filename, contentType: String(attachment.contentType || attachment.content_type || 'application/octet-stream'), content };
   });
   validateAttachmentTotals(normalized);
   return normalized;
+}
+
+/**
+ * The composer's files with the content of those it names by `attachment_id`:
+ * attachments of the person's own stored messages (a forward's), read here so
+ * they do not travel through the browser. The limits are checked before a file is read.
+ */
+async function filesFromStorage(userId: string, attachments: unknown) {
+  if (!Array.isArray(attachments) || !attachments.some(entry => entry?.attachment_id)) return attachments;
+  if (attachments.length > 20) throw attachmentError('Too many attachments (max 20)');
+  const files = await Promise.all(attachments.map(async entry => {
+    if (!entry?.attachment_id) return null;
+    const file = await attachmentFileForUser(userId, String(entry.attachment_id));
+    if (!file) throw attachmentError(msg`The file "${String(entry.filename || 'attachment')}" is no longer in UniHub. Remove it from the message to go on.`);
+    return { ...file, size_bytes: file.size };
+  }));
+  validateAttachmentTotals(files.filter(file => file !== null));
+  return Promise.all(attachments.map(async (entry, index) => {
+    const file = files[index];
+    return file ? { filename: file.filename, contentType: file.contentType, content: await fs.readFile(file.path) } : entry;
+  }));
 }
 
 // Files use their final unique names, but are invisible to readers until their
@@ -131,6 +152,7 @@ function attachmentContentType(declared: string | null, filename: string) {
 
 export {
   attachmentFileForUser,
+  filesFromStorage,
   normalizeComposerAttachments,
   validateAttachmentTotals,
   stageAttachments,

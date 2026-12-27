@@ -83,9 +83,12 @@ export type MailHostTrustError = Error & {
   mailHostTrust?: MailHostTrustResult;
 };
 
+/** A file of a message UniHub stores (a forward's): the server copies it, so the browser holds no content. */
+export interface StoredFile { attachmentId: string; name: string; size: number; type: string; lastModified: number }
+
 export interface ComposeAttachment {
   id: string;
-  file: File;
+  file: File | StoredFile;
 }
 
 export interface ComposeForm {

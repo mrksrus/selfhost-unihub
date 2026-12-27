@@ -54,6 +54,9 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
 - When one of several files is too large, only that one is left out, by name;
   the others are attached. What another app shares is no longer lost when a
   message is started while UniHub is still loading: it goes into that message.
+- **Forward** takes the message's files along; each can be removed. A reply or
+  forward in formatted text quotes the message with its formatting and its own
+  pictures. Remote images stay behind, so no tracking image is passed on.
 
 ## 0.49.0 Security
 

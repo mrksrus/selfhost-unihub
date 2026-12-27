@@ -8,7 +8,7 @@ import { ApiError } from '@/lib/api-error';
 import { cancelMailSchedule, createMailTemplate, mailTemplatesKey, scheduleMailDraft, type MailTemplate } from '@/lib/mail-essentials-api';
 import { contactsQueryOptions } from '@/lib/contacts-api';
 import { sharedContactsQueryOptions } from '@/lib/address-books-api';
-import { plainTextToHtml, sanitizeComposeHtml, sanitizeReturnTo, isComposeBodyEmpty, isComposeMeaningful, attachmentRefusal } from '@/lib/mail-compose';
+import { plainTextToHtml, sanitizeComposeHtml, sanitizeReturnTo, isComposeBodyEmpty, isComposeMeaningful, attachmentRefusal, pictureBytes } from '@/lib/mail-compose';
 import { composePath, parseMailto } from '@/lib/mailto';
 import { composeBody, convertBody, htmlToPlainText, quoteOf, responseRecipients, responseSubject, signatureFor, type BodyParts, type ComposeFormat, type ResponseMode } from '@/lib/compose-body';
 import { formatWhen } from '@/lib/mail-times';
@@ -26,9 +26,9 @@ import { mailAccountSettingsQueryOptions, selectUserSetting, userSettingsQueryOp
 import type { ModulePreference } from '@/lib/modules';
 import {
   formatRecipient, getContactDisplayName,
-  type ComposeAttachment, type ComposeForm, type ComposeMode, type ContactEmailSuggestion,
+  type ComposeAttachment, type ComposeForm, type ComposeMode, type ContactEmailSuggestion, type StoredFile,
 } from '@/components/mail/mail-page-model';
-import { t, tn } from '@/i18n';
+import { t } from '@/i18n';
 
 type RecipientField = 'to' | 'cc' | 'bcc';
 
@@ -61,8 +61,8 @@ const buildAttachmentPayload = (attachments: ComposeAttachment[]): Promise<Attac
       filename: file.name,
       contentType: file.type || 'application/octet-stream',
       size: file.size,
-      dataBase64: await fileToBase64(file),
       client_id: id,
+      ...('attachmentId' in file ? { attachment_id: file.attachmentId } : { dataBase64: await fileToBase64(file) }),
     }))
   );
 
@@ -335,6 +335,26 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     setIsComposeOpen(true);
   }, []);
 
+  /** Each file on its own: one that does not fit beside the body's pictures and the files of these sizes is left out and named. */
+  const filesThatFit = <F extends { name: string; size: number }>(files: F[], body: string, sizes: number[]) => {
+    const pictures = pictureBytes(body);
+    const refused = new Map<string, string[]>();
+    const added = files.filter(file => {
+      const reason = attachmentRefusal(sizes, file, pictures);
+      if (reason) refused.set(reason, [...refused.get(reason) ?? [], file.name]);
+      else sizes.push(file.size);
+      return !reason;
+    });
+    if (refused.size) {
+      toast({
+        title: files.length - added.length === 1 ? t('Attachment not added') : t('{count} attachments not added', { count: files.length - added.length }),
+        description: [...refused].map(([reason, names]) => `${names.join(', ')}: ${reason}`).join(' '),
+        variant: 'destructive',
+      });
+    }
+    return added;
+  };
+
   const addComposeFiles = (files: FileList | File[]) => {
     const incomingFiles = Array.from(files || []);
     if (incomingFiles.length === 0) return;
@@ -352,23 +372,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     });
     if (uniqueIncomingFiles.length === 0) return;
 
-    // Each file on its own: one that does not fit is left out and named, the others are attached.
-    const sizes = [...existingDraftAttachments.map(attachment => attachment.size_bytes), ...composeAttachments.map(attachment => attachment.file.size)];
-    const added: File[] = [];
-    const refused = new Map<string, string[]>();
-    for (const file of uniqueIncomingFiles) {
-      const reason = attachmentRefusal(sizes, file);
-      if (reason) { refused.set(reason, [...refused.get(reason) ?? [], file.name]); continue; }
-      sizes.push(file.size);
-      added.push(file);
-    }
-    if (refused.size) {
-      toast({
-        title: tn('Attachment not added', '{count} attachments not added', uniqueIncomingFiles.length - added.length),
-        description: [...refused].map(([reason, names]) => `${names.join(', ')}: ${reason}`).join(' '),
-        variant: 'destructive',
-      });
-    }
+    const added = filesThatFit(uniqueIncomingFiles, composeForm.body,
+      [...existingDraftAttachments.map(attachment => attachment.size_bytes), ...composeAttachments.map(attachment => attachment.file.size)]);
     if (added.length === 0) return;
     setComposeAttachments(prev => [...prev, ...added.map(file => ({ id: crypto.randomUUID(), file }))]);
     markChanged({ attachments: true });
@@ -501,7 +506,11 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     newComposition();
     setComposeMode(mode === 'forward' ? 'forward' : 'reply');
     setReplyToEmailId(mode === 'forward' ? null : email.id);
-    setComposeAttachments([]);
+    const quote = quoteOf(email, mode, timezone);
+    // A forward takes the message's files along; the server copies them when the draft is saved or the message sent.
+    const files = mode === 'forward' ? (email.attachments ?? []).map(({ id, filename, size_bytes, content_type }): StoredFile =>
+      ({ attachmentId: id, name: filename, size: size_bytes, type: content_type, lastModified: 0 })) : [];
+    setComposeAttachments(filesThatFit(files, defaultFormat === 'rich' ? quote.html : '', []).map(file => ({ id: crypto.randomUUID(), file })));
     setExistingDraftAttachments([]);
     setActiveDraftId(null);
     setScheduledAt(null);
@@ -517,7 +526,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       ...EMPTY_COMPOSE_FORM,
       ...recipients,
       subject: responseSubject(mode, email.subject),
-      body: startingBody(email.mail_account_id, defaultFormat, { quote: quoteOf(email, mode, timezone) }),
+      body: startingBody(email.mail_account_id, defaultFormat, { quote }),
     });
     if (isMobile) {
       setIsComposeOpen(true);
@@ -676,7 +685,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       });
     };
     try {
-      const includeAttachments = options.includeAttachments ?? attachmentsDirty;
+      const includeAttachments = options.includeAttachments ?? (attachmentsDirty || composeAttachments.some(attachment => !owner.uploaded.has(attachment.id)));
       const payload: DraftInput = {
         account_id: fromAccountId,
         // The draft that is sent holds recipients only; a draft being written keeps what was typed.

@@ -686,6 +686,7 @@ function RichToolbar({ compose, editorRef, attachments, features, className, scr
 }
 
 /** The formatted message: a contenteditable area whose HTML follows the compose state. */
+// A quote is sent in the sender's colours; a dark look shows it in its own, or black text would be unreadable.
 function RichEditorArea({ compose, editorId, editorRef, className }: {
   compose: MailCompose; editorId: string; editorRef: RefObject<HTMLDivElement>; className?: string;
 }) {
@@ -707,7 +708,7 @@ function RichEditorArea({ compose, editorId, editorRef, className }: {
       contentEditable
       suppressContentEditableWarning
       data-placeholder={t('Write your message...')}
-      className={`text-sm outline-none overflow-y-auto overscroll-contain break-words [&:empty:before]:content-[attr(data-placeholder)] [&:empty:before]:text-muted-foreground [&_a]:text-accent [&_a]:underline [&_img]:max-w-full [&_img]:rounded-md [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 ${className ?? ''}`}
+      className={`text-sm outline-none overflow-y-auto overscroll-contain break-words [&:empty:before]:content-[attr(data-placeholder)] [&:empty:before]:text-muted-foreground [&_a]:text-accent [&_a]:underline dark:[&_blockquote_*:not(a)]:!bg-transparent dark:[&_blockquote_*:not(a)]:!text-inherit [&_img]:max-w-full [&_img]:rounded-md [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 ${className ?? ''}`}
       onInput={() => compose.updateComposeBodyFromEditor(editorRef)}
       onKeyUp={() => compose.rememberRichSelection(editorRef)}
       onMouseUp={() => compose.rememberRichSelection(editorRef)}
@@ -979,6 +980,7 @@ function AddTaskFromDraft({ compose, onAddTask, icon = false }: { compose: MailC
  * phone composer's (P-26): no Cancel (the close control does the same).
  */
 export function MailInlineCompose({ compose, onAddTask, fill = false }: { compose: MailCompose; onAddTask?: () => void; fill?: boolean }) {
+  const files = compose.existingDraftAttachments.length + compose.composeAttachments.length;
   return (
     <div className={fill ? 'min-h-0 flex-1' : 'max-h-[52vh] shrink-0 border-t border-border'}>
       <div className="mx-auto flex h-full max-w-4xl flex-col p-4">
@@ -1011,7 +1013,11 @@ export function MailInlineCompose({ compose, onAddTask, fill = false }: { compos
           </div>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-3">
             <div className="space-y-2">
-              <Label htmlFor="compose-body-inline">{t('Message')}</Label>
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="compose-body-inline">{t('Message')}</Label>
+                {/* The files are listed below the message, out of view until it is scrolled. */}
+                {!fill && files > 0 && <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Paperclip aria-hidden="true" className="h-3.5 w-3.5" />{t('Attachments ({count})', { count: files })}</span>}
+              </div>
               <ComposeBodyEditor compose={compose} editorId="compose-body-inline" editorRef={compose.inlineComposeEditorRef} editorClassName="h-[220px] min-h-[180px]"
                 attachments={fill ? <ToolbarAttachments compose={compose} inputId="compose-attachments-inline" /> : undefined} />
             </div>

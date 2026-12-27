@@ -30,7 +30,6 @@ Auf dem Telefon zeigen diese Schaltflächen nur Symbole. Eine Datei, die UniHub 
 
 - **Konnte nicht mit dem Entwurf gespeichert werden**: Tippe auf die Datei und dann auf **Erneut versuchen**.
 - **Dieses Bild konnte nicht angezeigt werden**: Tippe auf **Herunterladen** und öffne die Datei in einer anderen App.
-- Eine weitergeleitete E-Mail ging ohne ihre Dateien hinaus: Lies [Auf eine E-Mail antworten oder sie weiterleiten](help:mail-reply-forward).
 
 Verwandt: [Eine E-Mail schreiben und senden](help:mail-write) · [Die Bilder einer E-Mail anzeigen](help:mail-pictures-links)
 
@@ -53,13 +52,13 @@ App und Server prüfen dieselben Grenzen.
 
 - TIFF- und HEIC-Bilder werden nicht gezeigt: „Dieses Bild konnte nicht angezeigt werden“.
 - Text oder HTML über 2 MB wird nicht gezeigt: „Diese Datei ist zu groß, um sie hier anzuzeigen“.
-- **Weiterleiten** hängt die Anhänge der ursprünglichen Nachricht nicht an.
+- **Weiterleiten** hängt die Dateien der ursprünglichen Nachricht an. Der Server kopiert sie; sie gehen nicht durch den Browser. Die Bilder im Text zählen zu den 25 MB.
 - Verschlüsseln vergrößert eine Nachricht: Aus 25 MB Anhängen werden etwa 47 MB.
 - Eine verschlüsselte Nachricht, die sich nicht öffnen ließ, bietet keine Anhänge an.
 
 ### Wenn es fehlschlägt
 
-- „Anhang nicht hinzugefügt“ mit dem Namen der Datei und „Du kannst höchstens 20 Dateien anhängen.“, „Größer als die Anhangsgrenze von 15 MB.“ oder „Die Anhänge überschreiten die Gesamtgrenze von 25 MB.“ Der Server sagt dazu: „Zu viele Anhänge (höchstens 20)“, „Der Anhang ‚<Name>‘ überschreitet die Grenze von 15 MB“, „Die Gesamtgröße der Anhänge überschreitet die Grenze von 25 MB“.
+- „Anhang nicht hinzugefügt“ mit dem Namen der Datei und „Du kannst höchstens 20 Dateien anhängen.“, „Größer als die Anhangsgrenze von 15 MB.“ „Die Anhänge überschreiten die Gesamtgrenze von 25 MB.“ oder „Die Datei ist leer.“ „Die Datei ‚<Name>‘ ist nicht mehr in UniHub. Entferne sie aus der Nachricht, um weiterzumachen.“: Die weitergeleitete E-Mail wurde inzwischen endgültig gelöscht. Der Server sagt dazu: „Zu viele Anhänge (höchstens 20)“, „Der Anhang ‚<Name>‘ überschreitet die Grenze von 15 MB“, „Die Gesamtgröße der Anhänge überschreitet die Grenze von 25 MB“.
 - „Fehler beim Anhang“ / „Anhänge konnten nicht vorbereitet werden“: Eine Datei ließ sich nicht lesen.
 - „Dieser Anhang konnte nicht geladen werden“ mit der Ursache: „Sitzung abgelaufen. Melde dich erneut an und versuche es noch einmal.“, „Anhang nicht gefunden (vielleicht liegt er nicht mehr auf dem Datenträger).“, „Serverfehler beim Laden des Anhangs.“ oder „Prüfe deine Verbindung und versuche es erneut.“
 - „Dieses PDF konnte nicht angezeigt werden“: beschädigt, oder es nutzt Funktionen, die die Anzeige nicht unterstützt.

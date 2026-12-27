@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { outside, people, restartApi, runId, stack } from '../support/env.ts';
-import { deliveredWithSubject, receive, waitForDelivery } from '../support/mail.ts';
+import { deliveredWithSubject, receive, sendMail, waitForDelivery } from '../support/mail.ts';
 import { emailsWithSubject } from '../support/api.ts';
-import { composeDialog, onlyOn, openCompose, recipientChips, showSenderRows, typeAtStart } from '../support/ui.ts';
+import { composeDialog, isNarrow, messageBody, onlyOn, openCompose, openMessage, recipientChips, removeAttachment, showSenderRows, typeAtStart } from '../support/ui.ts';
 
 const sendRequest = /\/api\/mail\/(send|drafts\/[^/]+\/send)$/;
 type App = { open: (path?: string) => Promise<unknown> };
@@ -74,6 +74,34 @@ test('Enter in To, Cc, Bcc or Subject never sends the message', { session: 'admi
   await new Promise((resolve) => setTimeout(resolve, 1000));
   await expect(composeDialog(screen)).toBeVisible();
   expect(sends).toEqual([]);
+});
+
+// A forward takes the message's files along, each removable, and quotes the message with
+// its formatting and its own picture; the sender's remote picture stays behind.
+test('a forward carries the files, the formatting and the inline picture of the message', { session: 'admin', timeout: 180_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop', 'phone');
+  const subject = `Forwarded ${runId()}`;
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await sendMail({ from: `Sam Sender <${outside.sam}>`, to: [people.admin.mailbox], subject, text: 'Plain words',
+    html: '<p>The total is <b>due today</b>.</p><img alt="Logo" width="40" src="cid:logo@example.org"><img alt="Remote banner" src="http://images.example.org/open.png">',
+    attachments: [{ filename: 'logo.png', content: pixel, cid: 'logo@example.org' }, { filename: 'invoice.txt', content: 'Synthetic invoice' }, { filename: 'terms.txt', content: 'Synthetic terms' }] });
+  await app.open('/mail');
+  await openMessage(screen, subject, people.admin.mailbox);
+  await screen.getByRole('button', 'Forward', { visible: true }).first().tap();
+  const file = (name: string) => screen.getByRole('button', new RegExp(`^${name},`)).or(browser.locator('form').getByText(name, { exact: true })).first();
+  await expect(file('invoice.txt')).toBeVisible();
+  await expect(messageBody(screen).getByRole('img', 'Logo')).toBeVisible();
+  if (await isNarrow(browser)) await removeAttachment(screen, browser, 'terms.txt');
+  else await browser.locator('xpath=//form//p[normalize-space()="terms.txt"]/ancestor::div[1]/following-sibling::button[@title="Remove attachment"]').tap();
+  await expect(file('terms.txt')).toHaveCount(0);
+  await screen.getByLabel('To', { exact: true }).fill(outside.carol);
+  await screen.getByRole('button', 'Send', { visible: true }).tap();
+  const arrived = await receive(outside.carol, `Fwd: ${subject}`);
+  expect(arrived.attachments.map((part) => part.filename).sort()).toEqual(['invoice.txt', 'picture-1.png']);
+  expect(String(arrived.html)).toMatch(/<b>due today<\/b>/);
+  expect(String(arrived.html)).toContain('Remote banner');
+  expect(String(arrived.html)).not.toContain('images.example.org');
+  expect(arrived.text).toContain('> The total is due today.');
 });
 
 // 23-15: the server answered that the send may have been sent (the connection to the

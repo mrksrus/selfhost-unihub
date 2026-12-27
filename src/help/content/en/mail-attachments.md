@@ -30,7 +30,6 @@ On a phone these buttons show only icons. A file UniHub cannot show is downloade
 
 - **Could not be saved with the draft**: tap the file and press **Try again**.
 - **Could not show this image**: press **Download** and open the file in another app.
-- A forwarded email went out without its files: see [Reply to an email or forward it](help:mail-reply-forward).
 
 Related: [Write and send an email](help:mail-write) · [Show the pictures in an email](help:mail-pictures-links)
 
@@ -53,13 +52,13 @@ The app and the server check the same limits.
 
 - TIFF and HEIC images are not shown: "Could not show this image".
 - Text or HTML over 2 MB is not shown: "This file is too large to show here".
-- **Forward** does not attach the original's attachments.
+- **Forward** attaches the original's files. The server copies them; they do not pass through the browser. The pictures in the text count towards the 25 MB.
 - Encrypting makes a message larger: 25 MB of attachments become about 47 MB.
 - An encrypted message that could not be opened offers no attachments.
 
 ### When it fails
 
-- "Attachment not added" with the file's name and "You can attach at most 20 files.", "Larger than the 15 MB attachment limit." or "Attachments exceed the 25 MB total limit.". The server's own wording: "Too many attachments (max 20)", "Attachment “<name>” exceeds 15MB limit", "Total attachment size exceeds 25MB limit".
+- "Attachment not added" with the file's name and "You can attach at most 20 files.", "Larger than the 15 MB attachment limit." "Attachments exceed the 25 MB total limit." or "The file is empty.". "The file “<name>” is no longer in UniHub. Remove it from the message to go on.": the email being forwarded was deleted for good meanwhile. The server's own wording: "Too many attachments (max 20)", "Attachment “<name>” exceeds 15MB limit", "Total attachment size exceeds 25MB limit".
 - "Attachment error" / "Failed to prepare attachments": a file could not be read.
 - "Could not load this attachment" with the cause: "Session expired. Please sign in again and retry.", "Attachment not found (it may not be available on disk).", "Server error while loading the attachment." or "Check your connection and try again."
 - "Could not show this PDF": damaged, or it uses features the viewer does not support.

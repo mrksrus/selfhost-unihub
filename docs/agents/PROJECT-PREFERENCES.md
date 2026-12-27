@@ -644,7 +644,9 @@ HTML mail renders only through `SafeEmailContent` with its privacy controls. In
 the dark theme a message opens in the dark reading view with "Original email
 appearance" one click away; remote-image consent and the appearance choice are
 scoped to one message and reset on leaving it. Sender HTML is never rendered as
-application UI.
+application UI. A reply or forward quotes it through the same cleaning and
+without any remote image, whatever the reader's setting: the composer would
+load it straight from the sender's server.
 
 Evidence: `src/components/mail/SafeEmailContent.tsx`, `src/test/dark-email-content.test.tsx`,
 `src/test/safe-email-content.test.tsx`, [Visual style](visual-style.md)
