@@ -34,6 +34,8 @@ test('large content of any shape is read within two seconds', async () => {
   await quickly('a message with a thousand inline images', () => rewriteInlineAttachments(filled('cid:picture'), images));
   const lengths = Array.from({ length: 255 }, (_, index) => ({ id: `stored-${index}`, content_id: 'x'.repeat(index + 1) }));
   for (const text of ['cid:=', `cid:${'y'.repeat(255)}`]) await quickly(`inline images of every id length, ${text.length}`, () => rewriteInlineAttachments(filled(text), lengths));
+  const part = `--b\r\nContent-Type: text/html\r\n\r\n${filled('synthetic<td>', MB / 10)}\r\n`;
+  await quickly('forty parts of one long word each', () => parseMessage(Buffer.from(`Content-Type: multipart/mixed; boundary=b\r\n\r\n${part.repeat(40)}--b--`)));
   await quickly('HTML of one long word', () => parseMessage(Buffer.from(`Content-Type: text/html\r\n\r\n${filled('synthetic<td>')}`)));
 });
 

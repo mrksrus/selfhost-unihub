@@ -82,7 +82,9 @@ function withOwnPictures(html: string, attachments: readonly Attachment[]) {
 async function parseMessage(raw: Buffer) {
   const { simpleParser } = require('mailparser') as typeof import('mailparser');
   const parse = (message: Buffer, limit = MAX_HTML_TO_TEXT_CHARS) => simpleParser(message, { maxHtmlLengthToParse: limit, keepCidLinks: true });
-  let parsed = await parse(raw, MAX_PARSER_TEXT_CHARS);
+  // mailparser judges each HTML part alone, so the parts of a message share the amount. Every one of them names its type.
+  const parts = raw.toString('latin1').match(/text\/html/gi)?.length || 1;
+  let parsed = await parse(raw, MAX_PARSER_TEXT_CHARS / parts);
   if (!parsed.html) return parsed;
   // mailparser makes text of HTML only when that is the whole message, not beside a file or a picture.
   const noText = !parsed.text?.trim() && !parsed.textConversionError;
