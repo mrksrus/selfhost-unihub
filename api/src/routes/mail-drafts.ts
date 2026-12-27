@@ -284,11 +284,11 @@ export = {
       const smime = smimeRequest(body.smime);
       const invalidRecipients = recipientFieldError(body);
       if (invalidRecipients) return { error: invalidRecipients, status: 400 };
-      if (!account_id || !(to?.trim() || cc?.trim() || bcc?.trim()) || !subject || !emailBody) {
-        return { error: 'Missing required fields', status: 400 };
-      }
       if (attachments !== undefined && !Array.isArray(attachments)) {
         return { error: 'attachments must be an array', status: 400 };
+      }
+      if (!account_id || !(to?.trim() || cc?.trim() || bcc?.trim()) || !subject || (!emailBody && !attachments?.length)) {
+        return { error: 'Missing required fields', status: 400 };
       }
 
       // Verify account belongs to user
@@ -298,7 +298,7 @@ export = {
       );
       if (accounts.length === 0) return { error: 'Account not found', status: 404 };
 
-      const message = { to: to || '', cc, bcc, subject, body: emailBody, isHtml, ...(typeof text === 'string' ? { text } : {}), attachments: attachments || [],
+      const message = { to: to || '', cc, bcc, subject, body: emailBody || '', isHtml, ...(typeof text === 'string' ? { text } : {}), attachments: attachments || [],
         ...(smime.sign ? { smime } : {}) };
       return await sendOnce({ userId, clientKey: idempotencyKey(req), request: { account_id, ...message, in_reply_to_email_id } }, async () => {
         const result = await sendEmail({ userId, accountId: account_id }, { ...message, attachments: await filesFromStorage(userId, message.attachments), ...(await replyThreading(userId, in_reply_to_email_id) ?? {}) });

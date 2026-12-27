@@ -456,6 +456,12 @@ test('a plain-text draft with an attachment is sent as text', async (t) => {
   assert.equal(real.delivered[0].text, 'line one\nif a < b\n');
   assert.equal(real.delivered[0].html, undefined);
   assert.equal(real.delivered[0].attachments.length, 1);
+  // Sent at once, before a draft was saved: a file without a text goes too, nothing at all does not.
+  const direct = { account_id: 'account-1', to: 'reader@example.test', subject: 'Notes', body: '', isHtml: false };
+  assert.equal((await routes['POST /api/mail/send']({ url: '/api/mail/send' } as FixtureValue, 'user-1', direct)).status, 400);
+  const file = [{ filename: 'notes.txt', contentType: 'text/plain', dataBase64: Buffer.from('attached').toString('base64') }];
+  assert.equal((await routes['POST /api/mail/send']({ url: '/api/mail/send' } as FixtureValue, 'user-1', { ...direct, attachments: file })).success, true);
+  assert.equal(real.delivered[1].attachments.length, 1);
 });
 
 test('sending does not write recipients or subject to the server log', async (t) => {
