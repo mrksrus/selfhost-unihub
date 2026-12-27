@@ -1327,12 +1327,12 @@
       "bytes": 111910
     },
     "todo-assigned-phone-dark.png": {
-      "sha256": "6f2b295e39838e9f7b19778d8de1b4ee8d06902d5ec204b59f547628efb8cc7f",
-      "bytes": 68479
+      "sha256": "d946f23d58eb9c51c6b14ab9fbf720101e456e7a467598f8d4468ab8d6a5171f",
+      "bytes": 69886
     },
     "todo-assigned-phone-light.png": {
-      "sha256": "7c8a947440e44043405292b881cd9c9622731a45d3f4969263a6ae8fb0948c13",
-      "bytes": 68593
+      "sha256": "1565c4d114dfebb74ca4069427d5e4f98d8b53fc2404deea35896f925d998c2f",
+      "bytes": 69976
     },
     "todo-assignee-picker-wide-dark.png": {
       "sha256": "9ea8f71cca8c58e60659e3cf3e6e47e2faa2e6e4d4a9d80741973018eb39feaa",
@@ -1351,12 +1351,12 @@
       "bytes": 183407
     },
     "todo-board-person-phone-dark.png": {
-      "sha256": "86f60b77e92345efe3add56c490218934aac319c4ca3ade17663dd71d860d744",
-      "bytes": 78191
+      "sha256": "0aa0fffa2e33d3d8ab94991ee56de07c79a2aa038dd0d36b5db2c6a53ee2333b",
+      "bytes": 78236
     },
     "todo-board-person-phone-light.png": {
-      "sha256": "490b39b635933cb75d0e8a8b3423169c5e8b8985b36c31d65364d11e9074cdd9",
-      "bytes": 78060
+      "sha256": "12ac0183a07313dc3c048c388a902917de210b8770179eb177aa27c0cfb6a435",
+      "bytes": 78211
     },
     "todo-board-person-wide-dark.png": {
       "sha256": "84f45914e263f3117be6b246e7eb6cbb2c9376714191b33485510fccdcbbca19",
@@ -1367,20 +1367,20 @@
       "bytes": 164053
     },
     "todo-board-phone-dark.png": {
-      "sha256": "667b0a29a8dd84a1cf2d1f95bdd83ff27bc87eec0720a13549bb90581c9ead5c",
-      "bytes": 75626
+      "sha256": "ba48c2ec9d6c9afb030bf64fe45b8f941532400ed455f3fdedae0731b83a7841",
+      "bytes": 75673
     },
     "todo-board-phone-light.png": {
-      "sha256": "e7b8ffa6cb1461b115d47eddba16d728e15421deb3a3390ca5b20091e934f3c6",
-      "bytes": 75454
+      "sha256": "8be09ffac1ba728571fc0412acbc320ba53cff252459db9ce798814aeb4c498d",
+      "bytes": 75597
     },
     "todo-board-state-phone-dark.png": {
-      "sha256": "15056066cada998cbb759c7a8880b28ee0dacd3c6313d100f8d0c39bc44924b2",
-      "bytes": 71805
+      "sha256": "3a1817a9c0d5271cb08a1e6d75140d751009c3a657cd7c65737aa20fef172859",
+      "bytes": 71860
     },
     "todo-board-state-phone-light.png": {
-      "sha256": "bf8987c5e33eda6df7acf8b41eecfb6795a8d037c62fcfd7ff6a633d2c4d25ed",
-      "bytes": 71819
+      "sha256": "45b21978eb09b1de181e666a0ac4049ee68d85d3491ce2319837cf14bdfe7a63",
+      "bytes": 71969
     },
     "todo-board-state-wide-dark.png": {
       "sha256": "3a558ccbbebf7dc55630333830006aadb3bedcf1e190c5f9b3ae865fb15ceabd",
@@ -7300,6 +7300,52 @@
         "mail-signed-phone-light.png",
         "mail-signed-wide-dark.png",
         "mail-signed-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-27T21:26:57.306Z",
+      "reason": "ToDo on a phone: the chosen list's chip is scrolled into view (0.49.2). Reviewed by the builder; the six phone board pictures differ in the row of list chips only. The two phone pictures of Assigned to me: the due day of a subtask goes under a title that needs the room (issue 388).",
+      "source": {
+        "commit": "2517c9db2bd95ac3995965eed05e0f6fbc92a0c8",
+        "branch": "fix/0.49.2-calendar",
+        "dirty": false,
+        "digest": "0bdbcf32358817d8836b6ce8eb14dd561076faef92fccea70789425c7cb76848"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "todo-assigned-phone-dark.png",
+        "todo-assigned-phone-light.png",
+        "todo-board-person-phone-dark.png",
+        "todo-board-person-phone-light.png",
+        "todo-board-phone-dark.png",
+        "todo-board-phone-light.png",
+        "todo-board-state-phone-dark.png",
+        "todo-board-state-phone-light.png"
       ],
       "removed": []
     }
