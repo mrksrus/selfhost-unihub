@@ -84,10 +84,9 @@ test('shared events: levels, contributors own their points, the guard inside the
   await call(blair, 'PUT', `/api/calendar/calendars/${team.id}/shares`, { principal: { kind: 'group', id: groups.support }, permission: 'edit' });
   for (const [name, client] of [['Casey', casey], ['Drew', drew]] as const) {
     for (const [method, url, body] of [['PUT', ev(meeting.id), { title: 'X' }], ['PUT', ev(meeting.id, '/todo-status'), { todo_status: 'done' }],
-      ['POST', ev(meeting.id, '/subtasks'), { title: 'X' }], ['PUT', ev(meeting.id, `/subtasks/${blairsPoint.id}`), { is_done: true }], ['GET', ev(meeting.id, '/subtasks')]] as const) {
+      ['POST', ev(meeting.id, '/subtasks'), { title: 'X' }], ['PUT', ev(meeting.id, `/subtasks/${blairsPoint.id}`), { is_done: true }], ['GET', ev(meeting.id, '/subtasks')], ['DELETE', ev(meeting.id)]] as const) {
       assert.equal((await client.request(method, url, body)).status, 404, `${name}: ${method} ${url}`);
     }
-    assert.deepEqual((await call(client, 'DELETE', ev(meeting.id))).bin_item_ids, []);
   }
   assert.ok(await row('SELECT id FROM calendar_events WHERE id = ?', [meeting.id]));
   await call(blair, 'PUT', `/api/calendar/calendars/${team.id}/shares`, { principal: { kind: 'group', id: groups.support }, permission: null });
