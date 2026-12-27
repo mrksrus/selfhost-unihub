@@ -32,15 +32,18 @@ export const sanitizeComposeHtml = (html: string) =>
 
 /**
  * A message's HTML as a reply or forward quotes it: the reader's projection
- * with the pictures the message carries itself, and no other. The composer
- * would load a remote one straight from the sender's server, and a tracking
- * image would go on to the next reader. Its description stays as text.
+ * with the pictures the message carries itself, unless they are more than
+ * `maxPictureBytes` together, and no other. The composer would load a remote
+ * one straight from the sender's server, and a tracking image would go on to
+ * the next reader. The description of one left out stays as text.
  */
-export const quotedHtml = (html: string) => {
+export const quotedHtml = (html: string, maxPictureBytes = Infinity) => {
   const template = document.createElement('template');
-  template.innerHTML = prepareEmailHtml(html, { allowRemoteImages: false, blockSuspectedTrackers: true }).html;
+  const shown = prepareEmailHtml(html, { allowRemoteImages: false, blockSuspectedTrackers: true }).html;
+  template.innerHTML = shown;
+  const withPictures = pictureBytes(shown) <= maxPictureBytes;
   for (const image of template.content.querySelectorAll('img')) {
-    if (!image.getAttribute('src')?.startsWith('data:')) image.replaceWith(image.alt);
+    if (!withPictures || !image.getAttribute('src')?.startsWith('data:')) image.replaceWith(image.alt);
   }
   return template.innerHTML;
 };

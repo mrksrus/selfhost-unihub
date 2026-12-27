@@ -50,7 +50,10 @@ export function responseSubject(mode: ResponseMode, subject: string | null | und
   return existing.test(text) ? text : `${forward ? 'Fwd' : 'Re'}: ${text}`;
 }
 
-/** The quoted message for a reply or forward, in both formats; rich text keeps the message's own formatting and pictures. */
+// The editor holds the quoted pictures as text: with more than this, typing becomes slow and every save uploads them again.
+const MAX_REPLY_PICTURE_BYTES = 1024 * 1024;
+
+/** The quoted message for a reply or forward, in both formats; rich text keeps the message's own formatting and pictures, a reply only small ones. */
 export function quoteOf(email: Email, mode: ResponseMode, timeZone: string | null) {
   const label = mode === 'forward' ? t('Forwarded Message') : t('Original Message');
   const sender = email.from_name || email.from_address;
@@ -58,7 +61,7 @@ export function quoteOf(email: Email, mode: ResponseMode, timeZone: string | nul
   const body = wordsOf(email.body_text || '');
   return {
     // i18n-skip: markup around the words
-    html: `<p><strong>${label}</strong><br>${t('From:')} ${escapeHtml(sender)}<br>${t('Date:')} ${escapeHtml(date)}</p><blockquote>${email.body_html ? quotedHtml(email.body_html) : plainTextToHtml(body)}</blockquote>`,
+    html: `<p><strong>${label}</strong><br>${t('From:')} ${escapeHtml(sender)}<br>${t('Date:')} ${escapeHtml(date)}</p><blockquote>${email.body_html ? quotedHtml(email.body_html, mode === 'forward' ? Infinity : MAX_REPLY_PICTURE_BYTES) : plainTextToHtml(body)}</blockquote>`,
     text: `-------- ${label} --------\n${t('From:')} ${sender}\n${t('Date:')} ${date}\n\n${body.split('\n').map(line => `> ${line}`).join('\n')}`,
   };
 }

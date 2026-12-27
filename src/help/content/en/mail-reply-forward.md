@@ -14,7 +14,7 @@ search: answer, respond, reply to everyone, pass on, send on, redirect, attachme
 5. Write your text and press **Send**.
 
 - **Reply** goes only to the sender or the address at **Reply to:**. **Reply all** also goes to everyone under **To** and **Cc**, except you.
-- The earlier email is quoted under **Original Message** or **Forwarded Message**, with its formatting and the pictures it contains. Pictures that would have to be loaded from the internet are left out. If you write in plain text, only the text is quoted.
+- The earlier email is quoted under **Original Message** or **Forwarded Message**, with its formatting and the pictures it contains. A reply leaves these pictures out when they are more than 1 MB together. Pictures that would have to be loaded from the internet are always left out. If you write in plain text, only the text is quoted.
 - An email takes up to 25 MB of files and pictures. A file that does not fit is left out, and a notice names it.
 - A reply goes out from the account that received the email. On a phone you can change **From**.
 - With **On reply** chosen under **Mark messages as read**, the email counts as read once your reply has gone out. Forwarding does not count.

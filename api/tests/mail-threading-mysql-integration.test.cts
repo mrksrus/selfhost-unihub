@@ -297,6 +297,11 @@ test('a Sent copy and a reply draft keep the conversation of the message they an
   assert.equal(edited.error, undefined, edited.error);
   assert.deepEqual(await row(draftId), { in_reply_to: '<p@example.test>', references_header: chain, thread_key: conversation });
 
+  // Pictures in the text beyond what the database takes in one piece: refused with the reason, and the draft stays as it was.
+  const large = await call('PUT /api/mail/drafts/:id', { id: draftId }, owner, { body: `<img src="data:image/png;base64,${'A'.repeat(17_500_000)}">` });
+  assert.deepEqual(large, { status: 413, code: 'DRAFT_TOO_LARGE', error: 'The text with its pictures is too large for a draft. Take some pictures out.' });
+  assert.equal((await pool.execute<RowDataPacket[]>('SELECT body_html FROM emails WHERE id = ?', [draftId]))[0][0].body_html, '<p>Final answer</p>');
+
   // Another person cannot link a draft to the owner's message.
   const foreign = await call('POST /api/mail/drafts', {}, stranger, { account_id: strangerAccount, to: 'x@example.test', subject: 'Plan', body: '<p>x</p>', in_reply_to_email_id: parent });
   assert.deepEqual(await row(foreign.draft.id), { in_reply_to: null, references_header: null, thread_key: sha(`<draft-${foreign.draft.id}@unihub.local>`) });

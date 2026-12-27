@@ -1059,6 +1059,7 @@ export default {
   'The subscription address is missing. Add the subscription again.': 'Die Abo-Adresse fehlt. Füge das Abonnement erneut hinzu.',
   'The subscription returned no events, so the saved ones are kept. Remove the subscription if its calendar was emptied on purpose.': 'Das Abonnement hat keine Termine geliefert, daher bleiben die gespeicherten erhalten. Entferne das Abonnement, wenn sein Kalender absichtlich geleert wurde.',
   'The template\'s {0} is too long': '{0} der Vorlage ist zu lang',
+  'The text with its pictures is too large for a draft. Take some pictures out.': 'Der Text mit seinen Bildern ist zu groß für einen Entwurf. Nimm einige Bilder heraus.',
   'The time must be HH:MM, 24-hour, in UTC.': 'Die Uhrzeit muss HH:MM sein, im 24-Stunden-Format, in UTC.',
   'The upload is empty.': 'Der Upload ist leer.',
   'The user name or password is too long.': 'Der Benutzername oder das Passwort ist zu lang.',

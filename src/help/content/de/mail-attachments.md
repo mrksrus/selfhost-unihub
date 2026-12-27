@@ -53,6 +53,7 @@ App und Server prüfen dieselben Grenzen.
 - TIFF- und HEIC-Bilder werden nicht gezeigt: „Dieses Bild konnte nicht angezeigt werden“.
 - Text oder HTML über 2 MB wird nicht gezeigt: „Diese Datei ist zu groß, um sie hier anzuzeigen“.
 - **Weiterleiten** hängt die Dateien der ursprünglichen Nachricht an. Der Server kopiert sie; sie gehen nicht durch den Browser. Die Bilder im Text zählen zu den 25 MB.
+- Ein Entwurf fasst etwa 12 MB an Bildern in seinem Text: „Der Text mit seinen Bildern ist zu groß für einen Entwurf. Nimm einige Bilder heraus.“
 - Verschlüsseln vergrößert eine Nachricht: Aus 25 MB Anhängen werden etwa 47 MB.
 - Eine verschlüsselte Nachricht, die sich nicht öffnen ließ, bietet keine Anhänge an.
 

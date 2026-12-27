@@ -53,6 +53,7 @@ The app and the server check the same limits.
 - TIFF and HEIC images are not shown: "Could not show this image".
 - Text or HTML over 2 MB is not shown: "This file is too large to show here".
 - **Forward** attaches the original's files. The server copies them; they do not pass through the browser. The pictures in the text count towards the 25 MB.
+- A draft holds about 12 MB of pictures in its text: "The text with its pictures is too large for a draft. Take some pictures out."
 - Encrypting makes a message larger: 25 MB of attachments become about 47 MB.
 - An encrypted message that could not be opened offers no attachments.
 

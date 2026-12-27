@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import type { Email, MailAccount } from '@/lib/mail-api';
 import { userSettingsQueryOptions, type UserSettingValues } from '@/lib/settings-api';
-import { composeBody, quoteOf, responseRecipients, responseSubject } from '@/lib/compose-body';
+import { composeBody, quoteOf, responseRecipients, responseSubject, type ResponseMode } from '@/lib/compose-body';
 import { htmlToPlainText } from '@/lib/html-text';
 import { useMailCompose } from '@/hooks/use-mail-compose';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
@@ -120,6 +120,17 @@ describe('a forward and its quote', () => {
     // Plain text is quoted as text.
     expect(quote.text).toMatch(/> Here is the quote$/);
   });
+
+  it('a reply leaves the message\'s own pictures out when they are more than 1 MB together, a forward keeps them', () => {
+    const photos = (kilobytes: number) => ({ ...received, body_html: ['Harbour', 'Bridge'].map(alt => `<p><img src="data:image/jpeg;base64,${'AAAA'.repeat(kilobytes * 1024 / 3 / 2)}" alt="${alt}"></p>`).join('') }) as Email;
+    const pictures = (kilobytes: number, mode: ResponseMode) => {
+      const { content } = Object.assign(document.createElement('template'), { innerHTML: quoteOf(photos(kilobytes), mode, null).html });
+      return [content.querySelectorAll('img').length, content.querySelector('blockquote')!.textContent];
+    };
+    expect(pictures(12, 'reply')).toEqual([2, '']);
+    expect(pictures(1032, 'replyAll')).toEqual([0, 'HarbourBridge']);
+    expect(pictures(1032, 'forward')).toEqual([2, '']);
+  }, 30_000);
 
   it('quotes the words of a text part that holds HTML, not its tags', () => {
     const quote = quoteOf({ ...received, body_html: null, body_text: '<html><head><style>p{color:red}</style></head><body><p>Dear Sam,</p><p>1 &lt; 2</p></body></html>' } as Email, 'reply', null);

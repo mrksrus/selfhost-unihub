@@ -62,7 +62,9 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
   message is started while UniHub is still loading: it goes into that message.
 - **Forward** takes the message's files along; each can be removed. A reply or
   forward in formatted text quotes the message with its formatting and its own
-  pictures. Remote images stay behind, so no tracking image is passed on.
+  pictures; a reply leaves them out when they are more than 1 MB together.
+  Remote images stay behind, so no tracking image is passed on. A draft whose
+  pictures are too large to be saved says so.
 - Settings › **Mail and rules** › **Open rules** lists every sender rule under
   **Your rules**, also paused ones and those for one account, and **Add rule…**
   takes any address or domain. A second rule for the same sender and account is
