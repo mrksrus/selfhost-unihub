@@ -194,4 +194,18 @@ test('shared calendars beyond the page: reminders, change notifications, revocat
   await call(casey, 'PUT', '/api/modules', { modules: { calendar: { enabled: true } } });
   await pass();
   assert.equal(reminded('casey', paused), 1);
+  // Back from the bin, alone, as a whole series or with its calendar: its reminders too, though the event was last written long ago.
+  const trip = (await call(blair, 'POST', '/api/calendar/calendars', { account_id: account, name: 'Trip' })).calendar;
+  const alone = await from(blair, 'Back alone', day, { calendar_id: team.id });
+  const repeating = await from(blair, 'Back repeating', day, { calendar_id: team.id, repeat: { freq: 'DAILY', count: 3 }, time_zone: 'Europe/Berlin' });
+  await from(blair, 'Back with Trip', day, { calendar_id: trip.id });
+  const planned = async () => (await rows("SELECT e.title, COUNT(*) AS n FROM notification_reminders r JOIN calendar_events e ON e.id = r.event_id WHERE e.title LIKE 'Back %' GROUP BY e.title ORDER BY e.title")).map(row => [row.title, Number(row.n)]);
+  await pass();
+  await pool.query("UPDATE calendar_events SET updated_at = updated_at - INTERVAL 1 HOUR WHERE title LIKE 'Back %'");
+  for (const path of [`events/${alone.id}`, `events/${repeating.id}?scope=series`, `calendars/${trip.id}`]) await call(blair, 'DELETE', `/api/calendar/${path}`);
+  assert.deepEqual(await planned(), []);
+  const binned = (await call(blair, 'GET', '/api/bin?module=calendar')).items;
+  for (const title of ['Back alone', 'Back repeating', 'Trip']) await call(blair, 'POST', `/api/bin/${binned.find((entry: FixtureValue) => entry.title === title).id}/restore`, {});
+  await pass();
+  assert.deepEqual(await planned(), [['Back alone', 1], ['Back repeating', 3], ['Back with Trip', 1]]);
 });

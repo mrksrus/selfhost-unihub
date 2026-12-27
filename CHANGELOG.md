@@ -17,6 +17,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   Calendar switched off no longer slows it down for all.
 - A device that turns notifications on is no longer sent reminders that were
   due before.
+- An event or a whole calendar of your own restored from the bin or with
+  **Undo** has your reminders again.
 - An event over several days stands on every day it covers in **Month**,
   **Day**, the picked day's list and the week on a phone, not only on its first.
 - An all-day event is on the same date for everyone it is shared with,

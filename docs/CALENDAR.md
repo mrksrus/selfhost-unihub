@@ -668,7 +668,8 @@ is delivered, so a person whose access ended gets nothing; nothing is
 deleted when access ends. It reads only events written since its last pass
 and schedules them for everyone; whether Calendar is on, the calendar shown
 and a device registered is asked when a reminder is due, so changing those
-schedules nothing again. One's own reminders mark the event as written.
+schedules nothing again. One's own reminders mark the event as written, and
+so do a hand-over and coming back from the bin.
 
 ### Notifications of others' changes
 
