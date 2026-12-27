@@ -81,7 +81,10 @@ account was signed in, and the end of a signed-in session (signing out, the
 session ending, another account) deletes one that still waits. While nobody
 is signed in the service worker keeps nothing, and the page says "Sign in,
 then share again". When the server gives no answer (offline), it cannot tell
-who is signed in: the share then waits, also through signing in. At most 20 files and 64 MB in all are kept; the page names the files
+who is signed in: the share then waits, also through signing in. A post
+from another website is refused and leaves a waiting share alone. When the
+browser does not say where a post comes from (`Origin: null`), the page shows
+what it holds and asks: "Open in a new email" or "Discard". At most 20 files and 64 MB in all are kept; the page names the files
 that were not. Without the service worker (a browser that dropped it) the
 post is answered with the page, which says that nothing was shared.
 

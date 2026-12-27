@@ -1,18 +1,17 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test } from '@e2e-dev/web';
 import { expect, credentials } from 'e2e';
-import { runId } from '../support/env.ts';
+import { runId, stack } from '../support/env.ts';
 import { attachedFile, composeDialog, messageBody, onlyOn } from '../support/ui.ts';
 
 type Page = { evaluate: <R, A>(fn: (arg: A) => R | Promise<R>, arg: A) => Promise<R> };
 interface Shared { title?: string; text?: string; url?: string; files: { name: string; type: string; body: string }[] }
 
-/**
- * What a browser does for the installed app's share target (the manifest's
- * share_target): a multipart POST to /share, which the service worker keeps,
- * then the /share page. The share sheet itself belongs to the system.
- */
-async function share(app: { open: (path?: string) => Promise<unknown> }, browser: unknown, shared: Shared) {
-  const page = browser as Page;
+type App = { open: (path?: string) => Promise<unknown> };
+
+/** Waits until the service worker, which takes the shares, controls the page. */
+async function controlledBy(app: App, page: Page) {
   const controlled = () => page.evaluate(() => !!navigator.serviceWorker.controller, null);
   // The worker the first visit installs controls the pages loaded after it activated.
   await app.open('/help');
@@ -22,6 +21,16 @@ async function share(app: { open: (path?: string) => Promise<unknown> }, browser
     await app.open('/help');
     return controlled();
   }, { timeout: 90_000 }).toBe(true);
+}
+
+/**
+ * What a browser does for the installed app's share target (the manifest's
+ * share_target): a multipart POST to /share, which the service worker keeps,
+ * then the /share page. The share sheet itself belongs to the system.
+ */
+async function share(app: App, browser: unknown, shared: Shared) {
+  const page = browser as Page;
+  await controlledBy(app, page);
   const { status, next } = await page.evaluate(async (items: Shared) => {
     const form = new FormData();
     for (const field of ['title', 'text', 'url'] as const) if (items[field]) form.set(field, items[field]!);
@@ -83,4 +92,36 @@ test('nothing shared while nobody is signed in is kept for the next person', asy
   await expect(browser).not.toHaveURL(/\/auth/);
   await app.open('/share');
   await expect(screen.getByText('Nothing was shared')).toBeVisible({ timeout: 30_000 });
+});
+
+test('another website cannot fill the composer: its post is refused, and one that hides its origin asks first', { session: 'admin' }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop');
+  const run = runId();
+  // Another origin whose page posts a share as soon as it opens; /hidden sends "Origin: null".
+  const site = createServer((request, response) => {
+    response.setHeader('Content-Type', 'text/html');
+    if (request.url === '/hidden') response.setHeader('Referrer-Policy', 'no-referrer');
+    response.end(`<form method="post" enctype="multipart/form-data" action="${stack.url}/share"><input name="title" value="Foreign ${run}"></form><script>document.forms[0].submit()</script>`);
+  });
+  await new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
+  try {
+    await controlledBy(app, browser as unknown as Page);
+    await browser.goto(`${origin}/`);
+    await expect(screen.getByText('Nothing was shared')).toBeVisible({ timeout: 30_000 });
+
+    await browser.goto(`${origin}/hidden`);
+    await expect(screen.getByRole('heading', 'Open this in a new email?')).toBeVisible({ timeout: 30_000 });
+    await expect(composeDialog(screen)).toHaveCount(0);
+    await screen.getByRole('button', 'Open in a new email').tap();
+    await expect(composeDialog(screen).getByRole('textbox', 'Subject')).toHaveValue(`Foreign ${run}`);
+
+    await browser.goto(`${origin}/hidden`);
+    await screen.getByRole('button', 'Discard').tap();
+    await expect(browser).not.toHaveURL(/\/share/);
+    await app.open('/share');
+    await expect(screen.getByText('Nothing was shared')).toBeVisible({ timeout: 30_000 });
+  } finally {
+    site.close();
+  }
 });

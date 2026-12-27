@@ -16,6 +16,8 @@ This works in the Android app, and in the web app you installed from Chrome or a
 - One calendar file: **Add to Calendar** puts the events into a new calendar of their own. To send the file instead, choose **Attach to a new email**.
 - One contact file: choose **Add to Contacts** or **Attach to a new email**. You see what the file holds before anything is saved.
 
+If the web app cannot tell where a share comes from, it shows what it holds and asks. Choose **Open in a new email**, or **Discard** if you did not share it yourself.
+
 On Android, a calendar or contact file can also be opened with UniHub.
 
 One share brings in at most 20 files and 64 MB in all. An email takes at most 15 MB a file and 25 MB together.

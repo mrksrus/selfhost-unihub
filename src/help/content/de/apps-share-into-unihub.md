@@ -16,6 +16,8 @@ Das geht in der Android-App und in der Web-App, die du aus Chrome oder einem äh
 - Eine Kalenderdatei: Mit **Zum Kalender hinzufügen** kommen die Termine in einen eigenen neuen Kalender. Willst du die Datei stattdessen verschicken, wähle **An neue E-Mail anhängen**.
 - Eine Kontaktdatei: Wähle **Zu Kontakten hinzufügen** oder **An neue E-Mail anhängen**. Du siehst, was die Datei enthält, bevor etwas gespeichert wird.
 
+Kann die Web-App nicht erkennen, woher etwas Geteiltes kommt, zeigt sie den Inhalt und fragt nach. Wähle **In neuer E-Mail öffnen** oder **Verwerfen**, wenn du es nicht selbst geteilt hast.
+
 Auf Android lässt sich eine Kalender- oder Kontaktdatei auch mit UniHub öffnen.
 
 Auf einmal lassen sich höchstens 20 Dateien mit zusammen 64 MB teilen. Eine E-Mail nimmt höchstens 15 MB je Datei und zusammen 25 MB.

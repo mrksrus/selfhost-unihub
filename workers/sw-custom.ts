@@ -200,6 +200,9 @@ async function signedInUserId(): Promise<string | false | null> {
   } catch { return null; }
 }
 async function stashShare(request: Request) {
+  // Another website's form. A page can also hide where it comes from ("null"): then /share asks first.
+  const origin = request.headers.get('origin');
+  if (origin && origin !== 'null' && origin !== notificationScope.location.origin) return Response.redirect('/share', 303);
   try {
     const form = await request.formData();
     const owner = await signedInUserId();
@@ -217,7 +220,7 @@ async function stashShare(request: Request) {
       await cache.put(`/share/file/${kept.length}`, new Response(file));
       kept.push(file);
     }
-    await cache.put('/share/items', new Response(JSON.stringify({ at: Date.now(), owner, title: field('title'), text: field('text'), url: field('url'),
+    await cache.put('/share/items', new Response(JSON.stringify({ at: Date.now(), owner, ask: origin === 'null', title: field('title'), text: field('text'), url: field('url'),
       files: kept.map(file => ({ name: file.name, type: file.type })), refused })));
   } catch (error) {
     // The page then says that nothing waits.

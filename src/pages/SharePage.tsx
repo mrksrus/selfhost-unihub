@@ -83,9 +83,10 @@ function ReceivedShare({ userId }: { userId: string }) {
     importCalendar.mutate(file);
   };
 
-  // Text and other files go straight to the composer once the modules and mail accounts are known.
+  // Text and other files go straight to the composer once the modules and mail accounts are known, unless the person is asked first.
   const ready = received !== 'reading' && !!received && !modulesPending && !(isEnabled('mail') && accounts.isPending);
-  const straightToEmail = ready && received.kind === 'mail' && (received.items.files.length > 0 || !!received.items.text.trim() || !!received.items.title.trim());
+  const forEmail = ready && received.kind === 'mail' && (received.items.files.length > 0 || !!received.items.text.trim() || !!received.items.title.trim());
+  const straightToEmail = forEmail && !received.items.ask;
   const sentOn = useRef(false);
   useEffect(() => {
     if (!straightToEmail || sentOn.current) return;
@@ -107,7 +108,22 @@ function ReceivedShare({ userId }: { userId: string }) {
     if (received === 'reading' || (received && !ready) || straightToEmail) return <LoadingState label={t('Reading what was shared…')} />;
     if (!received) return <EmptyState icon={Share2} title={t('Nothing was shared')}
       description={t('What another app shares to UniHub is offered here once. Share it again from that app.')} />;
-    if (received.kind === 'mail') return <div className="space-y-4">{refusedNote}</div>;
+    if (received.kind === 'mail' && !forEmail) return <div className="space-y-4">{refusedNote}</div>;
+    const discard = received.items.ask && <Button variant="ghost" disabled={importCalendar.isPending} onClick={() => navigate('/', { replace: true })}>{t('Discard')}</Button>;
+    if (received.kind === 'mail') return (
+      <section className="space-y-4 rounded-xl bg-card p-5" aria-labelledby="share-choice">
+        <h2 id="share-choice" className="text-base font-semibold">{t('Open this in a new email?')}</h2>
+        <p className="text-sm text-muted-foreground">{t('UniHub cannot tell which app or website this comes from. Discard it if you did not share it yourself.')}</p>
+        <p className="line-clamp-6 whitespace-pre-wrap break-words text-sm">
+          {[received.items.title, received.items.text, ...received.items.files.map(file => file.name)].filter(part => part.trim()).join('\n')}
+        </p>
+        {refusedNote}
+        <div className="flex flex-wrap gap-2">
+          <Button autoFocus onClick={() => toEmail(received.items)}><Mail aria-hidden="true" />{t('Open in a new email')}</Button>
+          {discard}
+        </div>
+      </section>
+    );
     const [file] = received.items.files;
     const calendar = received.kind === 'calendar';
     return (
@@ -128,6 +144,7 @@ function ReceivedShare({ userId }: { userId: string }) {
           <Button variant="outline" disabled={importCalendar.isPending} onClick={() => toEmail(received.items)}>
             <Mail aria-hidden="true" />{t('Attach to a new email')}
           </Button>
+          {discard}
         </div>
         {importCalendar.error && <p role="alert" className="text-sm text-destructive">{importCalendar.error.message}</p>}
       </section>
