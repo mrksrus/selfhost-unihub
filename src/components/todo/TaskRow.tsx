@@ -103,7 +103,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
   const boards = !!onBoard && task.subtasks.length > 0;
   const teamReasonId = `task-${task.id}-team`;
   const menuButton = useRef<HTMLButtonElement>(null);
-  const menu = useAfterMenu();
+  const menu = useAfterMenu(menuButton);
   const [picker, setPicker] = useState<HTMLElement | null>(null);
   // While a move waits for the calendar server, the server refuses the changes
   // that would reach the server (the title, dates, another time or list); the
@@ -185,7 +185,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
                 {onCancelMove && <DropdownMenuItem disabled={cancellingMove} onClick={() => onCancelMove(task)}>{t('Cancel move')}</DropdownMenuItem>}
                 <DropdownMenuSeparator />
               </>}
-              {edits && <DropdownMenuItem disabled={moving} aria-describedby={moving ? movingReasonId : undefined} onClick={() => onEdit(task)}>{t('Edit')}</DropdownMenuItem>}
+              {edits && <DropdownMenuItem disabled={moving} aria-describedby={moving ? movingReasonId : undefined} onClick={menu.then(() => onEdit(task))}>{t('Edit')}</DropdownMenuItem>}
               {(edits || contributes) && task.subtasks.length === 0 && <DropdownMenuItem onClick={() => setAddingSubtask(true)}>{t('Add a subtask')}</DropdownMenuItem>}
               {(edits || mine) && <>
                 {(edits || (contributes && task.subtasks.length === 0)) && <DropdownMenuSeparator />}
@@ -217,7 +217,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
           </DropdownMenu>
         )}
       </div>
-      {list && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={task.assignee ?? null}
+      {list && <AssigneePicker anchor={picker} fallback={menuButton} onClose={() => setPicker(null)} list={list} current={task.assignee ?? null}
         onChoose={(person, share) => actions.assign.mutate({ id: task.id, person, share })} />}
       {(task.description || task.source_email) && (
         <div className="col-start-2 mt-2 min-w-0 space-y-2.5">
@@ -333,7 +333,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
   const [picker, setPicker] = useState<HTMLElement | null>(null);
   const [dueDraft, setDueDraft] = useState<string | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const menu = useAfterMenu();
+  const menu = useAfterMenu(menuButton);
   const state = subtaskState(subtask);
   const mine = !!me && subtask.assignee?.id === me && task.todo_status !== 'done' && !list?.archived;
   const team = !!list?.takes_assignees;
@@ -408,7 +408,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
             </>
           ) : ownOnly && people && place}
         </span>
-        {list && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={subtask.assignee ?? null}
+        {list && <AssigneePicker anchor={picker} fallback={menuButton} onClose={() => setPicker(null)} list={list} current={subtask.assignee ?? null}
           onChoose={(person, share) => actions.assignSubtask(task.id, subtask.id, person, share)} />}
       </>}
     </li>

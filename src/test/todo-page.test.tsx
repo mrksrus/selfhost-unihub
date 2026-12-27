@@ -31,6 +31,7 @@ function mount(path = '/todo') {
 }
 
 beforeEach(() => {
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path.startsWith('/calendar/events')) return { data: { events: tasks } };
     if (path === '/calendar/calendars') return { data: { calendars: [] } };
@@ -101,6 +102,19 @@ describe('ToDo', () => {
     await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Move house/subtasks/Pack books', expect.objectContaining({ state: 'in_progress' })));
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
     expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it('gives the focus back to the task\'s menu after its dialog closes, also where the new date moved it to another section', { timeout: 20_000 }, async () => {
+    let events = tasks;
+    vi.mocked(api.get).mockImplementation(async (path: string) => path.startsWith('/calendar/events') ? { data: { events } } : { data: { calendars: [], modules: [] } });
+    vi.mocked(api.put).mockImplementation(async () => { events = tasks.map(entry => entry.id === 'Car service' ? { ...entry, start_time: iso(72 * hour), end_time: iso(73 * hour) } : entry); return { data: { event: events[0] } }; });
+    mount();
+    for (const [answer, section] of [['Cancel', 'Overdue'], ['Save changes', 'Later']]) {
+      fireEvent.pointerDown(await screen.findByRole('button', { name: 'More actions for Car service' }), { button: 0, ctrlKey: false });
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+      fireEvent.click(within(await screen.findByRole('dialog', { name: 'Edit task' })).getByRole('button', { name: answer }));
+      await waitFor(() => expect(within(screen.getByRole('region', { name: section })).getByRole('button', { name: 'More actions for Car service' })).toHaveFocus());
+    }
   });
 
   // Coming back to the window asks for the list again, as a return to the page does.

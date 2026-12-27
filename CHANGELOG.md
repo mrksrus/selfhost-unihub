@@ -54,6 +54,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   one it ends, as Calendar does.
 - Ticking a subtask nobody has in a task's own list of subtasks no longer shows
   a notice each time; the box shows the state.
+- In ToDo the keyboard's focus returns to the task after you assign it or close
+  its **Edit task** window.
 
 ## 0.49.1 Mail
 

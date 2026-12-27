@@ -156,6 +156,15 @@ export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
   const [form, setForm] = useState({ title: '', description: '', start_time: '', end_time: '', all_day: false, location: '', reminders: [0] as number[], assignee: null as FormAssignee });
   // Filled while rendering a newly opened task, so the dialog never shows an empty form first.
   const [formTask, setFormTask] = useState<CalendarEvent | null>(null);
+  // The focus goes back to the menu the dialog was opened from; a new date draws the row anew in its section, so its menu is looked up there.
+  const edited = useRef('');
+  if (task) edited.current = task.id;
+  const opener = useRef<Element | null>(null);
+  const back = (event: Event) => {
+    event.preventDefault();
+    const target = opener.current?.isConnected ? opener.current : document.getElementById(`task-${edited.current}`)?.querySelector('[aria-haspopup="menu"]');
+    (target as HTMLElement | null | undefined)?.focus();
+  };
   if (task !== formTask) {
     setFormTask(task);
     if (task) setForm({
@@ -177,7 +186,7 @@ export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
   };
   return (
     <Dialog open={!!task} onOpenChange={open => { if (!open) onClose(); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto" onOpenAutoFocus={() => { opener.current = document.activeElement; }} onCloseAutoFocus={back}>
         <DialogHeader>
           <DialogTitle>{t('Edit task')}</DialogTitle>
           <DialogDescription>{task && taskState(task) !== 'open' ? t('Saving keeps the task\'s state.') : t('Saving marks the task as changed.')}</DialogDescription>
