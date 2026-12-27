@@ -135,6 +135,11 @@ carries no notice, whoever wrote it. The notice is plain text at the top:
 the plain-text part always carries it, but styling in HTML the assistant
 writes itself can hide it in the HTML part.
 
+HTML an assistant writes, in a draft or a message, may not contain images:
+the composer loads a draft's pictures from their own address as soon as the
+person opens it, before anything is sent. The assistant is told to leave them
+out; the person can add pictures.
+
 Choosing to send without the notice is an ordinary policy save with the
 administrator's password; the security log records who saved it. Whether
 recipients must be told that an AI wrote to them is the organisation's

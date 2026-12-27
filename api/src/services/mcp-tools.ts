@@ -57,7 +57,7 @@ const RECIPIENTS = {
   bcc: str('Blind copy recipients, comma separated.', { maxLength: 10000 }),
   subject: str('The subject.', { maxLength: 998 }),
   body: str('The message as plain text.', { maxLength: 500_000 }),
-  body_html: str('Optional: the same message as HTML; the plain text goes with it as its plain part.', { maxLength: 500_000 }),
+  body_html: str('Optional: the same message as HTML, without images; the plain text goes with it as its plain part.', { maxLength: 500_000 }),
   in_reply_to_email_id: id('message this answers (its threading is kept)'),
 };
 const TASK_STATUSES = ['todo', 'in_progress', 'done', 'cancelled'];
@@ -91,8 +91,15 @@ async function assertCanSend() {
     throw forbidden('AI_DRAFTS_ONLY', 'Your administrator allows AI assistants only to prepare drafts. Save a draft with mail_save_draft; the person sends it from UniHub.');
   }
 }
-const draftBody = (args: Args): Json => ({ ...pick(args, ['account_id', 'to', 'cc', 'bcc', 'subject', 'in_reply_to_email_id']),
-  ...(typeof args.body_html === 'string' ? { isHtml: true, body: args.body_html, text: args.body ?? '' } : { isHtml: false, body: args.body ?? '' }) });
+function draftBody(args: Args): Json {
+  // The composer loads a draft's pictures from their own addresses as soon as it opens, before the person sends anything. Browsers read <image> as <img>.
+  if (typeof args.body_html === 'string' && /<im(g|age)\b/i.test(args.body_html)) {
+    // i18n-skip: only an AI client's call reaches it, and the model reads it
+    throw badRequest('AI_IMAGE_REFUSED', 'body_html may not contain images. Leave out every <img> and <image> tag and send the message again; the person can add pictures in UniHub.');
+  }
+  return { ...pick(args, ['account_id', 'to', 'cc', 'bcc', 'subject', 'in_reply_to_email_id']),
+    ...(typeof args.body_html === 'string' ? { isHtml: true, body: args.body_html, text: args.body ?? '' } : { isHtml: false, body: args.body ?? '' }) };
+}
 const bookPath = (args: Args) => (typeof args.book_id === 'string' && args.book_id ? args.book_id : null);
 
 const TOOLS: Tool[] = [
