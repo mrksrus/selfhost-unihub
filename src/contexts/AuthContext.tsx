@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { clearOfflineData, isOfflineMode, loadOfflineSession, offlineOwner, setOfflineAccount, setOfflineMode } from '@/lib/offline';
-import { api } from '@/lib/api';
+import { api, type ApiResponse } from '@/lib/api';
+import { SIGN_OUT_KEY, finishSignOut, noteSignOut, signOutDone, signOutPending } from '@/lib/sign-out';
 import { resetBackgroundNotificationState, revokeDevicePushSubscription } from '@/utils/service-worker';
 import { AuthContext, type User } from '@/contexts/auth-context';
 import { onAppEvent } from '@/lib/app-events';
@@ -46,6 +47,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const authVersion = useRef(0);
   const refreshController = useRef<AbortController | null>(null);
+  const signingOut = useRef<Promise<void> | null>(null);
 
   const clearLocalSession = useCallback(() => {
     setUser(null);
@@ -73,7 +75,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // or a network failure settles nothing, and must not look like a sign-out.
     let answered = false;
     try {
-      let response = await api.get<SessionAnswer>('/start', { signal: controller.signal, ready: earlyStart(controller.signal) });
+      let response: ApiResponse<SessionAnswer> | null = null;
+      // A sign-out the server has not confirmed goes first. Whether or not it gets through, nobody is
+      // signed in here, unless the mark went meanwhile: then another tab may have signed in anew.
+      if (signOutPending()) {
+        window.__unihubStart = undefined;
+        if (await finishSignOut(controller.signal) || signOutPending()) response = { status: 401 };
+      }
+      response ??= await api.get<SessionAnswer>('/start', { signal: controller.signal, ready: earlyStart(controller.signal) });
       // A server older than this page (rolled back) has no start answer.
       if (response.status === 404) response = await api.get<SessionAnswer>('/auth/me', { signal: controller.signal });
       if (version !== authVersion.current) return;
@@ -133,10 +142,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     void refreshSession();
     const onStorage = (event: StorageEvent) => {
-      if (event.key === AUTH_CHANGE_KEY) void refreshSession();
+      if (event.key === AUTH_CHANGE_KEY || (event.key === SIGN_OUT_KEY && event.newValue !== null)) void refreshSession();
     };
     window.addEventListener('storage', onStorage);
-    const onOnline = () => { if (isOfflineMode()) void refreshSession(); };
+    const onOnline = () => {
+      if (isOfflineMode()) void refreshSession();
+      else if (signOutPending()) void finishSignOut();
+    };
     const onSessionExpired = () => { void refreshSession(); };
     const onOfflineMode = async () => {
       const version = authVersion.current;
@@ -171,7 +183,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [refreshSession, clearLocalSession]);
 
-  const beginAuthentication = () => {
+  const beginAuthentication = async () => {
+    // An earlier sign-out ends its session first, so that it can never end the one that starts here.
+    await signingOut.current?.catch(() => undefined);
+    if (signOutPending()) await finishSignOut(AbortSignal.timeout(SESSION_CHECK_TIMEOUT_MS));
     refreshController.current?.abort();
     setLoading(false);
     return ++authVersion.current;
@@ -179,6 +194,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // `own`: the person's own language from the sign-in answer; a new account's is 'auto'.
   const acceptSession = async (nextUser: User, csrfToken: string | undefined, version: number, own?: unknown) => {
+    signOutDone();
     const owner = offlineOwner();
     if (owner && owner !== nextUser.id) await clearOfflineData();
     void clearAppLockData(nextUser.id);
@@ -202,7 +218,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signUp = async (email: string, password: string, fullName: string, rulesRevision: number | null = null) => {
-    const version = beginAuthentication();
+    const version = await beginAuthentication();
     const response = await api.post<{ csrfToken?: string; user?: User; requiresApproval?: boolean; message?: string }>('/auth/signup', {
       email,
       password,
@@ -231,7 +247,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const acceptInvite = async (token: string, password: string, fullName: string | null = null, rulesRevision: number | null = null) => {
-    const version = beginAuthentication();
+    const version = await beginAuthentication();
     const body: InviteAcceptRequest = {
       token,
       password,
@@ -251,7 +267,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signIn = async (email: string, password: string) => {
-    const version = beginAuthentication();
+    const version = await beginAuthentication();
     const response = await api.post<{ csrfToken?: string; user?: User; requires2fa?: boolean; challengeToken?: string; language?: unknown }>('/auth/signin', {
       email,
       password,
@@ -277,7 +293,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const verifyTwoFactorLogin = async (challengeToken: string, code: string) => {
-    const version = beginAuthentication();
+    const version = await beginAuthentication();
     const response = await api.post<{
       csrfToken?: string;
       user?: User;
@@ -307,38 +323,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error: new Error(t('Failed to verify authentication code')) };
   };
 
-  const signOut = async () => {
-    ++authVersion.current;
+  const leave = async () => {
+    const version = ++authVersion.current;
     const leaving = user?.id;
     refreshController.current?.abort();
+    // From here on this browser counts as signed out, also after a reload, whether or not the server hears it.
+    noteSignOut();
     // Unmount all private query observers immediately. Keep CSRF only until the
     // authenticated unsubscribe and signout requests have finished.
     setUser(null);
     setSession(null);
     setLoading(false);
     setServerUnavailable(false);
-    let signedOut = false;
-    try {
-      // The device stops counting as unlocked before its session ends, so no
-      // notification shows content on it meanwhile.
-      try { await deviceLock().lock(); } catch { /* A browser has no lock of its own to tell. */ }
-      try { await reportLockState('locked'); } catch { /* A device without a lock, or offline. */ }
-      try { await revokeDevicePushSubscription(); } catch { /* Still complete local logout. */ }
-      signedOut = !(await api.post('/auth/signout')).error;
-    } finally {
-      try { await clearOfflineData(); } finally {
-        // The PIN and the lock timeline of this browser; unsent recordings stay.
-        await clearAppLockData();
-        // Chat's messages and history key on this browser.
-        await wipeChatStores(undefined, [leaving]).catch(() => undefined);
-        clearLocalSession();
-        void resetBackgroundNotificationState();
-        broadcastAuthChange();
-        // The last person's choice must not speak for the next one on this device; the page reloads only after a sign-out the server confirmed.
-        setLanguage({ own: null }, { reload: signedOut });
-      }
+    // What this browser keeps goes before the waits below.
+    setOfflineAccount(null);
+    const wiped = Promise.allSettled([clearOfflineData()]);
+    void resetBackgroundNotificationState();
+    // The device stops counting as unlocked before its session ends, so no
+    // notification shows content on it meanwhile.
+    try { await deviceLock().lock(); } catch { /* A browser has no lock of its own to tell. */ }
+    // The PIN and the lock timeline of this browser; unsent recordings stay.
+    await clearAppLockData();
+    try { await reportLockState('locked'); } catch { /* A device without a lock, or offline. */ }
+    try { await revokeDevicePushSubscription(); } catch { /* Still complete local logout. */ }
+    const signedOut = signOutPending() && await finishSignOut();
+    const [offline] = await wiped;
+    // Another check took over meanwhile, for example because someone signed in in another tab.
+    if (version === authVersion.current) {
+      // Chat's messages and history key on this browser.
+      await wipeChatStores(undefined, [leaving]).catch(() => undefined);
+      clearLocalSession();
+      broadcastAuthChange();
+      // The last person's choice must not speak for the next one on this device; the page reloads only after a sign-out the server confirmed.
+      setLanguage({ own: null }, { reload: signedOut });
     }
+    if (offline.status === 'rejected') throw offline.reason;
   };
+  const signOut = () => (signingOut.current = leave());
 
   return (
     <AuthContext.Provider value={{ user, session, loading, serverUnavailable, retrySession: refreshSession, isOffline, offlineSavedAt, start, setUser, signUp, acceptInvite, signIn, verifyTwoFactorLogin, signOut }}>

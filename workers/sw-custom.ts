@@ -3,7 +3,7 @@ interface NotificationOptions { renotify?: boolean }
 interface Payload { version?: unknown; userId?: unknown; dedupeKey?: unknown; title?: unknown; body?: unknown; url?: unknown; eventId?: unknown; emailId?: unknown; tag?: unknown; kind?: unknown; module?: unknown }
 interface WorkerMessage { type?: string; userId?: unknown; payload?: Payload | null }
 interface NotificationWorkerEvents { activate: ExtendableEvent; push: PushEvent; message: ExtendableMessageEvent & { data: WorkerMessage }; sync: ExtendableEvent & { tag: string }; periodicsync: ExtendableEvent; notificationclick: NotificationEvent }
-interface NotificationWorkerScope extends Pick<ServiceWorkerGlobalScope, 'registration' | 'location' | 'clients'> { unihubWithBoundUser: <T>(userId: string, task: (bound: boolean) => Promise<T>) => Promise<T>; addEventListener<K extends keyof NotificationWorkerEvents>(type: K, listener: (event: NotificationWorkerEvents[K]) => void): void }
+interface NotificationWorkerScope extends Pick<ServiceWorkerGlobalScope, 'registration' | 'location' | 'clients'> { unihubWithBoundUser: <T>(userId: string, task: (bound: boolean) => Promise<T>) => Promise<T>; unihubSignedOut: () => Promise<boolean>; addEventListener<K extends keyof NotificationWorkerEvents>(type: K, listener: (event: NotificationWorkerEvents[K]) => void): void }
 const notificationScope = self as unknown as NotificationWorkerScope;
 
 // Delivery is driven by server Web Push. Periodic sync is not an alarm clock.
@@ -79,6 +79,9 @@ function enqueueDelivery<T>(task: () => Promise<T>): Promise<T> {
 // in this queue, so a sign-out or account switch cannot land between them.
 notificationScope.unihubWithBoundUser = <T>(userId: string, task: (bound: boolean) => Promise<T>) => enqueueDelivery(async () =>
   task(await readStore('meta', 'userId') === userId));
+// The page unbinds the account at sign-out (null; undefined was never bound). The server may not have
+// heard of it yet, so its session alone does not say that someone is signed in here.
+notificationScope.unihubSignedOut = () => enqueueDelivery(async () => await readStore('meta', 'userId') === null);
 function safeTargetUrl(input: unknown) {
   try {
     const url = new URL(typeof input === 'string' ? input : '/dashboard', notificationScope.location.origin);

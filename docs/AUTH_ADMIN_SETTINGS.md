@@ -96,6 +96,14 @@ Provisional authentication checks do not erase the service worker's notification
 deduplication state. Sign-out revokes the device subscription while the current
 session is still available, then clears local identity and offline data.
 
+Only the server can end a session, because its cookie is HttpOnly. A sign-out
+therefore first marks the browser as signed out (`unihub:sign-out-pending` in
+localStorage, `src/lib/sign-out.ts`). While the mark stands, every start, reload,
+tab and offline start shows the sign-in page, and the service worker treats
+nobody as signed in. Each start, a returning connection and the next sign-in send
+the sign-out first, with the CSRF token `GET /api/auth/me` gives. The mark goes
+when the server confirms (a 401 counts) and at a new sign-in, which it never ends.
+
 An explicitly saved offline snapshot can reopen a read-only local viewing
 identity after a network failure. It is not a cached `/auth/me` response or a
 server session. Confirmed invalid sessions clear it; reconnection requires
