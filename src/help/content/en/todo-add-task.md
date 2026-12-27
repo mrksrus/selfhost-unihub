@@ -20,7 +20,7 @@ The notice **Task created** appears. A task without a time is under **No date**.
 
 Press the circle in front of the task once for **In progress** and again for **Done**. A done task moves to the view **Done**; press its circle there to open it again.
 
-![A task in ToDo under No date, with the circle in front of its title](img:todo-add-task-circle)
+![Under No date, the circle to the left of the task title is outlined in blue.](img:todo-add-task-circle)
 
 To change the task, press **⋯** at the end of its row and choose **Edit**. For a task with a time, you can change its reminders there too.
 

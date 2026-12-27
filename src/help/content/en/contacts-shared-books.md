@@ -14,6 +14,9 @@ search: team contacts, customer list, supplier list, client list, common contact
 4. Press **New contact** to add a contact to the book.
 5. Press **Share**.
 6. Under **Add people or groups**, type a name and choose **Can read** or **Can edit**.
+
+![The open list beside Blair offers Can read and Can edit, with Can edit selected.](img:contacts-shared-books-levels)
+
 7. Press **Add** beside the person, then **Done**.
 
 The others find the book under **Contacts**, in **Shared**.
@@ -22,9 +25,11 @@ The others find the book under **Contacts**, in **Shared**.
 
 Open one of your contacts, press **⋯** and choose **Copy to …** with the book's name. Your own contact stays. The copy is separate: a change to one does not change the other.
 
+![The ⋯ menu of one of your contacts, with Copy to Suppliers for the address book Suppliers.](img:contacts-add-menu)
+
 **Delete**
 
-A contact you delete in the book goes to the book's own bin. Everyone who can edit the book restores it under **Deleted**.
+A contact you delete in the book goes to the book's own bin. Anyone who can edit the book can restore it under **Deleted**.
 
 **Delete book** in the book's **⋯** menu takes the book and its contacts away from everyone. Only an administrator can bring it back, for at least 30 days.
 
@@ -50,7 +55,7 @@ Anyone signed in: Contacts › Shared › **New book**. Every book, deleted ones
 - A copy from a person's own contacts gets a new id and UID and is not linked to the original. At most 1,000 contacts per copy.
 - Import into a book never merges: "Add as new" or "Skip".
 - The book's bin (**View** › **Deleted**, editors only) keeps contacts 30 days. When a bin rule forbids deleting for good, it keeps them for the strictest minimum among those rules.
-- A deleted book disappears for everyone it is shared with, and from their phones at the next sync. You restore it under Admin › Shared books for at least 30 days. After that it is purged with its contacts and shares.
+- A deleted book disappears for everyone it is shared with, and from their phones at the next sync. You can restore it under Admin › Shared books for at least 30 days. After that it is purged with its contacts and shares.
 
 ### Limits
 

@@ -10,8 +10,9 @@ search: privacy, private, confidential, spy, snoop, monitor, surveillance, track
 **What your administrator sees**
 
 - your devices and sign-ins, with the times and the network address
-- what you create, change, move, delete, share or send, never what it says, if they keep a record. UniHub tells you when they do.
+- if they keep a record: what you create, change, move, delete, share or send. The record never includes the contents. UniHub tells you when they keep one.
 - the names of calendars you share, the titles of things in your bin and the size of your files
+- the AI apps you connected; they can end a connection
 
 **What they can do**
 
@@ -27,7 +28,7 @@ An administrator can set a new password for you and then sign in as you. They ca
 
 **Your chats**
 
-An administrator cannot read your chats on their pages or in a backup. Signed in as you, they can start a new chat key. From then on they can read what is written to you. They cannot read your earlier messages. Those are then lost, for you too.
+An administrator cannot read your chats on the Admin pages or in a backup. If they sign in as you, they can start a new chat key. From then on they can read what is written to you. They cannot read your earlier messages, and you lose those messages too.
 
 **The computer and its backups**
 

@@ -2,7 +2,7 @@
 id: calendar-views
 section: calendar
 title-user: Deinen Kalender nach Tag, Woche oder Monat ansehen
-search: Agenda, Layout, Ansicht wechseln, Tagesansicht, Wochenansicht, Monatsansicht, nächste Woche, voriger Monat, zu Datum springen, mehrtägig, Urlaub fehlt, Reise, Termin fehlt, erster Wochentag, Sonntag, Montag, öffnet mit heute, leerer Kalender
+search: Agenda, Layout, Ansicht wechseln, Tagesansicht, Wochenansicht, Monatsansicht, nächste Woche, voriger Monat, zu Datum springen, mehrtägig, Urlaub fehlt, Reise, Termin fehlt, erster Wochentag, Sonntag, Montag, öffnet mit heute, leerer Kalender, Standardlänge, Standarddauer, Termindauer
 ---
 
 ## user
@@ -21,7 +21,7 @@ search: Agenda, Layout, Ansicht wechseln, Tagesansicht, Wochenansicht, Monatsans
 
 **Womit der Kalender öffnet**
 
-Öffne **Einstellungen** und wähle **Kalender und Aufgaben**. **Woche beginnt am** legt den ersten Tag der Woche fest. **Wenn du zum Kalender zurückkommst** entscheidet, ob du heute, diese Woche oder die Stelle siehst, an der du warst. **Neue Termine kommen in** und **Erinnerung für neue Termine** legen fest, womit ein neuer Termin beginnt.
+Öffne **Einstellungen** und wähle **Kalender und Aufgaben**. **Woche beginnt am** legt den ersten Tag der Woche fest. **Wenn du zum Kalender zurückkommst** entscheidet, ob du heute, diese Woche oder die Stelle siehst, an der du warst. **Neue Termine kommen in**, **Erinnerung für neue Termine** und **Dauer für neue Termine** legen fest, womit ein neuer Termin beginnt.
 
 ### Wenn es nicht klappt
 

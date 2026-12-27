@@ -2,7 +2,7 @@
 id: mail-templates
 section: mail
 title-user: Use a template for emails you write often
-search: canned response, canned reply, saved reply, quick reply, boilerplate, text block, snippet, standard answer, reuse, prewritten, form letter
+search: canned response, canned reply, saved reply, quick reply, boilerplate, text block, snippet, standard answer, reuse, prewritten, form letter, Quick Parts, AutoText
 ---
 
 ## user
@@ -19,6 +19,8 @@ The notice **Template added** appears.
 
 1. Write a new email or a reply.
 2. Press the **Templates** icon and choose the template by its name.
+
+![The circled Templates icon opens a menu with Weekly report and “Save as template…”.](img:mail-templates-menu)
 
 In an email you have not written in yet, the text goes in above your signature. Otherwise it goes in where the cursor is. The subject is filled in only if **Subject** is empty.
 

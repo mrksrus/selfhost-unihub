@@ -2,7 +2,7 @@
 id: calendar-views
 section: calendar
 title-user: See your calendar by day, week or month
-search: agenda, layout, switch view, next week, previous month, go to date, jump to date, multi-day, spans, holiday not shown, trip, missing event, first day of week, Sunday, Monday, opens on today, empty calendar
+search: agenda, layout, switch view, next week, previous month, go to date, jump to date, multi-day, spans, holiday not shown, trip, missing event, first day of week, Sunday, Monday, opens on today, empty calendar, duration, how long
 ---
 
 ## user
@@ -21,7 +21,7 @@ search: agenda, layout, switch view, next week, previous month, go to date, jump
 
 **How Calendar opens**
 
-Open **Settings** and choose **Calendar and ToDo**. **Week starts on** sets the first day of the week. **When you come back to Calendar** decides whether you see today, this week or the place you left. **New events go to** and **Reminder for new events** set what a new event starts with.
+Open **Settings** and choose **Calendar and ToDo**. **Week starts on** sets the first day of the week. **When you come back to Calendar** decides whether you see today, this week or the place you left. **New events go to**, **Reminder for new events** and **Default length for new events** set how a new event starts.
 
 ### If it does not work
 

@@ -16,15 +16,14 @@ A notice such as **Moved to Trash** appears. Press **Undo** on it within 8 secon
 - To archive, move the email to **Archive**. There is no separate button for it.
 - An open email has no buttons to move or delete it. Go back to the list.
 - With a mouse you can also right-click an email, or drag it onto a folder.
-- On a phone you can also swipe: see [Mark emails as read, unread or starred](help:mail-read-star-swipe).
+- On a phone you can also swipe: see [Swipe emails on a phone](help:mail-swipe).
 
 A deleted email is in **Trash**, not under **Settings** › **Bin**. To get it back, see [Get back a deleted email, or delete it for good](help:mail-trash).
 
 ### If it does not work
 
-- **Waiting for the server** on the notice: your email service has not confirmed the change yet.
+- **Waiting for the server** on the notice: your email service has not confirmed the change yet. If it stays that way, see [Clear a change that waits for your email service](help:mail-pending-changes).
 - A folder is missing under **Move** in **All accounts**: press the folder's account first, then move the email.
-- It stays that way: see [Clear a change that waits for your email service](help:mail-pending-changes).
 
 Related: [Create, rename and delete email folders](help:mail-folders) · [Sort email from a sender into a folder](help:mail-sender-rules)
 

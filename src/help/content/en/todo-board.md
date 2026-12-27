@@ -9,11 +9,13 @@ search: kanban, columns, cards, swimlanes, Trello, drag task, move card, card st
 ## user
 
 1. Open **ToDo** and choose **Board** under **View**.
-2. Under **Group by**, choose how the board is sorted:
+2. Choose how the board is sorted:
 
 - **By project**: a card for each task with subtasks, and **Single tasks** for the rest.
 - **By state**: **To do**, **In progress** and **Done**.
 - **By person**: **Free to take**, **You** and a card for each other person.
+
+![With By person selected, the board shows the cards Free to take and You.](img:todo-board-person)
 
 3. To move a line, press its circle: once for **In progress**, again for **Done**. Or drag the line onto another state. On a touch screen, hold it for a moment first.
 
@@ -33,7 +35,7 @@ Related: [Split a task between several people](help:todo-projects) · [Take a ta
 
 ## admin
 
-ToDo › **Board**, then **Group by**: **By project** (default), **By state** or **By person**. The board is a view of the tasks ToDo loads and stores nothing of its own. A move shows on every open board without a reload.
+ToDo › **Board**, then **By project** (default), **By state** or **By person**. The board is a view of the tasks ToDo loads and stores nothing of its own. A move shows on every open board without a reload.
 
 ### Who may move what
 
@@ -55,5 +57,5 @@ A line that cannot move names the reason as the greyed first entry of its menu a
 - "<name> has this. Only <name> or someone who can edit the list can move it."
 - "This task is done. Open it again to change its subtasks."
 - "Moving needs a connection.": offline or still loading; the whole board is read-only.
-- "Changed in the meantime" with "This task has been taken or closed. Refresh the board.": the server refused a take, a release or a gift of a free item.
+- "Changed in the meantime" with "This task has been taken or closed. Refresh the board.": the server refused an attempt to take an item, release it or assign a free item to someone.
 - "Could not update the task" with "You cannot change this calendar.": the person's level on the list does not cover the change.

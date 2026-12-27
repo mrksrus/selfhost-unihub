@@ -14,7 +14,7 @@ search: verfassen, neue Nachricht, Blindkopie, verdeckte Kopie, senden als, Abse
 5. Gib einen **Betreff** ein und schreibe unter **Nachricht**.
 6. Tippe auf **Senden**.
 
-Der Hinweis **✓ E-Mail gesendet** erscheint, und die E-Mail steht unter **Gesendet**.
+Der Hinweis **✓ E-Mail gesendet** erscheint, und die E-Mail steht unter **Gesendet**. Mit einer **Sendeverzögerung** steht im Hinweis **Wird in … gesendet** und daneben **Rückgängig**: siehe [Eine E-Mail nach dem Senden noch stoppen](help:mail-stop-sending).
 
 **Später fertig schreiben**
 
@@ -23,6 +23,8 @@ Tippe auf **Entwurf speichern**. Die E-Mail wartet in den **Entwürfen**; tippe 
 **Verwerfen löscht den ganzen Entwurf**
 
 Schließt du eine E-Mail mit ungespeicherten Änderungen, fragt UniHub **Diesen Entwurf speichern?**. **Verwerfen** löscht den ganzen Entwurf samt Anhängen, auch einen, den du früher gespeichert hattest. Es verwirft nicht nur deine letzten Änderungen. Tippe auf **Entwurf speichern** oder **Weiter bearbeiten**, um den Entwurf zu behalten.
+
+![Die Frage „Diesen Entwurf speichern?“ mit „Weiter bearbeiten“, „Verwerfen“ und „Entwurf speichern“.](img:mail-write-save-draft)
 
 ### Wenn es nicht klappt
 

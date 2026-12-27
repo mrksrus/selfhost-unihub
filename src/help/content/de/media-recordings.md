@@ -10,17 +10,21 @@ search: Sprachmemo, Diktiergerät, Diktat, Besprechung aufnehmen, Audionotiz, Au
 
 1. Öffne **Aufnahmen** und tippe auf **Aufnehmen**. Auf einem kleinen Bildschirm ist es das Mikrofon oben.
 2. Erlaube das Mikrofon, wenn dein Browser fragt.
-3. Sprich. **Pausieren** und **Fortsetzen** unterbrechen die Aufnahme; **Stoppen** beendet sie.
+3. Sprich. Tippe für eine Pause auf **Pausieren** und zum Weitermachen auf **Fortsetzen**. Beende die Aufnahme mit **Stoppen**.
 4. Gib unter **Aufnahme speichern** bei **Name** einen Namen ein. **Tags** und **Kategorie** sind freiwillig.
 5. Tippe auf **Aufnahme speichern**.
 
-Die Aufnahme wird von selbst hochgeladen, und du kannst die Seite verlassen. Bis dahin steht sie unter **Auf diesem Gerät**.
+Die Aufnahme wird von selbst hochgeladen. Bis das Hochladen abgeschlossen ist, steht sie unter **Auf diesem Gerät**. Du kannst die Seite verlassen. Fordert UniHub dich auf, die App geöffnet zu lassen, warte damit, bis die Aufnahme hochgeladen ist.
 
-Für eine Datei, die du schon hast, wählst du statt Schritt 1 unter **Aufnahmelisten** den Eintrag **Audiodatei importieren**.
+**Stattdessen eine Datei importieren**
+
+Öffne **Aufnahmen**. Tippe unter **Aufnahmelisten** auf **Audiodatei importieren** und wähle deine Datei aus. Prüfe den Eintrag bei **Name** und tippe auf **Aufnahme speichern**.
 
 **Abspielen, ändern oder löschen**
 
 Tippe auf den runden Knopf einer Aufnahme, um sie abzuspielen. Hinter **⋯** stehen **Bearbeiten** für den Namen und die anderen Felder, **Herunterladen**, **Als MP3 herunterladen** und **Löschen**. Eine gelöschte Aufnahme kommt in den Papierkorb und lässt sich von dort wiederherstellen.
+
+![Links neben der Aufnahme steht die runde Wiedergabetaste, rechts das Menü „⋯“ mit „Bearbeiten“, „Herunterladen“, „Als MP3 herunterladen“ und „Löschen“.](img:media-recordings-menu)
 
 Aufnahmen gehören nur dir; teilen lassen sie sich nicht. Eine Transkription hat UniHub nicht.
 
@@ -60,5 +64,5 @@ Aufnahmen und Musik sind ein Modul, **Aufnahmen und Musik**, das je Person oder 
 - „Hochladen der Aufnahme fehlgeschlagen“ mit dem Grund, oder „Melde dich erneut an und speichere dann die Aufnahme.“
 - „Dieser Browser erlaubt nicht, Aufnahmen auf dem Gerät zu speichern. Lass die App geöffnet, bis das Hochladen abgeschlossen ist.“
 - „Der Browser lässt die Audiobearbeitung eingeschaltet“: Automatische Lautstärke, Rauschunterdrückung oder Echounterdrückung blieb eingeschaltet; die Lautstärke kann sich während der Aufnahme ändern.
-- „Aufnahme wurde unterbrochen“: Das System hat den Ton pausiert; die Aufnahme kann eine Lücke haben.
+- „Aufnahme wurde unterbrochen“ / „Das System hat die Audioaufnahme pausiert. Die Aufnahme hat möglicherweise eine Lücke.“
 - „Dieser Browser konnte die Originalaufnahme nicht abspielen.“ mit **MP3-Wiedergabe versuchen**, danach „MP3-Wiedergabe ist nicht verfügbar. Du kannst weiterhin das Original herunterladen.“

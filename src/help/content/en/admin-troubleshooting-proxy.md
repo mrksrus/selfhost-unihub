@@ -33,6 +33,6 @@ UniHub shows no message of its own for buffering.
 - The start stops with "Configuration refused:" and a list: an environment value is invalid.
 - An edited environment value has no effect: a plain container restart does not apply it. Recreate the container (`docker compose up -d`).
 - `/health` answers 503 with `"database": "unavailable"`: the database. See [Versions, updates and the health address](help:admin-updates).
-- Every request answers 503 `RESTORE_IN_PROGRESS`: a restore is running. See [Restore a backup, or move to a new server](help:admin-restore).
+- 503 `RESTORE_IN_PROGRESS` on every request except `/health` and `/api/version`: a restore is running. See [Restore a backup, or move to a new server](help:admin-restore).
 
 What the Admin pages themselves report: [Troubleshooting: what the Admin pages report](help:admin-troubleshooting).

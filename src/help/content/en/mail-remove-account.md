@@ -15,7 +15,13 @@ Either way, your email stays at your email service (for example Gmail). You deci
 
 1. Open **Mail**. On a phone, tap the name under the page title.
 2. Press the **X** beside the account. With a mouse, it shows when you point at the account.
+
+![Pointing at Work reveals the circled X to the right of the pencil.](img:mail-remove-account-x)
+
 3. Choose **Disconnect and keep mail** or **Remove the account with its mail**.
+
+![The window Disconnect mail account? with Disconnect and keep mail and Remove the account with its mail.](img:mail-remove-account-choice)
+
 4. To remove, type the account's address and press **Remove account and mail**.
 
 A disconnected account stays in the list as **Disconnected · local mail retained**. To use it again, press its pencil. To delete its email from UniHub later, press the bin icon beside it.
@@ -24,7 +30,7 @@ A disconnected account stays in the list as **Disconnected · local mail retaine
 
 - A choice is grey: your administrator does not allow it.
 - **Removal blocked:** or **Delete blocked:** because Calendar is off: open **Settings** › **Pages and modules** and turn on **Calendar and ToDo**. Then try again.
-- Blocked because of an unresolved outcome: connect the account again. Then see [Clear a change that waits for your email service](help:mail-pending-changes).
+- Blocked because of an unresolved outcome: your email service has not confirmed a change yet. Connect the account again, then see [Clear a change that waits for your email service](help:mail-pending-changes).
 
 Related: [Add an email account](help:mail-add-account) · [Use more than one email account](help:mail-accounts) · [Delete your data or your account](help:account-delete)
 

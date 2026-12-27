@@ -20,15 +20,15 @@ Admin › Server settings › Mail providers › Microsoft 365 › **Open**.
 3. Press **Save changes…**, enter **Your password** and press **Save registration**.
 4. Press **Test**.
 
-A new secret does not make mailboxes sign in again.
+After a new secret, nobody has to sign in to their mailbox again.
 
 ### How it works
 
 - UniHub cannot read the expiry date at Microsoft; it warns from the date you enter. Every administrator gets the notification "Microsoft 365 sign-in" 30 and 7 days before, on the day, and at most once a day while Microsoft refuses the secret.
 - Without a date the page reads "No expiry date entered: UniHub cannot warn before it expires."
-- A refused or expired secret touches no mailbox. Connected mailboxes wait and resume once a new secret is saved.
+- If Microsoft refuses the secret or it has expired, the mailboxes stay connected but pause. They resume once you save a new secret.
 - **Test** asks Microsoft for an app token with the saved client ID, secret and tenant ID.
-- Another **Application (client) ID** makes every connected mailbox sign in again; their mail is kept. The save shows a yellow box and asks you to confirm.
+- Another **Application (client) ID** makes everyone sign in to their connected mailbox again; their mail is kept. The save shows a yellow box and asks you to confirm.
 - **Remove…**, confirmed with your password: nobody can sign in with Microsoft until a registration is entered again. Connected mailboxes keep their mail but stop syncing and sending until a registration with the same client ID is entered.
 - The secret is stored encrypted and never shown again; leave the field empty to keep it.
 - Save and remove are the security entries `admin.microsoft_registration_changed` and `admin.microsoft_registration_removed`.

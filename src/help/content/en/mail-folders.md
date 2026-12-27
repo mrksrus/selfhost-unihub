@@ -10,6 +10,9 @@ search: nested, organise, tidy, directory, favourite, order, sticky, not showing
 
 1. Open **Mail** and press the account the folder is for.
 2. Press the folder icon with a cog beside **Folders**. The window **Mail folders** opens.
+
+![The folder icon with a cog beside Folders, above the folder list.](img:mail-folders-manage-icon)
+
 3. Enter the name under **New folder name**. For a folder inside another one, choose that one under **Inside**.
 4. Press **Add**.
 
@@ -27,6 +30,9 @@ A folder that your email service also has is deleted there too, with the emails 
 
 1. In **Mail folders**, press the bin icon beside the folder.
 2. Tick **Delete it on the mail server as well, with its messages**.
+
+![The question Delete Garden club? with Delete it on the mail server as well, with its messages ticked.](img:mail-folders-delete-server)
+
 3. Press **Delete on server and in UniHub**.
 
 For a folder that exists only in UniHub, press **Delete folder**. Its emails move back to **Inbox**.

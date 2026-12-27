@@ -13,19 +13,21 @@ You marked, starred or moved an email, and your email service has not confirmed 
 1. Open **Mail** and press the small arrow beside the circle arrow at the top right (**Sync details**).
 2. In **Mail sync**, look below the list of accounts.
 3. If it says **changes waiting for the server**, wait. Your email already shows what you asked for.
-4. If it says **Changes not applied**, press a button on each line.
+4. If it says **Changes not applied**, choose on each line what should happen:
 
 - **Retry**: UniHub tries again.
-- **Check outcome**: UniHub looks whether your move has arrived. It shows in place of **Retry**.
-- **Discard**: UniHub gives the change up, and the email shows again what your email service has.
+- **Check outcome** (shown in place of **Retry**): UniHub checks whether your email service has moved the email.
+- **Discard**: UniHub drops your change. The email shows again what your email service has.
 - **Accept server state**, then **Stop tracking and sync**: the email stays where your email service has it.
+
+![Under Changes not applied, Retry and Discard appear below the failed folder move.](img:mail-pending-changes-failed)
 
 When nothing is left, it says **All your changes are confirmed by the server.**
 
 ### If it does not work
 
 - A line says **Retry after the next sync**: press **Sync now** beside the account. Then press **Retry**.
-- A button answers **Check your connection and try again.**: do that, then press it again.
+- **Check your connection and try again.**: once your connection is back, press the same button again.
 
 Related: [Find out why email does not arrive](help:mail-not-arriving) · [Move, archive or delete an email](help:mail-move-delete)
 

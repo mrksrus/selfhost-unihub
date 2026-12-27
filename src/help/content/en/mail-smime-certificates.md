@@ -7,7 +7,7 @@ search: bulk import, roll out, certificate authority, root certificate, company 
 
 ## user
 
-Only an administrator installs certificates for other people and decides which issuers count. Ask yours. For your own certificate, see [Sign an email, or send one only the recipient can read](help:mail-smime).
+Only an administrator installs certificates for other people and decides which issuers count. Ask yours. For your own certificate, see [Sign an email or protect it on its way to the recipient](help:mail-smime).
 
 ## admin
 

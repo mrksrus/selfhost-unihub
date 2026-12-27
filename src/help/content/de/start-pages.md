@@ -21,6 +21,8 @@ Am Computer stehen die Seiten links, darüber die **Suche**, darunter **Einstell
 
 Auf dem Telefon zeigt die Leiste unten vier Seiten. Unter **Mehr** stehen die übrigen und die **Einstellungen**.
 
+![Auf dem Telefon die Seite „Mehr“ mit den übrigen Seiten, „Einstellungen“, „Hilfe“ und „Abmelden“, darunter die Leiste unten.](img:start-pages-more)
+
 Eine Zahl neben einer Seite zeigt, wie viel ungelesen ist. Die Glocke zeigt, was auf dich wartet. Auf dem Telefon heißt das **Braucht deine Aufmerksamkeit** und steht oben unter **Mehr**.
 
 ### Wenn es nicht klappt

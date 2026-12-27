@@ -31,6 +31,9 @@ Personen verbinden ein Microsoft-365-Postfach samt Kalender, indem sie sich bei 
 
 1. Fülle **Anwendungs-ID (Client)** und **Verzeichnis-ID (Mandant)** aus, beide aus der Übersicht der Registrierung, dazu **Geheimer Clientschlüssel** und sein Datum unter **Schlüssel läuft ab am**.
 2. Stelle **Wer sich anmelden darf** so ein wie „Unterstützte Kontotypen“ der Registrierung.
+
+![Wer sich anmelden darf mit offener Liste: Nur diese Organisation, Jede Organisation sowie Jede Organisation und private Microsoft-Konten.](img:admin-microsoft-365-who)
+
 3. Wähle **Speichern…**, gib **Dein Passwort** ein und wähle **Registrierung speichern**.
 4. Wähle **Test**. Er belegt Client-ID, Clientschlüssel und Mandanten-ID. Die Weiterleitungsadresse belegt erst die erste Anmeldung.
 

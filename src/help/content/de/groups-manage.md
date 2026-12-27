@@ -8,11 +8,13 @@ search: Teamleitung, Gruppenleiter, Gruppenadmin, neues Mitglied, in Gruppe einl
 
 ## user
 
-Das kann nur die Leitung einer Gruppe.
+Unter **Einstellungen** kann das nur die Leitung einer Gruppe. Auch deine Administration kann Personen aufnehmen und entfernen.
 
 1. Öffne **Einstellungen** und wähle **Deine Gruppen**. Auf dem Telefon stehen die **Einstellungen** unter **Mehr**.
 2. Wähle die Gruppe.
-3. Tippe unter **Mitglieder** auf **Personen hinzufügen** und wähle sie aus.
+3. Tippe unter **Mitglieder** auf **Hinzufügen** und wähle die Personen aus.
+
+![Im Fenster „Personen zu Support hinzufügen“ sind Casey Example und Jo Example angehakt, darunter steht „2 Personen hinzufügen“.](img:groups-manage-members)
 
 Die neuen Mitglieder bekommen sofort die Kalender, die Listen und den Chat der Gruppe. UniHub sagt ihnen nicht Bescheid; sage es ihnen also selbst.
 
@@ -33,18 +35,18 @@ Verwandt: [Deine Gruppen ansehen](help:groups-your-groups) · [Eine Aufgabe aus 
 
 ## admin
 
-Die Seite einer Gruppe für ihre Leitung: Einstellungen › **Deine Gruppen** › die Gruppe, mit **Mitglieder** (**Personen hinzufügen**, **Entfernen**, **Umbenennen**), **Kalender** (**Neuer Kalender**) und **Chat** (**Neuer Gruppenchat**).
+Die Seite einer Gruppe für ihre Leitung: Einstellungen › **Deine Gruppen** › die Gruppe, mit **Mitglieder** (**Hinzufügen**, **Entfernen**, **Umbenennen**), **Kalender** (**Neuer Kalender**) und **Chat** (**Neuer Gruppenchat**).
 
 ### So funktioniert es
 
-- Gruppen sind flach. Eine Mitgliedschaft ist Mitglied oder Leitung; die Leitung ist keine Rolle. „Alle“ ist die eingebaute Gruppe aller aktiven Personen.
+- Gruppen haben keine Untergruppen. Wer einer Gruppe angehört, ist Mitglied oder gehört zur Leitung. Die Leitung einer Gruppe ist keine eigene Rolle in UniHub. Zur eingebauten Gruppe „Alle“ gehören alle aktiven Personen.
 - Die Leitung nimmt Mitglieder auf und entfernt sie, benennt die Gruppe um und legt ihre Kalender, ihre Aufgabenlisten und ihren Chat an.
 - Die Leitung kann keine Gruppe erstellen oder löschen, niemanden zur Leitung machen, niemanden aus der Leitung entfernen und die Regeln der Gruppe nicht ändern. Das erledigt die Administration unter Verwaltung › **Gruppen**.
 - Die Seite eines Mitglieds zeigt die Leitung und ob die Gruppe eigene Regeln hat. Die Mitgliederliste und die Regeln der Gruppe liefert der Server nur an die, die die Gruppe leiten.
 - Eine Änderung der Mitgliedschaft nimmt die Regelsperre und wird auf Richtlinienkonflikte geprüft (400 `POLICY_CONFLICT`). Sie wirkt sofort auf die Module, Adressbücher und Kalender der Person.
 - Kalender, Adressbücher und Chats erreichen die Mitglieder über Freigaben an die Gruppe. Wer dazukommt, hat sofort die Stufe der Gruppe; wer geht, verliert sie. Gelöscht wird dabei nichts.
 - Ein Gruppenchat, der der Gruppe folgt, hat genau ihre Mitglieder: Wer hinzugefügt wird, kommt in den Chat, wer entfernt wird, verlässt ihn.
-- Niemand erfährt, dass er aufgenommen wurde. Ändern die Regeln der Gruppe die Regeln einer Person, öffnet sich bei ihrem nächsten Start das Fenster „Deine Administration hat die Datenregeln geändert“.
+- UniHub benachrichtigt neue Mitglieder nicht über die Aufnahme. Ändern die Regeln der Gruppe die Regeln einer Person, öffnet sich bei ihrem nächsten Start das Fenster „Deine Administration hat die Datenregeln geändert“.
 
 ### Grenzen
 

@@ -15,6 +15,9 @@ search: move contacts, transfer, migrate, bring over, iPhone contacts, iCloud, G
 3. Press **Choose file** and pick the file. Nothing is written yet.
 4. Check the numbers beside **New**, **Already present** and **Likely duplicates**.
 5. If **What to do with matches** shows, UniHub has chosen for each match. To change that, choose **Merge**, **Add** or **Skip** beside **For all:**.
+
+![Under What to do with matches, the For all buttons sit above the individual skip and merge choices.](img:contacts-import-export-matches)
+
 6. Press **Import … contacts**.
 
 UniHub says **Finished.** and how many contacts it added, merged and skipped.
@@ -25,6 +28,9 @@ A merge keeps UniHub's value where the two differ and adds every other number an
 
 1. Open **Contacts** and choose **Export all contacts** under **Files**.
 2. Choose **vCard 4.0**, or another format if the app that will read the file needs it.
+
+![The window Export all contacts with vCard 4.0 chosen and three other formats.](img:contacts-import-export-formats)
+
 3. Press **Export**.
 
 Your device saves the file contacts.vcf or contacts.csv.

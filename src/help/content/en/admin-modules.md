@@ -13,11 +13,11 @@ An administrator decides which parts of UniHub your organisation uses. If a page
 
 Admin › Policies › **Modules and pages**. There is no separate page for modules. Under **Rules for**, choose **Everyone** or a group and set a row to **Allowed** or **Not allowed**. Then press **Save changes…** and confirm with your password. A group can only turn a module off.
 
-Rows: **Mail**, **Calendar and ToDo**, **Contacts**, **Recordings and Music**, **Chat**, and **Music page**, which takes the page alone and leaves Recordings on.
+Rows: **Mail**, **Calendar and ToDo**, **Contacts**, **Recordings and Music**, **Chat** and **Music page**. The last row hides only the Music page and leaves Recordings on.
 
 ### How it works
 
-- Nothing is deleted. The rule lies over each person's own choice and is never written into it: allowed again, the module comes back as the person had set it.
+- Nothing is deleted. The rule overrides each person's settings without changing them. Allow the module again and each person's previous settings apply.
 - A module that is off leaves the navigation, More, the choice of start page and search. Its routes answer 403 `MODULE_DISABLED`.
 - Its background work stops (mail sync and deletion, calendar sync, reminders), and so do its notifications. New offline copies leave it out, and an export offers only modules that are on. The server's backup still holds everything.
 - Calendar and ToDo go off together, and so do Recordings and Music. Calls are part of Chat: with Chat off, a person neither calls nor can be called.

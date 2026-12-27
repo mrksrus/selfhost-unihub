@@ -15,7 +15,7 @@ Admin › Groups › **New group**. Enter **Name** (at most 100 characters) and 
 
 On the group's page:
 
-- **Add people**: tick the people and press **Add**. The group's rules apply to them at once.
+- **Add people**: tick the people and press **Add** (with several, **Add 2 people** and so on). The group's rules apply to them at once.
 - **Manager**, the switch in a member's row: a manager adds and removes members and renames the group.
 - **Remove** in a member's row: the group's rules stop applying to them at once.
 - **Rules**: [Rules for everyone and for groups](help:admin-rules).
@@ -30,13 +30,16 @@ Deleting cannot be undone. With the group go:
 - the tie to a group chat. The chat keeps its people, each as an ordinary member.
 
 1. On the group's page, press **Delete group** in the row **Delete this group**.
+
+![The Delete group button is on the right of the Delete this group row.](img:admin-groups-delete)
+
 2. Enter **Your password** and press **Delete group**.
 
 ### How it works
 
 - The owner and administrators create and delete groups and switch managers. Only deleting asks for the password.
 - A member gets a group calendar's level on joining the group and loses it on leaving.
-- A chat follows the group only when it was made with **New group chat** on the group's page: whoever is added to the group joins the chat, whoever is removed leaves it.
+- A chat follows the group when it was made with **New group chat** on the group's page, or in Chat with **The members of a group**. Whoever is added to the group joins the chat; whoever is removed leaves it.
 - Groups have no address book of their own; a shared book is shared with a group as with a person.
 
 ### When it fails

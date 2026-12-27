@@ -3,7 +3,7 @@ id: contacts-directory
 section: contacts
 title-user: Personen deiner Organisation nachschlagen und deinen eigenen Eintrag ausfüllen
 title-admin: Das Firmenverzeichnis
-search: Kollegen, Kolleginnen, Mitarbeiterliste, Mitarbeitende, Teamliste, Telefonliste, wer arbeitet hier, Durchwahl, meine Nummer, mich ausblenden, nicht angezeigt werden, sichtbar für andere, globales Adressbuch, GAL, Organigramm
+search: Kollegen, Kolleginnen, Mitarbeiterliste, Mitarbeitende, Teamliste, Telefonliste, wer arbeitet hier, Durchwahl, meine Nummer, mich ausblenden, nicht angezeigt werden, sichtbar für andere, globales Adressbuch, GAL, Organigramm, Autovervollständigung
 ---
 
 ## user
@@ -22,7 +22,7 @@ Du siehst Name, E-Mail-Adresse, Telefonnummer, Position, Abteilung und Gruppen d
 
 Der Hinweis **Verzeichniseintrag gespeichert** erscheint. Dein Name und deine E-Mail-Adresse kommen aus deinem Konto. Den Namen änderst du weiter oben auf derselben Seite, unter **Name**.
 
-In der Liste stehen alle, die ein Konto haben. Herausnehmen kannst du dich nicht.
+In der Liste stehen alle, die ein aktives Konto haben. Herausnehmen kannst du dich nicht.
 
 ### Wenn es nicht klappt
 
@@ -41,7 +41,7 @@ Kontakte › Geteilt › **Company**. Jede Person pflegt ihren Eintrag unter Ein
 - Das Verzeichnis wird bei jedem Abruf aus den aktiven Konten berechnet. Es ist nicht als Kontakte gespeichert. Wer den Einrichtungslink noch nicht benutzt hat, steht schon darin; eine deaktivierte Person verschwindet sofort.
 - Ein Eintrag zeigt Name und E-Mail-Adresse des Kontos, die Gruppen der Person und drei gespeicherte Felder (Tabelle `directory_entries`): Telefon (64 Zeichen), Position (255), Abteilung (255).
 - Über das Adressbuch ändert niemand einen Eintrag: „Das Firmenverzeichnis ist schreibgeschützt; jede Person pflegt ihren eigenen Eintrag unter Einstellungen › Profil.“
-- Deine Korrektur am Eintrag einer anderen Person steht im Aktivitätsprotokoll.
+- Deine Korrektur am Eintrag einer anderen Person steht im Sicherheitsprotokoll.
 - Das Verzeichnis speist auch die Empfängervorschläge in E-Mail, die Suche, „Auch in“ am eigenen Kontakt einer Person, die Offline-Kopie und die Kontakte des Telefons.
 
 ### Was du festlegen kannst
@@ -54,6 +54,6 @@ Verwaltung › Richtlinien › Kontakte › **Firmenverzeichnis zeigt**: **Ganze
 
 ### Was Personen fragen
 
-- „Wer kann meinen Eintrag lesen?“ Unter Einstellungen › Profil steht „Alle mit einem Konto auf diesem Server können es lesen.“ Mit **Eigene Gruppen** lesen ihn nur die Personen, die eine Gruppe mit der Person teilen.
+- „Wer kann meinen Eintrag lesen?“ Unter Einstellungen › Profil steht „Alle mit einem Konto auf diesem Server können es lesen.“ Mit **Eigene Gruppen** lesen ihn nur die Administration und die Personen, die eine Gruppe mit der Person teilen.
 - „Kann ich mich austragen lassen?“ Nein. Jedes aktive Konto steht im Verzeichnis.
 - „Die Nummer einer anderen Person stimmt nicht.“ Sie ändert sie unter Einstellungen › Profil, oder du korrigierst sie.

@@ -3,7 +3,7 @@ id: mail-server-deletion
 section: mail
 title-user: Delete emails at your email service once UniHub has them
 title-admin: Server deletion after download
-search: free up space, mailbox full, quota, storage full, remove from server, delete on server, keep only in UniHub, leave on server, POP3, archive locally, clear mailbox, only copy
+search: free up space, mailbox full, quota, storage full, remove from server, delete on server, keep only in UniHub, leave on server, POP3, archive locally, clear mailbox, only copy, over capacity
 ---
 
 ## user
@@ -15,6 +15,9 @@ UniHub's copy can then be the only one you have. The app calls this experimental
 1. Open **Mail** and press the pencil beside the account.
 2. Under **How should UniHub handle this account?**, check that **Download** is chosen.
 3. Tick **Delete emails on server after download**.
+
+![Delete emails on server after download is ticked, with the notice Experimental under it.](img:mail-server-deletion-tick)
+
 4. Press **Save Changes**. The ten minutes start now.
 
 Under the account's name you see **Server delete queued until** and the time the deleting starts.

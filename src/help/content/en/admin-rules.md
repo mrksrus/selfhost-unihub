@@ -13,7 +13,7 @@ An administrator sets the rules. The ones that apply to you are under **Settings
 
 Admin › Policies. Under **Rules for**, choose **Everyone** or a group, change the values, then **Save changes…** and confirm with your password. A group's rules are also on the group's page under **Rules**.
 
-![On the Policies page, the Rules for list shows Everyone.](img:admin-rules-for)
+![The Rules for list is open with Everyone selected and the groups listed below.](img:admin-rules-for)
 
 ### How it works
 

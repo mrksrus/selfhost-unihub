@@ -42,10 +42,10 @@ App und Server prüfen dieselben Grenzen.
 
 - Je Nachricht: höchstens 20 Dateien, 15 MB je Datei, 25 MB zusammen.
 - Kein Dateityp ist gesperrt, weder beim Senden noch beim Empfangen.
-- Eine Datei wird mit dem Entwurf auf dem Server gespeichert, sobald der Entwurf gespeichert wird. Schlägt das fehl, lässt es sich an ihrem Chip wiederholen.
+- Der Server speichert eine Datei zusammen mit dem Entwurf, sobald dieser gespeichert wird. Schlägt das fehl, lässt es sich am Chip der Datei erneut versuchen.
 - Wird dieselbe Datei zweimal gewählt (gleicher Name, gleiche Größe, gleiches Datum), kommt sie einmal hinzu, ohne Meldung.
 - Empfangene Anhänge werden beim Import gespeichert. Eingebettete Bilder (mit Content-ID) und `smime.p7s` stehen nicht in der Liste.
-- Die Anzeige zeigt Bilder, PDF (eigene Anzeige, 50 % bis 300 %), Audio und Video (Player des Browsers) sowie Text, CSV, JSON, XML, ICS, VCF und Markdown als reinen Text. HTML wird inaktiv gezeigt: „Angezeigt ohne Skripte, externe Bilder und funktionierende Links.“
+- Die Anzeige zeigt Bilder und PDF (eigene Anzeige, 50 % bis 300 %). Audio und Video spielt der Player des Browsers ab. Text, CSV, JSON, XML, ICS, VCF und Markdown erscheinen als reiner Text. HTML wird inaktiv gezeigt: „Angezeigt ohne Skripte, externe Bilder und funktionierende Links.“
 - **In neuem Tab öffnen** gibt es nur für PDF, Text und Bilder der Formate PNG, JPEG, GIF, WebP, AVIF und BMP.
 - Die Android-App hat stattdessen **Öffnen mit…**, **Speichern** (in Downloads) und **Teilen**.
 

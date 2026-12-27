@@ -2,7 +2,7 @@
 id: mail-signature
 section: mail
 title-user: Eine Signatur unter deine E-Mails setzen
-search: Fußzeile, Grußformel, Abschluss, Name unter der E-Mail, Kontaktdaten, gesendet von, Mit freundlichen Grüßen, je Konto, andere Signatur, Visitenkarte, Unterschrift, Absenderzeile
+search: Fußzeile, Grußformel, Abschluss, Name unter der E-Mail, Kontaktdaten, gesendet von, Mit freundlichen Grüßen, je Konto, andere Signatur, Visitenkarte, Unterschrift, Absenderzeile, Firmenzusatz
 ---
 
 ## user
@@ -23,6 +23,6 @@ In einer E-Mail, die als Nur-Text geschrieben ist, steht die Signatur ohne ihre 
 
 - Unter **Signaturen** fehlt ein Konto: Es ist getrennt oder pausiert. Verbinde es zuerst in **E-Mail** wieder: Lies [Herausfinden, warum keine E-Mails ankommen](help:mail-not-arriving).
 - **Füge ein E-Mail-Konto hinzu, um eine Signatur dafür zu schreiben.**: Lies [Ein E-Mail-Konto hinzufügen](help:mail-add-account).
-- Du willst belegen, dass eine E-Mail von dir stammt: Das ist etwas anderes. Lies [Eine E-Mail signieren oder nur für den Empfänger lesbar senden](help:mail-smime).
+- Du willst belegen, dass eine E-Mail von dir stammt: Das ist etwas anderes. Lies [Eine E-Mail signieren oder auf dem Weg zum Empfänger schützen](help:mail-smime).
 
 Verwandt: [Eine E-Mail schreiben und senden](help:mail-write) · [Eine Vorlage für häufige E-Mails nutzen](help:mail-templates)

@@ -2,13 +2,16 @@
 id: mail-snooze
 section: mail
 title-user: Set an email aside until later
-search: remind me, reminder, postpone, defer, hide until, follow up, resurface, bring back, not now, deal with later, boomerang
+search: remind me, reminder, postpone, defer, hide until, follow up, resurface, bring back, not now, deal with later, boomerang, nudge
 ---
 
 ## user
 
 1. Open the email.
 2. Press the clock icon (**Snooze**) at the top.
+
+![The clock menu offers an hour, a day, a week or “Pick a date and time…”.](img:mail-snooze-menu)
+
 3. Choose a time such as **In 1 hour**, or choose **Pick a date and time…**.
 4. If you chose your own time, set it at least a minute ahead and press **Snooze**.
 

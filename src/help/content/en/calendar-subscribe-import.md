@@ -20,6 +20,9 @@ UniHub fetches the calendar again every 15 minutes. You can read its events, not
 
 1. Follow steps 1 and 2 above. The import is under **Subscription (read-only)** too.
 2. Under **Or choose an iCalendar or HTML file**, pick the .ics file.
+
+![Below Display name and the file field, the button Import · team.ics shows the chosen calendar file.](img:calendar-subscribe-import-file)
+
 3. Press **Import**.
 
 You get a new calendar of your own and can change its events. It does not update later.

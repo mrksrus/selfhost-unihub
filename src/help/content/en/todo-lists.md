@@ -19,6 +19,8 @@ In **ToDo**, choose the list under **List**, or **All lists**. On a wide window 
 2. Press the two sliders beside the calendar. With a mouse, point at the calendar to see them.
 3. Turn on **Show its events in ToDo**.
 
+![The settings of Personal with the switch Show its events in ToDo turned on.](img:calendar-your-calendars-settings)
+
 The calendar is now one of your lists. Turning the switch off takes it out of ToDo and deletes nothing.
 
 **Choose the list new tasks go to**

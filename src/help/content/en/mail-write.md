@@ -14,7 +14,7 @@ search: new message, carbon copy, blind copy, hidden copy, send as, sender addre
 5. Enter a **Subject** and write under **Message**.
 6. Press **Send**.
 
-The notice **✓ Email sent successfully** appears and the email is in **Sent**.
+The notice **✓ Email sent successfully** appears and the email is in **Sent**. With a **Send delay**, the notice says **Sending in …** and has **Undo**: see [Stop an email after pressing Send](help:mail-stop-sending).
 
 **Finish it later**
 
@@ -23,6 +23,8 @@ Press **Save draft**. The email waits in **Drafts**; press it there to go on wri
 **Discard deletes the whole draft**
 
 When you close an email with unsaved changes, UniHub asks **Save this draft?**. **Discard** deletes the whole draft with its attachments, also a draft you had saved before. It does not only drop your latest changes. To keep the draft, press **Save draft** or **Keep editing**.
+
+![The question Save this draft? with Keep editing, Discard and Save draft.](img:mail-write-save-draft)
 
 ### If it does not work
 

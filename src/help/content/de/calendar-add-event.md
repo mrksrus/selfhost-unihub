@@ -2,16 +2,19 @@
 id: calendar-add-event
 section: calendar
 title-user: Einen Termin hinzufügen, ändern oder löschen
-search: Termin anlegen, Termin erstellen, Termin eintragen, Meeting, Besprechung, Verabredung, neuer Eintrag, ganzer Tag, Alarm, Wecker, vorher benachrichtigen, entfernen, absagen, versehentlich gelöscht, Beschreibung, verschieben, Termin verschieben
+search: Termin anlegen, Termin erstellen, Termin eintragen, Meeting, Besprechung, Verabredung, neuer Eintrag, Länge, wie lange, ganzer Tag, Alarm, Wecker, vorher benachrichtigen, entfernen, absagen, versehentlich gelöscht, Beschreibung, verschieben, Termin verschieben
 ---
 
 ## user
 
-1. Öffne **Kalender**.
-2. Tippe auf **Neuer Termin**. Auf dem Telefon oder in einem schmalen Fenster ist es das **+** oben.
-3. Gib einen **Titel** ein und, wenn du möchtest, einen **Ort** oder **Notizen**.
-4. Wähle **Beginn** und **Ende**. Für einen Termin ohne Uhrzeit schalte **Ganztägig** ein.
-5. Wähle unter **Kalender** den Kalender, in den der Termin kommt.
+1. Öffne **Kalender** und tippe auf **Neuer Termin**. Auf dem Telefon oder in einem schmalen Fenster ist es das **+** oben.
+2. Gib einen **Titel** ein.
+3. Wähle unter **Kalender** den Kalender, in den der Termin kommt.
+4. Wähle den **Beginn** und dann eine Dauer wie **1 Std.**, oder stelle das **Ende** ein. Für einen Termin ohne Uhrzeit wähle **Ganztägig**.
+
+![Der Termin dauert von 09:00 bis 10:00 Uhr, „1 Std.“ ist ausgewählt und ganz rechts steht „Ganztägig“.](img:calendar-add-event-length)
+
+5. Trage, wenn du möchtest, einen **Ort** oder **Notizen** ein.
 6. Hake unter **Erinnerungen (bis zu 3)** an, wann UniHub dich erinnert.
 7. Tippe auf **Erstellen**.
 
@@ -21,11 +24,11 @@ Um den Termin zu ändern, öffne ihn, ändere ihn und tippe auf **Speichern**.
 
 **Löschen**
 
-**Löschen** in einem geöffneten Termin ohne Wiederholung löscht ihn sofort, ohne Nachfrage. Um ihn zurückzuholen, tippe im Hinweis **In den Papierkorb verschoben** auf **Rückgängig**. Später steht er unter **Papierkorb**, unterhalb deiner Kalender.
+Öffne den Termin in einem von UniHubs eigenen Kalendern. Wiederholt er sich nicht, wird er mit **Löschen** sofort gelöscht, ohne Nachfrage. Um ihn zurückzuholen, tippe im Hinweis **In den Papierkorb verschoben** auf **Rückgängig**. Später steht er unter **Papierkorb**, unterhalb deiner Kalender.
 
 In einem Kalender von außerhalb, zum Beispiel von Google, fragt UniHub vorher und löscht den Termin auch bei diesem Dienst.
 
-An die Adressen unter **Teilnehmende** sendet UniHub keine Einladung. Um Personen einzuladen, lege einen neuen Termin in einem Kalender eines E-Mail-Kontos von Google oder Microsoft 365 an. Fülle dort **Gäste mit … einladen** aus.
+An die Adressen unter **Teilnehmende** sendet UniHub keine Einladung. Wie du Gäste einlädst, steht in [Gäste zu einem Meeting einladen oder eine Einladung beantworten](help:calendar-invite).
 
 ### Wenn es nicht klappt
 

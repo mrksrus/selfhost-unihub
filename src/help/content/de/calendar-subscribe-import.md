@@ -20,6 +20,9 @@ UniHub ruft den Kalender alle 15 Minuten neu ab. Du kannst seine Termine lesen, 
 
 1. Folge den Schritten 1 und 2 oben. Auch der Import steht unter **Abonnement (schreibgeschützt)**.
 2. Wähle unter **Oder wähle eine iCalendar- oder HTML-Datei** die .ics-Datei aus.
+
+![Unter „Anzeigename“ und dem Dateifeld nennt die Schaltfläche „Importieren · team.ics“ die gewählte Kalenderdatei.](img:calendar-subscribe-import-file)
+
 3. Tippe auf **Importieren**.
 
 Du bekommst einen neuen eigenen Kalender und kannst seine Termine ändern. Er aktualisiert sich später nicht.

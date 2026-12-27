@@ -3,7 +3,7 @@ id: mail-server-deletion
 section: mail
 title-user: E-Mails bei deinem E-Mail-Dienst löschen, sobald UniHub sie hat
 title-admin: Löschen auf dem Server nach dem Download
-search: Platz schaffen, Postfach voll, Kontingent, Speicher voll, vom Server entfernen, nur in UniHub behalten, auf dem Server lassen, POP3, lokal archivieren, Postfach leeren, einzige Kopie
+search: Platz schaffen, Postfach voll, Kontingent, Speicher voll, vom Server entfernen, nur in UniHub behalten, auf dem Server lassen, POP3, lokal archivieren, Postfach leeren, einzige Kopie, überfüllt
 ---
 
 ## user
@@ -15,6 +15,9 @@ Die Kopie in UniHub kann danach die einzige sein, die du hast. Die App nennt das
 1. Öffne **E-Mail** und tippe auf den Stift neben dem Konto.
 2. Prüfe unter **Wie soll UniHub mit diesem Konto umgehen?**, ob **Download** gewählt ist.
 3. Hake **E-Mails nach dem Download auf dem Server löschen** an.
+
+![„E-Mails nach dem Download auf dem Server löschen“ ist angehakt, darunter der Hinweis „Experimentell“.](img:mail-server-deletion-tick)
+
 4. Tippe auf **Änderungen speichern**. Jetzt beginnen die zehn Minuten.
 
 Unter dem Namen des Kontos steht **Löschen auf dem Server eingereiht bis** und die Zeit, zu der das Löschen beginnt.

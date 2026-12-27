@@ -24,7 +24,7 @@ search: permissions, access, give access, visibility, invite, delegate, free/bus
 - **Can edit**: can add, change and delete entries.
 - **Can manage**: can also share the calendar.
 
-![The list beside Blair's name is open, with Sees busy times selected.](img:calendar-share-levels)
+![The permissions list beside Blair is open with Can manage selected.](img:calendar-share-levels)
 
 6. Press **Add** beside the name.
 7. Press **Done**.

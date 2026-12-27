@@ -8,11 +8,13 @@ search: team lead, team leader, group admin, new member, invite to group, kick o
 
 ## user
 
-Only a group's managers can do this.
+Only a group's managers can do this in **Settings**. Your administrator can add and remove people too.
 
 1. Open **Settings** and choose **Your groups**. On a phone, **Settings** is under **More**.
 2. Choose the group.
 3. Under **Members**, press **Add people** and choose them.
+
+![In the window Add people to Support, Casey Example and Jo Example are ticked above Add 2 people.](img:groups-manage-members)
 
 The new members get the group's calendars, lists and chat at once. UniHub does not tell them, so tell them yourself.
 

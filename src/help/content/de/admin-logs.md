@@ -23,15 +23,17 @@ Alle bekommen beim nächsten Start einen Hinweis: „Deine Administration zeichn
 
 **Das App-Protokoll lesen**
 
-Filtere unter **App-Protokoll** die Zeilen nach **Stufe**, **Bereich**, **Anbieter**, **Person**, **Von** und **Bis** oder **Text in einer Zeile**. **Einen Tag herunterladen** liefert die ganze Datei des Tages. Für mehr Details stelle die **Stufe** des Protokolls selbst auf **Debug**: Dann kommen 24 Stunden lang jede Anfrage und jeder Schritt dazu, danach gilt wieder **Normal**.
+Grenze unter **App-Protokoll** die Zeilen ein: mit den Schaltflächen von **Fehler** bis **Alles**, den Listen **Jeder Bereich**, **Jeder Anbieter** und **Alle**, mit **Von** und **Bis** oder **Text in einer Zeile**. **Einen Tag herunterladen** liefert die ganze Datei des Tages. Für mehr Details stelle die **Stufe** des Protokolls selbst auf **Debug**: Dann kommen 24 Stunden lang jede Anfrage und jeder Schritt dazu, danach gilt wieder **Normal**.
+
+![Im App-Protokoll ist die Stufe bis Dienstag um 08:40 Uhr auf „Debug“ gesetzt, darunter steht „Einen Tag herunterladen“.](img:admin-logs-level)
 
 ### So funktioniert es
 
-- Das Aktivitätsprotokoll hält fest, was erstellt, verschoben, in den Papierkorb gelegt, gelöscht, gesendet oder geteilt wird und welche Einstellungen sich ändern: von wem, wann und von wo. Es enthält Eintragsnummern und Ordnernamen, nie Betreffzeilen, Text oder Adressen.
+- Das Aktivitätsprotokoll hält fest, was erstellt, verschoben, in den Papierkorb gelegt, gelöscht, gesendet oder geteilt wird und welche Einstellungen sich ändern: von wem, wann und von wo. Es enthält Eintragsnummern und Ordnernamen, nie Betreffzeilen, Nachrichtentexte oder E-Mail-Adressen.
 - Kein Protokoll enthält Inhalte, Passwörter, Codes oder Schlüssel. Nicht protokolliert werden das Lesen, Gelesen-Markierungen, Sterne, das automatische Speichern von Entwürfen und eingehende E-Mails.
 - Was die Administration an Personen, Gruppen, Richtlinien und Einstellungen und an den Konten und Daten einer Person ändert, sind Sicherheitseinträge, keine Einträge im Aktivitätsprotokoll.
-- Das Aktivitätsprotokoll gilt für den ganzen Server; eine Gruppe kann es nicht einstellen. Ausgeschaltet behält es seine Einträge, bis sie ihr Alter erreichen.
-- Die Administration liest alle Einträge, mit Adressen. Jede Person liest ihre eigenen unter **Deine Aktivität**. Wer einen geteilten Kalender oder ein geteiltes Adressbuch verwaltet, liest dessen **Änderungen**, ohne Adressen.
+- Das Aktivitätsprotokoll gilt für den ganzen Server und lässt sich nicht je Gruppe einstellen. Schaltest du es aus, bleiben vorhandene Einträge, bis sie das unter **Einträge aufbewahren für** gewählte Alter erreichen.
+- Die Administration sieht alle Einträge samt den IP-Adressen, von denen die Anfragen kamen. Jede Person sieht ihre eigenen Einträge unter **Deine Aktivität**. Wer einen geteilten Kalender oder ein geteiltes Adressbuch verwaltet, sieht dessen **Änderungen** ohne IP-Adressen.
 - Das App-Protokoll ist, was der Server selbst meldet, samt dem eigenen Fehlertext eines E-Mail- oder Kalenderservers: IDs, Zahlen und Codes. Dateien: `/app/uploads/logs/unihub-YYYY-MM-DD.log` (UTC), 14 Tage aufbewahrt, in keinem Backup.
 - `LOG_LEVEL=debug` in der Umgebung (`UNIHUB_LOG_LEVEL` in der `.env` von Compose) startet 24 Stunden lang in Debug.
 

@@ -31,6 +31,9 @@ People connect a Microsoft 365 mailbox and its calendar by signing in at Microso
 
 1. Enter **Application (client) ID** and **Directory (tenant) ID**, both from the registration's Overview, the **Client secret** and its date under **Secret expires on**.
 2. Set **Who may sign in** to the registration's "Supported account types".
+
+![Who may sign in with its list open: This organisation only, Any organisation, and Any organisation and private Microsoft accounts.](img:admin-microsoft-365-who)
+
 3. Press **Save…**, enter **Your password** and press **Save registration**.
 4. Press **Test**. It proves the client ID, secret and tenant ID. The first sign-in proves the redirect address.
 

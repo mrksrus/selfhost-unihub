@@ -12,6 +12,9 @@ search: attachment, photo, image, screenshot, document, audio message, voice not
 
 1. In the chat, press the paper clip beside the field and choose the files. Or drag them onto the chat, or paste a picture into the field.
 2. Check them above the field. The X beside a file takes it out.
+
+![Two attachments appear above the message field, each with an X on the right to remove it.](img:chat-files-voice-clip)
+
 3. Press the arrow to send.
 
 A message takes up to 10 files.
@@ -20,6 +23,8 @@ A message takes up to 10 files.
 
 1. Press the microphone beside the field and speak.
 2. Press the arrow to send it at once, or the bin to discard it.
+
+![The recording bar shows the bin on the left, the elapsed time and ten-minute limit, and the send arrow on the right.](img:chat-files-voice-recorder)
 
 A voice message can be 10 minutes long. At 10 minutes the recording stops and waits above the field until you send it.
 
@@ -53,7 +58,7 @@ Admin › Policies: **Largest file in a chat** (10, 25, 50 or 100 MB; default 50
 ### Limits
 
 - At most 10 files per message; voice messages at most 10 minutes.
-- The screen checks the file's own size, the server the encrypted size, which is a little larger. An upload is at most 101 MiB.
+- Before uploading, UniHub checks the file's own size; the server checks the encrypted file, which is a little larger. An upload is at most 101 MiB.
 - A person reads their limit under Settings › Chat › Messages and files: "Files up to <n> MB".
 
 ### The reverse proxy
@@ -65,7 +70,7 @@ It must accept request bodies of at least 101 MB on `/api/chat/conversations/<id
 
 ### When it fails
 
-- "Files in a chat can be at most 50 MB." (the policy's number): the screen does not attach the file, and the server refuses with the same sentence.
+- "Files in a chat can be at most 50 MB." (the policy's number): UniHub does not attach the file, and the server refuses a file that is too large with the same sentence.
 - Large files fail below the limit: the reverse proxy refuses the body.
 - "Could not start recording" with "UniHub may not use the microphone. …" or "No microphone was found on this device."
 - "Voice messages cannot be recorded in this browser".

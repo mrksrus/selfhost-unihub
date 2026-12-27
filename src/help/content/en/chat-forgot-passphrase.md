@@ -7,7 +7,7 @@ search: lost passphrase, recover, recovery, forgotten password, chat password, c
 
 ## user
 
-Nobody can look up or reset your passphrase, not your administrator either. What you keep depends on your devices.
+Nobody can look up or reset your passphrase, not your administrator either.
 
 **A device of yours still shows your chats**
 
@@ -15,15 +15,21 @@ Nothing is lost. On that device:
 
 1. Open **Settings** and choose **Chat**.
 2. Under **Chat passphrase**, press **Set a new passphrase…**.
+
+![Settings › Chat, the section Chat passphrase with Set a new passphrase….](img:chat-passphrase-settings)
+
 3. Enter a new passphrase twice, and under **Your password** the password you sign in with.
 4. Press **Set new passphrase**.
 
 **No device shows your chats any more**
 
-You can go on with a new key. This cannot be undone. Earlier messages that none of your signed-in devices still holds can never be read again. What is still on one of your devices stays, and the people you chat with keep their messages.
+You can go on with a new key. This cannot be undone. Only the earlier messages on the device you use for this are kept. Nobody can read the others again, not you either. The people you chat with keep their messages.
 
 1. Open **Settings** and choose **Chat**.
 2. Under **Forgot the passphrase?**, press **Start a new key…**. If the page says **This device is not in Chat yet** instead, press **Open Chat**. There the button is under **Forgot it?**.
+
+![Settings › Chat on a device without your earlier messages: Forgot the passphrase? with Start a new key….](img:chat-forgot-passphrase-new-key)
+
 3. Enter a new passphrase under **Chat passphrase** and **Repeat the passphrase**. Under **Your password**, enter the password you sign in with.
 4. Press **Start a new key**.
 

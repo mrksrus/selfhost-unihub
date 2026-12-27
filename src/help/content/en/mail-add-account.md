@@ -11,11 +11,11 @@ search: mailbox, connect email, link inbox, set up email, setup, add mailbox, Gm
 1. Open **Mail**.
 2. Press **+** beside **Accounts**, or **Add mail account**. On a phone, first tap the name under the page title.
 
-![The Accounts list in Mail, with the + button beside Accounts](img:mail-add-account-plus)
+![The circled + is to the right of Accounts above All accounts.](img:mail-add-account-plus)
 
 3. Open **Email Provider**.
 
-![The Add Mail Account window with the list of email services open](img:mail-add-account-services)
+![In Add Mail Account, the Email Provider list is open.](img:mail-add-account-services)
 
 **Sign in at Google or Microsoft**
 
@@ -54,7 +54,7 @@ People add their own accounts: Mail › **+** beside **Accounts** › **Add Mail
 - UniHub tests the connection before it saves anything. A certificate it cannot verify opens **Confirm Mail Server Authenticity** with the fingerprints; an accepted fingerprint is kept for that account.
 - Passwords and tokens are stored encrypted. An account that signs in at Google or Microsoft stores tokens and no password.
 - The two "sign in" entries need the provider's OAuth registration under Admin › Server settings › Mail providers. A sign-in has to finish within ten minutes, in the browser that started it. The Android app opens the phone's browser for it.
-- **Sync** follows the mail server and sends reads, stars, moves and deletions back to it; a deletion moves the message to the mailbox's Trash. **Download** keeps a copy of its own and never changes the server, unless **Delete emails on server after download** is ticked; that deletes ten minutes after the download.
+- **Sync** follows the mail server and sends reads, stars, moves and deletions back to it; a deletion moves the message to the mailbox's Trash. **Download** keeps a copy of its own and leaves the emails on the server as they are, unless **Delete emails on server after download** is ticked; that deletes ten minutes after the download.
 - A new account starts on Download unless a rule presets the mode. Changing the mode later asks for the account's address as confirmation.
 - A password account on imap.gmail.com or outlook.office365.com can change to sign-in in its edit dialog: **Sign in with Google instead**, **Sign in with Microsoft instead**.
 - **Disconnect and keep mail** keeps UniHub's copy; **Remove the account with its mail** deletes it. The mail at the provider stays either way.

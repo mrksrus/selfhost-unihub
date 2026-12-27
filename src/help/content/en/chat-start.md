@@ -10,6 +10,9 @@ search: direct message, DM, private message, instant message, IM, messenger, tex
 1. Open **Chat**. The first time, it asks for a chat passphrase: see [Set or change your chat passphrase](help:chat-passphrase).
 2. Press **New chat**. On a phone it is the **+**.
 3. The company directory opens in Contacts. Choose the person and press **Message**.
+
+![Blair Example's entry in the company directory, with Message and Call at the top.](img:chat-start-directory)
+
 4. Type into **Write a message** and press Enter. On a touch screen, press the arrow instead.
 
 Only the two of you can read what you write.
@@ -17,6 +20,8 @@ Only the two of you can read what you write.
 Under your last messages it says **Sent**, **Delivered** or **Read**.
 
 Press **⋯** on a message for **Reply**. On your own messages, **Edit** changes the text and marks it **edited**. **Delete** removes the message for both of you and cannot be undone. With a mouse, point at the message to see **⋯**.
+
+![The open ⋯ menu beside a message you sent offers Reply, Edit and Delete.](img:chat-start-message-menu)
 
 To silence one chat, press the bell at its top and choose **Nothing**.
 

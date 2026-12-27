@@ -25,6 +25,9 @@ A reply comes from the account that received the email.
 **Rename an account**
 
 1. Press the pencil beside the account. With a mouse, it shows when you point at the account.
+
+![Pointing at Work under Accounts reveals the circled pencil and the X on the right.](img:mail-accounts-pencil)
+
 2. Change **Display Name** and press **Save Changes**.
 
 The notice **✓ Account updated successfully** appears. Recipients also see this name as the sender.

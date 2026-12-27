@@ -14,6 +14,9 @@ With two-factor authentication, signing in takes your password and a code from a
 2. Open **Settings** and choose **Security and devices**.
 3. Beside **Two-factor authentication**, press **Set up**.
 4. Scan the code with the authenticator app. On the phone itself, press **Open in authenticator app** instead.
+
+![The setup window shows the QR code on the left and Open in authenticator app on the right.](img:account-two-factor-scan)
+
 5. Enter your **Current password** and the 6-digit **Authenticator code** from the app.
 6. Press **Turn on**.
 7. Save the ten recovery codes somewhere safe, then press **Done**. UniHub does not show them again.

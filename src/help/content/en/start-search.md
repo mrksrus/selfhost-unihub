@@ -9,8 +9,13 @@ search: look up, command palette, quick search, global search, spotlight, jump t
 ## user
 
 1. Press **Search**. On a phone it is the magnifier at the top of each page. On a keyboard, press Ctrl K, or Cmd K on a Mac.
+
+![On a phone, the magnifier at the top of the page, beside the page title.](img:start-search-magnifier)
+
 2. Type at least two characters.
 3. Choose a line under **Results**.
+
+![The search for “garden” shows three results, with the task highlighted.](img:start-search-results)
 
 An email opens. For a contact or a recording, its page opens and shows what matches your words. An event or a task with a date opens **Calendar**, a task without a date **ToDo**. Look for it there.
 

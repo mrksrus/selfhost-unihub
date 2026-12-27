@@ -2,7 +2,7 @@
 id: mail-templates
 section: mail
 title-user: Eine Vorlage für häufige E-Mails nutzen
-search: Textbaustein, Baustein, Standardantwort, gespeicherte Antwort, Schnellantwort, Mustertext, Musterbrief, Serienbrief, wiederverwenden, vorgefertigt, Schablone
+search: Textbaustein, Baustein, Standardantwort, gespeicherte Antwort, Schnellantwort, Mustertext, Musterbrief, Serienbrief, wiederverwenden, vorgefertigt, Schablone, Schnellbausteine
 ---
 
 ## user
@@ -19,6 +19,8 @@ Der Hinweis **Vorlage hinzugefügt** erscheint.
 
 1. Schreibe eine neue E-Mail oder eine Antwort.
 2. Tippe auf das Symbol **Vorlagen** und wähle die Vorlage mit ihrem Namen aus.
+
+![Das umrandete Vorlagensymbol öffnet ein Menü mit „Weekly report“ und „Als Vorlage speichern…“.](img:mail-templates-menu)
 
 Hast du in der E-Mail noch nichts geschrieben, steht der Text über deiner Signatur. Sonst landet er dort, wo der Cursor steht. Der Betreff wird nur ausgefüllt, wenn **Betreff** leer ist.
 

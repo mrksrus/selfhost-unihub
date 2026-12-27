@@ -13,19 +13,21 @@ Du hast eine E-Mail markiert, mit Stern versehen oder verschoben, und dein E-Mai
 1. Öffne **E-Mail** und tippe oben rechts auf den kleinen Pfeil neben dem Kreispfeil (**Abgleichdetails**).
 2. Sieh im Fenster **E-Mail-Abgleich** unter der Liste der Konten nach.
 3. Steht dort **Änderungen warten auf den Server**, warte. Deine E-Mails zeigen schon, was du verlangt hast.
-4. Steht dort **Änderungen nicht übernommen**, tippe in jeder Zeile auf eine Schaltfläche.
+4. Steht dort **Änderungen nicht übernommen**, wähle in jeder Zeile, was geschehen soll:
 
 - **Erneut versuchen**: UniHub versucht es noch einmal.
-- **Ergebnis prüfen**: UniHub sieht nach, ob dein Verschieben angekommen ist. Es steht an der Stelle von **Erneut versuchen**.
-- **Verwerfen**: UniHub gibt die Änderung auf, und die E-Mail zeigt wieder den Stand bei deinem E-Mail-Dienst.
+- **Ergebnis prüfen** (steht an der Stelle von **Erneut versuchen**): UniHub prüft, ob dein E-Mail-Dienst die E-Mail verschoben hat.
+- **Verwerfen**: UniHub verwirft deine Änderung. Die E-Mail zeigt wieder den Stand bei deinem E-Mail-Dienst.
 - **Serverstand übernehmen**, dann **Nicht mehr verfolgen und abgleichen**: Die E-Mail bleibt, wo dein E-Mail-Dienst sie hat.
+
+![Im Abschnitt „Änderungen nicht übernommen“ stehen unter der Fehlermeldung zum Verschieben die Schaltflächen „Erneut versuchen“ und „Verwerfen“.](img:mail-pending-changes-failed)
 
 Ist nichts mehr übrig, steht dort **Alle deine Änderungen sind vom Server bestätigt.**
 
 ### Wenn es nicht klappt
 
 - In einer Zeile steht **Versuche es nach dem nächsten Abgleich erneut**: Tippe neben dem Konto auf **Jetzt abgleichen**. Tippe danach auf **Erneut versuchen**.
-- Eine Schaltfläche antwortet **Prüfe deine Verbindung und versuche es erneut.**: Tue das und tippe dann noch einmal darauf.
+- **Prüfe deine Verbindung und versuche es erneut.**: Tippe wieder auf dieselbe Schaltfläche, sobald die Verbindung wieder da ist.
 
 Verwandt: [Herausfinden, warum keine E-Mails ankommen](help:mail-not-arriving) · [Eine E-Mail verschieben, archivieren oder löschen](help:mail-move-delete)
 
@@ -36,10 +38,10 @@ Fenster **E-Mail-Abgleich** (**Abgleichdetails**), unter den Konten. Der Abschni
 ### So funktioniert es
 
 - Eine Änderung erscheint sofort in der Liste. Die Annahme durch UniHub und die Bestätigung des Servers folgen. Das Schreiben einer Markierung ändert nur diese eine Markierung.
-- Eine fehlgeschlagene Änderung wartet zwischen den Versuchen immer länger, bis zu einer Stunde. Ein gesendetes Verschieben wird nie auf Verdacht noch einmal gesendet.
+- Nach einem Fehlschlag verlängert sich die Wartezeit zwischen den Versuchen auf bis zu eine Stunde. Hat UniHub den Befehl zum Verschieben schon gesendet, sendet es ihn nie auf Verdacht erneut.
 - Bis zur Bestätigung zeigen die Zeile und die geöffnete Nachricht einen kleinen hohlen Punkt: „Lesestatus-Änderung wartet auf den Server“, „Stern-Änderung wartet auf den Server“ oder „Lesestatus- und Stern-Änderung warten auf den Server“.
 - Unter „Braucht deine Aufmerksamkeit“ steht „<n> E-Mail-Änderungen brauchen deine Aufmerksamkeit“ mit **Prüfen**.
-- Eine Schaltfläche erscheint nur, wenn der Server die Aktion erlaubt: **Erneut versuchen** (bei einem gesendeten Verschieben **Ergebnis prüfen**), **Verwerfen**, **Serverstand übernehmen**.
+- Eine Schaltfläche erscheint nur, wenn der Server die Aktion erlaubt: **Erneut versuchen**, **Verwerfen**, **Serverstand übernehmen**. Ist der Befehl zum Verschieben schon gesendet, steht **Ergebnis prüfen** an der Stelle von **Erneut versuchen**.
 - **Serverstand übernehmen** fragt: „UniHub verfolgt dieses Verschieben nicht mehr und gleicht das Konto erneut ab. Die Nachricht bleibt, wo der Anbieter sie hat; an den Anbieter wird nichts gesendet.“ Die Schaltflächen sind **Nicht mehr verfolgen und abgleichen** und **Weiter verfolgen**.
 
 ### Was eine Zeile sagt

@@ -15,6 +15,8 @@ Musik zeigt deine Aufnahmen mit der Kategorie **Musik** und bewahrt ihre Akkorde
 3. Öffne **Musik** und wähle **Akkorde fehlen**.
 4. Gib die Akkorde in das Feld unter dem Lied ein und tippe auf **Akkorde speichern**.
 
+![Unter „Akkorde fehlen“ stehen im Feld unter „Harbour song“ zwei Zeilen mit Akkorden, darunter „Akkorde speichern“.](img:media-music-chords)
+
 Der Hinweis **Akkorde gespeichert** erscheint, und das Lied steht jetzt unter **Mit Akkorden**. Um die Akkorde später zu ändern, tippe auf den Stift daneben.
 
 Es gibt nur ein Feld. Den Liedtext schreibst du mit in dieses Feld.

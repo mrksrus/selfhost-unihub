@@ -26,6 +26,8 @@ Wähle unter **Gelöschtes behalten für** entweder **7 Tage**, **30 Tage**, **9
 
 Das lässt sich nicht rückgängig machen. Für einen einzelnen Eintrag tippst du daneben auf **⋯**, wählst **Endgültig löschen** und tippst dann noch einmal auf **Endgültig löschen**. Für alle tippst du auf **Papierkorb leeren** und dann auf **Endgültig löschen**.
 
+![Im Papierkorb steht im geöffneten Menü „⋯“ unter „Wiederherstellen“ der Eintrag „Endgültig löschen“.](img:account-bin-menu)
+
 ### Wenn es nicht klappt
 
 - UniHub fragt nach einem anderen Kalender oder einer anderen Liste: Der bisherige Ort ist weg oder lässt sich nicht ändern. Wähle einen, der nicht grau ist, und tippe auf **Dort wiederherstellen**, oder tippe auf **Nicht jetzt**.

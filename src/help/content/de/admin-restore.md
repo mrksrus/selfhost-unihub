@@ -33,7 +33,7 @@ Der Befehl läuft nur mit `ENCRYPTION_KEY` in seiner Umgebung. Er lehnt eine Dat
 - Geplante Sendungen sind abgebrochen, ihre Entwürfe kommen ohne Planung zurück. Eingereihte Verschiebungen und Änderungen an Markierungen brauchen Aufmerksamkeit. Eingereihte Löschungen beim Anbieter entfallen.
 - Einrichtungslinks, Links zum Zurücksetzen und Exporte werden gelöscht. Erstelle einen neuen Einrichtungslink für alle, die noch nicht eingerichtet sind.
 - Die Prüfung auf neue Geräte bleibt 7 Tage still.
-- Die neue Installation hat ihren eigenen `ENCRYPTION_KEY` und ihr eigenes `JWT_SECRET`. Ein Backup ab 0.42 bringt die alten Schlüssel mit; eines von 0.28 bis 0.41 braucht vorher den alten `ENCRYPTION_KEY` in der neuen Installation.
+- Die neue Installation hat ihren eigenen `ENCRYPTION_KEY` und ihr eigenes `JWT_SECRET`. Ein Backup ab 0.42 enthält den alten `ENCRYPTION_KEY`, nicht das alte `JWT_SECRET`. Bei einem Backup von 0.28 bis 0.41 setze vor der Wiederherstellung den alten `ENCRYPTION_KEY` in der neuen Installation.
 
 ### Wenn es fehlschlägt
 

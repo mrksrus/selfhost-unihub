@@ -17,6 +17,8 @@ In a chat of more than 8 people nobody's device rings. Everyone else gets a noti
 
 The chat shows **Call going on** with the number of people in it. Press **Join**. You can do that as long as the call lasts, also after you declined or missed it.
 
+![Below the group name, the Call going on bar shows three people in the call and Join on the right.](img:calls-group-join)
+
 Under **People in the call** you see who is there. A ring marks whoever speaks, a crossed microphone whoever is muted.
 
 At most 8 people can be in a call at once. Group calls are voice only.

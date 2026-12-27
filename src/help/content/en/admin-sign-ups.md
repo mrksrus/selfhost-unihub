@@ -22,9 +22,12 @@ Admin › Server settings › Sign-ups › **Who can create an account**. The ch
 
 **Approve or refuse a sign-up**
 
-1. Open Admin › People and find the person with the status "Inactive".
-2. In their row menu, choose **Activate**. That asks for no password.
-3. To refuse, choose **Delete person** and confirm with your password.
+1. Open Admin › People and find the person. Check that this is a new sign-up: a deactivated account also shows "Inactive".
+2. To approve, choose **Activate** in the person's row menu. No password is needed.
+
+![Drew Example is marked Inactive and Activate is second in the open ⋯ menu.](img:admin-sign-ups-activate)
+
+To refuse instead, choose **Delete person** in the same menu and confirm with your password.
 
 ### How it works
 

@@ -2,7 +2,7 @@
 id: calendar-repeats
 section: calendar
 title-user: Make an event repeat, and change one date or all of them
-search: recurring, recurrence, weekly, monthly, yearly, annual, birthday every year, occurrence, single occurrence, this and following, all future events, standing meeting, rota, biweekly, every two weeks, end a series
+search: recurring, recurrence, weekly, monthly, yearly, annual, birthday every year, occurrence, single occurrence, this and following, all future events, standing meeting, rota, biweekly, every two weeks, fortnightly, end a series
 ---
 
 ## user
@@ -10,11 +10,16 @@ search: recurring, recurrence, weekly, monthly, yearly, annual, birthday every y
 1. Start a new event in **Calendar**, or open one you have.
 2. Under **Repeat**, choose how often, for example **Every weekday**.
 3. For anything else, choose **Custom…**. Set the number beside **Every**, and choose under **Ends** when it stops.
+
+![Repeat set to Custom…: every 2 weeks on Monday and Wednesday, ending after 10 times.](img:calendar-repeats-custom)
+
 4. Press **Create** or **Save**.
 
 **Change one date or all**
 
 Open one date of the series, change it and press **Save**. UniHub asks whether to change **This event** or **All events**.
+
+![The question Change repeating event with Cancel, This event and All events.](img:calendar-repeats-which)
 
 If you change how often it repeats, UniHub changes all events. Dates that no longer fit are removed.
 

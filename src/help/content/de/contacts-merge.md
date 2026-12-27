@@ -10,9 +10,12 @@ search: Dubletten, zweimal, dieselbe Person zweimal, mehrfach, verbinden, verein
 1. Öffne **Kontakte** und wähle **Mögliche Duplikate**. Auf dem Telefon tippst du zuerst auf **Alle Kontakte** oder den Namen der Liste unter dem Seitentitel.
 2. Tippe bei einer Gruppe auf **Prüfen und zusammenführen**.
 3. Wo sich die Kontakte unterscheiden, zum Beispiel im Namen oder im Foto, wähle, was bleiben soll.
+
+![Unter „Unterschiede, wähle jeweils einen Wert“ sind Alan Example und Example University gewählt.](img:contacts-merge-review)
+
 4. Tippe auf **Zusammenführen**.
 
-Übrig bleibt ein Kontakt. Er enthält jede Nummer, E-Mail-Adresse und sonstige Angabe der anderen. Der Hinweis **In … zusammengeführt** erscheint, mit **Rückgängig**.
+Übrig bleibt ein Kontakt. Er enthält alle Nummern, Adressen und Notizen der anderen. Wo sie sich unterschieden, enthält er, was du gewählt hast. Der Hinweis **In … zusammengeführt** erscheint, mit **Rückgängig**.
 
 **Mehrere auf einmal**
 

@@ -15,6 +15,9 @@ Verwaltung › Sicherheit › Prüfungen › **Vertrauenswürdige Proxys**. Ein 
 
 1. Lies die Zeile „UniHub sieht dich als <Adresse>“. Darunter steht, wie die Anfrage ankam: „Anfragen erreichen UniHub von <Proxy>; von dort wurde <Adresse> als Besucher weitergegeben.“ oder „Die Verbindung kam von <Adresse> und hat keine andere Adresse weitergegeben.“
 2. Ist <Proxy> dein eigener Reverse-Proxy, wähle **<Proxy> vertrauen**. Für andere Werte wähle **Ändern…** und trage **Adressen und Bereiche** ein, je einen Eintrag pro Zeile.
+
+![Unter „Vertrauenswürdige Proxys“ steht rechts neben der Erklärung zum Weg der Anfrage die Schaltfläche „172.20.0.8 vertrauen“.](img:admin-trusted-proxies-trust)
+
 3. Prüfe die Vorschau: „UniHub würde dich dann als <Adresse> sehen.“
 4. Gib **Dein Passwort** ein und wähle **Speichern**.
 

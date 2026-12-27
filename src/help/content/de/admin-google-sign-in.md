@@ -29,10 +29,7 @@ Personen verbinden ein Gmail- oder Google-Workspace-Postfach samt Kalendern, ind
 **Zurück in UniHub**
 
 1. Vergleiche die Zielgruppe bei Google mit **Wer sich verbinden kann**. Der Abschnitt erklärt nur; dort gibt es nichts auszuwählen. **Persönlich** lässt nur das Konto zu, das den Client angelegt hat.
-
-![Auf der Google-Seite von UniHub erklärt der Abschnitt „Wer sich verbinden kann“ die vier Arten von Apps: Intern, Extern in Produktion, Persönlich und Extern im Test.](img:admin-google-sign-in-who)
-
-2. Gib **Client-ID** (sie endet auf `.apps.googleusercontent.com`) und **Clientschlüssel** ein.
+2. Fülle die Felder **Client-ID** (sie endet auf `.apps.googleusercontent.com`) und **Geheimer Clientschlüssel** aus.
 3. Wähle **Speichern…**, gib **Dein Passwort** ein und wähle **Registrierung speichern**.
 4. Teste mit einem eigenen Postfach: E-Mail › E-Mail-Konto hinzufügen › **Gmail (mit Google anmelden)**. Für Google gibt es keine Test-Schaltfläche.
 
@@ -46,6 +43,7 @@ Personen verbinden ein Gmail- oder Google-Workspace-Postfach samt Kalendern, ind
 
 ### Grenzen
 
+- Die Google-Anmeldung ist experimentell: Sie wurde noch nicht mit einem echten Google-Konto getestet.
 - Öffne UniHub über HTTPS unter einem Domainnamen, der einen Punkt enthält. Unter einer IP-Adresse lässt sich die Registrierung nicht speichern. HTTP ist nur auf localhost zulässig.
 - Google löscht einen Client, der sechs Monate unbenutzt ist. Ein verbundenes Postfach nutzt ihn stündlich.
 
@@ -54,7 +52,7 @@ Personen verbinden ein Gmail- oder Google-Workspace-Postfach samt Kalendern, ind
 - `redirect_uri_mismatch` auf Googles Seite: Der URI bei Google ist nicht genau die **Weiterleitungsadresse**.
 - `org_internal` auf Googles Seite: Die Zielgruppe ist „Intern“, und die Person gehört nicht zur Organisation.
 - `access_denied` auf Googles Seite: Die App ist „Extern“ und im Test.
-- „Google lehnt die Client-ID oder den Clientschlüssel ab. Gib beides erneut ein; verbundene Postfächer warten und laufen von selbst weiter.“: Gib beides neu ein und speichere mit deinem Passwort.
+- „Google lehnt die Client-ID oder den Clientschlüssel ab. Gib sie erneut ein; verbundene Postfächer warten und machen von selbst weiter.“: Gib beides neu ein und speichere mit deinem Passwort.
 - „Die Google-Administration deiner Organisation muss UniHub zuerst erlauben.“: Die Workspace-Administration muss den Client erlauben.
 - „Google hat IMAP für dieses Postfach abgelehnt. In einer Organisation muss IMAP dafür erlaubt sein.“: Prüfe in Workspace den IMAP-Zugriff des Postfachs.
 - „Die Anmeldung kam nicht in dem Browser zurück, in dem sie gestartet wurde.“: Beginne neu und schließe sie im selben Browser ab.

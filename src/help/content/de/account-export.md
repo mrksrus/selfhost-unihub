@@ -14,6 +14,9 @@ search: Takeout, Datenexport, Daten sichern, meine Daten sichern, Sicherung, Arc
 4. Tippe auf **Export erstellen**. Der Export erscheint unter **Exporte auf diesem Server**.
 5. Ist er bereit, tippe auf **Herunterladen** und dann auf **Passwort anzeigen**.
 6. Tippe auf **Als Datei speichern**, oder auf **Kopieren** und füge das Passwort an einem sicheren Ort ein. UniHub zeigt es nur einmal.
+
+![Im Fenster „Export-Passwort“ steht ein Beispielpasswort über „Kopieren“ und „Als Datei speichern“.](img:account-export-password)
+
 7. Tippe auf **Export herunterladen**.
 
 Du bekommst eine ZIP-Datei. Öffne sie mit 7-Zip, Keka, Ark oder WinRAR und dem Passwort.

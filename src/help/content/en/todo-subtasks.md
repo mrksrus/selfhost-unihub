@@ -10,6 +10,9 @@ search: sub-task, checklist, steps, parts, break down, percent done, nested, chi
 1. Open **ToDo** and find the task.
 2. Press **⋯** at the end of its row and choose **Add a subtask**.
 3. Type the subtask into the field **Add a subtask** and press **Add**.
+
+![Below three subtasks, “Book the room” is typed in the field beside Add.](img:todo-subtasks-field)
+
 4. Type the next one into the same field. From now on it stays under the task.
 
 The task shows its progress, for example **1 of 3 done**.

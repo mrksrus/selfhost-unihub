@@ -15,6 +15,8 @@ Music lists your recordings with the category **Music** and keeps their chords.
 3. Open **Music** and choose **Missing chords**.
 4. Type the chords into the field under the song and press **Save chords**.
 
+![Under Missing chords, the field below Harbour song contains two lines of chords above Save chords.](img:media-music-chords)
+
 The notice **Chords saved** appears, and the song is now under **With chords**. To change the chords later, press the pencil beside them.
 
 There is one field. If you want the lyrics too, type them into it.

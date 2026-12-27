@@ -17,6 +17,8 @@ In einem Chat mit mehr als 8 Personen klingelt es bei niemandem. Stattdessen bek
 
 Im Chat steht **Anruf läuft** mit der Zahl der Personen darin. Tippe auf **Beitreten**. Das geht, solange der Anruf läuft, auch wenn du ihn abgelehnt oder verpasst hast.
 
+![Unter dem Gruppennamen zeigt die Leiste „Anruf läuft“ drei Personen im Anruf und rechts die Schaltfläche „Beitreten“.](img:calls-group-join)
+
 Unter **Personen im Anruf** siehst du, wer da ist. Ein Ring zeigt, wer spricht, ein durchgestrichenes Mikrofon, wer stummgeschaltet ist.
 
 Höchstens 8 Personen können gleichzeitig in einem Anruf sein. Gruppenanrufe sind reine Sprachanrufe.

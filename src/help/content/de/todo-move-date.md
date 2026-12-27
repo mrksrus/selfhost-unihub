@@ -16,9 +16,11 @@ search: umplanen, verlegen, aufschieben, später erledigen, morgen, Fälligkeit 
 - **Ohne Datum**: Die Aufgabe wartet unter **Ohne Datum**.
 - **In andere Liste verschieben**: Wähle unter **Neue Liste** die Liste und tippe auf **Verschieben**. Auf dem Telefon tippst du auf die Liste, und die Aufgabe ist sofort verschoben.
 
-Ein Hinweis bestätigt das Verschieben. In der anderen Liste behält die Aufgabe ihre Unteraufgaben und ihre E-Mail.
+Ein Hinweis bestätigt das Verschieben. Die Unteraufgaben und die Verknüpfung mit der E-Mail bleiben beim Verschieben erhalten.
 
-Mit der Maus fährst du stattdessen über die Zeile: Die Sonne ist **Heute erledigen**, die Uhr **Auf andere Zeit verschieben**. Bei einer Aufgabe, die heute fällig ist, entfernt die Sonne das Datum.
+Mit der Maus fährst du stattdessen über die Zeile: Die Sonne ist **Heute erledigen**, der Kalender mit Uhr **Auf andere Zeit verschieben**. Bei einer Aufgabe, die heute fällig ist, entfernt die Sonne das Datum.
+
+![Zeigst du auf die Aufgabe, erscheinen vor dem Griff und „⋯“ eine Sonne, ein Kalender mit kleiner Uhr und ein Personensymbol.](img:todo-move-date-hover)
 
 In der Ansicht **Offen** kannst du eine Aufgabe auch am Griff ≡ auf **Heute**, **Später** oder **Ohne Datum** ziehen. Auf **Später** fragt UniHub nach einer Zeit; eine Aufgabe ohne Datum lässt sich dorthin nicht ziehen. Ziehen innerhalb eines Abschnitts ändert die Reihenfolge.
 

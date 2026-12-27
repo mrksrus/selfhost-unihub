@@ -13,6 +13,8 @@ Die UniHub-App kann klingeln, während sie geschlossen ist, wie bei einem Telefo
 2. Suche **Anrufe auf diesem Telefon**.
 3. Tippe in jeder Zeile, in der nicht **Erlaubt** steht, auf **Erlauben…**: **Mikrofon**, **Anrufe im Vollbild**, **Benachrichtigungen** und **Im Hintergrund erlauben**.
 
+![Anrufe auf diesem Telefon: Bei Mikrofon steht Erlaubt, bei Anrufe im Vollbild noch Erlauben….](img:calls-android-setup)
+
 Ein Anruf klingelt jetzt mit dem Klingelton deines Telefons und erscheint über dem Sperrbildschirm. Nimm ihn auf dem Bildschirm an, in der Benachrichtigung, mit einem Headset oder im Auto. Der Anruf läuft weiter, wenn der Bildschirm aus ist.
 
 Während eines Anrufs wählst du mit der Lautsprechertaste, wohin der Ton geht, zum Beispiel auf ein Bluetooth-Headset. Stummschalten und Auflegen am Headset oder im Auto funktionieren auch.

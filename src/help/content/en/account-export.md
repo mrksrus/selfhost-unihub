@@ -14,6 +14,9 @@ search: takeout, backup my data, back up, save my data, GDPR, data portability, 
 4. Press **Create export**. It appears under **Exports on this server**.
 5. When it is ready, press **Download** and then **Show the password**.
 6. Press **Save as file**, or press **Copy** and paste the password somewhere safe. UniHub shows it only once.
+
+![The Export password window shows an example password above Copy and Save as file.](img:account-export-password)
+
 7. Press **Download export**.
 
 You get one ZIP file. Open it with 7-Zip, Keka, Ark or WinRAR and the password.

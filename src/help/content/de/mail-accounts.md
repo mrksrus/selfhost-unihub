@@ -25,6 +25,9 @@ Eine Antwort kommt von dem Konto, das die E-Mail empfangen hat.
 **Ein Konto umbenennen**
 
 1. Tippe auf den Stift neben dem Konto. Mit der Maus erscheint er, wenn du auf das Konto zeigst.
+
+![Zeigst du unter „Konten“ auf „Work“, erscheinen rechts der umrandete Stift und das X.](img:mail-accounts-pencil)
+
 2. Ändere das Feld **Anzeigename** und tippe auf **Änderungen speichern**.
 
 Der Hinweis **✓ Konto aktualisiert** erscheint. Der Name steht auch als Absender in den E-Mails dieses Kontos.

@@ -20,7 +20,7 @@ Then, for each email:
 1. Write your email.
 2. Press the arrow beside **Send**.
 
-![The menu of the arrow beside Send, with the suggested times and Pick a date and time](img:mail-send-later-menu)
+![The arrow beside Send opens Send later, with four suggested times followed by “Pick a date and time…”.](img:mail-send-later-menu)
 
 3. Choose a suggested time such as **Tomorrow morning**, or choose **Pick a date and time…**.
 4. If you chose your own time, set **Date and time** at least a minute ahead and press **Schedule**.
@@ -29,7 +29,7 @@ A notice says **Scheduled for** and the time. The email waits in **Drafts** unti
 
 To change the time or stop the email, open **Drafts**. Press **Edit time** or **Cancel schedule** on the email.
 
-![A waiting email in Drafts with its time and the buttons Cancel schedule and Edit time](img:mail-send-later-drafts)
+![In Drafts, Cancel schedule and Edit time appear beside the scheduled time of Tuesday at 08:00.](img:mail-send-later-drafts)
 
 ### If it does not work
 
@@ -49,7 +49,8 @@ Settings › Mail and rules › Optional compose features: **Send later** and **
 - The server sends it. A worker looks for due messages every 5 seconds, so no device has to be on, and a schedule survives a restart of the API.
 - A send-once key makes sure a message goes out at most once.
 - Send delay uses the same mechanism. **Send** schedules the draft for now plus the delay. **Undo** on the notice cancels the schedule and opens the draft again, unless another message is open; then the draft stays in Drafts. The notice lasts at most 60 seconds. While the message still waits, **Cancel schedule** in Drafts stops it. **Send now** skips the delay.
-- The picker refuses a time less than a minute ahead; the server refuses one more than a year ahead.
+- The arrow beside **Send** is named "Send later" while Send later is on, and "More send options" with only a Send delay. Its menu starts with **Send now** when a delay is set. The times under "Send later": In 1 minute, In 15 minutes, In 1 hour, Tomorrow morning, and Monday morning on a Friday or Saturday.
+- The picker refuses a time less than a minute ahead; the server refuses one less than 10 seconds or more than a year ahead.
 - A restore of the server's backup brings a scheduled draft back without its schedule.
 
 ### Limits

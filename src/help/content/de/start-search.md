@@ -9,8 +9,13 @@ search: nachschlagen, Befehlspalette, Schnellsuche, globale Suche, Spotlight, sp
 ## user
 
 1. Tippe auf **Suche**. Auf dem Telefon ist es die Lupe oben auf jeder Seite. Mit einer Tastatur drückst du Strg K, am Mac Cmd K.
+
+![Auf dem Telefon die Lupe oben auf der Seite, neben dem Seitentitel.](img:start-search-magnifier)
+
 2. Gib mindestens zwei Zeichen ein.
 3. Wähle eine Zeile unter **Ergebnisse**.
+
+![Die Suche nach „garten“ zeigt drei Ergebnisse, die Aufgabe ist hervorgehoben.](img:start-search-results)
 
 Eine E-Mail öffnet sich. Bei einem Kontakt oder einer Aufnahme öffnet sich die zugehörige Seite und zeigt, was zu deiner Eingabe passt. Bei einem Termin oder einer Aufgabe mit Datum öffnet sich **Kalender**, bei einer Aufgabe ohne Datum **Aufgaben**. Suche den Eintrag dort.
 

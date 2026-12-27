@@ -24,6 +24,8 @@ Wenn ein Anruf endet, nennt der Anrufbildschirm den Grund. Suche den Satz hier.
 
 Tippe darauf. Ein kleines Feld nennt den Grund, zum Beispiel **Deine Administration hat Anrufe ausgeschaltet.** oder **Entsperre Chat, um anzurufen.**
 
+![Unter dem grauen Telefonhörer ein kleines Feld mit Schloss: Deine Administration hat Anrufe ausgeschaltet.](img:calls-not-connecting-grey)
+
 ### Wenn es nicht klappt
 
 - **Für Ton tippen** auf dem Anrufbildschirm: Dein Browser hat den Ton blockiert. Tippe darauf.

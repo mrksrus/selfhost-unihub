@@ -11,13 +11,15 @@ search: intrusion, break-in, brute force, password guessing, suspicious login, h
 
 ## admin
 
-Admin › Security, with the tabs **Review**, **Events**, **Networks** and **Checks**. Nothing here blocks a sign-in; blocking belongs to your reverse proxy.
+Admin › Security, with the tabs **Review**, **Events**, **Networks** and **Checks**. To block sign-ins from a network, use your reverse proxy. Labelling a network here never blocks a sign-in.
 
 **Review a finding**
 
 1. Open **Review** and read the finding under **To review**.
 2. Press **Fine** if you know the sign-in. That remembers the network for that person.
 3. Otherwise press **End it**, shown where a device is named, and confirm with your password. The device is signed out at once. **Also deactivate this account** stops every sign-in to the account.
+
+![The window End this sign-in? with the tick box Also deactivate this account and the field Your password.](img:admin-security-end)
 
 **Name your networks**
 

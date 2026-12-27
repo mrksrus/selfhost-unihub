@@ -15,16 +15,22 @@ search: Kontakte übertragen, umziehen, mitnehmen, übernehmen, iPhone-Kontakte,
 3. Tippe auf **Datei wählen** und wähle die Datei. Noch wird nichts geschrieben.
 4. Prüfe die Zahlen bei **Neu**, **Bereits vorhanden** und **Wahrscheinliche Duplikate**.
 5. Erscheint **Was mit Treffern geschieht**, hat UniHub für jeden Treffer schon gewählt. Um das zu ändern, wähle bei **Für alle:** entweder **Zusammenführen**, **Hinzufügen** oder **Überspringen**.
+
+![Unter „Was mit Treffern geschieht“ stehen die Schaltflächen für alle Treffer über den einzelnen Entscheidungen zum Überspringen oder Zusammenführen.](img:contacts-import-export-matches)
+
 6. Tippe auf **… Kontakte importieren**.
 
 UniHub meldet **Fertig.** und nennt, wie viele Kontakte es hinzugefügt, zusammengeführt und übersprungen hat.
 
-Beim Zusammenführen bleibt UniHubs Wert, wo sich beide unterscheiden; jede weitere Nummer und Adresse kommt dazu. Unter **Kürzlich zusammengeführt** machst du das rückgängig.
+Beim Zusammenführen behält UniHub seine bisherige Angabe, wo sich beide unterscheiden. Jede weitere Nummer und Adresse kommt dazu. Unter **Kürzlich zusammengeführt** kannst du das rückgängig machen.
 
 **Exportieren**
 
 1. Öffne **Kontakte** und wähle unter **Dateien** den Eintrag **Alle Kontakte exportieren**.
 2. Wähle **vCard 4.0** oder ein anderes Format, wenn die App, die die Datei lesen soll, es braucht.
+
+![Das Fenster „Alle Kontakte exportieren“ mit gewähltem „vCard 4.0“ und drei anderen Formaten.](img:contacts-import-export-formats)
+
 3. Tippe auf **Exportieren**.
 
 Dein Gerät speichert die Datei contacts.vcf oder contacts.csv.

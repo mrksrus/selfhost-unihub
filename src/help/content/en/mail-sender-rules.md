@@ -8,7 +8,7 @@ search: filter, filters, automatic, automatically, auto-sort, newsletter, organi
 
 ## user
 
-A rule moves email only when you press **Sort now**. The page says **Move mail from a domain or sender into a folder as it arrives.** New email still stays in **Inbox** until you press **Sort now** again.
+A rule moves email only when you press **Sort now**. New email stays in **Inbox** until you press **Sort now** again.
 
 1. Open **Settings** and choose **Mail and rules**.
 2. Under **Rules**, press **Open rules** beside **Sender rules**.
@@ -27,7 +27,7 @@ To pause a rule, press **Edit rule** and turn **Active** off. **Delete rule** re
 
 - **Sorted part of the inbox**: press **Continue sorting** until the notice says **Inbox sorted**.
 - **This folder requires a rule for its own mail account**: choose that account under **For**.
-- A sender has a rule of their own and one for their domain: the sender's rule wins, whatever **Priority** says.
+- Two rules fit the same email: a rule for one account beats a rule for **All accounts**. Otherwise the sender's rule beats the domain's, whatever **Priority** says.
 
 Related: [Create, rename and delete email folders](help:mail-folders) · [Move, archive or delete an email](help:mail-move-delete)
 
@@ -37,7 +37,7 @@ Settings › Mail and rules › Rules › **Sender rules** › **Open rules** op
 
 ### How it works
 
-- Rules are applied only by **Sort now**, to messages that are in the Inbox at that moment, at most 5000 per press. No code applies a rule while mail is fetched, although the row reads "Move mail from a domain or sender into a folder as it arrives."
+- Rules are applied only by **Sort now**, to messages that are in the Inbox at that moment, at most 5000 per press. No code applies a rule while mail is fetched.
 - Two kinds: domain (every address at exactly that domain, no subdomains) and email (one address). The only action is a move to a folder.
 - A rule can be made only from a row of **Frequent domains** or **Frequent senders**, the 20 most frequent of each. There is no field to type one. A rule whose sender drops out of the 20 is no longer shown and cannot be edited or deleted on the page; **Sort now** still applies it.
 - **For** limits a rule to one account or leaves it at **All accounts**. A rule that is not **Active** is ignored. A rule whose folder does not accept the message's account is skipped.

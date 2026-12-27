@@ -8,6 +8,8 @@ search: caller ID, who is calling, unknown number, WhatsApp names, phone book, d
 
 ## user
 
+On an iPhone, see [Find out what the iPhone app can and cannot do](help:apps-iphone-use).
+
 1. Open the UniHub app on your Android phone and sign in.
 2. When the app asks **Show UniHub contacts on this phone?**, press **Show contacts**.
 3. Allow access to contacts when Android asks.
@@ -17,6 +19,8 @@ Your UniHub contacts are now in the phone's own contacts, so other apps can show
 What you add, change or delete in the phone's UniHub account changes in UniHub too, and the other way round. The phone updates about every six hours, and whenever you leave the UniHub app.
 
 **Company** and shared address books come to the phone to read only. A change you make to them on the phone is written over. To keep one off your phones, open it in UniHub and turn off **On my phones**.
+
+![In the shared address book Suppliers, On my phones is switched off.](img:contacts-phone-switch)
 
 **Pressed Not now, or the app did not ask?**
 
@@ -29,13 +33,13 @@ The app says: "To stop, remove the UniHub account in the phone's settings under 
 ### If it does not work
 
 - **Without access to contacts, UniHub cannot show them on this phone**: allow contacts for UniHub in the phone's settings.
-- **Too many deletions**: Android waits when you delete ten or more contacts at once. Open its notice and choose to delete them or bring them back.
+- Android asks before many deletions: it waits when you delete ten or more contacts at once and that is at least a quarter of your contacts. Open its notice and choose to delete them or bring them back.
 
 Related: [Put UniHub on your phone or computer](help:start-install) · [Share contacts in an address book](help:contacts-shared-books) · [Add, change or delete a contact](help:contacts-add)
 
 ## admin
 
-After sign-in the Android app asks once per server, when the person has at least one contact or one book for the phone. Later: Android's Settings › Accounts › Add account › UniHub.
+After sign-in the Android app asks once per server, when the person has at least one contact or one book for the phone. Later: Android's Settings › Accounts › Add account › UniHub. The iPhone app syncs contacts too (Settings › Offline reading › **Contacts on this iPhone**), with other rules: nothing done on the iPhone deletes a contact in UniHub. See [The iPhone app: lock, contacts, notifications and limits](help:apps-iphone-use).
 
 ### How it works
 

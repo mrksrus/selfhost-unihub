@@ -12,7 +12,7 @@ search: zurückrufen, zurückholen, zurückziehen, Rückruf, widerrufen, Senden 
 ![Rechts im Hinweis, dass die E-Mail in 30 Sekunden gesendet wird, steht „Rückgängig“.](img:mail-stop-sending-undo)
 
 2. Ist der Hinweis schon weg, öffne **Entwürfe**.
-3. Tippe bei der wartenden E-Mail auf **Planung aufheben**.
+3. Tippe bei der wartenden E-Mail auf **Planung abbrechen**.
 
 Die E-Mail bleibt in den **Entwürfen**. Steht sie schon unter **Gesendet**, ist sie raus und lässt sich nicht zurückholen.
 
@@ -23,7 +23,7 @@ Dann sendet UniHub sofort. So lässt du jede E-Mail künftig warten:
 1. Öffne **Einstellungen** und wähle **E-Mail und Regeln**.
 2. Suche unter **Optionale Funktionen beim Schreiben** den Eintrag **Sendeverzögerung** und wähle eine Zeit, zum Beispiel **30 Sekunden**.
 
-![In der geöffneten Liste „Sendeverzögerung“ sind 30 Sekunden ausgewählt.](img:mail-stop-sending-delay)
+![In der geöffneten Liste „Sendeverzögerung“ steht ein Häkchen neben „30 Sekunden“.](img:mail-stop-sending-delay)
 
 Jede E-Mail wartet jetzt nach **Senden** so lange. Der Hinweis mit **Rückgängig** bleibt höchstens 60 Sekunden. Soll eine einzelne E-Mail sofort raus, tippe auf den Pfeil neben **Senden** und wähle **Jetzt senden**.
 

@@ -13,12 +13,17 @@ search: Nextcloud, Office 365, Apple, Kalender verknüpfen, Kalender einbinden, 
 1. Öffne **E-Mail** und tippe auf den Stift neben dem Konto.
 2. Tippe unter **Kalender** auf **Kalender verbinden**.
 
+![In den Einstellungen des E-Mail-Kontos der Abschnitt Kalender mit der Schaltfläche Kalender verbinden.](img:calendar-connect-account-mail)
+
 Für Microsoft 365 und Exchange ist das der einzige Weg. Bei Google muss es ein E-Mail-Konto sein, bei dem du dich mit Google angemeldet hast.
 
 **Ein anderer Kalenderdienst, zum Beispiel iCloud oder Fastmail**
 
 1. Öffne **Kalender** und tippe auf **Kalenderkonto hinzufügen**. Auf dem Telefon tippst du zuerst auf **Alle Kalender** oder die Kalenderanzahl unter dem Seitentitel.
 2. Wähle unter **Typ** den Eintrag **CalDAV-Server**.
+
+![Im Fenster „Kalenderkonto hinzufügen“ ist in der geöffneten Liste „Typ“ der Eintrag „CalDAV-Server“ ausgewählt.](img:calendar-connect-account-type)
+
 3. Gib **E-Mail** und **Passwort** ein. iCloud, Fastmail und Yahoo verlangen ein App-Passwort statt deines gewohnten.
 4. Tippe auf **Verbinden**.
 
@@ -28,7 +33,7 @@ Was du in UniHub änderst, ändert sich auch beim Dienst, und umgekehrt. UniHub 
 
 ### Wenn es nicht klappt
 
-- UniHub findet den Kalender nicht: Gib unter **Serveradresse (optional)** die Adresse ein, die dein Dienst dir nennt.
+- UniHub findet den Kalender nicht: Gib unter **Serveradresse (optional)** die Adresse ein, die dein Dienst dir nennt. In den Einstellungen eines E-Mail-Kontos heißt das Feld **Adresse des Kalenderservers (optional)**.
 - Outlook.com oder Gmail mit App-Passwort: Diese lassen sich nicht verbinden. [Abonniere stattdessen einen Kalenderlink](help:calendar-subscribe-import).
 - **Kalenderkonto hinzufügen** oder **Kalender verbinden** ist grau: Deine Administration erlaubt es nicht.
 

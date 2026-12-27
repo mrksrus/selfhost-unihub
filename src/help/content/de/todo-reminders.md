@@ -8,17 +8,20 @@ search: Alarm, Wecker, Hinweis, Fälligkeit, Frist, Warnung vor Termin, Aufgabe 
 
 ## user
 
-Erinnerungen hat nur eine Aufgabe mit einer Zeit.
+Erinnerungen hat nur eine Aufgabe mit Datum. Eine Aufgabe unter **Ohne Datum** hat keine.
 
 1. Öffne **Aufgaben**, tippe am Ende der Zeile der Aufgabe auf **⋯** und wähle **Bearbeiten**.
 2. Tippe unter **Erinnerungen (bis zu 3)** auf **Erinnerung hinzufügen**. Das fügt eine Erinnerung **15 Minuten vorher** hinzu.
+
+![Die neue Erinnerung „15 Minuten vorher“ steht zwischen „Zum Terminbeginn“ und „Erinnerung hinzufügen“.](img:todo-reminders-edit)
+
 3. Tippe auf **Änderungen speichern**.
 
-Eine neue Aufgabe mit einer Zeit beginnt mit einer Erinnerung, **Zum Terminbeginn**.
+Bei einer neuen Aufgabe mit Datum ist eine Erinnerung voreingestellt: **Zum Terminbeginn**. Bei einer Aufgabe aus einer E-Mail mit Tag, aber ohne Uhrzeit bedeutet **Erinnere mich am Morgen**: um 9:00 Uhr.
 
 Die Erinnerung zeigt den Titel der Aufgabe mit **Termin beginnt in … Minuten** oder **Termin beginnt jetzt**. Dort steht „Termin“ auch bei einer Aufgabe. Sie kommt nicht, wenn die Aufgabe bis dahin erledigt ist.
 
-UniHub meldet nichts, wenn eine Aufgabe heute fällig oder überfällig ist, und nichts zum Fälligkeitsdatum einer Unteraufgabe. Sieh auf der Seite **Heute** nach oder in Aufgaben in der Ansicht **Überfällig**.
+Für heute fällige oder überfällige Aufgaben gibt es keine zusätzliche Benachrichtigung. Das Fälligkeitsdatum einer Unteraufgabe löst keine Erinnerung aus. Sieh auf der Seite **Heute** nach oder in Aufgaben in der Ansicht **Überfällig**.
 
 **Was Aufgaben dir sonst melden**
 

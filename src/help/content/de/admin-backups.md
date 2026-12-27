@@ -49,4 +49,4 @@ Ein Schlüssel aus der Serverumgebung wird hier nicht angezeigt; bewahre von ihm
 
 - „Backups sind aus: /app/uploads ist kein eingehängtes Volume, ein Backup ginge also mit dem Container verloren.“: Hänge unter `/app/uploads` ein Volume ein.
 - Der Ordner ist nicht beschreibbar: Weise ihn der UID 10001 zu.
-- „Backups beginnen, sobald der erste Start dieser Installation abgeschlossen ist; dann entsteht der Schlüssel.“: Schließe die Einrichtung beim ersten Start ab.
+- „Backups beginnen, sobald der erste Start dieser Installation abgeschlossen ist; dann wird der Schlüssel erstellt.“: Schließe die Einrichtung beim ersten Start ab.

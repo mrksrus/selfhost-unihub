@@ -8,8 +8,11 @@ search: not receiving, inbox empty, not updating, stuck, refresh, check mail, pu
 
 ## user
 
-1. Open **Mail** and press the circle arrow at the top right. UniHub fetches new email at once.
+1. Open **Mail** and press the circle arrow at the top right. UniHub fetches new email at once. If **Mail sync** opens instead, go on with step 3.
 2. If nothing comes, press the small arrow beside it (**Sync details**).
+
+![The circle arrow and the small arrow at the top right, with Mail sync open: a line under each account, and Background sync.](img:mail-not-arriving-details)
+
 3. In **Mail sync**, read the line under each account.
 
 - **Not connected**: the account list says why, under the account's name.

@@ -23,15 +23,17 @@ Everyone gets a notice at their next start: "Your administrator keeps a record o
 
 **Read the App log**
 
-On **App log**, filter the lines by **Level**, **Section**, **Provider**, **Person**, **From** and **To**, or **Text in a line**. **Download a day** gives the day's whole file. For more detail, set the log's own **Level** to **Debug**: it adds every request and step for 24 hours, then goes back to **Normal**.
+On **App log**, narrow the lines with the chips from **Errors** to **Everything**, the lists **Every section**, **Every provider** and **Everyone**, **From** and **To**, or **Text in a line**. **Download a day** gives the day's whole file. For more detail, set the log's own **Level** to **Debug**: it adds every request and step for 24 hours, then goes back to **Normal**.
+
+![In App log, Level is set to Debug until Tuesday at 08:40, with Download a day below.](img:admin-logs-level)
 
 ### How it works
 
-- The Activity log notes what is created, moved, binned, deleted, sent or shared and which settings change: by whom, when and from where. It holds item numbers and folder names, never subjects, text or addresses.
+- The Activity log notes what is created, moved, binned, deleted, sent or shared and which settings change: by whom, when and from where. It stores item numbers and folder names, never email subjects, message text or email addresses.
 - No log holds content, passwords, codes or keys. Reads, read marks, stars, draft autosaves and arriving mail are not logged.
 - Administrators' actions on people, groups, policies and settings, and on a person's accounts and data, are security entries, not Activity entries.
-- The Activity log is set for the whole server; a group cannot set it. Turned off, it keeps its entries until they reach their age.
-- Administrators read all entries, with addresses. Each person reads their own under **Your activity**. Managers of a shared calendar or book read its **Changes**, without addresses.
+- The Activity log setting applies to the whole server, not to individual groups. If you turn it off, existing entries stay until they reach the age set under **Keep entries for**.
+- Administrators see all entries, including the IP addresses the requests came from. Each person sees their own entries under **Your activity**. Managers of a shared calendar or book see its **Changes** without IP addresses.
 - The App log is what the server itself reports, with a mail or calendar server's own error text: ids, counts and codes. Files: `/app/uploads/logs/unihub-YYYY-MM-DD.log` (UTC), kept 14 days, in no backup.
 - `LOG_LEVEL=debug` in the environment (`UNIHUB_LOG_LEVEL` in Compose's `.env`) starts in Debug for 24 hours.
 

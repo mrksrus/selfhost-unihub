@@ -10,14 +10,13 @@ search: outgoing, stuck, hangs, error, undelivered, bounce, cannot send, won't s
 
 UniHub has no outbox. An email leaves when you press **Send**, or after the **Send delay** if you set one. A notice tells you if it did not.
 
-- **Failed to send email**: the email did not go out and stays open. The line under it says why; see below.
+- **Failed to send email**: the email did not go out and stays open.
 - **The email may have been sent**: look in **Sent**, or ask a recipient. Send it again only if it did not arrive, or it can go out twice.
 - **Still sending**: wait a moment, then look in **Sent**.
 
 **The line under "Failed to send email"**
 
-- **Mail account is inactive or disconnected**: connect the account again. See [Find out why email does not arrive](help:mail-not-arriving).
-- **No password configured**: open **Mail**, press the account's pencil, enter the password and press **Save Changes**.
+- It only repeats **Failed to send email**: the account may be disconnected or have no password. Open **Mail** and press the account's pencil. Enter the password and press **Save Changes**, or press **Sign in again** if it shows. See [Find out why email does not arrive](help:mail-not-arriving).
 - It starts with **Microsoft refused sending** or **Google refused sending**: something has to be switched on at Microsoft or Google. Show the whole message to whoever looks after those accounts.
 
 **An email you planned for later**
@@ -26,7 +25,7 @@ It waits in **Drafts** until its time. If it says **Not sent** or **May have bee
 
 ### If it does not work
 
-- **Not sent: it cannot be encrypted for everyone**: see [Sign an email, or send one only the recipient can read](help:mail-smime).
+- **Not sent: it cannot be encrypted for everyone**: see [Sign an email or protect it on its way to the recipient](help:mail-smime).
 - Sent, but your other mail apps do not show it: see [Write and send an email](help:mail-write).
 
 Related: [Stop an email after pressing Send](help:mail-stop-sending) · [Find out why email does not arrive](help:mail-not-arriving)
@@ -44,7 +43,7 @@ A send is one request to the server. There is no outbox; only a scheduled or del
 
 ### When it fails
 
-- "Failed to send email" (8 s) with "Mail account is inactive or disconnected" or "No password configured": the person reconnects the account in its edit dialog.
+- "Failed to send email" (8 s) with the same text under it: the server does not pass the reason on. Among the causes: the account is inactive or disconnected, or has no stored password. The person reconnects the account in its edit dialog.
 - "Failed to send email" with "Microsoft refused sending from this mailbox. "Authenticated SMTP" has to be switched on for it at Microsoft (Microsoft 365 admin center, Mail, Manage email apps)."
 - "Failed to send email" with "Google refused sending from this mailbox. In an organisation, IMAP and SMTP have to be allowed for it."
 - "The email may have been sent" (20 s, with **Send again**) and "The connection to the mail server was lost after the message was handed over, so it may have been sent. Check Sent, or ask a recipient, before sending it again."

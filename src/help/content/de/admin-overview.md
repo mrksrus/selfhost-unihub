@@ -17,11 +17,13 @@ Die Seiten: Personen ([eine Person hinzufügen](help:admin-add-person); [abmelde
 
 In einem schmalen Fenster oder auf dem Telefon ist die Liste der Seiten eingeklappt: Tippe auf die graue Schaltfläche unter dem Namen der Seite. Der gelbe Streifen oben in der Liste nennt, was auf dich wartet, jeweils mit einer Schaltfläche: **Öffnen**, bei Auffälligkeiten **Prüfen**. Die Glocke zeigt dieselben Einträge, außer der Warnung zu Anrufen.
 
-**Jemanden zur Administration hinzufügen** (nur der Inhaber)
+![Auf dem Telefon öffnet die graue Schaltfläche „Personen“ unter „Verwaltung“ die Seitenliste.](img:admin-overview-phone)
+
+**Jemanden zur Administration hinzufügen (nur der Inhaber)**
 
 Verwaltung › Personen › Name der Person › Anmeldung und Geräte › **Zur Administration hinzufügen**, mit deinem Passwort bestätigt. **Administratorrechte entziehen** macht es rückgängig.
 
-**Die Inhaberschaft übergeben** (nur der Inhaber)
+**Die Inhaberschaft übergeben (nur der Inhaber)**
 
 Danach hast du Administratorrechte und kannst die Inhaberschaft nicht selbst zurückholen.
 

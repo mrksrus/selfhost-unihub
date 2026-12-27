@@ -24,6 +24,8 @@ When a call ends, the call screen says why. Find the sentence here.
 
 Press it. A small box says why, for example **Your administrator turned calls off.** or **Unlock Chat to call.**
 
+![Below the grey phone icon, a small box with a lock: Your administrator turned calls off.](img:calls-not-connecting-grey)
+
 ### If it does not work
 
 - **Tap for sound** on the call screen: your browser blocked the sound. Tap it.

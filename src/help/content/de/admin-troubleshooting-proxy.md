@@ -33,6 +33,6 @@ Für Pufferung zeigt UniHub keine eigene Meldung.
 - Der Start bricht mit „Configuration refused:“ und einer Liste ab: Ein Wert der Umgebung ist ungültig.
 - Ein geänderter Wert der Umgebung wirkt nicht: Ein bloßer Neustart des Containers übernimmt ihn nicht. Erstelle den Container neu (`docker compose up -d`).
 - `/health` antwortet mit 503 und `"database": "unavailable"`: die Datenbank. Siehe [Versionen, Updates und die Health-Adresse](help:admin-updates).
-- Jede Anfrage antwortet mit 503 `RESTORE_IN_PROGRESS`: Eine Wiederherstellung läuft. Siehe [Ein Backup wiederherstellen oder auf einen neuen Server umziehen](help:admin-restore).
+- Der Server antwortet auf jede Anfrage außer `/health` und `/api/version` mit 503 `RESTORE_IN_PROGRESS`: Eine Wiederherstellung läuft. Siehe [Ein Backup wiederherstellen oder auf einen neuen Server umziehen](help:admin-restore).
 
 Was die Seiten der Verwaltung selbst melden: [Fehlersuche: was die Seiten der Verwaltung melden](help:admin-troubleshooting).

@@ -12,6 +12,9 @@ search: Anhang, Foto, Screenshot, Dokument, Audionachricht, Sprachmemo, Sprachno
 
 1. Tippe im Chat auf die Büroklammer neben dem Feld und wähle die Dateien. Oder ziehe sie auf den Chat, oder füge ein Bild in das Feld ein.
 2. Prüfe sie über dem Feld. Das X neben einer Datei nimmt sie wieder heraus.
+
+![Über dem Nachrichtenfeld stehen zwei Anhänge mit je einem X rechts zum Entfernen.](img:chat-files-voice-clip)
+
 3. Tippe auf den Pfeil, um zu senden.
 
 Eine Nachricht fasst bis zu 10 Dateien.
@@ -21,11 +24,13 @@ Eine Nachricht fasst bis zu 10 Dateien.
 1. Tippe auf das Mikrofon neben dem Feld und sprich.
 2. Tippe auf den Pfeil, um sie sofort zu senden, oder auf das Papierkorb-Symbol, um sie zu verwerfen.
 
+![Die Aufnahmeleiste zeigt links den Papierkorb, daneben die Aufnahmezeit und die Höchstdauer von zehn Minuten und rechts den Sendepfeil.](img:chat-files-voice-recorder)
+
 Eine Sprachnachricht kann 10 Minuten lang sein. Bei 10 Minuten endet die Aufnahme und wartet über dem Feld, bis du sie sendest.
 
 **Was du bekommst**
 
-Tippe auf ein Bild oder eine PDF-Datei, um sie zu öffnen. Andere Dateien haben neben ihrem Namen einen Pfeil nach unten zum Speichern.
+Tippe zum Öffnen auf ein Bild oder eine PDF-Datei. Andere Dateien haben neben ihrem Namen einen Pfeil nach unten zum Speichern.
 
 UniHub holt eine Datei bei jedem Öffnen neu; du brauchst also eine Verbindung. Eine Datei bleibt so lange wie ihre Nachricht. Wer später zu einem Gruppenchat dazukommt, kann ältere Dateien nicht öffnen.
 
@@ -33,7 +38,7 @@ UniHub holt eine Datei bei jedem Öffnen neu; du brauchst also eine Verbindung. 
 
 - **Dateien in einem Chat dürfen höchstens 50 MB groß sein.**: Die Zahl legt deine Administration fest. Deine Grenze steht unter **Einstellungen** › **Chat** › **Nachrichten und Dateien**.
 - **Sprachnachrichten können in diesem Browser nicht aufgenommen werden**: Nimm einen anderen Browser.
-- Eine große Datei schlägt fehl, obwohl sie unter der Grenze liegt: Sage es deiner Administration.
+- Eine große Datei lässt sich trotz erlaubter Größe nicht senden: Sage deiner Administration Bescheid.
 
 Verwandt: [Jemandem im Chat schreiben](help:chat-start) · [Einen Gruppenchat beginnen](help:chat-group) · [Etwas aufnehmen oder eine Audiodatei importieren](help:media-recordings)
 
@@ -53,7 +58,7 @@ Verwaltung › Richtlinien: **Größte Datei in einem Chat** (10, 25, 50 oder 10
 ### Grenzen
 
 - Höchstens 10 Dateien je Nachricht; Sprachnachrichten höchstens 10 Minuten.
-- Der Bildschirm prüft die Größe der Datei selbst, der Server die verschlüsselte Größe, die etwas größer ist. Ein Upload hat höchstens 101 MiB.
+- Vor dem Hochladen prüft UniHub die Größe der Originaldatei. Der Server prüft die etwas größere verschlüsselte Datei. Je Upload sind höchstens 101 MiB erlaubt.
 - Eine Person liest ihre Grenze unter Einstellungen › Chat › Nachrichten und Dateien: „Dateien bis <n> MB“.
 
 ### Der Reverse-Proxy
@@ -65,8 +70,8 @@ Er muss auf `/api/chat/conversations/<id>/attachments` Anfragen mit mindestens 1
 
 ### Wenn es fehlschlägt
 
-- „Dateien in einem Chat dürfen höchstens 50 MB groß sein.“ (die Zahl der Richtlinie): Der Bildschirm hängt die Datei nicht an, und der Server lehnt mit einem gleichlautenden Satz ab.
-- Große Dateien schlagen unter der Grenze fehl: Der Reverse-Proxy lehnt die Anfrage ab.
+- „Dateien in einem Chat dürfen höchstens 50 MB groß sein.“ (die Zahl der Richtlinie): UniHub hängt die Datei nicht an. Auch der Server lehnt eine zu große Datei mit derselben Meldung ab.
+- Das Hochladen großer Dateien scheitert trotz erlaubter Größe: Der Reverse-Proxy lehnt die Anfrage ab.
 - „Aufnahme konnte nicht gestartet werden“ mit „UniHub darf das Mikrofon nicht verwenden. …“ oder „Auf diesem Gerät wurde kein Mikrofon gefunden.“
 - „Sprachnachrichten können in diesem Browser nicht aufgenommen werden“.
 - „Diese Datei konnte nicht geöffnet werden“ mit dem Grund und **Erneut versuchen**.

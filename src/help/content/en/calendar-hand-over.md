@@ -12,9 +12,14 @@ search: transfer, transfer ownership, change owner, give away, pass on, take ove
 2. Press the two sliders beside your calendar. With a mouse, point at the calendar to see them. On a phone, first tap **All calendars** or the calendar count under the page title.
 3. Beside **Owner**, press **Hand over…**.
 4. Under **New owner**, type a name and choose the person.
+
+![In Hand over Personal, a name is typed under New owner and Blair Example is chosen; Offer is at the bottom right.](img:calendar-hand-over-offer)
+
 5. Press **Offer**.
 
 Your calendar now says **Offered to …**. It becomes theirs, with all its events, when they press **Accept** at the top of their calendar list. Until then, **Withdraw offer** in the calendar's settings takes the offer back.
+
+![At the top of the calendar list, Blair Example offers the calendar Support rota, with Accept and Decline.](img:calendar-hand-over-accept)
 
 Afterwards you can still edit the calendar, and everyone it is shared with keeps it. The new owner decides who it is shared with, and can take your access away.
 

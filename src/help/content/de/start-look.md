@@ -10,6 +10,9 @@ search: Dunkelmodus, Dark Mode, heller Modus, Nachtmodus, Tagmodus, Farben, Farb
 1. Öffne **Einstellungen** und wähle **Darstellung**.
 2. Wähle unter **Design** entweder **Dunkel**, **Hell** oder **System**. **System** richtet sich nach deinem Gerät.
 3. Wähle unter **Dunkler Stil** oder **Heller Stil** einen Stil.
+
+![Ein Häkchen markiert den ausgewählten Stil in der Vorschauübersicht.](img:start-look-looks)
+
 4. Wähle unter **Akzentfarbe** die Farbe für Schaltflächen und Links.
 
 Jede Änderung siehst du sofort. Zu speichern gibt es nichts.

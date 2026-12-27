@@ -7,19 +7,22 @@ search: Projekt, Teamaufgabe, gemeinsame Aufgabe, mehrere Zuständige, mehrere V
 
 ## user
 
-Eine Aufgabe hat höchstens eine Person; gib deshalb jeder Person ihren Teil als Unteraufgabe.
+Du kannst eine Aufgabe nur einer Person zuweisen. Gib deshalb jeder Person ihren Teil als Unteraufgabe.
 
 1. Öffne **Aufgaben** und füge der Aufgabe für jeden Teil eine Unteraufgabe hinzu: Lies [Eine Aufgabe in Unteraufgaben teilen](help:todo-subtasks).
 2. Tippe an einer Unteraufgabe auf **⋯** und wähle **Zuweisen…**.
+
+![Das Menü ⋯ einer Unteraufgabe, darin Zuweisen… und Fälligkeitsdatum….](img:todo-projects-menu)
+
 3. Wähle die Person.
 4. Tippe an der Unteraufgabe noch einmal auf **⋯** und wähle **Fälligkeitsdatum…**. Wähle den Tag und tippe auf **Speichern**.
 5. Wiederhole das für die anderen Unteraufgaben.
 
-Jede Unteraufgabe zeigt jetzt die Initialen der Person und ihren Tag. Jede Person findet ihren Teil unter **Mir zugewiesen**, mit dem Namen der Aufgabe.
+An jeder Unteraufgabe stehen jetzt die Initialen der Person und das Fälligkeitsdatum. Jede Person findet ihren Teil unter **Mir zugewiesen**, mit dem Namen der Aufgabe.
 
 Jede Person kann ihren eigenen Teil beginnen und abhaken.
 
-Um alle Teile zu sehen und wer sie hat, tippe an der Aufgabe auf **⋯** und wähle **Als Board öffnen**.
+Tippe bei der Aufgabe auf **⋯** und wähle **Als Board öffnen**. Dort siehst du alle Teile und wem sie zugewiesen sind.
 
 Ist der letzte Teil abgehakt, ist die Aufgabe noch offen. Hake die Aufgabe selbst ab.
 

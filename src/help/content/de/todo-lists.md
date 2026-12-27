@@ -19,6 +19,8 @@ Wähle in **Aufgaben** unter **Liste** die Liste oder **Alle Listen**. In einem 
 2. Tippe auf die zwei Schieberegler neben dem Kalender. Mit der Maus fährst du dazu über den Kalender.
 3. Schalte **Termine dieses Kalenders in Aufgaben anzeigen** ein.
 
+![Die Einstellungen von Personal mit eingeschaltetem Schalter Termine dieses Kalenders in Aufgaben anzeigen.](img:calendar-your-calendars-settings)
+
 Der Kalender ist jetzt eine deiner Listen. Schaltest du das wieder aus, verschwindet er aus Aufgaben; gelöscht wird nichts.
 
 **Die Liste für neue Aufgaben wählen**

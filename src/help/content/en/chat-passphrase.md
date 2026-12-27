@@ -17,12 +17,15 @@ search: chat password, secret phrase, PIN, encrypted, E2EE, secure chat, set up 
 
 Chat opens, and people can write to you from now on.
 
-Keep the passphrase where you will find it again. You need it for Chat on a new phone or browser. Without it and without another signed-in device, a lost device means your earlier messages are lost. Nobody can restore them, not your administrator either.
+Keep the passphrase where you will find it again. You need it for Chat on a new phone or browser, and each time you sign in again. Without it and without another signed-in device, a lost device means your earlier messages are lost. Nobody can restore them, not your administrator either.
 
 **Change it**
 
 1. On a device that shows your chats, open **Settings** and choose **Chat**.
 2. Under **Chat passphrase**, press **Set a new passphrase…**.
+
+![Settings › Chat, the section Chat passphrase with Set a new passphrase….](img:chat-passphrase-settings)
+
 3. Enter the new passphrase twice. Under **Your password**, enter the password you sign in with. The old passphrase is not needed.
 4. Press **Set new passphrase**.
 
@@ -45,7 +48,7 @@ Each person chooses the passphrase at the first opening of Chat and changes it u
 - The passphrase never leaves the person's devices. The server holds only the backup of the person's history key, wrapped by the passphrase.
 - At least 12 characters after Unicode normalisation, typed twice. A weak one is accepted with a hint. It cannot be skipped: Chat cannot be used before.
 - **Set a new passphrase…** needs the account password and a device that holds the history, not the old passphrase. It replaces the passphrase on all the person's devices.
-- **Start a new key…** is for someone without such a device. Every message that no signed-in device of theirs still holds is lost. Messages on their devices are sealed again under the new key; other people keep theirs. It is written to the security log as `chat.new_key`.
+- **Start a new key…** is for someone without such a device. Only the earlier messages on the device that starts it are kept, sealed again under the new key. What that device does not hold is lost. Other people keep theirs. It is written to the security log as `chat.new_key`.
 
 ### What you cannot do
 

@@ -3,7 +3,7 @@ id: contacts-directory
 section: contacts
 title-user: Look up people in your organisation, and fill in your own entry
 title-admin: The company directory
-search: colleagues, coworkers, staff list, team list, phone list, employee list, who works here, extension, my number, hide me, opt out, visible to others, global address list, GAL, org chart
+search: colleagues, coworkers, staff list, team list, phone list, employee list, who works here, extension, my number, hide me, opt out, visible to others, global address list, GAL, org chart, autocomplete
 ---
 
 ## user
@@ -22,7 +22,7 @@ You see their name, email address, phone number, job title, department and group
 
 The notice **Directory entry saved** appears. Your name and email address come from your account. You change the name further up on the same page, under **Name**.
 
-The list holds everyone with an account. You cannot take yourself out of it.
+The list holds everyone with an active account. You cannot take yourself out of it.
 
 ### If it does not work
 
@@ -41,7 +41,7 @@ Contacts › Shared › **Company**. Each person keeps their entry under Setting
 - The directory is computed on each read from the active accounts. It is not stored as contacts. Someone who has not used their setup link yet is listed; a deactivated person leaves at once.
 - An entry shows the account's name and email, the person's groups, and three stored fields (table `directory_entries`): phone (64 characters), job title (255), department (255).
 - Nobody changes an entry through the book: "The company directory is read-only; each person keeps their own entry under Settings › Profile."
-- Your correction of someone's entry is recorded in the activity log.
+- Your correction of someone's entry is recorded in the security log.
 - The directory also feeds the recipient suggestions in Mail, the search, "Also in" on a person's own contact, the offline copy and the phone's contacts.
 
 ### What you can set
@@ -54,6 +54,6 @@ Admin › Policies › Contacts › **Company directory shows**: **Whole organis
 
 ### What people ask
 
-- "Who can read my entry?" Settings › Profile says "Everyone with an account on this server can read it." With **Own groups**, only the people who share a group with the person read it.
+- "Who can read my entry?" Settings › Profile says "Everyone with an account on this server can read it." With **Own groups**, only administrators and the people who share a group with the person read it.
 - "Can I be left out?" No. Every active account is listed.
 - "A colleague's number is wrong." They change it under Settings › Profile, or you correct it.

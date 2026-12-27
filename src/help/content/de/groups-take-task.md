@@ -13,11 +13,11 @@ search: nehmen, schnappen, melden, selbst zuweisen, mir zuweisen, mir selbst zuw
 3. Suche eine Aufgabe ohne Initialen. Die hat noch niemand.
 4. Tippe am Ende ihrer Zeile auf **⋯** und wähle **Aufgabe übernehmen**.
 
-![Im Menü rechts neben der freien Aufgabe steht „Aufgabe übernehmen“ an erster Stelle.](img:groups-take-task-menu)
+![Im geöffneten Menü „⋯“ neben der freien Aufgabe steht „Aufgabe übernehmen“ ganz oben.](img:groups-take-task-menu)
 
 Der Hinweis **In Arbeit und bei dir** erscheint, und die Aufgabe zeigt deine Initialen.
 
-Um zu sehen, wer was hat, wähle **Board** und unter **Gruppieren nach** den Eintrag **Nach Person**. Aufgaben, die niemand hat, stehen unter **Frei zum Übernehmen**.
+Um zu sehen, wer was hat, wähle **Board** und dann **Nach Person**. Aufgaben, die niemand hat, stehen unter **Frei zum Übernehmen**.
 
 Schaffst du die Aufgabe doch nicht, tippe in ihrer Zeile auf **⋯** und wähle **Aufgabe zurückgeben**. Sie ist dann wieder frei.
 
@@ -35,8 +35,8 @@ Als Leitung der Gruppe: Seite der Gruppe › Kalender › **Neuer Kalender**. Al
 ### So funktioniert es
 
 - Beide gehören der Gruppe, nicht einer Person. Die Leitung der Gruppe und die Administration verwalten sie.
-- **Gruppenkalender:** Mitglieder bekommen **Darf Unteraufgaben hinzufügen**. Sie lesen die Termine, setzen eigene Erinnerungen und fügen Unteraufgaben hinzu. Seine Termine erscheinen nicht in Aufgaben.
-- **Aufgabenliste der Gruppe:** Mitglieder bekommen **Darf bearbeiten**. Sie fügen Aufgaben hinzu, weisen sie einander zu und verschieben sie.
+- Im Gruppenkalender bekommen Mitglieder **Darf Unteraufgaben hinzufügen**. Sie lesen die Termine, setzen eigene Erinnerungen und fügen Unteraufgaben hinzu. Seine Termine erscheinen nicht in Aufgaben.
+- In der Aufgabenliste der Gruppe bekommen Mitglieder **Darf bearbeiten**. Sie fügen Aufgaben hinzu, weisen sie einander zu und verschieben sie.
 - **Aufgabe übernehmen** oder ein Klick auf den Kreis startet eine freie Aufgabe und weist sie dem Mitglied zu. Der Server sperrt die Zeile, während er Mitgliedschaft und Zuweisung prüft. So können nicht zwei Personen dieselbe Aufgabe übernehmen.
 - Ein Mitglied gibt nur die eigene Aufgabe in Arbeit frei: mit **Aufgabe zurückgeben** oder **Zurück zu Offen**.
 - Wer die Liste bearbeitet, kann eine Aufgabe beginnen, ohne sie zu übernehmen: **Nach In Arbeit verschieben, frei lassen**.

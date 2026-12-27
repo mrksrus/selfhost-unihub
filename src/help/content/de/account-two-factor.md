@@ -14,6 +14,9 @@ Mit der **Zwei-Faktor-Authentifizierung** brauchst du zum Anmelden dein Passwort
 2. Öffne **Einstellungen** und wähle **Sicherheit und Geräte**.
 3. Tippe neben **Zwei-Faktor-Authentifizierung** auf **Einrichten**.
 4. Scanne den Code mit der Authenticator-App. Auf dem Telefon selbst tippst du stattdessen auf **In Authenticator-App öffnen**.
+
+![Im Einrichtungsfenster steht links der QR-Code und rechts daneben „In Authenticator-App öffnen“.](img:account-two-factor-scan)
+
 5. Gib dein **Aktuelles Passwort** und den 6-stelligen **Authenticator-Code** aus der App ein.
 6. Tippe auf **Einschalten**.
 7. Bewahre die zehn Wiederherstellungscodes sicher auf und tippe dann auf **Fertig**. UniHub zeigt sie nicht noch einmal.

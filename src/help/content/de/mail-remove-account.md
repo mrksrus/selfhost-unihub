@@ -15,7 +15,13 @@ In beiden Fällen bleiben deine E-Mails bei deinem E-Mail-Dienst (zum Beispiel G
 
 1. Öffne **E-Mail**. Auf dem Telefon tippst du auf den Namen unter dem Seitentitel.
 2. Tippe auf das **X** neben dem Konto. Mit der Maus erscheint es, wenn du auf das Konto zeigst.
+
+![Zeigst du auf „Work“, erscheint rechts neben dem Stift das umrandete X.](img:mail-remove-account-x)
+
 3. Wähle **Trennen und E-Mails behalten** oder **Konto mit seinen E-Mails entfernen**.
+
+![Das Fenster „E-Mail-Konto trennen?“ mit „Trennen und E-Mails behalten“ und „Konto mit seinen E-Mails entfernen“.](img:mail-remove-account-choice)
+
 4. Zum Entfernen gibst du die Adresse des Kontos ein und tippst auf **Konto und E-Mails entfernen**.
 
 Ein getrenntes Konto bleibt in der Liste, mit **Getrennt · lokale E-Mails behalten**. Tippe auf seinen Stift, um es wieder zu nutzen. Tippe auf das Mülleimer-Symbol daneben, um seine E-Mails später aus UniHub zu löschen.
@@ -24,7 +30,7 @@ Ein getrenntes Konto bleibt in der Liste, mit **Getrennt · lokale E-Mails behal
 
 - Eine Auswahl ist grau: Deine Administration erlaubt das nicht.
 - **Entfernen blockiert:** oder **Löschen blockiert:**, weil Kalender aus ist: Öffne **Einstellungen** › **Seiten und Module** und schalte **Kalender und Aufgaben** ein. Versuche es dann erneut.
-- Blockiert wegen eines ungeklärten Ausgangs: Verbinde das Konto erneut. Lies dann [Eine Änderung klären, die auf deinen E-Mail-Dienst wartet](help:mail-pending-changes).
+- Blockiert wegen eines ungeklärten Ausgangs: Dein E-Mail-Dienst hat eine Änderung noch nicht bestätigt. Verbinde das Konto erneut und lies dann [Eine Änderung klären, die auf deinen E-Mail-Dienst wartet](help:mail-pending-changes).
 
 Verwandt: [Ein E-Mail-Konto hinzufügen](help:mail-add-account) · [Mehrere E-Mail-Konten nutzen](help:mail-accounts) · [Deine Daten oder dein Konto löschen](help:account-delete)
 

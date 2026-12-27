@@ -10,6 +10,9 @@ search: dark mode, light mode, night mode, day mode, colours, colors, color sche
 1. Open **Settings** and choose **Appearance**.
 2. Under **Theme**, choose **Dark**, **Light** or **System**. **System** follows your device.
 3. Under **Dark look** or **Light look**, choose a look.
+
+![A tick marks the selected look in the grid of previews.](img:start-look-looks)
+
 4. Under **Accent colour**, choose the colour of buttons and links.
 
 Each change shows at once. There is nothing to save.

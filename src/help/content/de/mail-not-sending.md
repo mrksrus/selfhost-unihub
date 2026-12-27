@@ -10,23 +10,22 @@ search: ausgehend, hängt, bleibt hängen, unzustellbar, zurückgekommen, kann n
 
 UniHub hat keinen Postausgang. Eine E-Mail geht hinaus, wenn du auf **Senden** tippst, oder nach der **Sendeverzögerung**, wenn du eine eingestellt hast. Ein Hinweis meldet, wenn das nicht geklappt hat.
 
-- **E-Mail konnte nicht gesendet werden**: Die E-Mail ist nicht hinausgegangen und bleibt geöffnet. Die Zeile darunter nennt den Grund; siehe unten.
-- **Die E-Mail wurde vielleicht gesendet**: Sieh unter **Gesendet** nach oder frag einen Empfänger. Sende sie nur erneut, wenn sie nicht angekommen ist, sonst kann sie zweimal hinausgehen.
+- **E-Mail konnte nicht gesendet werden**: Die E-Mail ist nicht hinausgegangen und bleibt geöffnet.
+- **Die E-Mail wurde vielleicht gesendet**: Sieh unter **Gesendet** nach oder frage einen Empfänger. Sende sie nur erneut, wenn sie nicht angekommen ist. Sonst kann sie zweimal hinausgehen.
 - **Wird noch gesendet**: Warte einen Moment und sieh dann unter **Gesendet** nach.
 
 **Die Zeile unter „E-Mail konnte nicht gesendet werden“**
 
-- **Das E-Mail-Konto ist inaktiv oder getrennt**: Verbinde das Konto erneut. Lies [Herausfinden, warum keine E-Mails ankommen](help:mail-not-arriving).
-- **Kein Passwort hinterlegt**: Öffne **E-Mail**, tippe auf den Stift des Kontos, gib das Passwort ein und tippe auf **Änderungen speichern**.
+- Sie wiederholt nur **E-Mail konnte nicht gesendet werden**: Das Konto ist vielleicht getrennt oder hat kein Passwort. Öffne **E-Mail** und tippe auf den Stift des Kontos. Gib das Passwort ein und tippe auf **Änderungen speichern**, oder tippe auf **Erneut anmelden**, wenn es dort steht. Lies [Herausfinden, warum keine E-Mails ankommen](help:mail-not-arriving).
 - Sie beginnt mit **Microsoft hat das Senden** oder **Google hat das Senden**: Bei Microsoft oder Google muss etwas eingeschaltet werden. Zeige die ganze Meldung der Person, die diese Konten betreut.
 
 **Eine E-Mail, die du für später geplant hast**
 
-Sie wartet bis zu ihrem Zeitpunkt in den **Entwürfen**. Steht dort **Nicht gesendet** oder **Vielleicht gesendet: Sieh unter Gesendet nach**, lies [Eine E-Mail später senden](help:mail-send-later).
+Sie wartet bis zum gewählten Zeitpunkt in den **Entwürfen**. Steht dort **Nicht gesendet** oder **Vielleicht gesendet: Sieh unter Gesendet nach**, lies [Eine E-Mail später senden](help:mail-send-later).
 
 ### Wenn es nicht klappt
 
-- **Nicht gesendet: lässt sich nicht für alle verschlüsseln**: Lies [Eine E-Mail signieren oder nur für den Empfänger lesbar senden](help:mail-smime).
+- **Nicht gesendet: lässt sich nicht für alle verschlüsseln**: Lies [Eine E-Mail signieren oder auf dem Weg zum Empfänger schützen](help:mail-smime).
 - Gesendet, aber deine anderen E-Mail-Programme zeigen sie nicht: Lies [Eine E-Mail schreiben und senden](help:mail-write).
 
 Verwandt: [Eine E-Mail nach dem Senden noch stoppen](help:mail-stop-sending) · [Herausfinden, warum keine E-Mails ankommen](help:mail-not-arriving)
@@ -44,7 +43,7 @@ Jedes Senden ist eine einzige Anfrage an den Server. Einen Postausgang gibt es n
 
 ### Wenn es fehlschlägt
 
-- „E-Mail konnte nicht gesendet werden“ (8 s) mit „Das E-Mail-Konto ist inaktiv oder getrennt“ oder „Kein Passwort hinterlegt“: Die Person verbindet das Konto in seinem Bearbeiten-Dialog erneut.
+- „E-Mail konnte nicht gesendet werden“ (8 s) mit demselben Text darunter: Der Server gibt den Grund nicht weiter. Mögliche Ursachen: Das Konto ist inaktiv oder getrennt, oder es ist kein Passwort hinterlegt. Die Person verbindet das Konto in seinem Bearbeiten-Dialog erneut.
 - „E-Mail konnte nicht gesendet werden“ mit „Microsoft hat das Senden aus diesem Postfach abgelehnt. ‚Authentifiziertes SMTP‘ muss dafür bei Microsoft eingeschaltet werden (Microsoft 365 Admin Center, E-Mail, E-Mail-Apps verwalten).“
 - „E-Mail konnte nicht gesendet werden“ mit „Google hat das Senden aus diesem Postfach abgelehnt. In einer Organisation müssen IMAP und SMTP dafür erlaubt sein.“
 - „Die E-Mail wurde vielleicht gesendet“ (20 s, mit **Erneut senden**) und „Die Verbindung zum E-Mail-Server ging verloren, nachdem die Nachricht übergeben war; sie wurde also vielleicht gesendet. Sieh unter Gesendet nach oder frag einen Empfänger, bevor du sie erneut sendest.“

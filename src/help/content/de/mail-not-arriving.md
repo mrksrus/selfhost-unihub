@@ -8,8 +8,11 @@ search: empfange nichts, fehlt, Posteingang leer, aktualisiert nicht, hängt, ak
 
 ## user
 
-1. Öffne **E-Mail** und tippe oben rechts auf den Kreispfeil. UniHub holt sofort neue E-Mails.
+1. Öffne **E-Mail** und tippe oben rechts auf den Kreispfeil. UniHub holt sofort neue E-Mails. Öffnet sich stattdessen **E-Mail-Abgleich**, mache bei Schritt 3 weiter.
 2. Kommt nichts, tippe auf den kleinen Pfeil daneben (**Abgleichdetails**).
+
+![Der Kreispfeil und der kleine Pfeil oben rechts, darunter das offene Fenster „E-Mail-Abgleich“: eine Zeile unter jedem Konto und „Abgleich im Hintergrund“.](img:mail-not-arriving-details)
+
 3. Lies im Fenster **E-Mail-Abgleich** die Zeile unter jedem Konto.
 
 - **Nicht verbunden**: Den Grund nennt die Kontenliste, unter dem Namen des Kontos.

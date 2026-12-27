@@ -12,7 +12,7 @@ search: nachschlagen, suchen, Suche, wählen, telefonieren, Handy, Mobilnummer, 
 3. Öffne den Kontakt.
 4. Tippe auf eine Telefonnummer, um sie anzurufen, oder auf eine E-Mail-Adresse, um zu schreiben.
 
-Eine Telefonnummer öffnet die Telefon-App deines Geräts, eine E-Mail-Adresse sein E-Mail-Programm. Um stattdessen in UniHub zu schreiben, ändere **E-Mail-Adressen** unter **Einstellungen** › **E-Mail und Regeln**.
+Eine Telefonnummer öffnet die Telefon-App deines Geräts, eine E-Mail-Adresse eine neue E-Mail in UniHub. Um stattdessen die E-Mail-App deines Geräts zu nehmen, ändere **E-Mail-Adressen** unter **Einstellungen** › **E-Mail und Regeln**.
 
 Neben jeder Angabe steht eine Schaltfläche zum Kopieren. Mit der Maus fährst du über die Angabe, um die Schaltfläche zu sehen.
 
@@ -21,6 +21,8 @@ Neben jeder Angabe steht eine Schaltfläche zum Kopieren. Mit der Maus fährst d
 **Favoriten**
 
 Tippe im geöffneten Kontakt oben auf den Stern. Der Kontakt steht dann auch unter **Favoriten**. Mit der Maus fährst du in der Liste über einen Kontakt und klickst auf den Stern, der erscheint.
+
+![Der ausgefüllte Stern neben „Bearbeiten“ kennzeichnet Katherine Example als Favoritin.](img:contacts-find-call-star)
 
 ### Wenn es nicht klappt
 

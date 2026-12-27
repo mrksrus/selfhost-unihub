@@ -18,9 +18,11 @@ search: echt, echter Absender, gefälscht, Fälschung, Spoofing, Phishing, verif
 
 Tippe auf **Signiert**, um **Signiert von**, **Ausgestellt von** und **Gültig bis** zu sehen.
 
+![Unter „Signiert“ sind die Angaben „Signiert von“, „Ausgestellt von“ und „Gültig bis“ aufgeklappt.](img:mail-smime-received-details)
+
 ### Wenn es nicht klappt
 
-- **Verschlüsselt für ein Zertifikat, das in diesem Konto nicht installiert ist.**: Füge es unter **Zertifikate in den Einstellungen** hinzu. Lies [Eine E-Mail signieren oder nur für den Empfänger lesbar senden](help:mail-smime).
-- **Dieser Server kennt den Aussteller nicht**: Frage deine Administration, ob sie dem Aussteller vertraut.
+- **Verschlüsselt für ein Zertifikat, das in diesem Konto nicht installiert ist.**: Füge es unter **Zertifikate in den Einstellungen** hinzu. Lies [Eine E-Mail signieren oder auf dem Weg zum Empfänger schützen](help:mail-smime).
+- **Dieser Server kennt den Aussteller nicht**: Frage deine Administration, ob sie den Aussteller als vertrauenswürdig eintragen kann.
 
-Verwandt: [Eine E-Mail signieren oder nur für den Empfänger lesbar senden](help:mail-smime) · [Die Bilder einer E-Mail anzeigen](help:mail-pictures-links)
+Verwandt: [Eine E-Mail signieren oder auf dem Weg zum Empfänger schützen](help:mail-smime) · [Die Bilder einer E-Mail anzeigen](help:mail-pictures-links)

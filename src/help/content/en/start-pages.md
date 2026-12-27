@@ -21,6 +21,8 @@ On a computer, the pages are on the left, with **Search** above them and **Setti
 
 On a phone, the bottom bar holds four pages. **More** has the rest and **Settings**.
 
+![On a phone, the page More with the other pages, Settings, Help and Sign out, above the bottom bar.](img:start-pages-more)
+
 A number beside a page counts what is unread. The bell shows what waits for you. On a phone that is **Needs your attention**, at the top of **More**.
 
 ### If it does not work

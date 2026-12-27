@@ -11,6 +11,9 @@ A task has one person at most, so give each person their part as a subtask.
 
 1. Open **ToDo** and add one subtask to the task for each part: see [Split a task into subtasks](help:todo-subtasks).
 2. Press **⋯** on a subtask and choose **Assign…**.
+
+![The ⋯ menu of a subtask, with Assign… and Due date… among its entries.](img:todo-projects-menu)
+
 3. Choose the person.
 4. Press **⋯** on the subtask again and choose **Due date…**. Pick the day and press **Save**.
 5. Do the same for the other subtasks.

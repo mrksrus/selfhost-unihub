@@ -23,6 +23,8 @@ Open the contact and press **Edit**. Change what you want and press **Save**.
 
 Open the contact, press **⋯** and choose **Delete contact**, then **Delete**. The contact goes to the bin and can be restored from there.
 
+![The ⋯ menu of an open contact, with Copy to Suppliers and Delete contact.](img:contacts-add-menu)
+
 To delete several, tap the picture or initials in front of each name. Then press **Delete** at the top and confirm.
 
 **No groups**

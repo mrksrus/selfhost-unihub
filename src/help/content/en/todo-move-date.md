@@ -16,9 +16,11 @@ search: reschedule, postpone, defer, push back, tomorrow, change due date, chang
 - **No date**: the task waits under **No date**.
 - **Move to another list**: choose the list under **New list** and press **Move**. On a phone, tap the list and the task moves at once.
 
-A notice confirms the move. In another list, the task keeps its subtasks and its email.
+A notice confirms the move. The subtasks and the link to the email move with the task.
 
-With a mouse, point at the row instead: the sun is **Do today**, the clock is **Move to another time**. On a task that is due today, the sun takes the date away.
+With a mouse, point at the row instead: the sun is **Do today**, the calendar with a clock is **Move to another time**. On a task that is due today, the sun takes the date away.
+
+![Hovering over the task reveals a sun, a calendar with a small clock and a person icon before the handle and ⋯.](img:todo-move-date-hover)
 
 In the view **Open** you can also drag a task by the ≡ handle onto **Today**, **Later** or **No date**. On **Later** it asks for a time; a task without a date cannot go there. Dragging within a section changes the order.
 

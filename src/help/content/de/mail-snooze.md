@@ -2,21 +2,24 @@
 id: mail-snooze
 section: mail
 title-user: Eine E-Mail für später zurückstellen
-search: erinnern, Erinnerung, aufschieben, vertagen, wiedervorlegen, Wiedervorlage, nachfassen, wieder auftauchen, nicht jetzt, später erledigen, schlummern, snooze
+search: erinnern, Erinnerung, aufschieben, vertagen, wiedervorlegen, Wiedervorlage, nachfassen, wieder auftauchen, nicht jetzt, später erledigen, schlummern, snooze, zurücklegen
 ---
 
 ## user
 
 1. Öffne die E-Mail.
 2. Tippe oben auf das Uhr-Symbol (**Zurückstellen**).
+
+![Im Menü unter der Uhr stehen „In 1 Stunde“, „In 1 Tag“, „In 1 Woche“ und „Datum und Uhrzeit wählen…“.](img:mail-snooze-menu)
+
 3. Wähle eine Zeit wie **In 1 Stunde** oder wähle **Datum und Uhrzeit wählen…**.
 4. Bei einem eigenen Zeitpunkt stellst du ihn mindestens eine Minute im Voraus ein und tippst auf **Zurückstellen**.
 
-Die E-Mail verlässt ihre Liste und wartet unter **Zurückgestellt**. Zu ihrer Zeit ist sie wieder in ihrem Ordner, und du bekommst eine Benachrichtigung. **Rückgängig** im Hinweis **Zurückgestellt bis** holt sie sofort zurück.
+Die E-Mail verschwindet aus ihrer Liste und wartet unter **Zurückgestellt**. Zum gewählten Zeitpunkt ist sie wieder in ihrem Ordner, und du bekommst eine Benachrichtigung. Mit **Rückgängig** im Hinweis **Zurückgestellt bis** holst du sie sofort zurück.
 
 Um sie früher zurückzuholen, öffne **Zurückgestellt** und tippe bei der E-Mail auf **Zurückstellen beenden**.
 
-Auf dem Telefon hakst du die E-Mail in der Liste an, tippst auf das Verschieben-Symbol und wählst **Zurückstellen bis…**.
+Auf dem Telefon geht es auch in der Liste: Hake die E-Mail an, tippe auf das Verschieben-Symbol und wähle **Zurückstellen bis…**.
 
 **Ändern, was Zurückstellen tut**
 

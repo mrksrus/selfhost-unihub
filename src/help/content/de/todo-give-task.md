@@ -12,7 +12,7 @@ search: zuweisen, Zuweisung, Aufgabenzuweisung, Aufgabenverteilung, delegieren, 
 2. Tippe am Ende der Zeile der Aufgabe auf **⋯** und wähle **Zuweisen…**.
 3. Wähle die Person unter **Sehen diese Liste**, oder gib ihren Namen ein und wähle sie aus.
 
-![Unter „Sehen diese Liste“ stehen zwei Personen, und neben „Niemand“ steht ein Häkchen.](img:todo-give-task-picker)
+![In der geöffneten Personenauswahl ist unter „Sehen diese Liste“ Blair Example angehakt.](img:todo-give-task-picker)
 
 4. Fragt UniHub, ob du die Liste teilen willst, sieht die Person sie noch nicht. Mit **Teilen und zuweisen** kann sie die ganze Liste lesen und Unteraufgaben hinzufügen. Tippe nur darauf, wenn du das willst; sonst auf **Abbrechen**.
 

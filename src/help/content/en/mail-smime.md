@@ -1,7 +1,7 @@
 ---
 id: mail-smime
 section: mail
-title-user: Sign an email, or send one only the recipient can read
+title-user: Sign an email or protect it on its way to the recipient
 title-admin: S/MIME: signing and encryption
 search: digital signature, PKCS12, secure email, confidential, padlock, PGP, GPG, proof of sender, digital ID
 ---
@@ -24,10 +24,13 @@ Keep the file. If you press **Remove…** later, emails that arrive afterwards a
 **Sign or protect one email**
 
 1. Write your email and press the shield icon (**Security**).
-2. Turn on **Sign this message**. Recipients then see that it comes from your address and was not changed.
-3. Turn on **Encrypt this message** so that only the recipients and you can read it.
 
-Step 3 needs a certificate for every recipient. UniHub learns it from an email of theirs that shows **Signed**. For the others, choose **Send signed, not encrypted**.
+![In the menu below the shield, Sign this message is on and Encrypt this message is off.](img:mail-smime-security)
+
+2. Turn on **Sign this message**. Recipients can then check that it comes from your address and that its text and attachments were not changed. The signature does not cover the subject.
+3. Turn on **Encrypt this message**. Nobody can read the email on its way to the recipients. UniHub keeps its own copy readable: whoever runs UniHub, or has a backup and its key, can read it.
+
+Step 3 needs a certificate for every recipient. UniHub takes it from an email of theirs that shows **Signed**. If one is missing, choose **Send signed, not encrypted**: the email then goes to all recipients without the protection of step 3.
 
 ### If it does not work
 

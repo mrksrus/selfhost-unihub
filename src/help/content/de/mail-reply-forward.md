@@ -12,16 +12,20 @@ search: beantworten, zurückschreiben, weitergeben, weiterschicken, umleiten, An
 1. Öffne die E-Mail.
 2. Tippe auf **Antworten**, **Allen antworten** oder **Weiterleiten**.
 3. Gib beim **Weiterleiten** die Adresse unter **An** ein.
-4. Schreibe deinen Text und tippe auf **Senden**.
+4. Prüfe bei einer Antwort **An**. Dort steht die Adresse, von der die E-Mail kam, auch wenn der Absender für Antworten eine andere genannt hat.
+5. Schreibe deinen Text und tippe auf **Senden**.
 
 - **Antworten** geht nur an den Absender. **Allen antworten** geht auch an alle unter **An** und **Cc**, außer an dich.
 - Die frühere E-Mail steht als Nur-Text unter **Ursprüngliche Nachricht** oder **Weitergeleitete Nachricht**.
 - Eine Antwort geht von dem Konto aus, das die E-Mail empfangen hat. Auf dem Telefon kannst du **Von** ändern.
-- Eine Antwort geht an die Adresse, von der die E-Mail kam, auch wenn der Absender eine andere dafür nannte. Prüfe **An**.
+- Steht **Nachrichten als gelesen markieren** auf **Beim Antworten**, gilt die E-Mail als gelesen, sobald deine Antwort verschickt ist. Weiterleiten zählt nicht.
 
 **Eine E-Mail mit ihren Anhängen weiterleiten**
 
 1. Öffne die E-Mail und tippe unter **Anhänge** neben jeder Datei auf das Symbol zum Herunterladen.
+
+![Unter „Anhänge“ das Symbol zum Herunterladen am Ende der Zeile einer Datei.](img:mail-reply-forward-download)
+
 2. Tippe auf **Weiterleiten**.
 3. Tippe auf **Anhänge hinzufügen** und wähle die heruntergeladenen Dateien. Auf dem Telefon tippst du auf die Büroklammer.
 4. Gib die Adresse unter **An** ein und tippe auf **Senden**.

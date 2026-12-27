@@ -13,11 +13,11 @@ search: claim, volunteer, pick up, grab, take over, self-assign, assign to me, a
 3. Find a task without initials. Nobody has it yet.
 4. Press **⋯** at the end of its row and choose **Take task**.
 
-![Take task is the first item in the menu at the right of the unassigned task.](img:groups-take-task-menu)
+![The open ⋯ menu beside the unassigned task starts with Take task.](img:groups-take-task-menu)
 
 The notice **In progress and yours** appears, and the task shows your initials.
 
-To see who has what, choose **Board** and, under **Group by**, **By person**. Tasks nobody has are under **Free to take**.
+To see who has what, choose **Board** and then **By person**. Tasks nobody has are under **Free to take**.
 
 If you cannot do the task after all, press **⋯** on its row and choose **Hand back task**. It is free again.
 

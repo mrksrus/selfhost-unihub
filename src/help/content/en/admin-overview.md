@@ -17,11 +17,13 @@ The pages: People ([add a person](help:admin-add-person); [sign out, deactivate 
 
 In a narrow window or on a phone, the list of pages is a sheet: press the grey pill under the page's name. The yellow strip at the top of the list names what waits for you, each with a button: **Open**, or **Review** for security findings. The bell shows the same items except the calls warning.
 
-**Make someone an administrator** (owner only)
+![On a phone, the grey People button below Admin opens the page list.](img:admin-overview-phone)
+
+**Make someone an administrator (owner only)**
 
 Admin › People › the person's name › Sign-in and devices › **Make administrator**, confirmed with your password. **Remove administrator rights** undoes it.
 
-**Hand over ownership** (owner only)
+**Hand over ownership (owner only)**
 
 Afterwards you are an administrator and cannot take ownership back yourself.
 

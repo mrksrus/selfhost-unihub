@@ -10,6 +10,9 @@ search: verschachtelt, ordnen, aufräumen, Verzeichnis, Favorit, Reihenfolge, an
 
 1. Öffne **E-Mail** und tippe auf das Konto, für das der Ordner gedacht ist.
 2. Tippe neben **Ordner** auf das Ordnersymbol mit Zahnrad. Das Fenster **E-Mail-Ordner** öffnet sich.
+
+![Das Ordnersymbol mit Zahnrad neben „Ordner“, über der Ordnerliste.](img:mail-folders-manage-icon)
+
 3. Gib den Namen unter **Neuer Ordner** ein. Soll der Ordner in einem anderen liegen, wähle diesen unter **Innerhalb von**.
 4. Tippe auf **Hinzufügen**.
 
@@ -27,6 +30,9 @@ Einen Ordner, den auch dein E-Mail-Dienst hat, löscht UniHub auch dort, samt de
 
 1. Tippe in **E-Mail-Ordner** auf das Mülleimer-Symbol neben dem Ordner.
 2. Hake **Auch auf dem E-Mail-Server löschen, samt Nachrichten** an.
+
+![Die Frage „Garden club löschen?“ mit angehaktem „Auch auf dem E-Mail-Server löschen, samt Nachrichten“.](img:mail-folders-delete-server)
+
 3. Tippe auf **Auf dem Server und in UniHub löschen**.
 
 Bei einem Ordner, den es nur in UniHub gibt, tippst du auf **Ordner löschen**. Seine E-Mails kommen zurück in den **Posteingang**.

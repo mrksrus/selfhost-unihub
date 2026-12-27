@@ -10,17 +10,21 @@ search: voice memo, dictaphone, dictation, record a meeting, audio note, upload 
 
 1. Open **Recordings** and press **Record**. On a small screen it is the microphone at the top.
 2. Allow the microphone if your browser asks.
-3. Speak. **Pause** and **Resume** interrupt the recording; **Stop** ends it.
+3. Speak. Press **Pause** for a break and **Resume** to carry on. Press **Stop** to finish.
 4. Under **Save the recording**, enter a **Name**. **Tags** and **Category** are optional.
 5. Press **Save recording**.
 
-The recording uploads on its own, and you can leave the page. Until then it is listed under **On this device**.
+The recording uploads on its own. It stays under **On this device** until the upload finishes. You can leave the page. If UniHub tells you to keep the app open, wait for the upload to finish first.
 
-For a file you already have, choose **Import audio file** under **Recording lists** instead of step 1.
+**Import a file instead**
+
+Open **Recordings**. Under **Recording lists**, choose **Import audio file** and pick your file. Check the **Name** and press **Save recording**.
 
 **Play, change or delete**
 
 Press the round button on a recording to play it. Behind **⋯** are **Edit** for the name and the other fields, **Download**, **Download as MP3** and **Delete**. A deleted recording goes to the bin and can be restored from there.
+
+![The recording has a round play button on the left and a ⋯ menu on the right with Edit, Download, Download as MP3 and Delete.](img:media-recordings-menu)
 
 Recordings are yours alone; they cannot be shared. UniHub has no transcription.
 

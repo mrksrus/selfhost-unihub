@@ -18,9 +18,11 @@ Open the email and look under its sender and date:
 
 Press **Signed** to see **Signed by**, **Issued by** and **Valid until**.
 
+![Signed is expanded to show Signed by, Issued by and Valid until.](img:mail-smime-received-details)
+
 ### If it does not work
 
-- **Encrypted for a certificate that is not installed on this account.**: add it under **Certificates in Settings**. See [Sign an email, or send one only the recipient can read](help:mail-smime).
+- **Encrypted for a certificate that is not installed on this account.**: add it under **Certificates in Settings**. See [Sign an email or protect it on its way to the recipient](help:mail-smime).
 - **This server does not know the issuer**: ask your administrator to trust the issuer.
 
-Related: [Sign an email, or send one only the recipient can read](help:mail-smime) · [Show the pictures in an email](help:mail-pictures-links)
+Related: [Sign an email or protect it on its way to the recipient](help:mail-smime) · [Show the pictures in an email](help:mail-pictures-links)

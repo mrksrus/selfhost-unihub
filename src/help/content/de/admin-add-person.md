@@ -14,9 +14,9 @@ Personen fügt nur die Administration hinzu. Frage dort nach.
 Verwaltung › Personen › **Person hinzufügen**.
 
 1. Gib **E-Mail** und **Name** ein und wähle **Rolle** und **Gruppen**. **Administration** kann nur der Inhaber wählen.
-2. Wähle unter **So kommt die Person hinein** den **Einrichtungslink** (die Person wählt ihr Passwort selbst) oder ein **Anfangspasswort**: Gib es unter **Passwort der Person** ein (mindestens so lang, wie die Regeln verlangen) und teile es ihr mit.
+2. Wähle unter **Zugang für die Person** den **Einrichtungslink** (die Person wählt ihr Passwort selbst) oder ein **Anfangspasswort**: Gib es unter **Passwort der Person** ein (mindestens so lang, wie die Regeln verlangen) und teile es ihr mit.
 
-![Unter „Person hinzufügen“ ist „Einrichtungslink“ ausgewählt, darunter steht „Anfangspasswort“ zur Wahl.](img:admin-add-person-how)
+![Unter „Zugang für die Person“ ist „Anfangspasswort“ ausgewählt und das Feld „Passwort der Person“ zu sehen.](img:admin-add-person-how)
 
 3. Beim Einrichtungslink: Hake **Link zusätzlich per E-Mail senden** an, wenn der E-Mail-Versand des Servers eingerichtet ist.
 4. Gib **Dein Passwort** ein und wähle **Person hinzufügen**.

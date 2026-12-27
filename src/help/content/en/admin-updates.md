@@ -15,10 +15,11 @@ Update UniHub by pulling the new image and recreating the container. docs/UPGRAD
 
 ### How it works
 
-- No web page shows the running server version. `GET /api/version` (public) returns it as `server`, beside `minApp` and `android`. Admin › Backups names the version of each backup file.
+- No web page shows the running server version. `GET /api/version` (public) returns it as `server`, beside `minApp`, `android` and `ios`. Admin › Backups names the version of each backup file.
 - "UniHub update ready", in the bell and the Settings strip, tells a person that the server now serves a newer page. It does not announce a new UniHub release. **Refresh now** loads the page.
 - The Android app is built into the image and served at `/downloads/unihub.apk` (public). People get it under Settings › Offline reading › **Install**: [Installing: the web app and the Android app](help:start-install).
-- The app's version follows the server's. In the app, "Android app update" offers the newer file with **Download**. The app updates only to an APK signed with the installed app's key.
+- The app's version follows the server's. In the app, "Android app update" offers the newer file with **Download**; Settings › Offline reading › **App** offers it as **Update to <version>**. The app updates only to an APK signed with the installed app's key.
+- The iPhone app is not served by the server. Each build is on the project's GitHub releases and is installed from a computer with Sideloadly. It works fully only with a server that announces `ios`, from 0.44 on; with an older server it works as a browser. See [The iPhone app and the server](help:apps-iphone).
 - Each server supports a window of app versions; `minApp` is the oldest.
 - `GET /health` (public) answers 200 `{ "health": "ok", "database": "ok" }`.
 - It answers 200 `{ "health": "degraded", "database": "busy" }` while the database pool is full but answered in the last 10 minutes.

@@ -10,8 +10,9 @@ search: Privatsphäre, privat, vertraulich, ausspionieren, mitlesen, überwachen
 **Das sieht deine Administration**
 
 - deine Geräte und Anmeldungen, mit den Zeiten und der Netzwerkadresse
-- was du anlegst, änderst, verschiebst, löschst, teilst oder sendest, nie den Inhalt, wenn sie das aufzeichnet. UniHub sagt dir, wenn sie es tut.
+- wenn sie das aufzeichnet: was du anlegst, änderst, verschiebst, löschst, teilst oder sendest. Den Inhalt enthält die Aufzeichnung nie. UniHub sagt dir, wenn sie aufzeichnet.
 - die Namen der Kalender, die du teilst, die Titel der Einträge in deinem Papierkorb und die Größe deiner Dateien
+- die KI-Apps, die du verbunden hast; sie kann eine Verbindung beenden
 
 **Das kann sie tun**
 
@@ -27,7 +28,7 @@ Die Administration kann ein neues Passwort für dich setzen und sich dann mit de
 
 **Deine Chats**
 
-Deine Chats kann die Administration weder auf ihren Seiten noch in einem Backup lesen. Mit deinem Konto angemeldet, kann sie einen neuen Chat-Schlüssel beginnen. Von da an kann sie lesen, was dir geschrieben wird. Deine früheren Nachrichten kann sie nicht lesen. Diese sind dann auch für dich verloren.
+Deine Chats kann die Administration weder auf den Seiten der Verwaltung noch in einem Backup lesen. Meldet sie sich mit deinem Konto an, kann sie einen neuen Chat-Schlüssel beginnen. Von da an kann sie lesen, was dir geschrieben wird. Deine früheren Nachrichten kann sie nicht lesen, und auch für dich sind sie dann verloren.
 
 **Der Computer und seine Backups**
 

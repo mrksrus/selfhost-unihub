@@ -20,7 +20,7 @@ Der Hinweis **Aufgabe erstellt** erscheint. Eine Aufgabe ohne Zeit steht unter *
 
 Tippe auf den Kreis vor der Aufgabe: einmal für **In Arbeit**, noch einmal für **Erledigt**. Eine erledigte Aufgabe wandert in die Ansicht **Erledigt**; tippe dort auf ihren Kreis, um sie wieder zu öffnen.
 
-![Eine Aufgabe ohne Datum in Aufgaben mit dem Kreis vor ihrem Titel](img:todo-add-task-circle)
+![Unter „Ohne Datum“ ist der Kreis links neben dem Aufgabentitel blau umrandet.](img:todo-add-task-circle)
 
 Um die Aufgabe zu ändern, tippe am Ende ihrer Zeile auf **⋯** und wähle **Bearbeiten**. Bei einer Aufgabe mit Zeit änderst du dort auch die Erinnerungen.
 

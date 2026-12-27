@@ -37,9 +37,9 @@ Verwaltung › Servereinstellungen › Anrufe zeigt „Anrufe zwischen Netzwerke
 
 ### Was du festlegen kannst
 
-Verwaltung › Richtlinien › Chat › **Anrufe**. Ihr Text nennt Anrufe zwischen zwei Personen; sie gilt aber auch für das Beginnen von Gruppenanrufen und das Beitreten. Aus gilt für Anrufe, die ab dann begonnen werden; ein laufender Anruf wird nicht beendet.
+Verwaltung › Richtlinien › Chat › **Anrufe**. Der Text der Richtlinie nennt nur Anrufe zwischen zwei Personen. Die Richtlinie gilt aber auch, wenn jemand einen Gruppenanruf beginnt oder ihm beitritt. Schaltest du Anrufe aus, gilt das nur für neue Anrufe. Laufende Anrufe gehen weiter.
 
 ### Grenzen
 
-- Ein einziger API-Prozess trägt die Sockets; mehrere API-Replikate werden nicht unterstützt.
+- Ein einziger API-Prozess verwaltet die Sockets. Mehrere API-Replikate werden nicht unterstützt.
 - Firefox auf Android und Safari vor 26 rufen nur direkt an und nehmen an Gruppenanrufen nicht teil.

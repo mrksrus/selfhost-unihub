@@ -9,6 +9,9 @@ search: Abteilung, Verein, Familie, Mitgliedschaft, wer ist in meinem Team, wer 
 
 1. Öffne **Einstellungen** und wähle **Profil**.
 2. Sieh unter **Deine Gruppen** nach. Bei jeder Gruppe steht **Mitglied** oder **Du leitest sie**.
+
+![Deine Gruppen mit Support, die du leitest, und Finance, in der du Mitglied bist.](img:groups-your-groups-list)
+
 3. Tippe auf eine Gruppe, um ihre **Leitung** zu sehen.
 
 Eine Gruppe ist ein Kreis von Personen deiner Organisation, zum Beispiel ein Team. Was die Gruppe hat, bekommt jedes Mitglied:

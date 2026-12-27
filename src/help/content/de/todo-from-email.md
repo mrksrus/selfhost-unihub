@@ -11,16 +11,21 @@ search: E-Mail zu Aufgabe, E-Mail in Aufgabe umwandeln, Wiedervorlage, nachfasse
 2. Prüfe den **Titel**. Dort steht der Betreff der E-Mail.
 3. Wähle unter **Liste** eine Liste. Für eine neue tippst du auf **Neue Liste**, gibst einen Namen ein und tippst auf **Erstellen**.
 4. Wähle unter **Wann** entweder **Ohne Datum**, **Heute**, **Morgen** oder **Tag wählen**.
-5. Mit einem Tag kannst du daneben eine Uhrzeit eingeben. Lasse **Erinnere mich am Morgen** eingeschaltet; dann erinnert dich UniHub um 9:00 Uhr. Mit einer Uhrzeit heißt der Schalter **Erinnere mich** und erinnert dich dann.
+
+![Im Fenster Aufgabe hinzufügen ist unter Wann Morgen gewählt, mit einem Feld für die Uhrzeit und dem Schalter Erinnere mich am Morgen.](img:todo-from-email-when)
+
+5. Hast du einen Tag gewählt, kannst du daneben eine Uhrzeit eingeben. Lasse ohne Uhrzeit **Erinnere mich am Morgen** eingeschaltet, dann erinnert dich UniHub um 9:00 Uhr. Gibst du eine Uhrzeit ein, heißt der Schalter **Erinnere mich**, und UniHub erinnert dich zu dieser Zeit.
 6. Tippe auf **Aufgabe hinzufügen**.
 
 Der Hinweis **Aufgabe zu … hinzugefügt** nennt die Liste.
 
 In Aufgaben zeigt die Aufgabe einen grauen Block mit einem Briefumschlag und Betreff, Absender und Datum der E-Mail. Tippe dort auf **E-Mail anzeigen**, um sie wieder zu lesen.
 
+![Im grauen E-Mail-Block stehen „Planning notes“, Grace Example, Datum und Anhang, rechts daneben „E-Mail anzeigen“ und ein unterbrochenes Kettensymbol.](img:todo-from-email-block)
+
 Die Aufgabe behält nur diese Angaben und die Namen der Anhänge, nicht den Text der E-Mail. Löschst du die E-Mail, steht im Block **Nicht mehr in UniHub**.
 
-Diesen Block siehst nur du. Wem du die Aufgabe zuweist oder mit wem du die Liste teilst, sieht die E-Mail nicht.
+Diesen Block siehst nur du. Auch wenn du jemandem die Aufgabe zuweist oder die Liste teilst, sieht die andere Person die E-Mail nicht.
 
 Um die Verknüpfung zu lösen, tippe im Block auf die gebrochene Kette. **Rückgängig** im Hinweis stellt sie wieder her.
 

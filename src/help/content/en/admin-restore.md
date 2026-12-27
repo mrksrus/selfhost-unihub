@@ -33,7 +33,7 @@ The command runs only with `ENCRYPTION_KEY` in its environment. It refuses a dat
 - Scheduled sends are cancelled and their drafts come back unscheduled. Queued moves and flag changes need attention. Queued deletions at the provider are dropped.
 - Setup links, reset links and exports are deleted. Make a new setup link for anyone not yet set up.
 - The new-device check is quiet for 7 days.
-- The new installation has its own `ENCRYPTION_KEY` and `JWT_SECRET`. A backup from 0.42 on carries the old keys; one from 0.28 to 0.41 needs the old `ENCRYPTION_KEY` set first.
+- The new installation has its own `ENCRYPTION_KEY` and `JWT_SECRET`. Backups from 0.42 onwards include the old `ENCRYPTION_KEY`, not the old `JWT_SECRET`. For backups from 0.28 to 0.41, set the old `ENCRYPTION_KEY` on the new installation before restoring.
 
 ### When it fails
 

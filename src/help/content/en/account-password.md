@@ -16,7 +16,7 @@ search: reset password, lost password, password recovery, recover account, locke
 4. Enter a **New password**, and the same under **New password again**.
 5. Press **Change password**.
 
-Sign in with the new password. Every device that was signed in is signed out.
+Sign in with the new password. Every device that was signed in is signed out. Chat then asks for your chat passphrase.
 
 If the sign-in page has no **Forgot password?**, ask your administrator to set a new password for you.
 
@@ -27,7 +27,7 @@ If the sign-in page has no **Forgot password?**, ask your administrator to set a
 3. Enter your **Current password**, a **New password**, and the same under **New password again**.
 4. Press **Change password**.
 
-The notice **Password changed** appears. Every device is signed out, this one too. Sign in again with the new password.
+The notice **Password changed** appears. Every device is signed out, this one too. Sign in again with the new password. Chat then asks for your chat passphrase.
 
 ### If it does not work
 
@@ -39,15 +39,16 @@ Related: [Sign in and sign out](help:start-sign-in) · [Check where you are sign
 
 ## admin
 
-A person cannot sign in and has no **Forgot password?**: Admin › People › the person › **Set a new password** (**Set a password** for someone not set up yet). Enter the password and your own, then **Set password**. The person is signed out everywhere and signs in with the password you tell them.
+A person cannot sign in and has no **Forgot password?**: Admin › People › the person › **Set a new password** (**Set a password** for someone not set up yet). Enter the password and your own, then **Set password**. The person is signed out everywhere and signs in with the password you tell them. Chat then asks them for their chat passphrase.
 
 ### How it works
 
 - **Forgot password?** shows on the sign-in page only when server mail is set up and the rule **Resetting a forgotten password by email** (Admin › Policies › Sign-in) allows it for Everyone. By default the rule forbids it. A group's rule can forbid it again for its members: they get no mail but the same answer as everyone.
 - The page answers the same for every address, so it tells nobody who has an account.
 - The link carries 32 random bytes in its fragment; the server stores only a hash. It ends after 60 minutes, once used, when a newer one is asked for, or when the password is changed another way. Forbidding the reset again makes links already sent stop working.
-- A reset ends every session of the person and sends a "password changed" mail. It signs nobody in. It leaves two-factor authentication, devices, chat keys, the app-lock PIN and the passwords of mail and calendar accounts alone.
+- A reset ends every session of the person and sends a "password changed" mail. It signs nobody in. It leaves two-factor authentication, devices, the chat passphrase, the app-lock PIN and the passwords of mail and calendar accounts alone.
 - **Change password** in Settings › Security and devices signs out every device, the current one included.
+- Every session that ends empties the chat store on its device. After a reset, a changed password or a password you set, Chat shows earlier messages only once the person has entered their chat passphrase.
 - The rule **Shortest password** (12, 14, 16 or 20 characters) applies to passwords set from now on. Existing ones keep working.
 
 ### Limits

@@ -23,6 +23,8 @@ Der Hinweis **Kontakt hinzugefügt** erscheint.
 
 Öffne den Kontakt, tippe auf **⋯** und wähle **Kontakt löschen**, dann **Löschen**. Der Kontakt kommt in den Papierkorb und lässt sich von dort wiederherstellen.
 
+![Das Menü „⋯“ eines geöffneten Kontakts mit „Nach Suppliers kopieren“ und „Kontakt löschen“.](img:contacts-add-menu)
+
 Um mehrere zu löschen, tippe bei jedem auf das Bild oder die Initialen vor dem Namen. Tippe dann oben auf **Löschen** und bestätige.
 
 **Keine Gruppen**

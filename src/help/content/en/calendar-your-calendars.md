@@ -12,6 +12,9 @@ search: second calendar, new calendar, change name, unhide, visible, invisible, 
 
 1. Open **Calendar**. On a phone, first tap **All calendars** or the calendar count under the page title.
 2. Press **⋯** beside **Local Calendar** and choose **Add a calendar**.
+
+![The ⋯ menu beside Local Calendar shows Add a calendar above Delete account.](img:calendar-your-calendars-menu)
+
 3. Enter a **Name**. You cannot change it later.
 4. Choose a **Color** and press **Create calendar**.
 
@@ -23,6 +26,8 @@ Untick the box in front of a calendar to hide its events. For your own calendars
 
 For the rest, press the two sliders beside the calendar. With a mouse, point at the calendar to see them. Choose a **Colour**, or turn off **Show its events in ToDo**. That keeps its events out of ToDo and deletes nothing.
 
+![In the settings for Personal, Show its events in ToDo is off below the colour and strip choices.](img:calendar-your-calendars-off)
+
 **Delete**
 
 Press the two sliders, then **Delete calendar**, and **Delete calendar** again. The calendar and its events go to the bin and can be restored from there.
@@ -30,7 +35,7 @@ Press the two sliders, then **Delete calendar**, and **Delete calendar** again. 
 ### If it does not work
 
 - You want another name: a calendar of your own cannot be renamed, so your first one stays **Default**. Add a calendar with the name you want.
-- **Cannot delete the last calendar in this account. Delete the account instead.**: your last calendar stays. **Delete account** is refused too, with **Cannot delete the last local calendar account**. Untick the calendar to hide it.
+- **Cannot delete the last calendar in this account. Delete the account instead.**: untick the calendar to hide it. On your only local account, **Delete account** is refused too, with **Cannot delete the last local calendar account**. On a further local account, it deletes the account with its calendars and their events for good.
 - No **Delete calendar**: a calendar from elsewhere, for example Google, is deleted at that service.
 
 Related: [Add, change or delete an event](help:calendar-add-event) · [Share a calendar](help:calendar-share) · [Get back something you deleted](help:account-bin)

@@ -15,7 +15,7 @@ Verwaltung › Gruppen › **Neue Gruppe**. Gib **Name** (höchstens 100 Zeichen
 
 Auf der Seite der Gruppe:
 
-- **Personen hinzufügen**: Hake die Personen an und wähle **Hinzufügen**. Die Regeln der Gruppe gelten für sie sofort.
+- **Hinzufügen** über den Mitgliedern: Hake die Personen an und wähle noch einmal **Hinzufügen** (bei mehreren **2 Personen hinzufügen** und so weiter). Die Regeln der Gruppe gelten für sie sofort.
 - **Leitung**, der Schalter in der Zeile eines Mitglieds: Die Leitung nimmt Mitglieder auf, entfernt sie und benennt die Gruppe um.
 - **Entfernen** in der Zeile eines Mitglieds: Die Regeln der Gruppe gelten für die Person sofort nicht mehr.
 - **Regeln**: [Regeln für alle und für Gruppen](help:admin-rules).
@@ -27,16 +27,19 @@ Das Löschen lässt sich nicht rückgängig machen. Mit der Gruppe verschwinden:
 
 - ihre Regeln und Mitgliedschaften. Für die Mitglieder gelten nur noch die Regeln für alle und die ihrer anderen Gruppen; das kann lockerer sein.
 - jede Freigabe an die Gruppe. Auf der Seite steht „Niemandes Konto oder Daten werden gelöscht.“ Ein Gruppenkalender oder eine Aufgabenliste der Gruppe wird tatsächlich zu einem Kalender der Organisation mit allen Terminen, aber die früheren Mitglieder sehen ihn nicht mehr. Teile ihn unter Verwaltung › Kalender neu.
-- die Bindung an einen Gruppenchat. Der Chat behält seine Personen, jede als gewöhnliches Mitglied.
+- die Verbindung zu einem Gruppenchat. Alle bleiben als einfache Mitglieder im Chat.
 
 1. Wähle auf der Seite der Gruppe in der Zeile **Diese Gruppe löschen** die Schaltfläche **Gruppe löschen**.
+
+![In der Zeile „Diese Gruppe löschen“ steht rechts die Schaltfläche „Gruppe löschen“.](img:admin-groups-delete)
+
 2. Gib **Dein Passwort** ein und wähle **Gruppe löschen**.
 
 ### So funktioniert es
 
 - Der Inhaber und die Administration erstellen und löschen Gruppen und legen die Leitung fest. Nur das Löschen fragt nach dem Passwort.
 - Ein Mitglied bekommt die Stufe eines Gruppenkalenders, sobald es der Gruppe beitritt, und verliert sie, wenn es die Gruppe verlässt.
-- Ein Chat folgt der Gruppe nur, wenn er auf der Seite der Gruppe mit **Neuer Gruppenchat** erstellt wurde: Wer in die Gruppe aufgenommen wird, tritt dem Chat bei; wer entfernt wird, verlässt ihn.
+- Ein Chat folgt der Gruppe, wenn er auf der Seite der Gruppe mit **Neuer Gruppenchat** oder im Chat mit **Die Mitglieder einer Gruppe** erstellt wurde. Wer in die Gruppe aufgenommen wird, tritt dem Chat bei; wer aus der Gruppe entfernt wird, verlässt ihn.
 - Gruppen haben kein eigenes Adressbuch; ein geteiltes Adressbuch wird mit einer Gruppe geteilt wie mit einer Person.
 
 ### Wenn es fehlschlägt

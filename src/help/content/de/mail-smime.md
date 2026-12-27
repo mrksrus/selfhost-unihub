@@ -1,7 +1,7 @@
 ---
 id: mail-smime
 section: mail
-title-user: Eine E-Mail signieren oder nur für den Empfänger lesbar senden
+title-user: Eine E-Mail signieren oder auf dem Weg zum Empfänger schützen
 title-admin: S/MIME: Signieren und Verschlüsseln
 search: Verschlüsselung, digitale Signatur, digitale Unterschrift, signierte E-Mail, PKCS12, sichere E-Mail, vertraulich, Schloss, PGP, GPG, Absendernachweis, digitale ID, Zertifikat abgelaufen
 ---
@@ -24,10 +24,13 @@ Bewahre die Datei auf. Tippst du später auf **Entfernen…**, lassen sich E-Mai
 **Eine einzelne E-Mail signieren oder schützen**
 
 1. Schreibe deine E-Mail und tippe auf das Schild-Symbol (**Sicherheit**).
-2. Schalte **Diese Nachricht signieren** ein. Die Empfänger sehen dann, dass sie von deiner Adresse kommt und nicht geändert wurde.
-3. Schalte **Diese Nachricht verschlüsseln** ein, damit nur die Empfänger und du sie lesen können.
 
-Schritt 3 braucht für jeden Empfänger ein Zertifikat. UniHub lernt es aus einer E-Mail dieser Person, bei der **Signiert** steht. Für die anderen wählst du **Signiert senden, nicht verschlüsselt**.
+![Im Menü unter dem Schild ist „Diese Nachricht signieren“ eingeschaltet und „Diese Nachricht verschlüsseln“ ausgeschaltet.](img:mail-smime-security)
+
+2. Schalte **Diese Nachricht signieren** ein. Die Empfänger können dann prüfen, dass sie von deiner Adresse kommt und dass Text und Anhänge nicht geändert wurden. Den Betreff deckt die Signatur nicht ab.
+3. Schalte **Diese Nachricht verschlüsseln** ein. Auf dem Weg zu den Empfängern kann dann niemand die E-Mail lesen. UniHub behält seine eigene Kopie lesbar: Wer UniHub betreibt oder ein Backup und dessen Schlüssel hat, kann sie lesen.
+
+Schritt 3 braucht für jeden Empfänger ein Zertifikat. UniHub übernimmt es aus einer E-Mail dieser Person, bei der **Signiert** steht. Fehlt eines, wähle **Signiert senden, nicht verschlüsselt**: Die E-Mail geht dann ohne den Schutz aus Schritt 3 an alle Empfänger.
 
 ### Wenn es nicht klappt
 

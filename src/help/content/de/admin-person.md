@@ -21,6 +21,9 @@ Anmeldung und Geräte › **Alle abmelden** meldet die Person überall ab, **Abm
 
 1. Öffne **Deaktivieren oder löschen** und wähle **Deaktivieren**.
 2. Wähle unter **Kalender, die die Person teilt** für jeden Kalender: **So lassen, wie er ist** (Standard), **Zu einem Kalender der Organisation machen**, **Übergeben an** oder **In den Papierkorb der Person löschen**.
+
+![In der offenen Liste für „Support rota“ kannst du den Kalender unverändert lassen, zum Organisationskalender machen, an Ada Example oder Grace Example übergeben oder in den Papierkorb der Person verschieben.](img:admin-person-deactivate)
+
 3. Gib **Dein Passwort** ein und wähle **Deaktivieren**.
 
 Die Person ist überall abgemeldet und kann sich nicht anmelden. Ihre Daten, ihre Gruppen und ihre Rollen als Leitung bleiben. **Aktivieren** fragt nach keinem Passwort; ein Kalender, den du übergeben, zu einem Kalender der Organisation gemacht oder in ihren Papierkorb gelöscht hast, bleibt so.

@@ -14,17 +14,22 @@ search: Teamkontakte, Kundenliste, Lieferantenliste, gemeinsame Kontakte, gemein
 4. Tippe auf **Neuer Kontakt**, um einen Kontakt in das Adressbuch aufzunehmen.
 5. Tippe auf **Teilen**.
 6. Gib unter **Personen oder Gruppen hinzufügen** einen Namen ein und wähle **Darf lesen** oder **Darf bearbeiten**.
+
+![Die geöffnete Liste neben „Blair“ bietet „Darf lesen“ und „Darf bearbeiten“ an, ausgewählt ist „Darf bearbeiten“.](img:contacts-shared-books-levels)
+
 7. Tippe neben der Person auf **Hinzufügen** und dann auf **Fertig**.
 
 Die anderen finden das Adressbuch unter **Kontakte** bei **Geteilt**.
 
 **Eigene Kontakte hineinlegen**
 
-Öffne einen deiner Kontakte, tippe auf **⋯** und wähle **Nach … kopieren** mit dem Namen des Adressbuchs. Dein eigener Kontakt bleibt. Die Kopie ist eigenständig: Änderst du das eine, ändert sich das andere nicht.
+Öffne einen deiner Kontakte, tippe auf **⋯** und wähle **Nach … kopieren** mit dem Namen des Adressbuchs. Dein eigener Kontakt bleibt. Die Kopie ist eigenständig: Eine Änderung an ihr ändert deinen Kontakt nicht, und umgekehrt.
+
+![Das Menü „⋯“ eines deiner Kontakte mit „Nach Suppliers kopieren“ für das Adressbuch „Suppliers“.](img:contacts-add-menu)
 
 **Löschen**
 
-Ein Kontakt, den du im Adressbuch löschst, kommt in dessen eigenen Papierkorb. Alle, die das Adressbuch bearbeiten dürfen, stellen ihn unter **Gelöscht** wieder her.
+Löschst du einen Kontakt im Adressbuch, kommt er in dessen eigenen Papierkorb. Wer das Adressbuch bearbeiten darf, kann ihn unter **Gelöscht** wiederherstellen.
 
 **Adressbuch löschen** im Menü **⋯** des Adressbuchs nimmt allen das Adressbuch und seine Kontakte weg. Nur die Administration kann es zurückholen, mindestens 30 Tage lang.
 
@@ -43,14 +48,14 @@ Jede angemeldete Person: Kontakte › Geteilt › **Neues Adressbuch**. Alle Adr
 ### So funktioniert es
 
 - Ein Adressbuch gehört der Organisation (Tabelle `address_books`) und bleibt, wenn die Person geht, die es erstellt hat.
-- Drei Stufen, jede schließt die vorige ein: lesen, bearbeiten, verwalten. Es gilt die höchste aus der Person, ihren Gruppen und Alle.
+- Drei Stufen, jede schließt die vorige ein: lesen, bearbeiten, verwalten. Es gilt die höchste Stufe, die eine Person direkt, über ihre Gruppen oder über „Alle“ erhält.
 - Wer lesen darf, sieht das Adressbuch. Wer bearbeiten darf, fügt Kontakte hinzu, ändert, löscht, kopiert hinein, importiert und sieht den Papierkorb des Adressbuchs. Wer verwaltet, benennt um, beschreibt, teilt und löscht.
 - Verwaltet wird ein Adressbuch von der Person, die es erstellt hat: „Wer das Adressbuch erstellt hat, verwaltet es; das bleibt, wie es ist.“ Der Dialog zum Teilen vergibt **Darf lesen** oder **Darf bearbeiten**. Die Administration verwaltet jedes Adressbuch.
-- Reichweite: Ein Mitglied teilt nur mit seinen Gruppen und den aktiven Personen darin, nie mit Alle (403 `SHARE_OUT_OF_REACH`). Die Leitung einer Gruppe hat an Adressbüchern keine zusätzlichen Rechte.
+- Reichweite: Ein Mitglied kann nur mit seinen Gruppen und deren aktiven Mitgliedern teilen, nie mit „Alle“ (403 `SHARE_OUT_OF_REACH`). Die Leitung einer Gruppe hat an Adressbüchern keine zusätzlichen Rechte.
 - Eine Kopie aus den eigenen Kontakten einer Person bekommt eine neue ID und UID und ist nicht mit dem Original verknüpft. Höchstens 1.000 Kontakte je Kopiervorgang.
 - Der Import in ein Adressbuch führt nie zusammen: „Als neu hinzufügen“ oder „Überspringen“.
 - Der Papierkorb des Adressbuchs (**Ansicht** › **Gelöscht**, nur mit Bearbeitungsrecht) behält Kontakte 30 Tage. Verbietet eine Papierkorb-Regel das endgültige Löschen, gilt die strengste Mindestfrist dieser Regeln.
-- Ein gelöschtes Adressbuch verschwindet bei allen, mit denen es geteilt ist, und beim nächsten Abgleich von ihren Telefonen. Unter Verwaltung › Geteilte Adressbücher stellst du es mindestens 30 Tage lang wieder her. Danach wird es mit Kontakten und Freigaben endgültig entfernt.
+- Ein gelöschtes Adressbuch verschwindet bei allen, mit denen es geteilt ist, und beim nächsten Abgleich von ihren Telefonen. Du kannst es mindestens 30 Tage lang unter Verwaltung › Geteilte Adressbücher wiederherstellen. Danach wird es samt Kontakten und Freigaben endgültig entfernt.
 
 ### Grenzen
 

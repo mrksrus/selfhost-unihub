@@ -20,16 +20,16 @@ Danach bei jeder E-Mail:
 1. Schreibe deine E-Mail.
 2. Tippe auf den Pfeil neben **Senden**.
 
-![Das Menü des Pfeils neben „Senden“ mit den vorgeschlagenen Zeiten und dem Eintrag für Datum und Uhrzeit](img:mail-send-later-menu)
+![Der Pfeil neben „Senden“ öffnet „Später senden“ mit vier Zeitvorschlägen und dem Eintrag „Datum und Uhrzeit wählen…“.](img:mail-send-later-menu)
 
 3. Wähle einen Vorschlag wie **Morgen früh** oder tippe auf **Datum und Uhrzeit wählen…**.
 4. Stelle bei einem eigenen Zeitpunkt **Datum und Uhrzeit** ein, mindestens eine Minute im Voraus, und tippe auf **Planen**.
 
 Ein Hinweis zeigt **Geplant für** und den Zeitpunkt. Bis dahin wartet die E-Mail in den **Entwürfen**.
 
-Um den Zeitpunkt zu ändern oder die E-Mail zu stoppen, öffne **Entwürfe**. Tippe bei der E-Mail auf **Zeit ändern** oder **Planung aufheben**.
+Um den Zeitpunkt zu ändern oder die E-Mail zu stoppen, öffne **Entwürfe**. Tippe bei der E-Mail auf **Zeit ändern** oder **Planung abbrechen**.
 
-![Eine wartende E-Mail in den Entwürfen mit ihrer Zeit und den Schaltflächen zum Aufheben und Ändern der Planung](img:mail-send-later-drafts)
+![In „Entwürfe“ stehen neben dem geplanten Versandtermin am Dienstag um 08:00 Uhr die Schaltflächen „Planung abbrechen“ und „Zeit ändern“.](img:mail-send-later-drafts)
 
 ### Wenn es nicht klappt
 
@@ -48,8 +48,9 @@ Einstellungen › E-Mail und Regeln › Optionale Funktionen beim Schreiben: **S
 - Der Server speichert je Entwurf einen Sendezeitpunkt. Der Entwurf bleibt in den Entwürfen und lässt sich bearbeiten, bis das Senden beginnt.
 - Ein Worker auf dem Server sucht alle 5 Sekunden nach fälligen Nachrichten und sendet sie, auch wenn alle Geräte aus sind. Der Sendezeitpunkt bleibt bei einem Neustart der API erhalten.
 - Ein Einmalschlüssel sorgt dafür, dass eine Nachricht höchstens einmal gesendet wird.
-- Die Sendeverzögerung nutzt denselben Mechanismus: **Senden** plant den Versand für das Ende der Wartezeit. Der Hinweis bleibt höchstens 60 Sekunden. **Rückgängig** stoppt den Versand und öffnet den Entwurf wieder. Ist schon eine andere Nachricht offen, bleibt er in den Entwürfen. Dort lässt sich der Versand bis zum Sendebeginn mit **Planung aufheben** stoppen. **Jetzt senden** überspringt die Wartezeit.
-- Die Zeitauswahl verlangt mindestens eine Minute Vorlauf. Der Server erlaubt höchstens ein Jahr.
+- Die Sendeverzögerung nutzt denselben Mechanismus: **Senden** plant den Versand für das Ende der Wartezeit. Der Hinweis bleibt höchstens 60 Sekunden. **Rückgängig** stoppt den Versand und öffnet den Entwurf wieder. Ist schon eine andere Nachricht offen, bleibt er in den Entwürfen. Dort lässt sich der Versand bis zum Sendebeginn mit **Planung abbrechen** stoppen. **Jetzt senden** überspringt die Wartezeit.
+- Der Pfeil neben **Senden** heißt „Später senden“, solange Später senden eingeschaltet ist, und „Weitere Sendeoptionen“, wenn nur eine Sendeverzögerung gewählt ist. Mit einer Verzögerung beginnt sein Menü mit **Jetzt senden**. Die Zeiten unter „Später senden“: In 1 Minute, In 15 Minuten, In 1 Stunde, Morgen früh, freitags und samstags auch Montagmorgen.
+- Die Zeitauswahl verlangt mindestens eine Minute Vorlauf. Der Server verlangt mindestens 10 Sekunden und erlaubt höchstens ein Jahr.
 - Nach dem Wiederherstellen eines Server-Backups ist ein geplanter Entwurf wieder da, aber ohne Sendezeitpunkt.
 
 ### Grenzen

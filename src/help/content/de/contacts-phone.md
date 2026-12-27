@@ -8,6 +8,8 @@ search: Anruferkennung, wer ruft an, unbekannte Nummer, WhatsApp-Namen, Telefonb
 
 ## user
 
+Für das iPhone siehe [Herausfinden, was die iPhone-App kann und was nicht](help:apps-iphone-use).
+
 1. Öffne die UniHub-App auf deinem Android-Telefon und melde dich an.
 2. Fragt die App **UniHub-Kontakte auf diesem Telefon anzeigen?**, tippe auf **Kontakte anzeigen**.
 3. Erlaube den Zugriff auf die Kontakte, wenn Android danach fragt.
@@ -17,6 +19,8 @@ Deine UniHub-Kontakte stehen jetzt in den Kontakten des Telefons, sodass andere 
 Was du im UniHub-Konto des Telefons hinzufügst, änderst oder löschst, ändert sich auch in UniHub, und umgekehrt. Das Telefon aktualisiert sich etwa alle sechs Stunden und immer, wenn du die UniHub-App verlässt.
 
 **Company** und geteilte Adressbücher kommen nur zum Lesen aufs Telefon. Was du dort an ihnen änderst, wird überschrieben. Soll eines nicht auf deine Telefone, öffne es in UniHub und schalte **Auf meinen Telefonen** aus.
+
+![Im geteilten Adressbuch „Suppliers“ ist „Auf meinen Telefonen“ ausgeschaltet.](img:contacts-phone-switch)
 
 **Nicht jetzt getippt, oder die App hat nicht gefragt?**
 
@@ -29,13 +33,13 @@ Die App schreibt: „Zum Beenden entferne das UniHub-Konto in den Einstellungen 
 ### Wenn es nicht klappt
 
 - **Ohne Zugriff auf die Kontakte kann UniHub sie auf diesem Telefon nicht anzeigen**: Erlaube UniHub in den Einstellungen des Telefons den Zugriff auf die Kontakte.
-- **Zu viele Löschungen**: Android wartet, wenn du zehn oder mehr Kontakte auf einmal löschst. Öffne die Meldung von Android und wähle, ob sie gelöscht werden oder zurückkommen.
+- Android fragt bei vielen Löschungen nach: Es wartet, wenn du zehn oder mehr Kontakte auf einmal löschst und das mindestens ein Viertel deiner Kontakte ist. Öffne die Meldung von Android und wähle, ob die Kontakte gelöscht werden oder zurückkommen.
 
 Verwandt: [UniHub auf dein Telefon oder deinen Computer holen](help:start-install) · [Kontakte in einem Adressbuch teilen](help:contacts-shared-books) · [Einen Kontakt hinzufügen, ändern oder löschen](help:contacts-add)
 
 ## admin
 
-Nach der Anmeldung fragt die Android-App einmal je Server, sofern die Person mindestens einen Kontakt oder ein Adressbuch für das Telefon hat. Später: Android-Einstellungen › Konten › Konto hinzufügen › UniHub.
+Nach der Anmeldung fragt die Android-App einmal je Server, sofern die Person mindestens einen Kontakt oder ein Adressbuch für das Telefon hat. Später: Android-Einstellungen › Konten › Konto hinzufügen › UniHub. Auch die iPhone-App gleicht Kontakte ab (Einstellungen › Offline lesen › **Kontakte auf diesem iPhone**), nach anderen Regeln: Nichts, was auf dem iPhone geschieht, löscht einen Kontakt in UniHub. Siehe [Die iPhone-App: Sperre, Kontakte, Benachrichtigungen und Grenzen](help:apps-iphone-use).
 
 ### So funktioniert es
 

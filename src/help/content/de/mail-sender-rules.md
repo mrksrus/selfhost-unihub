@@ -8,7 +8,7 @@ search: Filter, filtern, automatisch, von selbst, Newsletter, Posteingang ordnen
 
 ## user
 
-Eine Regel verschiebt E-Mails nur, wenn du auf **Jetzt sortieren** tippst. Auf der Seite steht **Verschiebt E-Mails einer Domain oder eines Absenders beim Eintreffen in einen Ordner.** Neue E-Mails bleiben trotzdem im **Posteingang**, bis du wieder auf **Jetzt sortieren** tippst.
+Eine Regel verschiebt E-Mails nur, wenn du auf **Jetzt sortieren** tippst. Neue E-Mails bleiben im **Posteingang**, bis du wieder auf **Jetzt sortieren** tippst.
 
 1. Öffne **Einstellungen** und wähle **E-Mail und Regeln**.
 2. Tippe unter **Regeln** neben **Absenderregeln** auf **Regeln öffnen**.
@@ -27,7 +27,7 @@ Um eine Regel zu pausieren, tippe auf **Regel bearbeiten** und schalte **Aktiv**
 
 - **Teil des Posteingangs sortiert**: Tippe auf **Weiter sortieren**, bis der Hinweis **Posteingang sortiert** meldet.
 - **Dieser Ordner braucht eine Regel für sein eigenes E-Mail-Konto**: Wähle dieses Konto unter **Für**.
-- Ein Absender hat eine eigene Regel und eine für seine Domain: Seine eigene Regel gewinnt, egal was unter **Priorität** steht.
+- Zwei Regeln passen auf dieselbe E-Mail: Eine Regel für ein einzelnes Konto geht einer Regel für **Alle Konten** vor. Sonst gewinnt die Regel für den Absender vor der Regel für seine Domain, egal was unter **Priorität** steht.
 
 Verwandt: [E-Mail-Ordner erstellen, umbenennen und löschen](help:mail-folders) · [Eine E-Mail verschieben, archivieren oder löschen](help:mail-move-delete)
 
@@ -37,7 +37,7 @@ Einstellungen › E-Mail und Regeln › Regeln › **Absenderregeln** › **Rege
 
 ### So funktioniert es
 
-- Regeln wendet nur **Jetzt sortieren** an, auf Nachrichten, die in diesem Moment im Posteingang liegen, höchstens 5000 je Klick. Kein Code wendet eine Regel beim Abrufen von E-Mails an, obwohl in der Zeile steht: „Verschiebt E-Mails einer Domain oder eines Absenders beim Eintreffen in einen Ordner.“
+- Regeln wendet nur **Jetzt sortieren** an, auf Nachrichten, die in diesem Moment im Posteingang liegen, höchstens 5000 je Klick. Kein Code wendet eine Regel beim Abrufen von E-Mails an.
 - Zwei Arten: Domain (jede Adresse genau dieser Domain, keine Subdomains) und E-Mail (eine Adresse). Die einzige Aktion ist das Verschieben in einen Ordner.
 - Eine Regel entsteht nur aus einer Zeile von **Häufige Domains** oder **Häufige Absender**, den je 20 häufigsten. Ein Feld zum Eintippen gibt es nicht. Fällt der Absender einer Regel aus den 20, wird sie nicht mehr angezeigt und lässt sich auf der Seite weder bearbeiten noch löschen; **Jetzt sortieren** wendet sie weiter an.
 - **Für** beschränkt eine Regel auf ein Konto oder lässt sie bei **Alle Konten**. Eine Regel, die nicht **Aktiv** ist, wird ignoriert. Eine Regel, deren Ordner das Konto der Nachricht nicht annimmt, wird übersprungen.
@@ -55,7 +55,7 @@ Im Dialog steht „Wenn sich Regeln überschneiden, gewinnt die kleinere Zahl.�
 
 ### Wenn es fehlschlägt
 
-- Der Hinweis nach **Jetzt sortieren** zählt: „<verschoben> von <geprüft> E-Mails im Posteingang verschoben.“, „<n> werden auch auf dem E-Mail-Server verschoben.“ und „<n> übersprungen, weil sie sich inzwischen geändert haben oder der Ordner nicht auf diesem Server liegt.“
+- Der Hinweis nach **Jetzt sortieren** zählt: „<verschoben> von <geprüft> E-Mails im Posteingang verschoben.“, „<n> werden auch auf dem E-Mail-Server verschoben.“ und „<n> übersprungen, weil sie sich inzwischen geändert haben oder der Ordner nicht auf diesem Server ist.“
 - „Dieser Ordner braucht eine Regel für sein eigenes E-Mail-Konto“: ein Ordner eines Kontos, während **Für** auf **Alle Konten** steht.
 - „Noch nichts. Absender erscheinen hier, sobald E-Mails abgeglichen sind.“: Die Listen sind leer, bis E-Mails da sind.
 - „Regel konnte nicht gespeichert werden“, „Regel konnte nicht gelöscht werden“, „Posteingang konnte nicht sortiert werden“, „Absender konnten nicht geladen werden“.

@@ -37,7 +37,7 @@ Admin › Server settings › Calls shows "Calls between networks:" with "workin
 
 ### What you can set
 
-Admin › Policies › Chat › **Calls**. Its text names calls between two people, but it also covers starting and joining group calls. Off applies to calls started from then on; a call going on is not ended.
+Admin › Policies › Chat › **Calls**. The rule's text names calls between two people, but the rule also covers starting and joining group calls. Turning calls off blocks new calls. Calls already in progress continue.
 
 ### Limits
 

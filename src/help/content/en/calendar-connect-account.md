@@ -13,12 +13,17 @@ search: Nextcloud, Office 365, Apple, link calendar, external calendar, work cal
 1. Open **Mail** and press the pencil beside the account.
 2. Under **Calendar**, press **Connect calendar**.
 
+![In the email account's settings, the section Calendar with the button Connect calendar.](img:calendar-connect-account-mail)
+
 For Microsoft 365 and Exchange this is the only way. For Google, the email account has to be one you signed in to with Google.
 
 **Another calendar service, for example iCloud or Fastmail**
 
 1. Open **Calendar** and press **Add calendar account**. On a phone, first tap **All calendars** or the calendar count under the page title.
 2. Under **Type**, choose **CalDAV server**.
+
+![In Add calendar account, the open Type list has CalDAV server selected.](img:calendar-connect-account-type)
+
 3. Enter your **Email** and **Password**. iCloud, Fastmail and Yahoo want an app password, not your usual one.
 4. Press **Connect**.
 
@@ -28,7 +33,7 @@ What you change in UniHub changes at the service too, and the other way round. U
 
 ### If it does not work
 
-- UniHub does not find the calendar: enter the address your service gives you under **Server address (optional)**.
+- UniHub does not find the calendar: enter the address your service gives you under **Server address (optional)**. In an email account's settings the field is **Calendar server address (optional)**.
 - Outlook.com, or Gmail with an app password: these cannot be connected. [Subscribe to a calendar link](help:calendar-subscribe-import) instead.
 - **Add calendar account** or **Connect calendar** is grey: your administrator does not allow it.
 

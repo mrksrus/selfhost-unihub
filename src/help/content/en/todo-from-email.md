@@ -11,12 +11,17 @@ search: email to task, turn email into task, follow up, follow-up, to-do from ma
 2. Check the **Title**. It is the email's subject.
 3. Under **List**, choose a list. For a new one, press **New list**, type a name and press **Create**.
 4. Under **When**, choose **No date**, **Today**, **Tomorrow** or **Choose a day**.
+
+![In Add task, Tomorrow is chosen under When, with a field for the time and the switch Remind me in the morning.](img:todo-from-email-when)
+
 5. With a day, you can type a time beside it. Leave **Remind me in the morning** on for a reminder at 9:00. With a time, the switch says **Remind me** and reminds you then.
 6. Press **Add task**.
 
 The notice **Task added to …** names the list.
 
 In ToDo, the task shows a grey block with an envelope and the email's subject, sender and date. Press **Show email** there to read the email again.
+
+![The grey email block shows Planning notes, Grace Example, the date and attachment, with Show email and a broken chain icon on the right.](img:todo-from-email-block)
 
 The task keeps only these details and the attachments' names, not the email's text. If you delete the email, the block says **No longer in UniHub**.
 

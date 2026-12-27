@@ -17,7 +17,7 @@ In den 8 Sekunden nach dem Löschen bewirkt **Rückgängig** im Hinweis dasselbe
 
 **Was das Löschen bewirkt, hängt vom Konto ab**
 
-- Konto mit **Abgleich**: Die E-Mail kommt auch in den Ordner Gelöscht deines E-Mail-Dienstes; er bestimmt, wie lange sie dort bleibt. **Gelöscht** in UniHub zeigt nur E-Mails, die du im letzten Monat empfangen hast. Eine ältere suchst du im Ordner Gelöscht deines E-Mail-Dienstes.
+- Konto mit **Abgleich**: Die E-Mail kommt auch in den Ordner Gelöscht deines E-Mail-Dienstes. Der Dienst bestimmt, wie lange sie dort bleibt. **Gelöscht** in UniHub zeigt standardmäßig nur E-Mails, die du im letzten Monat empfangen hast. Suche eine ältere im Ordner Gelöscht deines E-Mail-Dienstes.
 - Konto mit **Download**: Nur die Kopie in UniHub kommt nach **Gelöscht**. Dort bleibt sie, bis du sie endgültig löschst.
 
 **Endgültig löschen**

@@ -29,9 +29,6 @@ People connect a Gmail or Google Workspace mailbox and its calendars by signing 
 **Back in UniHub**
 
 1. Compare the audience at Google with **Who can connect**. That part only explains; there is nothing to choose in it. **Personal** allows only the account that created the client.
-
-![On UniHub's Google page, Who can connect explains the four kinds of app: Internal, External in production, Personal and External in testing.](img:admin-google-sign-in-who)
-
 2. Enter **Client ID** (it ends in `.apps.googleusercontent.com`) and **Client secret**.
 3. Press **Save…**, enter **Your password** and press **Save registration**.
 4. Test with a mailbox of your own: Mail › Add mail account › **Gmail (sign in with Google)**. There is no Test button for Google.
@@ -46,6 +43,7 @@ People connect a Gmail or Google Workspace mailbox and its calendars by signing 
 
 ### Limits
 
+- Google sign-in is experimental: it has not been tested against a real Google account yet.
 - Open UniHub over HTTPS at a domain name with a dot in it. At an IP address the registration cannot be saved. HTTP is allowed on localhost only.
 - Google deletes a client that is unused for six months. One connected mailbox uses it every hour.
 

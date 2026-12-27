@@ -9,13 +9,16 @@ search: mirror, two-way, local copy, like Outlook, like Thunderbird, same on all
 ## user
 
 - **Sync** works like your other mail apps. What you read, star, move or delete here changes at your email service too, and the other way round.
-- **Download** keeps a copy of its own. What you do here stays in UniHub, and an email deleted elsewhere stays here. The app calls it experimental and says it is not a backup.
+- **Download** keeps a copy of its own. What you read, star, move or delete here stays in UniHub, and an email deleted elsewhere stays here. A folder you create, rename, move or delete changes at your email service too. The app calls **Download** experimental and says it is not a backup.
 
-Changing to **Sync** removes from UniHub every email your email service no longer has. Trash and spam older than a month go too. Export them first if you need them.
+Changing to **Sync** removes from UniHub every email your email service no longer has. By default, trash and spam older than a month go too. Export them first if you need them.
 
 1. Open **Mail** and press the pencil beside the account.
 2. Under **How should UniHub handle this account?**, choose **Sync** or **Download**.
 3. Read **Before you save**. It says how many emails will be removed from UniHub.
+
+![Before you save warns that 42 emails will be removed from UniHub and offers Export my mail first.](img:mail-download-or-sync-before)
+
 4. To keep a copy of them, press **Export my mail first**.
 5. Type the account's address into the field if UniHub asks for it.
 6. Press **Save Changes**.
@@ -39,7 +42,7 @@ Per account: pencil › **Edit Mail Account** › **How should UniHub handle thi
 - **Download** imports and keeps. Read, star, move and delete stay in UniHub; read and star come from the server once, at import. Mail deleted on the server stays.
 - **Sync** sends read, star, move and delete to the server (delete moves to the server's Trash) and follows changes made elsewhere. Mail proven gone from every server folder is removed locally with its files, in background batches of at most 200.
 - Sync has two windows: **Keep mail from the last** (2 weeks to 1 year, or All mail; default All mail) and **Trash & spam: keep the last** (default 1 month). Mail outside a window is removed locally only. Its age is the server's receive date (INTERNALDATE).
-- The Download card says "UniHub copies mail and never changes the server." Creating, renaming, moving and deleting a folder change the server in both modes, and so does [server deletion](help:mail-server-deletion).
+- Creating, renaming, moving and deleting a folder change the server in both modes, and so does [server deletion](help:mail-server-deletion).
 - **Before you save** counts what a change removes. The address is required when switching to Sync, when anything would be removed, when the count failed or when the server asks for it.
 - Sync to Download deletes nothing and drops the Sync confirmation; switching back asks again.
 - An older Sync account that is not confirmed yet shows "Turn on mail-client behavior for <address>" with **Export first** and **Confirm…**. The Attention tray counts it as "<n> mail account(s) need(s) a decision". Until then, mail deleted on the server stays in UniHub.

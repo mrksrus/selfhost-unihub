@@ -24,7 +24,7 @@ search: freigeben, Freigabe, Kalenderfreigabe, Terminkalender teilen, Berechtigu
 - **Darf bearbeiten**: kann Einträge anlegen, ändern und löschen.
 - **Darf verwalten**: kann den Kalender auch teilen.
 
-![Die Liste neben dem Namen „Blair“ ist geöffnet und „Sieht belegte Zeiten“ ist ausgewählt.](img:calendar-share-levels)
+![In der geöffneten Berechtigungsliste neben „Blair“ ist „Darf verwalten“ ausgewählt.](img:calendar-share-levels)
 
 6. Tippe neben dem Namen auf **Hinzufügen**.
 7. Tippe auf **Fertig**.
@@ -48,7 +48,7 @@ Eigener Kalender einer Person: Kalender › Einstellungen des Kalenders › Frei
 ### So funktioniert es
 
 - Eine Freigabe ist eine Berechtigung am Kalender für eine Person, eine Gruppe oder Alle, auf einer von sechs Stufen: Sieht belegte Zeiten, Zeiten und Titel, Darf lesen, Darf Unteraufgaben hinzufügen, Darf bearbeiten, Darf verwalten.
-- Von allen Freigaben für Gruppen und **Alle** gilt die höchste Stufe. Eine persönliche Freigabe ersetzt sie, auch mit einer niedrigeren Stufe. Entfernst du die persönliche Freigabe, gilt wieder die höchste Stufe aus den Gruppen. Ältere Freigaben mit dem Vermerk **Ergänzt die Rechte aus den Gruppen** gelten zusätzlich. Inhaber und Personen, die den Kalender verwalten, behalten ihre Rechte.
+- Von allen Freigaben für Gruppen und **Alle** gilt die höchste Stufe. Eine persönliche Freigabe ersetzt sie, auch mit einer niedrigeren Stufe. Entfernst du die persönliche Freigabe, gilt wieder die höchste Stufe aus den Gruppen. Ältere Freigaben mit dem Vermerk **Kommt zu dem hinzu, was die Gruppen der Person geben** gelten zusätzlich. Inhaber und Personen, die den Kalender verwalten, behalten ihre Rechte.
 - Ohne jede Freigabe: Inhaber verwalten ihre eigenen Kalender, die Leitung einer Gruppe deren Kalender, die Administration die Kalender der Gruppen und der Organisation. Auf den Kalender einer Person, der nicht mit ihr geteilt ist, hat auch die Administration keinen Zugriff.
 - Mitglieder teilen mit ihren Gruppen und deren Mitgliedern. Wählst du unter **Mit wem Mitglieder Kalender und Aufgabenlisten teilen dürfen** den Wert **Alle in der Organisation**, können Mitglieder künftig mit jeder aktiven Person teilen. Mit der Gruppe **Alle** kann nur die Administration teilen.
 - Bei **Sieht belegte Zeiten** und **Zeiten und Titel** filtert der Server die Einzelheiten bei jedem Abruf, auch für Offline-Kopie, Widgets, Benachrichtigungen und Suche.

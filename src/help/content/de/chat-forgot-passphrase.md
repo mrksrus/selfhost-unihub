@@ -7,7 +7,7 @@ search: Passphrase verloren, wiederherstellen, Wiederherstellung, Passwort verge
 
 ## user
 
-Niemand kann deine Passphrase nachsehen oder zurücksetzen, auch deine Administration nicht. Was dir bleibt, hängt von deinen Geräten ab.
+Niemand kann deine Passphrase nachsehen oder zurücksetzen, auch deine Administration nicht.
 
 **Eines deiner Geräte zeigt deine Chats noch**
 
@@ -15,15 +15,21 @@ Es geht nichts verloren. Auf diesem Gerät:
 
 1. Öffne **Einstellungen** und wähle **Chat**.
 2. Tippe unter **Chat-Passphrase** auf **Neue Passphrase festlegen…**.
+
+![Einstellungen › Chat, der Abschnitt Chat-Passphrase mit Neue Passphrase festlegen….](img:chat-passphrase-settings)
+
 3. Gib eine neue Passphrase zweimal ein und unter **Dein Passwort** das Passwort, mit dem du dich anmeldest.
 4. Tippe auf **Neue Passphrase festlegen**.
 
 **Kein Gerät zeigt deine Chats mehr**
 
-Du kannst mit einem neuen Schlüssel weitermachen. Das lässt sich nicht rückgängig machen. Frühere Nachrichten, die keines deiner angemeldeten Geräte mehr hält, lassen sich nie wieder lesen. Was noch auf einem deiner Geräte ist, bleibt, und die Personen, mit denen du chattest, behalten ihre Nachrichten.
+Du kannst mit einem neuen Schlüssel weitermachen. Das lässt sich nicht rückgängig machen. Nur die früheren Nachrichten auf dem Gerät, das du dafür nimmst, bleiben erhalten. Die anderen kann niemand mehr lesen, auch du nicht. Die Personen, mit denen du chattest, behalten ihre Nachrichten.
 
 1. Öffne **Einstellungen** und wähle **Chat**.
 2. Tippe unter **Passphrase vergessen?** auf **Neuen Schlüssel beginnen…**. Steht dort stattdessen **Dieses Gerät ist noch nicht in Chat**, tippe auf **Chat öffnen**. Dort steht die Schaltfläche unter **Vergessen?**.
+
+![Einstellungen › Chat auf einem Gerät ohne deine früheren Nachrichten: Passphrase vergessen? mit Neuen Schlüssel beginnen….](img:chat-forgot-passphrase-new-key)
+
 3. Gib unter **Chat-Passphrase** und **Passphrase wiederholen** eine neue Passphrase ein. Unter **Dein Passwort** gibst du das Passwort ein, mit dem du dich anmeldest.
 4. Tippe auf **Neuen Schlüssel beginnen**.
 

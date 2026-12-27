@@ -7,7 +7,7 @@ search: Massenimport, ausrollen, verteilen, Stammzertifikat, Firmenzertifikat, P
 
 ## user
 
-Nur die Administration installiert Zertifikate für andere Personen und entscheidet, welche Aussteller gelten. Frage dort nach. Zu deinem eigenen Zertifikat lies [Eine E-Mail signieren oder nur für den Empfänger lesbar senden](help:mail-smime).
+Nur die Administration installiert Zertifikate für andere Personen und entscheidet, welche Aussteller gelten. Frage dort nach. Zu deinem eigenen Zertifikat lies [Eine E-Mail signieren oder auf dem Weg zum Empfänger schützen](help:mail-smime).
 
 ## admin
 
@@ -27,7 +27,7 @@ Verwaltung › Servereinstellungen › E-Mail-Sicherheit › **S/MIME-Zertifikat
 - **Installierte Zertifikate** führt sie auf; **Ausgewählte entfernen…** entfernt sie. Eine Person kann ein Zertifikat, das die Administration installiert hat, nicht entfernen.
 - **Vertrauenswürdige Aussteller**: Eine Signatur gilt als bestätigt, wenn ein vertrauenswürdiger Aussteller für das Zertifikat des Absenders bürgt. Die öffentlichen Zertifizierungsstellen, die der Server schon kennt, brauchen keinen Eintrag. Füge die deiner Organisation oder eines Partners hinzu, höchstens 50 CA-Zertifikate.
 - Ein unbekannter Aussteller installierter Zertifikate wird mit **Diesem Aussteller vertrauen…** angeboten.
-- Die Zertifikate anderer, zum Verschlüsseln an sie, lernt der Server aus signierten E-Mails, deren Aussteller vertrauenswürdig ist.
+- Der Server übernimmt die Zertifikate anderer Personen aus signierten E-Mails, wenn er dem Aussteller des Zertifikats vertraut. Damit verschlüsselt er E-Mails an diese Personen.
 
 ### Grenzen
 

@@ -9,6 +9,9 @@ search: department, club, family, membership, who is in my team, who leads, join
 
 1. Open **Settings** and choose **Profile**.
 2. Look under **Your groups**. Each group says **Member** or **You manage it**.
+
+![Your groups with Support, which you manage, and Finance, where you are a member.](img:groups-your-groups-list)
+
 3. Press a group to see its **Managers**.
 
 A group is a set of people in your organisation, for example a team. What the group has, every member gets:

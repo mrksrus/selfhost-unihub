@@ -22,9 +22,12 @@ Verwaltung › Servereinstellungen › Registrierungen › **Wer ein Konto erste
 
 **Eine Registrierung freigeben oder ablehnen**
 
-1. Öffne Verwaltung › Personen und suche die Person mit dem Status „Inaktiv“.
-2. Wähle in ihrem Zeilenmenü **Aktivieren**. Das fragt nach keinem Passwort.
-3. Zum Ablehnen wähle **Person löschen** und bestätige mit deinem Passwort.
+1. Öffne Verwaltung › Personen und suche die Person. Prüfe, ob es eine neue Registrierung ist: Auch ein deaktiviertes Konto hat den Status „Inaktiv“.
+2. Zum Freigeben wähle im Zeilenmenü der Person **Aktivieren**. Dafür brauchst du kein Passwort.
+
+![Drew Example ist als „Inaktiv“ gekennzeichnet, und im geöffneten Menü „⋯“ steht „Aktivieren“ an zweiter Stelle.](img:admin-sign-ups-activate)
+
+Zum Ablehnen wähle stattdessen im selben Menü **Person löschen** und bestätige mit deinem Passwort.
 
 ### So funktioniert es
 

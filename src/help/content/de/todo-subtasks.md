@@ -10,6 +10,9 @@ search: Teilaufgabe, Teilschritt, Unterpunkt, Checkliste, Schritte, zerlegen, Pr
 1. Öffne **Aufgaben** und suche die Aufgabe.
 2. Tippe am Ende ihrer Zeile auf **⋯** und wähle **Unteraufgabe hinzufügen**.
 3. Gib die Unteraufgabe in das Feld **Unteraufgabe hinzufügen** ein und tippe auf **Hinzufügen**.
+
+![Unter drei Unteraufgaben steht im Eingabefeld neben „Hinzufügen“ der Text „Book the room“.](img:todo-subtasks-field)
+
 4. Gib die nächste in dasselbe Feld ein. Es bleibt von jetzt an unter der Aufgabe stehen.
 
 Die Aufgabe zeigt ihren Fortschritt, zum Beispiel **1/3 erledigt**.

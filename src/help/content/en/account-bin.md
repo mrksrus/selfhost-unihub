@@ -26,6 +26,8 @@ Under **Keep deleted items for**, choose **7 days**, **30 days**, **90 days** or
 
 This cannot be undone. For one item, press **⋯** beside it, choose **Delete for good**, then press **Delete for good** again. For all of them, press **Empty bin**, then **Delete for good**.
 
+![The Bin item’s ⋯ menu shows “Delete for good” below the Restore button.](img:account-bin-menu)
+
 ### If it does not work
 
 - UniHub asks for another calendar or list: the item's own calendar or list is gone or cannot be changed. Choose one that is not grey and press **Restore there**, or press **Not now**.

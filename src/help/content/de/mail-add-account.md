@@ -11,11 +11,11 @@ search: Postfach, E-Mail verbinden, E-Mail einrichten, Kontoeinrichtung, Gmail, 
 1. Öffne **E-Mail**.
 2. Tippe neben **Konten** auf **+** oder auf **E-Mail-Konto hinzufügen**. Auf dem Telefon tippst du zuerst auf den Namen unter dem Seitentitel.
 
-![Die Kontenliste in E-Mail mit der Schaltfläche + neben „Konten“](img:mail-add-account-plus)
+![Das umrandete Pluszeichen steht rechts neben „Konten“ über „Alle Konten“.](img:mail-add-account-plus)
 
 3. Öffne **E-Mail-Anbieter**.
 
-![Das Fenster zum Hinzufügen eines E-Mail-Kontos mit der geöffneten Liste der E-Mail-Dienste](img:mail-add-account-services)
+![Im Fenster „E-Mail-Konto hinzufügen“ ist die Liste „E-Mail-Anbieter“ geöffnet.](img:mail-add-account-services)
 
 **Bei Google oder Microsoft anmelden**
 
@@ -50,11 +50,11 @@ Jede Person fügt ihre Konten selbst hinzu: E-Mail › **+** neben **Konten** �
 
 ### So funktioniert es
 
-- Die Anbieterauswahl trägt nur Hostnamen und Ports ein; aus der Adresse wird nichts ermittelt. **Exchange (lokal)** und **Andere (eigenes IMAP/SMTP)** lassen die Hostnamen leer, die Ports sind 993 und 587.
+- Die Anbieterauswahl trägt nur Hostnamen und Ports ein; aus der Adresse wird nichts ermittelt. **Exchange (lokal betrieben)** und **Andere (eigenes IMAP/SMTP)** lassen die Hostnamen leer, die Ports sind 993 und 587.
 - UniHub testet die Verbindung, bevor es etwas speichert. Lässt sich ein Zertifikat nicht prüfen, erscheint **Echtheit des E-Mail-Servers bestätigen** mit den Fingerabdrücken; ein akzeptierter Fingerabdruck bleibt für dieses Konto gespeichert.
 - Passwörter und Token werden verschlüsselt gespeichert. Ein Konto mit Anmeldung bei Google oder Microsoft speichert Token und kein Passwort.
 - Die beiden Einträge mit Anmeldung brauchen die OAuth-Registrierung des Anbieters unter Verwaltung › Servereinstellungen › E-Mail-Anbieter. Eine Anmeldung muss innerhalb von zehn Minuten im selben Browser abgeschlossen werden. Die Android-App öffnet dafür den Browser des Telefons.
-- Im **Abgleich** übernimmt UniHub den Stand des E-Mail-Servers und überträgt Lesestatus, Sterne, Verschiebungen und Löschungen dorthin; Löschen verschiebt die Nachricht in den Ordner Gelöscht des Postfachs. **Download** legt eine eigene Kopie an und ändert auf dem Server nichts. Nur mit **E-Mails nach dem Download auf dem Server löschen** löscht UniHub dort, zehn Minuten nach dem Download.
+- Im **Abgleich** übernimmt UniHub den Stand des E-Mail-Servers und überträgt Lesestatus, Sterne, Verschiebungen und Löschungen dorthin; Löschen verschiebt die Nachricht in den Ordner Gelöscht des Postfachs. **Download** legt eine eigene Kopie an und lässt die E-Mails auf dem Server, wie sie sind. Nur mit **E-Mails nach dem Download auf dem Server löschen** löscht UniHub dort, zehn Minuten nach dem Download.
 - Ein neues Konto beginnt im Download-Modus, sofern keine Regel den Modus vorgibt. Wer den Modus später ändert, bestätigt das mit der Adresse des Kontos.
 - Ein Konto mit Passwort auf imap.gmail.com oder outlook.office365.com lässt sich in seinem Bearbeiten-Dialog auf die Anmeldung umstellen: **Stattdessen mit Google anmelden**, **Stattdessen mit Microsoft anmelden**.
 - **Trennen und E-Mails behalten** behält die Kopie in UniHub; **Konto mit seinen E-Mails entfernen** löscht sie. Die E-Mails beim Anbieter bleiben in beiden Fällen.

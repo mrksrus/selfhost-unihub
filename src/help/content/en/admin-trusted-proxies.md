@@ -15,6 +15,9 @@ Admin › Security › Checks › **Trusted proxies**. A reverse proxy in front 
 
 1. Read the line "UniHub sees you as <address>". Below it the page says how the request arrived: "Requests reach UniHub from <proxy>, which passed on <address> as the visitor.", or "The connection came from <address> and passed no other address on."
 2. If <proxy> is your own reverse proxy, press **Trust <proxy>**. For other values press **Change…** and enter **Addresses and ranges**, one per line.
+
+![Under Trusted proxies, the button Trust 172.20.0.8 is beside the explanation of how the request arrived.](img:admin-trusted-proxies-trust)
+
 3. Check the preview: "UniHub would then see you as <address>."
 4. Enter **Your password** and press **Save**.
 

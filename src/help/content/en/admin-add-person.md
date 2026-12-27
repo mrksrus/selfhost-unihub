@@ -16,7 +16,7 @@ Admin › People › **Add person**.
 1. Enter **Email** and **Name**, and choose **Role** and **Groups**. Only the owner can choose **Administrator**.
 2. Under **How they get in**, choose **Setup link** (the person chooses their own password) or **Initial password**: type it under **Their password** (at least the length the rules set) and tell the person.
 
-![In Add person, Setup link is selected and Initial password is the other option.](img:admin-add-person-how)
+![Under How they get in, Initial password is selected and the field Their password is visible.](img:admin-add-person-how)
 
 3. With a setup link, tick **Also send the link by email** if server mail is set up.
 4. Enter **Your password** and press **Add person**.

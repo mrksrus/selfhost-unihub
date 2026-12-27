@@ -11,9 +11,12 @@ search: team chat, channel, room, group conversation, department chat, add someo
 1. Open **Chat** and press **New group**.
 2. Enter a **Name**.
 3. Under **Name or email**, search for the people and tick them.
+
+![Alex Example and Blair Example are ticked below Name or email, with Create chat at the bottom right.](img:chat-group-new)
+
 4. Press **Create chat**.
 
-Everyone reads what is written from the moment they join, not what was written before.
+New members read only what is written after they join. Whoever has not set up Chat yet reads only what is written after they have.
 
 To get someone's attention, type **@** and choose them.
 
@@ -21,13 +24,15 @@ To get someone's attention, type **@** and choose them.
 
 Press the people icon at the top of the chat.
 
-- **Rename**, **Add people** and **Remove** are for the chat's manager. That is whoever made the chat.
+![The top of the group chat Warehouse planning; the people icon between the phone and the bell is ringed.](img:chat-group-people)
+
+- **Rename**, **Add people** and **Remove** are for the chat's manager: whoever made the chat or, once they are gone, the member who has been in it longest.
 - **Remove**: the person reads nothing written from now on, and the chat goes from their devices.
 - **Leave chat**: the chat and its messages go from your devices. Only a manager can add you again, and you then read only what is written after that.
 
 **A chat for a whole group**
 
-A group's managers can choose **The members of a group** under **Who is in it**. The chat then always has exactly the group's members. Nobody is added or removed by hand, and nobody can leave.
+A group's managers can choose **The members of a group** in place of **People I choose**. The chat then always has exactly the group's members. Nobody is added or removed by hand, and nobody can leave.
 
 ### If it does not work
 
@@ -55,7 +60,7 @@ Chat › **New group**. For a group's managers also: the group's page › Chat �
 
 ### What you can set
 
-- Admin › Policies › **Who members may add to a group chat** (`chat.reach`): people who share an organisation group with the member (default), or **Anyone in the organisation**. Administrators add anyone.
+- Admin › Policies › **Who members may add to a group chat** (`chat.reach`): people who share an organisation group with the member (default), or **Anyone in the organisation**. Administrators can add anyone.
 - **Delete chat messages after**: when someone with a shorter time joins, the chat deletes older messages for everyone, starting 24 hours after they are added.
 
 ### When it fails

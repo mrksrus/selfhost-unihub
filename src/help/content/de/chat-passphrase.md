@@ -17,12 +17,15 @@ search: Chat-Passwort, Kennwort, Geheimsatz, PIN, verschlüsselt, E2EE, sicherer
 
 Chat öffnet sich, und andere können dir von jetzt an schreiben.
 
-Bewahre die Passphrase so auf, dass du sie wiederfindest. Du brauchst sie für Chat auf einem neuen Telefon oder in einem neuen Browser. Ohne sie und ohne ein anderes angemeldetes Gerät sind deine früheren Nachrichten verloren, wenn du ein Gerät verlierst. Niemand kann sie wiederherstellen, auch deine Administration nicht.
+Bewahre die Passphrase so auf, dass du sie wiederfindest. Du brauchst sie für Chat auf einem neuen Telefon oder in einem neuen Browser. Du brauchst sie auch nach jeder neuen Anmeldung. Ohne sie und ohne ein anderes angemeldetes Gerät sind deine früheren Nachrichten verloren, wenn du ein Gerät verlierst. Niemand kann sie wiederherstellen, auch deine Administration nicht.
 
 **Ändern**
 
 1. Öffne auf einem Gerät, das deine Chats zeigt, die **Einstellungen** und wähle **Chat**.
 2. Tippe unter **Chat-Passphrase** auf **Neue Passphrase festlegen…**.
+
+![Einstellungen › Chat, der Abschnitt Chat-Passphrase mit Neue Passphrase festlegen….](img:chat-passphrase-settings)
+
 3. Gib die neue Passphrase zweimal ein. Gib unter **Dein Passwort** das Passwort ein, mit dem du dich anmeldest. Die alte Passphrase brauchst du nicht.
 4. Tippe auf **Neue Passphrase festlegen**.
 
@@ -45,7 +48,7 @@ Jede Person wählt die Passphrase beim ersten Öffnen von Chat und ändert sie u
 - Die Passphrase verlässt die Geräte der Person nie. Auf dem Server liegt nur das Backup ihres Verlaufsschlüssels, mit der Passphrase geschützt.
 - Mindestens 12 Zeichen nach Unicode-Normalisierung, zweimal eingegeben. Eine schwache wird mit einem Hinweis angenommen. Überspringen lässt sie sich nicht: Vorher ist Chat nicht nutzbar.
 - **Neue Passphrase festlegen…** braucht das Kontopasswort und ein Gerät, das den Verlauf hält, nicht die alte Passphrase. Die neue ersetzt die Passphrase auf allen Geräten der Person.
-- **Neuen Schlüssel beginnen…** ist für Personen ohne ein solches Gerät. Jede Nachricht, die keines ihrer angemeldeten Geräte mehr hält, ist verloren. Nachrichten auf ihren Geräten werden unter dem neuen Schlüssel neu gesichert; die anderen behalten ihre. Der Vorgang steht im Sicherheitsprotokoll als `chat.new_key`.
+- Wer kein solches Gerät hat, wählt **Neuen Schlüssel beginnen…**. Erhalten bleiben nur die früheren Nachrichten auf dem Gerät, auf dem die Person das wählt: UniHub sichert sie unter dem neuen Schlüssel neu. Alle anderen früheren Nachrichten sind für die Person verloren. Die anderen Personen im Chat behalten ihre Nachrichten. Im Sicherheitsprotokoll steht `chat.new_key`.
 
 ### Was du nicht kannst
 
@@ -67,4 +70,4 @@ Jede Person wählt die Passphrase beim ersten Öffnen von Chat und ändert sie u
 ### Was Personen fragen
 
 - „Kannst du meine Passphrase zurücksetzen?“ Nein. Mit einem Gerät, das ihre Chats zeigt: **Neue Passphrase festlegen…**. Ohne ein solches: **Neuen Schlüssel beginnen…**.
-- „Die Verschlüsselung von Chat wird verstärkt“: Die Person gibt ihre Chat-Passphrase einmal ein, auf einem beliebigen ihrer Geräte. Bis dahin sendet Chat nichts.
+- „Die Chat-Verschlüsselung wird verstärkt“: Die Person gibt ihre Chat-Passphrase einmal ein, auf einem beliebigen ihrer Geräte. Bis dahin sendet Chat nichts.

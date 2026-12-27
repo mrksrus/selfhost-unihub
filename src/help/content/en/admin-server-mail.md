@@ -23,7 +23,7 @@ Admin › Server settings › Mail from UniHub › Server mail › **Set up** (l
 
 ### How it works
 
-- UniHub sends plain text, only to a stored sign-in address: the invitation with a setup link, the password reset link (works once, for 60 minutes), "Your UniHub password was changed" and the test mail.
+- UniHub sends plain text, only to a stored sign-in address: the invitation with a setup link, the password reset link (works once, for 60 minutes), "Your UniHub password was changed" and the test mail. Each goes out in the person's language: their own choice; with **Same as this device**, the language a device of theirs last used; before any device was seen, the default language.
 - It sends no alerts. Security findings and an expiring or refused client secret reach administrators in the bell and as notifications; a failed backup run shows only on Admin › Backups.
 - A reset link also needs the rule **Resetting a forgotten password by email** (Admin › Policies › Sign-in), off by default.
 - Without server mail, **Also send the link by email** is greyed, the sign-in page has no **Forgot password?**, and only an administrator resets a password.

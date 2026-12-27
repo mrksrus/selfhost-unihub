@@ -12,7 +12,7 @@ search: assign, assignee, delegate, allocate work, hand over, hand off, responsi
 2. Press **⋯** at the end of the task's row and choose **Assign…**.
 3. Choose the person under **Can see this list**, or type their name and choose them.
 
-![The list below the task shows two people under Can see this list and a tick beside Nobody.](img:todo-give-task-picker)
+![In the open list of people, Blair Example is ticked under Can see this list.](img:todo-give-task-picker)
 
 4. If UniHub asks whether to share the list, the person cannot see it yet. **Share and assign** lets them read the whole list and add subtasks. Press it only if you want that; otherwise press **Cancel**.
 

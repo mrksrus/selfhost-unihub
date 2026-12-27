@@ -10,9 +10,12 @@ search: double, doubles, duplicated, same person twice, combine, join, link cont
 1. Open **Contacts** and choose **Possible duplicates**. On a phone, first tap **All contacts** or the list's name under the page title.
 2. Press **Review and merge** on a group.
 3. Where the contacts differ, for example in the name or the photo, choose what to keep.
+
+![Under Differences, choose one each, Alan Example and Example University are chosen.](img:contacts-merge-review)
+
 4. Press **Merge**.
 
-One contact is left. It holds every number, email address and other detail of the others. The notice **Merged into …** appears, with **Undo**.
+One contact is left. It holds all the numbers, addresses and notes of the others. Where they differed, it holds what you chose. The notice **Merged into …** appears, with **Undo**.
 
 **Several at once**
 

@@ -17,7 +17,7 @@ For 8 seconds after deleting, **Undo** on the notice does the same.
 
 **What deleting does depends on the account**
 
-- Account on **Sync**: the email also moves to the trash at your email service, which decides how long it stays. UniHub's **Trash** shows only emails received in the last month. Look for an older one in the trash at your email service.
+- Account on **Sync**: the email also moves to the trash at your email service, which decides how long it stays. By default, UniHub's **Trash** shows only emails received in the last month. Look for an older one in the trash at your email service.
 - Account on **Download**: only UniHub's copy moves to **Trash**. It stays there until you delete it for good.
 
 **Delete for good**

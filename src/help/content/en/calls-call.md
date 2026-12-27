@@ -8,8 +8,11 @@ search: telephone, dial, audio call, video call, camera, share screen, VoIP, spe
 ## user
 
 1. Open your chat with the person and press the phone icon at the top. Or open the person in **Contacts** and press **Call**.
+
+![In the chat with Blair Example, the phone icon just left of the bell is circled.](img:calls-call-phone)
+
 2. The first time, allow the microphone when your browser asks.
-3. Wait while it says **Calling…**. It rings for 45 seconds, in a browser only while UniHub is open there.
+3. Wait while it says **Calling…**. It rings for 45 seconds, in a browser or the iPhone app only while UniHub is open there.
 4. Talk. **Mute** turns your microphone off, **Hang up** ends the call.
 
 **Hide** puts the call aside without ending it. Tap the bar at the bottom to bring it back.
@@ -17,6 +20,8 @@ search: telephone, dial, audio call, video call, camera, share screen, VoIP, spe
 **When someone calls you**
 
 A window says **… is calling**. Press **Answer** or **Decline**. If several of your devices ring, the first one to answer takes the call.
+
+![The window Blair Example is calling, with Decline and Answer.](img:calls-call-ringing)
 
 Afterwards the chat shows a line such as **Voice call, 5 min** or **Missed call**, with **Call back**.
 

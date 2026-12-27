@@ -21,6 +21,9 @@ Sign-in and devices › **Sign out all** signs the person out everywhere; **Sign
 
 1. Open **Deactivate or delete** and press **Deactivate**.
 2. Under **Calendars they share**, choose for each calendar: **Leave it as it is** (default), **Make it an organisation calendar**, **Hand it to** or **Delete it to their bin**.
+
+![The open list for Support rota lets you leave the calendar as it is, make it an organisation calendar, hand it to Ada or Grace Example, or move it to the person's bin.](img:admin-person-deactivate)
+
 3. Enter **Your password** and press **Deactivate**.
 
 The person is signed out everywhere and cannot sign in. Their data, groups and manager roles stay. **Activate** asks for no password; a calendar you handed over, made an organisation calendar or deleted to their bin stays that way.

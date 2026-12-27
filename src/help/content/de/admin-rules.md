@@ -13,7 +13,7 @@ Die Regeln legt die Administration fest. Welche für dich gelten, steht unter **
 
 Verwaltung › Richtlinien. Wähle unter **Regeln für** eine Gruppe oder **Alle** und ändere die Werte. Wähle dann **Änderungen speichern…** und bestätige mit deinem Passwort. Die Regeln einer Gruppe stehen auch auf der Seite der Gruppe unter **Regeln**.
 
-![Auf der Seite „Richtlinien“ ist unter „Regeln für“ der Eintrag „Alle“ ausgewählt.](img:admin-rules-for)
+![In der geöffneten Liste „Regeln für“ ist „Alle“ ausgewählt, darunter stehen die Gruppen.](img:admin-rules-for)
 
 ### So funktioniert es
 
@@ -31,7 +31,7 @@ Bereiche: Anmeldung, Module und Seiten, Benachrichtigungen, Chat, Kalender und A
 ### Grenzen
 
 - Eine Änderung löscht nichts. Die Ausnahme ist ein kürzerer Wert bei **Chat-Nachrichten löschen nach**; davor wird gewarnt.
-- **Gelöschtes wird mindestens aufbewahrt** gilt nur, solange **Personen dürfen den Papierkorb leeren oder endgültig löschen** auf **Nicht erlaubt** steht.
+- **Gelöschte Einträge bleiben mindestens** gilt nur, solange **Personen dürfen den Papierkorb leeren oder endgültig löschen** auf **Nicht erlaubt** steht.
 - Die Seite hat keine Sperre für eine einzelne Regel.
 
 ### Wenn es fehlschlägt

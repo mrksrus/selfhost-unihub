@@ -8,17 +8,20 @@ search: alarm, alert, due date notification, deadline warning, task assigned not
 
 ## user
 
-Only a task with a time has reminders.
+Only a task with a date has reminders. A task under **No date** has none.
 
 1. Open **ToDo**, press **⋯** at the end of the task's row and choose **Edit**.
 2. Under **Reminders (up to 3)**, press **Add reminder**. It adds one **15 minutes before**.
+
+![The new reminder, 15 minutes before, appears between At event time and Add reminder.](img:todo-reminders-edit)
+
 3. Press **Save changes**.
 
-A new task with a time starts with one reminder, **At event time**.
+A new task with a date starts with one reminder, **At event time**. For a task made from an email with a day and no time, **Remind me in the morning** means 9:00.
 
 The reminder shows the task's title with **Event starts in … minutes** or **Event is starting now**. It says "Event" for a task too. It does not come if the task is done by then.
 
-UniHub sends nothing when a task is due today or overdue, and nothing for a subtask's due date. Look at **Today**, or at the view **Overdue** in ToDo.
+There is no extra notification when a task is due today or overdue. A subtask's due date sends no reminder. Look at **Today**, or at the view **Overdue** in ToDo.
 
 **What else tasks tell you**
 
