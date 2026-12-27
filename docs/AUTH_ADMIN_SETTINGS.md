@@ -177,7 +177,7 @@ Signup mode is stored in `system_settings.signup_mode`.
 | Mode | Behavior |
 | --- | --- |
 | `open` | New users are active immediately |
-| `approval` | New users are created inactive and require admin approval |
+| `approval` | New users are created inactive and require admin approval; until then sign-in answers as for a deactivated person: "Your account is not active. Ask an administrator." |
 | `disabled` | Signup is rejected |
 
 The secure default is `disabled`. Startup also migrates older installs that had

@@ -81,6 +81,9 @@ interface UserRow extends RowDataPacket {
   two_factor_recovery_codes?: unknown;
 }
 
+// One sentence for a new account that waits and a deactivated one: the account does not record which.
+const notActive = () => ({ error: 'Your account is not active. Ask an administrator.', status: 403 });
+
 async function createSessionResponse(user: Pick<UserRow, 'id' | 'email' | 'full_name' | 'avatar_url' | 'role' | 'timezone' | 'two_factor_enabled'>, device: DeviceClaim, req: Request, res: ServerResponse, connection: SqlExecutor = db, afterCommit: (() => void)[] | null = null) {
   const opened = await openSession(user.id, device, req, connection);
   const { token } = opened;
@@ -265,7 +268,7 @@ export = defineRoutes({
       }
 
       if (!user.is_active) {
-        return { error: 'Your account is pending admin approval', status: 403 };
+        return notActive();
       }
 
       if (user.two_factor_enabled) {
@@ -323,6 +326,7 @@ export = defineRoutes({
       const challengeUser = await consumeTwoFactorLoginChallenge(challengeToken, connection, { lock: true });
       if (!challengeUser || !challengeUser.is_active || !challengeUser.two_factor_enabled) {
         await connection.rollback();
+        if (challengeUser && !challengeUser.is_active) return notActive();
         return { error: 'Two-factor challenge expired. Sign in again.', status: 401 };
       }
       const verification = await verifyUserSecondFactor(challengeUser, code, connection);

@@ -229,7 +229,7 @@ test('2FA setup signs out other devices, an unreadable secret keeps recovery cod
 
     // Deactivating or deleting someone needs it too (B-05); activating does not.
     const leaver = crypto.randomUUID();
-    await pool.execute<ResultSetHeader>("INSERT INTO users (id,email,password_hash,role,is_active) VALUES (?,'leaver@example.test','x','user',TRUE)", [leaver]);
+    await pool.execute<ResultSetHeader>("INSERT INTO users (id,email,password_hash,role,is_active) VALUES (?,'leaver@example.test',?,'user',TRUE)", [leaver, await hashPassword('synthetic-leaver-password')]);
     const setActive = async (body: FixtureValue) => (await adminRoutes['PUT /api/admin/users/:id/activate'].handler(
       request('steward-session', `/api/admin/users/${leaver}/activate`, { id: leaver }) as FixtureValue, steward, body, response() as FixtureValue)) as FixtureValue;
     const remove = async (body: FixtureValue) => (await adminRoutes['DELETE /api/admin/users/:id'].handler(
@@ -239,6 +239,11 @@ test('2FA setup signs out other devices, an unreadable secret keeps recovery cod
     assert.equal((await remove({ current_password: 'wrong' })).status, 403);
     assert.equal(!!(await leaverRow())?.is_active, true, 'still there and active');
     assert.equal((await setActive({ is_active: false, current_password: 'synthetic-steward-password' })).message, 'User deactivated');
+    // Neither step of the sign-in claims to know whether they were deactivated or never activated.
+    const notActive = { error: 'Your account is not active. Ask an administrator.', status: 403 };
+    assert.deepEqual(await authRoutes['POST /api/auth/signin'].handler(request() as FixtureValue, null, { email: 'leaver@example.test', password: 'synthetic-leaver-password' } as FixtureValue, response() as FixtureValue), notActive);
+    assert.deepEqual(await authRoutes['POST /api/auth/2fa/login'].handler(request() as FixtureValue, null,
+      { challenge_token: await createTwoFactorLoginChallenge(leaver, request() as FixtureValue), code: '123456' } as FixtureValue, response() as FixtureValue), notActive);
     assert.equal((await setActive({ is_active: true })).message, 'User activated');
 
     // Confirmations have their own budget (B-04), spent only by wrong

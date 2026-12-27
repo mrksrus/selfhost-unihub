@@ -8,9 +8,7 @@ search: registrieren, Selbstregistrierung, offene Registrierung, Anmeldung für 
 
 ## user
 
-**Dein Konto wartet auf die Freigabe durch die Administration** heißt: Die Administration hat dein Konto noch nicht aktiviert. Sage ihr, dass du wartest. Sobald sie es aktiviert hat, meldest du dich mit E-Mail-Adresse und Passwort an.
-
-Dieselbe Meldung siehst du, wenn die Administration dein Konto deaktiviert hat.
+**Dein Konto ist nicht aktiv. Frage deine Administration.** kann zweierlei heißen: Die Administration hat dein neues Konto noch nicht aktiviert, oder sie hat es deaktiviert. Frage dort nach. Sobald es aktiviert ist, meldest du dich mit E-Mail-Adresse und Passwort an.
 
 ## admin
 
@@ -34,7 +32,7 @@ Zum Ablehnen wähle stattdessen im selben Menü **Person löschen** und bestäti
 - Die Einstellung gilt sofort, ohne Neustart. Eine Änderung ist der Sicherheitseintrag `admin.signup_mode_changed`.
 - Ein wartendes Konto ist inaktiv und hat sein Passwort. Es gehört zu keiner Gruppe; für es gelten also nur die Regeln für alle.
 - Nichts meldet der Administration, dass jemand wartet: kein Eintrag in der Glocke, keine E-Mail, kein Push. Sieh unter Personen nach.
-- Die Seite Personen unterscheidet eine wartende Registrierung nicht von einer deaktivierten Person. Bei beiden steht „Inaktiv“, und beide lesen beim Anmelden „Dein Konto wartet auf die Freigabe durch die Administration“.
+- Die Seite Personen unterscheidet eine wartende Registrierung nicht von einer deaktivierten Person. Bei beiden steht „Inaktiv“, und beide lesen beim Anmelden „Dein Konto ist nicht aktiv. Frage deine Administration.“.
 - Das Passwort muss die Regel **Kürzestes Passwort** für alle erfüllen, standardmäßig 12 Zeichen.
 - Von einer Netzwerkadresse aus sind höchstens 10 Registrierungen pro Stunde möglich.
 - [Eine Person hinzufügen](help:admin-add-person) funktioniert bei jeder Auswahl.
@@ -42,5 +40,5 @@ Zum Ablehnen wähle stattdessen im selben Menü **Person löschen** und bestäti
 ### Wenn es fehlschlägt
 
 - Die Person sieht „Neue Registrierungen sind derzeit ausgeschaltet. Wende dich an die Administration, wenn du Zugang brauchst.“: Gewählt ist **Niemand**.
-- „Anmeldung fehlgeschlagen“ / „Dein Konto wartet auf die Freigabe durch die Administration“: Aktiviere das Konto unter Verwaltung › Personen.
+- „Anmeldung fehlgeschlagen“ / „Dein Konto ist nicht aktiv. Frage deine Administration.“: Aktiviere das Konto unter Verwaltung › Personen.
 - „Konto erstellt“ / „Dein Konto wartet auf die Freigabe durch die Administration. Du kannst dich anmelden, sobald sie dein Konto aktiviert hat.“: kein Fehler. Der Hinweis bleibt 8 Sekunden, und das Formular wird geleert.

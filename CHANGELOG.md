@@ -14,6 +14,8 @@ Fixes for accounts, groups and Admin.
   share stay with the people you share them with, as organisation calendars.
   The window names them before you confirm, and says that calendars from
   Google, Microsoft 365 or another server are only removed from UniHub.
+- Signing in to a deactivated account no longer says that the account waits
+  for approval: "Your account is not active. Ask an administrator."
 
 ## 0.49.2 Calendar and ToDo
 

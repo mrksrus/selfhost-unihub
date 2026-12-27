@@ -30,7 +30,7 @@ UniHub has no sign-in with a Google account. You sign in with your email and pas
 ### If it does not work
 
 - **Invalid email or password. Please try again.**: check both. If your administrator sent you a setup link, open that link first.
-- **Your account is pending admin approval**: your account is not active yet, or it was deactivated. Ask your administrator.
+- **Your account is not active. Ask an administrator.**: your new account is not activated yet, or it was deactivated. Your administrator can activate it.
 - **Too many attempts. Try again in … seconds.**: wait that long, then sign in again.
 
 Related: [Change your password, or replace one you forgot](help:account-password) · [Start with a setup link or a first password](help:start-first-sign-in) · [Check where you are signed in](help:account-devices)
@@ -60,7 +60,7 @@ Sign-in is email and password, plus a TOTP code or an unused recovery code where
 The toast reads "Sign in failed" (after the password) or "Verification failed" (after the code), with one of these:
 
 - "Invalid email or password. Please try again.": wrong email or password. The API answers with the code `INVALID_CREDENTIALS`. A person added with a setup link who has not set a password yet gets the same text.
-- "Your account is pending admin approval": the account waits for approval, or it is deactivated.
+- "Your account is not active. Ask an administrator.": the account waits for approval, or it is deactivated.
 - "Too many attempts. Try again in <n> seconds.": the limit above.
 - "Database connection error. Please try again.": the API could not reach the database.
 - "Invalid authentication code": a wrong two-factor code, or the same 6 digits a second time.
