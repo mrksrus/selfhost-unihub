@@ -473,7 +473,10 @@ builds or publishes the server image ([iPhone app](IOS.md#building)).
 | `testflight` | by hand only, with `vars.IOS_SIGNING` set to `true`, in the environment `apple-release` | An App Store build uploaded to TestFlight. It does nothing until the environment holds the distribution certificate, a profile for the app and one for the widgets, and an App Store Connect key |
 | `publish-ipa` | a tag `ios-v*` only | Builds nothing: takes the `ipa-<tree>` artifact of the tagged commit's tree, by its ID, from a green `ios.yml` pull request run of a branch of this repository whose head has that tree and in which exactly one `ios`, `ios-26` and `ios-e2e` job each passed, checks the checksums and runs `check-ipa.sh` again, then publishes the three files |
 
-A release with the iPhone app needs:
+Every GitHub release carries the current iPhone files. One that did not change
+the iPhone app takes them, with `SHA256SUMS`, from the release before
+([the version flow](agents/version-flow.md), step 4). A release with a new
+iPhone app needs:
 
 - A run of the release pull request that is green as a whole (`ios`,
   `ios-26` and `ios-e2e`), whose head has the tree the tag gets: the branch
@@ -503,8 +506,8 @@ Report, for the exact commit and image:
   releases the upgrade check started from;
 - the Android table printed by each emulator job, and the real-server
   tables of the four `android-16-servers` parts;
-- for the iPhone app, the `ios`, `ios-26` and `ios-e2e` runs, the `publish-ipa` run and
-  the checksums of the published files;
+- for the iPhone app, the checksums of the published files and, when the app is
+  new, the `ios`, `ios-26`, `ios-e2e` and `publish-ipa` runs;
 - anything verified outside CI (a real phone, a real mail provider), named as
   such and kept separate from CI results;
 - every check that did not run, as not run.

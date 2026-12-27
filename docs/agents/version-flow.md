@@ -16,7 +16,7 @@ The maintainer's private plan holds the details. It lives in `.private/road-to-1
 
 **Scope.** Work only on what the current version lists, or on a bug in what already exists. Bug fixes ship in patch releases, never together with features. Any other idea, including an agent's own, goes to the parking lot as a proposal. Only the maintainer swaps something into a version, and the swap is dated in the roadmap's change log.
 
-**A version runs in five steps.** One thread owns a version's steps and its updates to these files; another thread proposes its updates instead of editing them.
+**A version runs in six steps.** One thread owns a version's steps and its updates to these files; another thread proposes its updates instead of editing them.
 
 1. **Start.** When the maintainer asks for the roadmap or the next version:
    - read all four files
@@ -32,10 +32,12 @@ The maintainer's private plan holds the details. It lives in `.private/road-to-1
    - Prove the version end to end with the e2e suite (PROJECT-PREFERENCES P-28): every row an agent can reproduce locally gets a test, and the agent records its result with the test path.
    - Add tracker rows only for what no agent can reach (P real phone, S live server, X real provider, U real people), marked *must* where they gate the release, and give the maintainer that short list.
    - An agent fills in a row only for a check it ran itself, and says so in the note.
-4. **Test and fix.** After the release, or on a candidate image the maintainer installs, the status becomes "testing".
+4. **Publish.** Merge the tested pull request, set the tag `v<version>`, read the published image back and create the GitHub release from the version's CHANGELOG section.
+   - Every release carries the current iPhone files ([P-97](PROJECT-PREFERENCES.md#p-97-every-release-carries-the-iphone-files)). A release that changed the iPhone app gets them from the tag `ios-v<version>` ([release contract](../RELEASE_CONTRACT.md)). Any other takes them from the release before, in an empty folder outside the checkout: `gh release download v<previous> -p '*.ipa' -p SHA256SUMS`, `sha256sum -c SHA256SUMS`, `gh release upload v<version> UniHub.ipa UniHub-full.ipa SHA256SUMS`. The release text says since which version they are unchanged.
+5. **Test and fix.** After the release, or on a candidate image the maintainer installs, the status becomes "testing".
    - Every result the maintainer reports goes into the tracker in the same session.
    - A ❌ becomes a "Problems found" entry and a fix on the patch release's branch `fix/0.N.x-<topic>` (one branch per patch release, one commit per fix), released as a patch.
-5. **Finish.** When every *must* row is ✅ or deferred in writing by the maintainer:
+6. **Finish.** When every *must* row is ✅ or deferred in writing by the maintainer:
    - the status becomes "done"
    - the change log gets an entry
    - the next version starts at step 1
