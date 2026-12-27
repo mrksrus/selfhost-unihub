@@ -2,13 +2,16 @@ import { isOnline } from '@/lib/platform';
 import { onAppEvent } from '@/lib/app-events';
 import { useModules } from '@/hooks/use-modules';
 import { useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/useAuth';
-import { calendarApi, calendarQueryKeys } from '@/lib/calendar-api';
+import { calendarApi, calendarQueryKeys, type CalendarEvent } from '@/lib/calendar-api';
 import { calendarSettingsQueryOptions, selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
 import { pushEnabledForUser, showNotification } from '@/utils/service-worker';
 import { useAfterStart } from '@/lib/start-phase';
 import { t, tn } from '@/i18n';
+
+const DAY_MS = 86400000;
+const NO_EVENTS: CalendarEvent[] = [];
 
 export const useCalendarNotifications = () => {
   const { user } = useAuth();
@@ -17,11 +20,16 @@ export const useCalendarNotifications = () => {
   const afterStart = useAfterStart();
   const active = afterStart && modules.some(module => module.id === 'calendar' && module.enabled && module.background);
   const queryClient = useQueryClient();
-  const { data: events = [] } = useQuery({
-    queryKey: calendarQueryKeys.list({ includeTodos: true, includeDone: false, visibleOnly: true }),
-    queryFn: () => calendarApi.fetchEvents({ includeTodos: true, includeDone: false, visibleOnly: true }),
-    enabled: !!user && active,
+  // Nothing to load while this device shows no notifications; else the coming 8 days, a new range each day.
+  const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+  const range = { includeTodos: true, includeDone: false, visibleOnly: true, rangeStart: new Date(today).toISOString(), rangeEnd: new Date(today + 9 * DAY_MS).toISOString() };
+  const { data: events = NO_EVENTS } = useQuery({
+    queryKey: calendarQueryKeys.list(range),
+    queryFn: () => calendarApi.fetchEvents(range),
+    enabled: !!user && active && pushEnabledForUser(user.id),
     staleTime: 60000,
+    // Without a connection a new day keeps the reminders already loaded.
+    placeholderData: keepPreviousData,
   });
   // The same choices the server applies to its reminders (notifications.ts,
   // calendarLevel): each calendar on or off, and how much a reminder shows.
