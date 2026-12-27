@@ -58,6 +58,9 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   its **Edit task** window.
 - The ToDo widget on Android shows an all-day task on its own day; one made in
   Germany could show a day early.
+- Deleting the last calendar of your only UniHub account says that it cannot be
+  deleted and how to hide it, and no longer sends you to **Delete account**,
+  which is greyed out there.
 
 ## 0.49.1 Mail
 

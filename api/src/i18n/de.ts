@@ -1361,6 +1361,7 @@ export default {
   'Your administrator turned this module off.': 'Deine Administration hat dieses Modul ausgeschaltet.',
   'Your administrator turned this off.': 'Deine Administration hat das ausgeschaltet.',
   'Your current password is required': 'Dein aktuelles Passwort ist erforderlich',
+  'Your last UniHub calendar cannot be deleted. Untick it to hide it.': 'Dein letzter UniHub-Kalender kann nicht gelöscht werden. Entferne den Haken, um ihn auszublenden.',
   'Your organisation\'s Google administrator has to allow UniHub first.': 'Die Google-Administration deiner Organisation muss UniHub zuerst erlauben.',
   'Your organisation\'s Microsoft administrator has to approve UniHub first.': 'Die Microsoft-Administration deiner Organisation muss UniHub zuerst genehmigen.',
   'Your password was changed meanwhile, so nothing was changed. Enter your current password again.': 'Dein Passwort wurde inzwischen geändert, daher wurde nichts geändert. Gib dein aktuelles Passwort erneut ein.',

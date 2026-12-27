@@ -173,6 +173,13 @@ test('calendar ownership: offers, a manager\'s hand-over, the administrator\'s h
   assert.equal((await call(blair, 'GET', ev(team.event))).event.title, 'Team meeting 2031', 'reads go on');
   assert.equal((await call(alex, 'PUT', `/api/calendar/calendars/${team.id}`, { name: 'Team', color: '#0f766e' })).calendar.color, '#0f766e', 'the owner still names and colours it');
   assert.equal((await call(alex, 'GET', ev(alexOwn.id))).event.calendar_id, alexDefault);
+  // The last calendar of an account stays: the refusal names deleting the account only where that is possible (Casey has one local account).
+  const spareCalendar = (await call(alex, 'POST', '/api/calendar/calendars', { account_id: spare, name: 'Spare' })).calendar;
+  for (const own of (await call(alex, 'GET', '/api/calendar/calendars')).calendars.filter((item: FixtureValue) => item.account_id === spare && item.id !== spareCalendar.id)) await call(alex, 'DELETE', `/api/calendar/calendars/${own.id}`);
+  const [caseys] = (await call(casey, 'GET', '/api/calendar/calendars')).calendars.filter((item: FixtureValue) => item.user_id === ids.stranger);
+  const lastOne = async (client: Client, id: string) => (await client.request('DELETE', `/api/calendar/calendars/${id}`)).body.error;
+  assert.deepEqual([await lastOne(alex, spareCalendar.id), await lastOne(casey, caseys.id)],
+    ['Cannot delete the last calendar in this account. Delete the account instead.', 'Your last UniHub calendar cannot be deleted. Untick it to hide it.']);
   await call(alex, 'DELETE', `/api/calendar/accounts/${spare}`);
   await call(ari, 'PUT', `/api/admin/calendars/${team.id}/archive`, { archived: false, current_password: password });
   await call(alex, 'PUT', ev(team.event), { title: 'Team meeting' });

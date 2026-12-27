@@ -942,7 +942,9 @@ they are not renamed or deleted in UniHub.
 
 | GET | `/api/calendar/layouts` | The [layouts](#strips-and-the-layout-of-a-device) of the person's other devices, for copying to this one |
 
-The backend refuses to delete the last calendar in an account.
+The backend refuses to delete the last calendar in an account, and names
+**Delete account** as the way out only where the person has another UniHub
+account: their only one cannot be deleted either.
 
 ### Sharing, group and organisation calendars, owner
 

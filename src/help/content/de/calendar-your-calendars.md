@@ -35,7 +35,8 @@ Tippe auf die zwei Schieberegler, dann auf **Kalender löschen** und noch einmal
 ### Wenn es nicht klappt
 
 - Du möchtest einen anderen Namen: Einen eigenen Kalender kannst du nicht umbenennen, dein erster heißt also weiter **Default**. Füge einen Kalender mit dem gewünschten Namen hinzu.
-- **Der letzte Kalender dieses Kontos kann nicht gelöscht werden. Lösche stattdessen das Konto.**: Entferne den Haken vor dem Kalender, um ihn auszublenden. Bei deinem einzigen lokalen Konto ist auch **Konto löschen** ausgegraut. Hast du ein weiteres lokales Konto, werden das Konto, seine Kalender und deren Termine endgültig gelöscht.
+- **Dein letzter UniHub-Kalender kann nicht gelöscht werden. Entferne den Haken, um ihn auszublenden.**: Entferne den Haken vor dem Kalender, oder füge zuerst einen weiteren hinzu.
+- **Der letzte Kalender dieses Kontos kann nicht gelöscht werden. Lösche stattdessen das Konto.**: Entferne den Haken vor dem Kalender, um ihn auszublenden. **Konto löschen** löscht das Konto mit seinen Kalendern und deren Terminen endgültig.
 - **Kalender löschen** fehlt: Einen Kalender von außerhalb, zum Beispiel von Google, löschst du bei diesem Dienst.
 
 Verwandt: [Einen Termin hinzufügen, ändern oder löschen](help:calendar-add-event) · [Einen Kalender teilen](help:calendar-share) · [Etwas Gelöschtes zurückholen](help:account-bin)
@@ -56,7 +57,7 @@ Kalender › **⋯** neben dem Konto › **Kalender hinzufügen**. Einstellungen
 ### Grenzen
 
 - Der eigene Kalender einer Person lässt sich nicht umbenennen: Seine Einstellungen haben kein Namensfeld, der erste bleibt also „Default“. Kalender einer Gruppe oder der Organisation benennst du auf der Seite der Gruppe oder unter Verwaltung › Kalender um, in **Name und Farbe von <Name>**.
-- Der letzte Kalender eines Kontos: „Der letzte Kalender dieses Kontos kann nicht gelöscht werden. Lösche stattdessen das Konto.“
+- Der letzte Kalender des einzigen lokalen Kontos einer Person: „Dein letzter UniHub-Kalender kann nicht gelöscht werden. Entferne den Haken, um ihn auszublenden.“ Bei einem weiteren lokalen Konto: „Der letzte Kalender dieses Kontos kann nicht gelöscht werden. Lösche stattdessen das Konto.“
 - **Konto löschen** ist beim einzigen lokalen Konto einer Person ausgegraut: „Dein einziges lokales Konto.“ Die meisten Personen haben nur dieses eine; ihr letzter eigener Kalender lässt sich also nicht löschen.
 - Bei jedem weiteren lokalen Konto fragt **Konto löschen** nach: „Alle seine Kalender und ihre Termine werden gelöscht. Das lässt sich nicht rückgängig machen.“ und löscht es dann.
 - Ein Kalender von einem Server: „Die Kalender dieses Kontos kommen von seinem Server. Lösche den Kalender dort oder entferne hier das ganze Konto.“

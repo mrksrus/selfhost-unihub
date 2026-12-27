@@ -570,7 +570,9 @@ export = {
       );
       const accountCalendarCount = Number(accountCalendarCountRows[0]?.count || 0);
       if (accountCalendarCount <= 1) {
-        return { error: 'Cannot delete the last calendar in this account. Delete the account instead.', status: 400 };
+        // The only local account cannot be deleted either.
+        const [[accounts]] = await db.execute<CountRow[]>("SELECT COUNT(*) AS count FROM calendar_accounts WHERE user_id = ? AND provider = 'local'", [userId]);
+        return { error: Number(accounts?.count) > 1 ? 'Cannot delete the last calendar in this account. Delete the account instead.' : 'Your last UniHub calendar cannot be deleted. Untick it to hide it.', status: 400 };
       }
 
       // The list and its events go to the bin together (bin-calendar.ts).

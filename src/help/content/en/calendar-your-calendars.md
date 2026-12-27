@@ -35,7 +35,8 @@ Press the two sliders, then **Delete calendar**, and **Delete calendar** again. 
 ### If it does not work
 
 - You want another name: a calendar of your own cannot be renamed, so your first one stays **Default**. Add a calendar with the name you want.
-- **Cannot delete the last calendar in this account. Delete the account instead.**: untick the calendar to hide it. On your only local account, **Delete account** is greyed out too. On a further local account, it deletes the account with its calendars and their events for good.
+- **Your last UniHub calendar cannot be deleted. Untick it to hide it.**: untick the calendar, or add another one first.
+- **Cannot delete the last calendar in this account. Delete the account instead.**: untick the calendar to hide it. **Delete account** deletes the account with its calendars and their events for good.
 - No **Delete calendar**: a calendar from elsewhere, for example Google, is deleted at that service.
 
 Related: [Add, change or delete an event](help:calendar-add-event) · [Share a calendar](help:calendar-share) · [Get back something you deleted](help:account-bin)
@@ -56,7 +57,7 @@ Calendar › **⋯** beside the account › **Add a calendar**. A calendar's set
 ### Limits
 
 - No rename for a person's own calendar: its settings have no name field, so the first one stays "Default". Group and organisation calendars are renamed on the group's page or under Admin › Calendars, in **Name and color of <name>**.
-- The last calendar of an account: "Cannot delete the last calendar in this account. Delete the account instead."
+- The last calendar of a person's only local account: "Your last UniHub calendar cannot be deleted. Untick it to hide it." On a further local account: "Cannot delete the last calendar in this account. Delete the account instead."
 - **Delete account** is greyed out on a person's only local account: "Your only local account." Most people have only this one, so a person's last own calendar cannot be deleted.
 - On any further local account, **Delete account** asks "All its calendars and their events are deleted. This cannot be undone." and does so.
 - A server calendar: "Calendars of this account come from its server. Delete the calendar there, or remove the whole account here."
