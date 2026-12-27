@@ -48,6 +48,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   again first.
 - A search result for an event opens that event in Calendar, and one for a task
   shows that task in ToDo, instead of only opening the page.
+- On a phone the subtasks of a shared list are readable again: "added by" and
+  the due day go under a title that needs the room, and **⋯** stays on screen.
 
 ## 0.49.1 Mail
 

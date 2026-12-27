@@ -365,13 +365,16 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
           <Button type="submit" size="sm">{t('Save')}</Button>
         </form>
       ) : <>
-        <span className={cn('flex-1 text-sm', subtask.is_done && 'text-muted-foreground line-through')}>
-          {subtask.title}
-          {/* After the title, so on a narrow line it wraps with it and takes the title no room. */}
-          {state === 'in_progress' && !compact && <>{' '}<span className="whitespace-nowrap text-xs text-accent">{t('In progress')}</span></>}
+        {/* On a phone who added it and the due day go under a title that needs the room. */}
+        <span className="flex min-w-0 flex-1 items-center gap-x-2.5 max-md:flex-wrap">
+          <span className={cn('min-w-0 grow break-words text-sm', subtask.is_done && 'text-muted-foreground line-through')}>
+            {subtask.title}
+            {/* After the title, so on a narrow line it wraps with it and takes the title no room. */}
+            {state === 'in_progress' && !compact && <>{' '}<span className="whitespace-nowrap text-xs text-accent">{t('In progress')}</span></>}
+          </span>
+          {author && <span className="min-w-0 break-words text-xs text-muted-foreground md:shrink-0">{t('added by {author}', { author })}</span>}
+          {due && <span className={cn('shrink-0 text-xs', due.section === 'overdue' && !subtask.is_done ? 'text-warning' : 'text-muted-foreground')}>{due.section === 'overdue' && !subtask.is_done && <span className="sr-only">{t('Overdue,')} </span>}{due.label}</span>}
         </span>
-        {author && <span className="shrink-0 text-xs text-muted-foreground">{t('added by {author}', { author })}</span>}
-        {due && <span className={cn('shrink-0 text-xs', due.section === 'overdue' && !subtask.is_done ? 'text-warning' : 'text-muted-foreground')}>{due.section === 'overdue' && !subtask.is_done && <span className="sr-only">{t('Overdue,')} </span>}{due.label}</span>}
         {/* The person and the menu stand under the task's own. */}
         <span className="flex shrink-0 items-center empty:hidden touch:gap-x-1">
           {subtask.assignee ? <AssigneeMark person={subtask.assignee} onOpen={list && !locked ? setPicker : undefined} />
