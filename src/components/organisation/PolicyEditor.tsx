@@ -469,7 +469,7 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
           : shorter === undefined
           ? t('{rules}. Nothing is deleted; the rules apply from now on, and the people they change for are told at their next start.', { rules: changed.map(labelOf).join(', ') })
           : t('{rules}. The rules apply from now on, and the people they change for are told at their next start.', { rules: changed.map(labelOf).join(', ') })}
-        className="max-h-[90dvh] overflow-y-auto" actionLabel={t('Save changes')} destructive={shorter !== undefined} pending={save.isPending}
+        actionLabel={t('Save changes')} destructive={shorter !== undefined} pending={save.isPending}
         confirmDisabled={(shorter !== undefined && (!deletes.isSuccess || !retentionWordTyped(typed))) || (turnsAiOn && !chosenOrigin)}
         onConfirm={password => save.mutate({ password, set: draft, shortens: shorter === undefined ? null : { earlier: retention?.value, days: shorter, at: Date.now() } })}>
         {listsRules && <ul aria-label={t('Changed rules')} className="list-disc space-y-1 rounded-field bg-muted py-2 pl-8 pr-3 text-sm">{changed.map(key => <li key={key}>{labelOf(key)}</li>)}</ul>}

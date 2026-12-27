@@ -23,6 +23,8 @@ Fixes for accounts, groups and Admin.
   calendar handed over or deleted while deactivating stays so.
 - **Deactivate** and **Delete person** say when the list of what the person
   shares is loading or could not be loaded, and offer to try again.
+- A window that asks for your password scrolls when it is taller than the
+  screen, so its buttons stay within reach on a phone.
 - **Search contacts** works in a shared address book's bin, by name.
 - In a chat, "former colleague" stays on a deleted person's messages after a
   reload, and appears or goes at once when a colleague is deactivated or
