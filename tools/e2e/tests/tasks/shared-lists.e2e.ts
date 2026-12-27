@@ -63,7 +63,7 @@ test('[32-04] two people tick tasks in one shared list, and each keeps their own
   }
 });
 
-test('on a phone the subtasks of a shared list keep their titles readable and their menus on screen beside "added by"', { session: 'alex', timeout: 180_000 }, async ({ app, screen, browser }) => {
+test('on a phone a shared list\'s chip is scrolled into view, and its subtasks keep their titles readable and their menus on screen beside "added by"', { session: 'alex', timeout: 180_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'phone');
   const blair: ApiCall = await signIn('blair');
   const clean = async () => { await removeCalendars(blair); await sweep(); };
@@ -80,6 +80,10 @@ test('on a phone the subtasks of a shared list keep their titles readable and th
     await app.open(`/todo?list=${list.id}`);
     await expect(screen.getByText(`added by ${people.blair.name}`, { exact: true })).toBeVisible();
     const width = await browser.evaluate(() => window.innerWidth);
+    // The chosen list's chip is the last of a row that is wider than the screen.
+    const chip = await screen.getByRole('radio', new RegExp(list.name)).boundingBox();
+    expect(chip!.x, 'the chosen list\'s chip').toBeGreaterThanOrEqual(0);
+    expect(chip!.x + chip!.width, 'the chosen list\'s chip').toBeLessThanOrEqual(width);
     const words = await screen.getByText(title, { exact: true }).boundingBox();
     const menu = await screen.getByRole('button', `More actions for ${title}`).boundingBox();
     expect(words!.width, 'the title\'s room').toBeGreaterThan(110);

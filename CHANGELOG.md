@@ -63,6 +63,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   which is greyed out there.
 - **New task** in ToDo starts with the list you are looking at, instead of the
   default list.
+- On a phone the chip of the chosen list is scrolled into view in ToDo, also
+  when a link opened that list.
 
 ## 0.49.1 Mail
 

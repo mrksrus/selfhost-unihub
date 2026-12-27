@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -145,6 +145,12 @@ const TodoPage = () => {
     setHiddenTask(linked ? null : taskId);
     setParams(next, { replace: true });
   }, [params, setParams, view, taskList, tasksError, tasksFetching, tasksFresh, refetchTasks, timezone]);
+  // The chips scroll sideways on a phone: the chosen list's is brought into view, also when a link chose it.
+  const listChips = useRef<HTMLDivElement>(null);
+  const chipsShown = shownLists.length > 1 && !listsInSidebar;
+  useEffect(() => {
+    if (chipsShown && calendarId) listChips.current?.querySelector('[aria-checked="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  }, [chipsShown, calendarId]);
   const [allRows, setAllRows] = useState(false);
   const hasTasks = !!taskList;
   useEffect(() => {
@@ -237,8 +243,8 @@ const TodoPage = () => {
           </Chip>
         ))}
       </ChipGroup>
-      {shownLists.length > 1 && !listsInSidebar && (
-        <ChipGroup label={t('List')}>
+      {chipsShown && (
+        <div ref={listChips}><ChipGroup label={t('List')}>
           <Chip icon={CalendarDays} selected={!calendarId} onSelect={() => selectList(null)}>{t('All lists')}</Chip>
           {shownLists.map(calendar => (
             <Chip key={calendar.id} color={calendar.color} selected={calendarId === calendar.id} onSelect={() => selectList(calendar.id)}
@@ -246,7 +252,7 @@ const TodoPage = () => {
               {listName(calendar)}
             </Chip>
           ))}
-        </ChipGroup>
+        </ChipGroup></div>
       )}
       {view === 'board' && (
         <ChipGroup label={t('Group by')}>
