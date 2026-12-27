@@ -46,6 +46,8 @@ test('widgets: agenda and tasks of own, shared and group calendars at the person
   const alexCal = (await call(alex, 'GET', '/api/calendar/calendars')).calendars[0];
   const late = await event(alex, alexCal.id, 'File report', day(-2));
   const tomorrow = await event(alex, alexCal.id, 'Dentist', day(1));
+  // Written in Tokyo, whose midnight is still the day before in Berlin and in UTC.
+  const fair = await event(alex, alexCal.id, 'Fair', day(1, -9), { all_day: true, time_zone: 'Asia/Tokyo', end_time: day(1, 14) });
   const undated = await event(alex, alexCal.id, 'Buy stamps', null);
   const far = await event(alex, alexCal.id, 'Holiday', day(20));
   const done = await event(alex, alexCal.id, 'Old thing', null);
@@ -90,7 +92,7 @@ test('widgets: agenda and tasks of own, shared and group calendars at the person
   const seen = await widgets(alex);
   assert.equal(seen.detail, 'full');
   const agenda = new Map((seen.agenda as FixtureValue[]).map(item => [item.id, item]));
-  assert.deepEqual([...agenda.keys()].sort(), [tomorrow.id, planning.id, weekly[0], weekly[1], doctor.id, rota, ...invitation].sort(),
+  assert.deepEqual([...agenda.keys()].sort(), [tomorrow.id, fair.id, planning.id, weekly[0], weekly[1], doctor.id, rota, ...invitation].sort(),
     'the next 14 days of every calendar he has on, each date of a series as its own row');
   assert.ok(!agenda.has(far.id) && !agenda.has(late.id), 'nothing past or beyond 14 days');
   assert.deepEqual([agenda.get(doctor.id).title, agenda.get(planning.id).title, agenda.get(rota).title, agenda.get(rota).color], ['Busy', 'Planning', 'Rota', '#0f766e']);
@@ -100,6 +102,7 @@ test('widgets: agenda and tasks of own, shared and group calendars at the person
   assert.ok(tasks.findIndex(task => task.id === late.id) < tasks.findIndex(task => task.id === tomorrow.id), 'then by date');
   assert.deepEqual([byId.get(late.id).overdue, byId.get(late.id).can_tick, byId.get(tomorrow.id).date_text, byId.get(tomorrow.id).overdue, byId.get(undated.id).date_text],
     [true, true, `Tomorrow ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(day(1)))}`, false, null]);
+  assert.equal(byId.get(fair.id).date_text, 'Tomorrow', 'an all-day task on its own day');
   assert.deepEqual(tasks.filter(task => weekly.includes(task.id)).map(task => task.id), [weekly[0]], 'a repeating task once, with its next date');
   assert.deepEqual(tasks.filter(task => invitation.includes(task.id)).map(task => task.id).sort(), [...invitation].sort(), 'an invitation in two calendars once in each');
   assert.deepEqual([byId.get(planning.id).can_tick, byId.get(rota).can_tick], [true, true], 'edit and manage tick');

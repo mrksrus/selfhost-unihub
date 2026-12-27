@@ -56,6 +56,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   a notice each time; the box shows the state.
 - In ToDo the keyboard's focus returns to the task after you assign it or close
   its **Edit task** window.
+- The ToDo widget on Android shows an all-day task on its own day; one made in
+  Germany could show a day early.
 
 ## 0.49.1 Mail
 
