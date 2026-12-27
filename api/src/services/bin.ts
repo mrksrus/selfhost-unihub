@@ -417,6 +417,20 @@ async function reachableItems(userId: string, ids: readonly string[], { bookItem
 }
 
 /**
+ * For a delete that found nothing: the bin items of that record, so a delete
+ * sent again (a second tab with an old list, a lost answer) is answered like
+ * the first; null when it is not in a bin the person reaches. One that a merge
+ * or its calendar's deletion put there names no item: Undo would undo those.
+ * shortcut: item_id alone has no index; only a delete that found nothing asks.
+ */
+async function alreadyBinned(userId: string, itemTypes: readonly BinItemType[], itemId: string): Promise<string[] | null> {
+  const [rows] = await db.execute<(RowDataPacket & { id: string })[]>(
+    `SELECT id FROM bin_items WHERE item_id = ? AND item_type IN (${placeholders(itemTypes)}) AND restored_at IS NULL`, [itemId, ...itemTypes]);
+  const found = rows.length ? await reachableItems(userId, rows.map(row => row.id)) : [];
+  return found.length ? found.filter(row => row.reason === 'deleted').map(row => row.id) : null;
+}
+
+/**
  * POST /api/bin/restore and /api/bin/:id/restore. Each item comes back with
  * the others of its group. An item another person owns, or one no longer in
  * the bin, is not found; one of a disabled module or a module being restored
@@ -855,6 +869,7 @@ async function redirectBinEmails(cx: SqlExecutor, userId: string, removed: reado
 
 export {
   alreadyBack,
+  alreadyBinned,
   listBin,
   restoreFromBin,
   restoreBinItem,

@@ -192,7 +192,7 @@ test('the bin: deleting moves items there, restore brings them back, the purge k
 
   await t.test('UniHub events, tasks and lists: back into their list, or the default list when it is gone', async () => {
     const pay = await localTask('Pay rent');
-    await call(blair, 'DELETE', `/api/calendar/events/${pay}`);
+    await call(blair, 'DELETE', `/api/calendar/events/${pay}`, undefined, 404);
     assert.ok(await eventRow(pay), 'another person cannot delete it');
     assert.equal((await call(alex, 'DELETE', `/api/calendar/events/${pay}`)).message, 'Event moved to the bin');
     assert.equal(await eventRow(pay), undefined);
@@ -251,6 +251,12 @@ test('the bin: deleting moves items there, restore brings them back, the purge k
     const answered = [one, several, event, calendar, recording].flatMap(answer => answer.bin_item_ids as string[]);
     assert.equal(await count(`SELECT COUNT(*) AS n FROM bin_items WHERE user_id = ? AND id IN (${answered.map(() => '?').join(', ')})`, [users.alex, ...answered]), answered.length,
       'each answered id is a committed bin item of the person');
+    // Sent again (a second tab, a lost answer), a delete answers the same item; another person's, or one that never was, is not found.
+    for (const [path, first] of [[`contacts/${contact.id}`, one], [`calendar/events/${task}`, event]] as const) {
+      assert.deepEqual(await call(alex, 'DELETE', `/api/${path}`), first);
+      await call(blair, 'DELETE', `/api/${path}`, undefined, 404);
+    }
+    for (const path of ['contacts', 'calendar/events']) await call(alex, 'DELETE', `/api/${path}/${crypto.randomUUID()}`, undefined, 404);
     // Blair holds the ids but restores nothing.
     const refused = await restoreIds(answered, blair);
     assert.deepEqual([refused.restored, refused.failed.map((entry: FixtureValue) => entry.code)], [[], answered.map(() => 'BIN_ITEM_NOT_FOUND')]);

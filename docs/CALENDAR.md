@@ -956,7 +956,7 @@ These routes need the Calendar module, except the administrator's.
 | PUT | `/api/calendar/events/:id/todo-status` | Update `todo_status`, optionally moving time; below edit, the task's assignee ([Team tasks](#team-tasks-assigning-projects-and-boards)) |
 | PUT | `/api/calendar/events/:id/assignee` | Give, change or clear the task's assignee ([Team tasks](#team-tasks-assigning-projects-and-boards)) |
 | PUT | `/api/calendar/events/:id/rsvp` | Check a connected invitation with `preview: true` or respond as the verified invited mailbox. An arbitrary attendee email is refused |
-| DELETE | `/api/calendar/events/:id` | Move the event or task to the bin (`bin_item_id` in the answer); a synced one is deleted at its server first. `?scope=occurrence\|series` for recurring server events and UniHub series |
+| DELETE | `/api/calendar/events/:id` | Move the event or task to the bin (`bin_item_id` in the answer); a synced one is deleted at its server first. `?scope=occurrence\|series` for recurring server events and UniHub series. `404` when the person does not reach it; sent again while it is in the bin, it answers the same item |
 
 Event query parameters:
 

@@ -2,6 +2,7 @@ import { inviteGuests } from '../services/meeting-invitations';
 import { meetingReply } from '../services/meeting-replies';
 import type { ExecuteValues, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { recordActivity } from '../services/activity';
+import { alreadyBinned } from '../services/bin';
 import type { RouteRequest, ApiError, StoredFlag } from '../types';
 import type { CalendarAccount, CalendarCalendar, CalendarEvent, CalendarSubtask } from '../types/calendar';
 import crypto from 'crypto';
@@ -1216,7 +1217,10 @@ export = {
       const id = getCalendarEventIdFromReq(req)!;
       if (!id) return { error: 'Invalid event id', status: 400 };
       const target = await calendarShares.eventTarget(userId, id);
-      if (!target) return { message: 'Event deleted', bin_item_ids: [] };
+      if (!target) {
+        const ids = await alreadyBinned(userId, ['event', 'task'], id);
+        return ids ? { message: 'Event moved to the bin', bin_item_ids: ids } : { error: 'Event not found', status: 404 };
+      }
       const deleted = { eventId: id, seriesKey: (target.event.series_id as string | null) ?? null, action: 'deleted' as const };
       if (target.event.series_id) {
         // One date, or the whole series as one bin item.

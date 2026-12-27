@@ -539,8 +539,7 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     ['mail_move_to_trash', { ids: [caseyMail] }], ['contacts_move_to_bin', { id: caseyContact }], ['calendar_update_item', { id: caseyEvent.id, title: 'Taken' }],
     ['calendar_move_to_bin', { id: caseyEvent.id }], ['recordings_update', { id: caseyMemo.id, title: 'Taken' }], ['recordings_move_to_bin', { id: caseyMemo.id }]] as const) {
     const answer = await tool(mine, name, args);
-    // A bin answers an id it does not reach as the app does: nothing moved.
-    assert.ok(answer.refused || (Array.isArray(answer.bin_item_ids) && !answer.bin_item_ids.length), `${name}: ${JSON.stringify(answer).slice(0, 200)}`);
+    assert.ok(answer.refused, `${name}: ${JSON.stringify(answer).slice(0, 200)}`);
   }
   assert.deepEqual((await query('SELECT folder, is_starred FROM emails WHERE id = ?', [caseyMail]))[0], { folder: 'inbox', is_starred: 0 });
   assert.equal((await query('SELECT title FROM calendar_events WHERE id = ?', [caseyEvent.id]))[0].title, 'Casey review');
