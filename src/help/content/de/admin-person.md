@@ -47,4 +47,5 @@ Das Löschen entfernt das Konto mit allen Daten endgültig. Nur ein Backup des S
 
 - „Die letzte aktive Person mit Administratorrechten kann nicht deaktiviert werden“ oder „… nicht gelöscht werden“: Füge zuerst jemand anderen zur Administration hinzu.
 - Graue Schaltflächen: Die Person ist der Inhaber, oder sie hat Administratorrechte und du bist nicht der Inhaber.
+- „Geteilte Kalender und Adressbücher konnten nicht geladen werden“: Tippe auf **Erneut versuchen**. Die Schaltfläche bleibt grau, bis die Liste da ist, damit kein geteilter Kalender übersehen wird.
 - Ein Kalender, der vor einer Ablehnung übergeben wurde, bleibt übergeben. Der Dialog führt auf, was noch offen ist.
