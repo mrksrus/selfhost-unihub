@@ -18,6 +18,7 @@ export function sendDelayToast(delaySeconds: number, onUndo: () => void) {
     description: t('Undo keeps the message as a draft and opens it again.'),
     // Up to a minute on screen; a longer wait can still be cancelled in Drafts.
     duration: Math.min(delaySeconds, 60) * 1000,
+    stays: true,
     action: <ToastAction altText={t('Undo send')} onClick={onUndo}>{t('Undo')}</ToastAction>,
   };
 }

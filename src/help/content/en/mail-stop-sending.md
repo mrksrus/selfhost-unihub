@@ -25,7 +25,7 @@ Then UniHub sends at once. Make it wait from now on:
 
 ![The open Send delay list shows a tick beside 30 seconds.](img:mail-stop-sending-delay)
 
-Every email now waits that long after **Send**. The notice with **Undo** shows for up to 60 seconds. To send one email at once, press the arrow beside **Send** and choose **Send now**.
+Every email now waits that long after **Send**. The notice with **Undo** shows for up to 60 seconds, also when another notice appears below it. To send one email at once, press the arrow beside **Send** and choose **Send now**.
 
 ### If it does not work
 

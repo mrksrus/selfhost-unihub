@@ -46,6 +46,8 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
 - **Discard** on a draft opened from **Drafts** drops only what was changed
   since it was opened. The draft stays as it was saved, with its files; before,
   it was deleted.
+- With a send delay, the notice with **Undo** stays until its time when another
+  notice comes, for example after deleting an email.
 
 ## 0.49.0 Security
 

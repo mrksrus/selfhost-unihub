@@ -2,9 +2,9 @@ import { test } from '@e2e-dev/web';
 import type { Screen } from 'e2e';
 import { expect } from 'e2e';
 import { outside, people, restartApi, runId, stack } from '../support/env.ts';
-import { deliveredWithSubject, receive, sendMail, waitForDelivery } from '../support/mail.ts';
-import { emailsWithSubject, ok, setSettings, signIn } from '../support/api.ts';
-import { composeDialog, localDateTime, minuteAfter, onlyOn, openCompose, openFolder, typeAtStart } from '../support/ui.ts';
+import { createProviderFolder, createProviderMailbox, deliveredWithSubject, receive, sendMail, waitForDelivery } from '../support/mail.ts';
+import { addMailAccount, emailsWithSubject, ok, pageApi, setSettings, signIn } from '../support/api.ts';
+import { boxCentre, composeDialog, localDateTime, minuteAfter, onlyOn, openCompose, openFolder, typeAtStart, waitForRow } from '../support/ui.ts';
 
 // These wait on the server's scheduled-send worker (every 5 s) and real minutes,
 // so they are tagged slow and kept out of test:smoke.
@@ -122,7 +122,11 @@ test('[24-22] a refused scheduled send shows Not sent and can be rescheduled', {
 
 async function write(app: App, screen: Screen, subject: string) {
   await app.open('/mail');
-  await openCompose(screen, people.admin.mailbox);
+  await writeHere(screen, people.admin.mailbox, subject);
+}
+
+async function writeHere(screen: Screen, from: string, subject: string) {
+  await openCompose(screen, from);
   await screen.getByLabel('To').fill(outside.sam);
   await screen.getByLabel('Subject').fill(subject);
   await typeAtStart(screen, `Delayed message ${subject}.`);
@@ -164,5 +168,46 @@ test('a send delay can be undone, sends after its time, and Send now skips it', 
     for (const subject of [delayed, direct]) expect((await deliveredWithSubject(outside.sam, subject)).length, `${subject} once`).toBe(1);
   } finally {
     await setSettings(browser, { compose_send_delay: 0 });
+  }
+});
+
+// While a message waits for its delay, deleting another one shows its own notice below:
+// that Undo brings the deleted message back, and the waiting one can still be stopped.
+test('the Undo of a waiting message stays while another notice comes and goes', { session: 'alex', tags: ['slow'], timeout: 240_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop', 'phone');
+  const id = runId();
+  const [waiting, deleted] = [`Waiting ${id}`, `Deleted meanwhile ${id}`];
+  const mailbox = `waiting-${id}@mail.test`;
+  await createProviderMailbox(mailbox);
+  // A Sync account deletes into the mail server's own Trash.
+  await createProviderFolder(mailbox, 'Trash');
+  await sendMail({ from: `Sam Sender <${outside.sam}>`, to: [mailbox], subject: deleted, text: 'Synthetic message.' });
+  await app.open('/mail');
+  const account = await addMailAccount(browser, mailbox);
+  await setSettings(browser, { compose_send_delay: 60, compose_format: 'rich' });
+  try {
+    await app.open('/mail');
+    const row = await waitForRow(screen, deleted, mailbox);
+    await writeHere(screen, people.alex.mailbox, waiting);
+    await screen.getByRole('button', 'Send', { exact: true, visible: true }).tap();
+    const notice = (title: string) => screen.getByRole('region', /Notifications/).getByRole('listitem').filter({ hasText: title });
+    await expect(notice('Sending in 1 minute')).toBeVisible();
+
+    await screen.getByRole('button', `Select ${deleted}`).tap();
+    await screen.getByRole('button', 'Delete selected').tap();
+    await expect(notice('Moved to Trash')).toBeVisible();
+    await expect(row).toBeHidden();
+    const [above, below] = [await boxCentre(notice('Sending in 1 minute')), await boxCentre(notice('Moved to Trash'))];
+    expect(above.y, 'the newest notice is the lowest').toBeLessThan(below.y);
+    await notice('Moved to Trash').getByRole('button', 'Undo', { exact: true }).tap();
+    await expect(row).toBeVisible({ timeout: 30_000 });
+
+    await notice('Sending in 1 minute').getByRole('button', 'Undo', { exact: true }).tap();
+    await expect(screen.getByLabel('Subject')).toHaveValue(waiting);
+    const kept = await emailsWithSubject(browser, 'drafts', waiting);
+    expect(kept.map((draft) => draft.scheduled_send_status ?? null)).toEqual([null]);
+  } finally {
+    await setSettings(browser, { compose_send_delay: 0 });
+    ok(await pageApi(browser, 'DELETE', `/api/mail/accounts/${account.id}?purge=true&disconnect=true&confirm_purge=${encodeURIComponent(mailbox)}`), 'remove the added account');
   }
 });

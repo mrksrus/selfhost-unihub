@@ -60,7 +60,7 @@ Covers the Mail page (accounts, list, reader, composer, sync panel), Settings �
 
 - **Can do:** everyone sets a send delay and stops a message during it.
 - **Where:** **Undo** (**Rückgängig**) on the notice after **Send**; afterwards Mail › **Drafts** (**Entwürfe**) › **Cancel schedule** (**Planung abbrechen**). The delay: Settings › **Mail and rules** › **Optional compose features** (**Optionale Funktionen beim Schreiben**) › **Send delay** (**Sendeverzögerung**). One message at once: the arrow beside **Send** › **Send now** (**Jetzt senden**).
-- **Limits and messages:** delays Off, 30 seconds, 1 minute, 5 minutes, 15 minutes. The notice with **Undo** lasts at most 60 seconds. A message in **Sent** cannot be taken back; there is no recall.
+- **Limits and messages:** delays Off, 30 seconds, 1 minute, 5 minutes, 15 minutes. The notice with **Undo** lasts at most 60 seconds; a newer notice appears below it and does not replace it (the two newest waiting messages keep theirs). A message in **Sent** cannot be taken back; there is no recall.
 - **How it works:** `compose_send_delay` (0, 30, 60, 300, 900 seconds; default 0). **Send** schedules the draft for the server's now plus the delay (the device's clock does not matter) through the same mechanism as Send later (`mail_scheduled_sends`, `api/src/services/mail-scheduled-send.ts`). **Undo** cancels the schedule (`DELETE /api/mail/drafts/:id/schedule`) and reopens the draft unless another message is open. While Mail's **Background work** (**Arbeit im Hintergrund**) is off, the delay is ignored and **Send** sends at once.
 - **More:** [Mail modes](../MAIL_MODES.md) · [Modules](../MODULES.md)
 
