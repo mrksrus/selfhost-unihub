@@ -8,7 +8,7 @@ version-specific upgrade guidance. Preserve existing data and keys when upgradin
 ## 0.48.0 Help
 
 No database upgrade and nothing to do. What changed is in the
-[changelog](../CHANGELOG.md#0480-help). The image is about 60 MB larger: Help's
+[changelog](../CHANGELOG.md#0480-help). The image is about 50 MB larger: Help's
 pictures in every look of the app, in English and German. The Android app
 window is now 0.48.0 back to 0.47.3; the 0.47.2 app leaves it. The minimum app
 stays 0.39.2 ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).

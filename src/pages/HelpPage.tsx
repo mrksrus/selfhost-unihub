@@ -17,7 +17,7 @@ import { helpHref, storeHelpLanguage, storeReader, storedHelpLanguage, storedRea
 
 // Help: /help lists the articles by section, /help/<id> shows one. Readable
 // without signing in; signed in it is a page of the app like any other
-// (docs/HELP.md). Nothing typed or opened here leaves the device.
+// (docs/HELP.md). Nothing typed here leaves the device.
 
 const SECTION_NAMES: Record<(typeof SECTIONS)[number], string> = {
   start: tc('help section', 'Start'), mail: t('Mail'), contacts: t('Contacts'), calendar: t('Calendar'), todo: t('ToDo'), groups: t('Groups'),

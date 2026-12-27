@@ -5,9 +5,11 @@ UniHub's Help is part of the app: the page `/help` lists the articles and
 sidebar, from the phone's More page, from Search (Ctrl K) and from the sign-in
 page. Both addresses can be read without signing in.
 
-Nothing of Help leaves the device. The articles ship with the app, the search
-runs in the page, and nothing a person types or opens there is logged or sent
-anywhere.
+What a person types into Help stays on the device: the articles ship with the
+app and the search runs in the page. The pictures are files of the server, so
+its access log, like for any page of the app, shows which picture a browser
+asked for. Search (Ctrl K) lists articles from the same index on the device;
+for a signed-in person it also asks the server's search, as before.
 
 ## A screen change carries its article
 

@@ -18,7 +18,8 @@ No database upgrade.
   an administrator can set. The device remembers the choice.
 - The search also finds what other products call a thing ("recall",
   "unsend"), parts of German words and a word with one letter wrong. Search
-  (Ctrl K) lists matching articles too. Nothing typed there leaves the device.
+  (Ctrl K) lists matching articles too. What you type into Help's own search
+  stays on the device.
 - Articles show pictures of the app in the look you have chosen.
 - A small "?" opens the matching article where people get stuck: Download or
   Sync, the chat passphrase, sharing, the ToDo board, Admin › Policies,
