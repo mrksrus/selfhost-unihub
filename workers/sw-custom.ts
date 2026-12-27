@@ -192,11 +192,11 @@ interface ShareFetchEvent { request: Request; respondWith(response: Promise<Resp
 /** The account signed in now, false when nobody is, null when the server gave no answer. */
 async function signedInUserId(): Promise<string | false | null> {
   try {
+    if (await notificationScope.unihubSignedOut()) return false;
     const response = await fetch('/api/auth/me?background=1', { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(4000), headers: { Accept: 'application/json', 'X-Background-Sync': '1' } });
     if (response.status === 401) return false;
     const id = response.ok ? (await response.json())?.user?.id : null;
-    if (typeof id !== 'string') return null;
-    return await notificationScope.unihubSignedOut() ? false : id;
+    return typeof id === 'string' ? id : null;
   } catch { return null; }
 }
 async function stashShare(request: Request) {

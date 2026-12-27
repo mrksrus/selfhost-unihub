@@ -59,7 +59,10 @@ describe('notifications while the app lock is on', () => {
   it('the worker counts the browser as signed out once the page unbound its person, whatever the server’s session says', async () => {
     const { context, self } = await worker();
     expect(await self.unihubSignedOut()).toBe(false);
+    // Whom a share belongs to while the server gives no answer (no network here): unknown, unless the person signed out.
+    expect(await context.signedInUserId()).toBeNull();
     await context.setUser(null);
     expect(await self.unihubSignedOut()).toBe(true);
+    expect(await context.signedInUserId()).toBe(false);
   });
 });
