@@ -13,5 +13,15 @@
   { "name": "IMAP", "reason": "Microsoft 365 admin center: a mailbox's email apps" },
   { "name": "Authenticated SMTP", "reason": "Microsoft 365 admin center: a mailbox's email apps" },
   { "name": "Authentifiziertes SMTP", "reason": "Microsoft 365 admin center, German: a mailbox's email apps" },
-  { "name": "Websockets Support", "reason": "Nginx Proxy Manager: the switch on a proxy host" }
+  { "name": "Websockets Support", "reason": "Nginx Proxy Manager: the switch on a proxy host" },
+  { "name": "English", "reason": "A language's own name; the app writes it the same in every language" },
+  { "name": "Deutsch", "reason": "A language's own name; the app writes it the same in every language" },
+  { "name": "vCard 4.0", "reason": "A file format's name, not translated" },
+  { "name": "Local Calendar", "reason": "The name the server gives a person's built-in calendar account; not translated" },
+  { "name": "Default", "reason": "The name the server gives a person's first calendar; not translated" },
+  { "name": "Company", "reason": "The name the server gives the company directory under Contacts; not translated" },
+  { "name": "Trust", "reason": "iPhone: the question when it is first connected to a computer" },
+  { "name": "Vertrauen", "reason": "iPhone, German: the question when it is first connected to a computer" },
+  { "name": "Remind me in the morning", "reason": "The switch in Add task from an email; the app joins it from two texts" },
+  { "name": "Erinnere mich am Morgen", "reason": "German: the switch in Add task from an email; the app joins it from two texts" }
 ]

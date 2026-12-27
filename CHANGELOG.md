@@ -31,6 +31,8 @@ No database upgrade.
   rename or delete still change there), sender rules move mail when you
   press Sort now, and what an administrator does for a person, a saved rule
   and a corrected directory entry are recorded in the security log.
+- German: the contact import's "Für alle" buttons say "Hinzufügen",
+  "Zusammenführen" and "Überspringen"; they read "Als" and "Mit".
 
 ## 0.47.5 Sharing into UniHub
 

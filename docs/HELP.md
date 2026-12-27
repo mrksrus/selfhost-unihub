@@ -153,8 +153,12 @@ administrator's page it opens the Admin version.
 | The search: other products' words, both languages, umlauts, a typo, close matches | `src/test/help-search.test.ts` |
 | The flow: open Help, search, read, follow a link, switch reader and language; signed out by address, in the device's look | `tools/e2e/tests/help/help.e2e.ts` |
 
-A control named in an article that is on another vendor's page (the Google
-console, Microsoft Entra, a reverse proxy) goes into
-`src/help/content/names-elsewhere.json` with the reason. German pictures may
-fall back to English until they are recorded; `PICTURE_LANGUAGES` in the
-content test names the languages that must have every picture.
+The control test knows the page's, the server's and the two phone apps' texts.
+A name may be the fixed part of a longer text ("Scheduled for"), and "…" or
+`<name>` in it stands for what the app fills in. A bold name that is no text
+of the app goes into `src/help/content/names-elsewhere.json` with the reason:
+a control on another vendor's page (the Google console, Microsoft Entra, a
+reverse proxy, the iPhone's own questions), or a name the server gives and
+does not translate (the address book Company, the calendar Default). Every
+picture exists in English and German; `PICTURE_LANGUAGES` in the content test
+names the languages that must have every picture.
