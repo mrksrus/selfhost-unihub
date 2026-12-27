@@ -66,7 +66,7 @@ const TASK_STATUSES = ['todo', 'in_progress', 'done', 'cancelled'];
 const pick = (row: unknown, keys: readonly string[]) => Object.fromEntries(keys.filter(key => (row as Json)?.[key] !== undefined).map(key => [key, (row as Json)[key]]));
 const capped = (text: string) => (text.length > MAX_TEXT ? { text: text.slice(0, MAX_TEXT), truncated: true } : { text });
 const LISTED_MAIL = ['id', 'mail_account_id', 'folder', 'subject', 'from_name', 'from_address', 'to_addresses', 'received_at', 'is_read', 'is_starred', 'is_draft', 'has_attachments'];
-const ITEM = ['id', 'calendar_id', 'title', 'description', 'location', 'start_time', 'end_time', 'all_day', 'is_todo_only', 'todo_status', 'assignee_id', 'series_id', 'recurrence', 'reminders', 'source_email_id'];
+const ITEM = ['id', 'calendar_id', 'title', 'description', 'location', 'start_time', 'end_time', 'all_day', 'start_date', 'end_date', 'is_todo_only', 'todo_status', 'assignee_id', 'series_id', 'recurrence', 'reminders', 'source_email_id'];
 const item = (row: unknown) => ({ ...pick(row, ITEM), is_task: !!(row as Json)?.is_todo_only || (row as Json)?.todo_status != null });
 const calendarShown = (row: unknown) => ({ ...pick(row, ['id', 'name', 'color']), in_todo: !!(row as Json)?.auto_todo_enabled });
 const CONTACT = ['id', 'version', 'display_name', 'name', 'organization', 'job_title', 'emails', 'phones', 'addresses', 'urls', 'birthday', 'notes', 'is_favorite', 'categories'];

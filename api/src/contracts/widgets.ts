@@ -16,6 +16,9 @@ export interface WidgetAgendaItem {
   start_time: string;
   end_time: string;
   all_day: boolean;
+  /** An all-day event's dates (YYYY-MM-DD, both inclusive), the same for everyone. */
+  start_date?: string;
+  end_date?: string;
   color: string;
 }
 

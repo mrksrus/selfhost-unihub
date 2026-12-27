@@ -3,7 +3,8 @@ import type { CalendarPermission } from '../contracts/calendar-shares';
 import type { WidgetAgendaItem, WidgetTask, WidgetsResponse } from '../contracts/widgets';
 
 import { db } from '../state';
-import { seriesKeySql } from './calendar';
+import { parseDatetimeToMillis, seriesKeySql } from './calendar';
+import { allDayDates } from './calendar-ical';
 import { reachedCalendars, viewsOfCalendars } from './calendar-shares';
 import { settingValues } from './settings';
 import { attachRanks, compareRanked } from './task-order';
@@ -57,7 +58,7 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
   const inList = (ids: readonly string[]) => ids.length ? ` OR e.calendar_id IN (${ids.map(() => '?').join(', ')})` : '';
   const own = '(e.user_id = ? AND (c.is_visible = TRUE OR c.is_visible IS NULL))';
 
-  const [agendaRows] = await db.execute<RowDataPacket[]>(`SELECT e.id, e.calendar_id, e.user_id, e.title, e.start_time, e.end_time, e.all_day, e.color,
+  const [agendaRows] = await db.execute<RowDataPacket[]>(`SELECT e.id, e.calendar_id, e.user_id, e.title, e.start_time, e.end_time, e.all_day, e.all_day_zone, e.color,
       COALESCE(v.color, c.color) AS calendar_color
     FROM calendar_events e LEFT JOIN calendar_calendars c ON c.id = e.calendar_id LEFT JOIN calendar_views v ON v.calendar_id = c.id AND v.user_id = e.user_id
     WHERE (${own}${inList(reached)}) AND e.is_todo_only = FALSE
@@ -71,6 +72,7 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
       id: String(row.id), calendar_id: calendarId,
       title: freebusy ? tr(lang, 'Busy') : detail === 'none' ? tr(lang, 'Event') : String(row.title),
       start_time: iso(row.start_time), end_time: iso(row.end_time), all_day: !!Number(row.all_day),
+      ...allDayDates(row, parseDatetimeToMillis(row.start_time), parseDatetimeToMillis(row.end_time)),
       color: String((mine ? row.calendar_color || row.color : views.get(calendarId)?.color) || '#2563eb'),
     };
   });

@@ -4,7 +4,7 @@ import { LockedNotice } from '@/components/app-lock/LockedNotice';
 import { mailQueryKeys } from '@/lib/mail-api';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { addDays, endOfDay, startOfDay } from 'date-fns';
+import { addDays, endOfDay, parseISO, startOfDay } from 'date-fns';
 import { Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { api } from '@/lib/api';
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
-import { calendarApi, calendarQueryKeys, formatEventTime, type CalendarEvent } from '@/lib/calendar-api';
+import { calendarApi, calendarQueryKeys, eventDays, formatEventTime, zonedDayTime, type CalendarEvent } from '@/lib/calendar-api';
 import { useTaskActions } from '@/hooks/use-task-actions';
 import { formatListDate } from '@/components/mail/mail-page-model';
 import { isOverdue, orderTasks, statusFor, taskState, taskWhen } from '@/lib/tasks';
@@ -103,8 +103,11 @@ const Dashboard = () => {
     },
   });
 
-  const todayEvents = (todayEventsQuery.data ?? []).slice().sort((a, b) => Number(b.all_day) - Number(a.all_day) || a.start_time.localeCompare(b.start_time));
-  const nextEvents = (weekQuery.data ?? []).filter(event => !todayEvents.some(today => today.id === event.id)).slice(0, 5);
+  // The range asked for also meets an all-day event of the day before or after, written in another time zone.
+  const todayKey = zonedDayTime(now, timezone).day;
+  const isToday = (event: CalendarEvent) => { const { first, last } = eventDays(event, timezone); return first <= todayKey && todayKey <= last; };
+  const todayEvents = (todayEventsQuery.data ?? []).filter(event => !event.all_day || isToday(event)).sort((a, b) => Number(b.all_day) - Number(a.all_day) || a.start_time.localeCompare(b.start_time));
+  const nextEvents = (weekQuery.data ?? []).filter(event => !todayEvents.some(today => today.id === event.id) && !(event.all_day && eventDays(event, timezone).last < todayKey)).slice(0, 5);
   // Overdue first, then dated, then undated tasks, each in the person's own
   // order (the same rank ToDo uses, which is the date order until a task is
   // placed by hand).
@@ -161,7 +164,7 @@ const Dashboard = () => {
                   <Section title={t('Next days')}>
                     {nextEvents.map(event => (
                       <Slot key={event.id} event={event} timezone={timezone}
-                        label={formatEventTime(event.start_time, event.all_day ? 'EEE d' : 'EEE HH:mm', timezone)} />
+                        label={event.all_day ? formatPattern(parseISO(eventDays(event, timezone).first), 'EEE d') : formatEventTime(event.start_time, 'EEE HH:mm', timezone)} />
                     ))}
                   </Section>
                 )}

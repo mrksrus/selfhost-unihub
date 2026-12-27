@@ -55,6 +55,8 @@ export interface CalendarEvent extends CalendarDates, Record<string, unknown> {
   user_id: string;
   calendar_id?: string | null;
   all_day?: StoredFlag;
+  /** The zone an all-day event's start and end are midnights in; its dates are read there for everyone. */
+  all_day_zone?: string | null;
   is_todo_only?: StoredFlag;
   start_time?: Date | string | null;
   end_time?: Date | string | null;

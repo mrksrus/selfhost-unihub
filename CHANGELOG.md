@@ -19,6 +19,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   due before.
 - An event over several days stands on every day it covers in **Month**,
   **Day**, the picked day's list and the week on a phone, not only on its first.
+- An all-day event is on the same date for everyone it is shared with,
+  whatever their time zone, and stays on it when you change yours.
 - A reminder an hour or more ahead reads in hours or names the day and time
   ("Event starts tomorrow at 09:00") instead of "in 1470 minutes", in your
   language and time zone. An all-day event names its day.

@@ -185,7 +185,7 @@ interface MailSource extends RowDataPacket {
   id: string; subject: string | null; from_name: string | null; from_address: string | null; folder: string;
   mail_account_id: string | null; folder_id: string | null; special_use: string | null;
 }
-type CalendarSource = RowDataPacket & { id: string; user_id: string; calendar_id: string | null; title: string | null; start_time: unknown; all_day?: boolean | number | null;
+type CalendarSource = RowDataPacket & { id: string; user_id: string; calendar_id: string | null; title: string | null; start_time: unknown; all_day?: boolean | number | null; all_day_zone?: unknown;
   reminders?: unknown; reminder_minutes?: unknown; todo_status: string; is_visible: boolean | number | null; is_todo_only: boolean | number };
 
 // The values of the record a source names; where it names none (or one that

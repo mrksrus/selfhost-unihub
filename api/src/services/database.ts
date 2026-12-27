@@ -695,6 +695,31 @@ const MIGRATIONS: readonly Migration[] = [
       await verifyDatabaseInventory(connection, { throughMigration: 43 });
     },
   },
+  {
+    // The zone an all-day event's midnights are written in, so its dates are
+    // the same for everyone; rows there already take their owner's, and keep
+    // none where that is not set. Then one reminder scan of all coming
+    // events: reminders are scheduled also for hidden calendars and for
+    // people without a device now (notifications.ts).
+    id: 44,
+    name: 'all-day-zone',
+    up: async (connection: PoolConnection) => {
+      if (!await hasColumn(connection, 'calendar_events', 'all_day_zone')) {
+        await connection.execute('ALTER TABLE calendar_events ADD COLUMN all_day_zone VARCHAR(64) NULL');
+      }
+      const { isValidTimeZone } = require('./calendar-ical') as typeof import('./calendar-ical');
+      const [zones] = await connection.execute<RowDataPacket[]>('SELECT DISTINCT timezone FROM users WHERE timezone IS NOT NULL');
+      for (const { timezone } of zones) {
+        if (!isValidTimeZone(timezone)) continue;
+        await connection.execute(`UPDATE calendar_events e JOIN users u ON u.id = e.user_id SET e.all_day_zone = u.timezone, e.updated_at = e.updated_at
+          WHERE u.timezone = ? AND e.all_day = TRUE AND e.all_day_zone IS NULL`, [timezone]);
+      }
+      await connection.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
+    },
+    verify: async (connection: PoolConnection) => {
+      await verifyDatabaseInventory(connection, { throughMigration: 44 });
+    },
+  },
 ];
 const LATEST_MIGRATION_ID = MIGRATIONS[MIGRATIONS.length - 1].id;
 

@@ -38,9 +38,9 @@ export async function importCalendar(userId: string, input: { ics?: unknown; tim
       VALUES (?, ?, ?, ?, '#2563eb', TRUE, FALSE, FALSE, FALSE)`, [id, userId, accountId, name]);
     for (const entry of entries) {
       await cx.execute(`INSERT INTO calendar_events
-        (id, user_id, calendar_id, title, description, location, start_time, end_time, all_day, is_todo_only, reminders)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE, '[]')`,
-      [crypto.randomUUID(), userId, id, entry.title, entry.description, entry.location, new Date(entry.startMs), new Date(entry.endMs), entry.allDay]);
+        (id, user_id, calendar_id, title, description, location, start_time, end_time, all_day, all_day_zone, is_todo_only, reminders)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE, '[]')`,
+      [crypto.randomUUID(), userId, id, entry.title, entry.description, entry.location, new Date(entry.startMs), new Date(entry.endMs), entry.allDay, entry.allDay ? zone : null]);
     }
   });
   return { calendarId: id, count: entries.length, name };

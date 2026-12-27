@@ -20,7 +20,7 @@ import MailComposer from 'nodemailer/lib/mail-composer';
 import { db } from '../state';
 import { buildExport } from './contacts-export';
 import { parseDatetimeToMillis } from './calendar';
-import { allDayRange, isValidTimeZone, resolveUserTimeZone } from './calendar-ical';
+import { allDayRange, allDayZone, isValidTimeZone, resolveUserTimeZone } from './calendar-ical';
 import { mailPathUnderRoot, rawRoot } from './mail-storage';
 import { parseStoredRecipients } from './mail-recipients';
 import { providerCopySql } from './instance-backup-scope';
@@ -160,7 +160,7 @@ function calendarIcs(name: string, events: readonly Row[], subtasks: readonly Ro
     if (task) {
       // Undated: no DTSTART or DUE.
     } else if (flag(event.all_day)) {
-      const range = allDayRange(startMs, endMs ?? startMs, timeZone);
+      const range = allDayRange(startMs, endMs ?? startMs, allDayZone(event) ?? timeZone);
       item.addPropertyWithValue('dtstart', range.start);
       item.addPropertyWithValue('dtend', range.end);
     } else {

@@ -1382,7 +1382,8 @@ name and counts.
 Events in UniHub's own calendars can repeat (daily, weekly, monthly, yearly,
 with an interval and an end), keep their own time zone, and are changed or
 deleted for one date or all; each date keeps its own ToDo state, checklist
-and reminders. In ToDo's "Later" a repeating item shows once, at its next
+and reminders. An all-day event, repeating or not, has dates and is shown on
+those dates to everyone, whatever their time zone. In ToDo's "Later" a repeating item shows once, at its next
 date, for local and synced series alike. Personal backups keep the series.
 
 #### P-46 Group chats, chat files, chat retention and people who leave

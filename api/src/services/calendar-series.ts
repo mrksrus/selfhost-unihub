@@ -136,7 +136,8 @@ const saveIcs = (cx: SqlExecutor, seriesId: string, ics: string) => cx.execute('
 async function applySeries(cx: SqlExecutor, series: SeriesRow, ownerId: string | null, { addOnly = false } = {}) {
   const now = Date.now();
   const windowStartMs = now - WINDOW_PAST_MS;
-  const expanded = ical.expandCalendarObject(series.ics, { windowStartMs, windowEndMs: now + WINDOW_FUTURE_MS, userTimeZone: ical.seriesRule(series.ics).timeZone, maxOccurrences: MAX_DATES });
+  const { timeZone } = ical.seriesRule(series.ics);
+  const expanded = ical.expandCalendarObject(series.ics, { windowStartMs, windowEndMs: now + WINDOW_FUTURE_MS, userTimeZone: timeZone, maxOccurrences: MAX_DATES });
   // A capped expansion says nothing about the dates after its last one.
   const coveredUntil = expanded.occurrences.length >= MAX_DATES ? Math.max(...expanded.occurrences.map(date => keyMs(date.recurrenceId))) : now + WINDOW_FUTURE_MS;
   const [rows] = await cx.execute<Row[]>('SELECT id, recurrence_id FROM calendar_events WHERE series_id = ? FOR UPDATE', [series.id]);
@@ -150,14 +151,14 @@ async function applySeries(cx: SqlExecutor, series: SeriesRow, ownerId: string |
     const id = byKey.get(date.recurrenceId);
     if (id && addOnly) continue;
     const values = [series.calendar_id, date.title, date.description, date.location, toMysqlDatetime(new Date(date.startMs).toISOString()),
-      toMysqlDatetime(new Date(date.endMs).toISOString()), date.allDay ? 1 : 0, date.reminders.length ? JSON.stringify(date.reminders) : null, recurrence];
+      toMysqlDatetime(new Date(date.endMs).toISOString()), date.allDay ? 1 : 0, date.allDay ? timeZone : null, date.reminders.length ? JSON.stringify(date.reminders) : null, recurrence];
     if (id) {
-      await cx.execute(`UPDATE calendar_events SET calendar_id = ?, title = ?, description = ?, location = ?, start_time = ?, end_time = ?, all_day = ?, reminders = ?, recurrence = ?
+      await cx.execute(`UPDATE calendar_events SET calendar_id = ?, title = ?, description = ?, location = ?, start_time = ?, end_time = ?, all_day = ?, all_day_zone = ?, reminders = ?, recurrence = ?
         WHERE id = ?`, [...values, id]);
       continue;
     }
     const newId = crypto.randomUUID();
-    await cx.execute(`INSERT INTO calendar_events (calendar_id, title, description, location, start_time, end_time, all_day, reminders, recurrence, id, user_id, color, series_id, recurrence_id, uid)
+    await cx.execute(`INSERT INTO calendar_events (calendar_id, title, description, location, start_time, end_time, all_day, all_day_zone, reminders, recurrence, id, user_id, color, series_id, recurrence_id, uid)
       VALUES (${placeholders(values)}, ?, ?, ?, ?, ?, ?)`, [...values, newId, ownerId, calendar?.color ?? '#2563eb', series.id, date.recurrenceId, newId]);
     added += 1;
   }
@@ -189,10 +190,9 @@ async function startSeries(cx: SqlExecutor, userId: string, ownerId: string | nu
   if (event.source_email_id) throw unsupported('a task from an email does not repeat');
   if (!await isLocalCalendar(cx, event.calendar_id)) throw unsupported('a synced calendar takes repeating events from its server only');
   const timeZone = await seriesZone(cx, userId, timeZoneInput);
-  const allDay = !!Number(event.all_day);
-  const startMs = parseDatetimeToMillis(event.start_time)!;
+  const { startMs, endMs, allDay } = timesIn(event, timeZone);
   const reminders = typeof event.reminders === 'string' ? JSON.parse(event.reminders) : event.reminders;
-  const { uid, ics } = ical.createEventIcs({ title: event.title, description: event.description, location: event.location, startMs, endMs: parseDatetimeToMillis(event.end_time)!, allDay, reminders },
+  const { uid, ics } = ical.createEventIcs({ title: event.title, description: event.description, location: event.location, startMs, endMs, allDay, reminders },
     { userTimeZone: timeZone, rrule: await rule(cx, userId, repeat, allDay, timeZone) });
   const series = { id: crypto.randomUUID(), calendar_id: String(event.calendar_id), ics };
   await cx.execute('INSERT INTO calendar_series (id, calendar_id, uid, ics) VALUES (?, ?, ?, ?)', [series.id, series.calendar_id, uid, ics]);
@@ -202,12 +202,20 @@ async function startSeries(cx: SqlExecutor, userId: string, ownerId: string | nu
   return series.id;
 }
 
+/** A row's times as its series' text takes them: an all-day date keeps its date in the series' zone. */
+function timesIn(row: { start_time?: unknown; end_time?: unknown; all_day?: unknown; all_day_zone?: unknown }, timeZone: string) {
+  const [startMs, endMs, zone] = [parseDatetimeToMillis(row.start_time)!, parseDatetimeToMillis(row.end_time)!, ical.allDayZone(row)];
+  return { ...(zone ? ical.allDayIn(startMs, endMs, zone, timeZone) : { startMs, endMs }), allDay: !!Number(row.all_day) };
+}
+
 interface SeriesChange {
   /** The row's own columns (routes/calendar.ts eventFieldUpdates), for one date and for an event a rule is added to or removed from. */
   updates: string[];
   params: ExecuteValues[];
   /** The fields the iCalendar text holds, as changed. */
   fields: Fields;
+  /** The zone all-day times among them are midnights in, when known. */
+  allDayZone?: string | null;
   /** Every date's colour, when all dates change (one date's is in updates). */
   color?: string;
   /** Left out: unchanged; null: the rule removed. */
@@ -229,7 +237,8 @@ interface SeriesChange {
  */
 async function changeSeriesEvent(userId: string, target: { event: CalendarEvent; ownerId: string | null }, change: SeriesChange) {
   const { event, ownerId } = target;
-  const { updates, params, fields, repeat, scope, moveTo, attendees, ownReminders } = change;
+  const { updates, params, repeat, scope, moveTo, attendees, ownReminders } = change;
+  let { fields } = change;
   const edits = updates.length > 0 || Object.keys(fields).length > 0 || change.color !== undefined || repeat !== undefined || !!moveTo || Array.isArray(attendees);
   await withTransaction(async cx => {
     const locked = await lockEventWrite(cx, userId, event.id, ownerId, edits ? 'edit' : 'read', event.calendar_id ?? null);
@@ -237,6 +246,7 @@ async function changeSeriesEvent(userId: string, target: { event: CalendarEvent;
     await fenceTaskLocks(cx);
     const row = locked.event;
     const series = row.series_id ? await lockSeries(cx, String(row.series_id)) : null;
+    if (series && fields.allDay && change.allDayZone) fields = { ...change.fields, ...ical.allDayIn(fields.startMs!, fields.endMs!, change.allDayZone, ical.seriesRule(series.ics).timeZone) };
     const wholeSeries = !!series && (scope === 'series' || (repeat !== undefined && repeat !== null));
     if (moveTo) {
       // A date whose rule is removed is single, and moves as one.
@@ -259,21 +269,20 @@ async function changeSeriesEvent(userId: string, target: { event: CalendarEvent;
       const { timeZone } = ical.seriesRule(series.ics);
       if (Object.keys(fields).length) {
         // An exception starts as a copy of the first date: it keeps this date's own times.
-        const times = { startMs: parseDatetimeToMillis(row.start_time)!, endMs: parseDatetimeToMillis(row.end_time)!, allDay: !!Number(row.all_day) };
-        await saveIcs(cx, series.id, ical.updateEventIcs(series.ics, { ...times, ...fields }, { recurrenceId: String(row.recurrence_id), scope: 'occurrence', userTimeZone: timeZone, tzid: timeZone }));
+        await saveIcs(cx, series.id, ical.updateEventIcs(series.ics, { ...timesIn(row, timeZone), ...fields }, { recurrenceId: String(row.recurrence_id), scope: 'occurrence', userTimeZone: timeZone, tzid: timeZone }));
       }
       await setRow(updates, params);
       if (ownReminders) await setOwnReminders(cx, userId, row.id, ownReminders);
     } else {
       const { timeZone } = ical.seriesRule(series.ics);
-      const previousStartMs = parseDatetimeToMillis(row.start_time);
+      const previousStartMs = timesIn(row, timeZone).startMs;
       let ics = Object.keys(fields).length ? ical.updateEventIcs(series.ics, fields, { recurrenceId: String(row.recurrence_id), scope: 'series', previousStartMs, userTimeZone: timeZone, tzid: timeZone }) : series.ics;
       if (repeat) ics = ical.seriesRule(ics, await rule(cx, userId, repeat, fields.allDay ?? !!Number(row.all_day), timeZone)).ics;
       // Moving the series moves each date's key with it, as its EXDATEs and exceptions move (calendar-ical.ts).
-      const deltaMs = fields.startMs !== undefined && previousStartMs !== null && !!fields.allDay === !!Number(row.all_day) ? fields.startMs - previousStartMs : 0;
+      const deltaMs = fields.startMs !== undefined && !!fields.allDay === !!Number(row.all_day) ? fields.startMs - previousStartMs : 0;
       if (deltaMs) {
         const [dates] = await cx.execute<Row[]>(`SELECT id, recurrence_id FROM calendar_events WHERE series_id = ? ORDER BY recurrence_id ${deltaMs > 0 ? 'DESC' : 'ASC'} FOR UPDATE`, [series.id]);
-        for (const date of dates) await cx.execute('UPDATE calendar_events SET recurrence_id = ? WHERE id = ?', [shiftedKey(String(date.recurrence_id), deltaMs, previousStartMs!, timeZone), date.id]);
+        for (const date of dates) await cx.execute('UPDATE calendar_events SET recurrence_id = ? WHERE id = ?', [shiftedKey(String(date.recurrence_id), deltaMs, previousStartMs, timeZone), date.id]);
       }
       const calendarId = moveTo ?? series.calendar_id;
       if (moveTo) {
@@ -294,12 +303,11 @@ async function changeSeriesEvent(userId: string, target: { event: CalendarEvent;
 
 /** A date's own times (a ToDo "Moved" time) as its exception, so a change to every date keeps them. */
 async function keepDateTimes(cx: SqlExecutor, eventId: string) {
-  const [[row]] = await cx.execute<Row[]>('SELECT series_id, recurrence_id, start_time, end_time, all_day FROM calendar_events WHERE id = ?', [eventId]);
+  const [[row]] = await cx.execute<Row[]>('SELECT series_id, recurrence_id, start_time, end_time, all_day, all_day_zone FROM calendar_events WHERE id = ?', [eventId]);
   const series = row?.series_id ? await lockSeries(cx, String(row.series_id)) : null;
   if (!series) return;
   const { timeZone } = ical.seriesRule(series.ics);
-  const times = { startMs: parseDatetimeToMillis(row.start_time)!, endMs: parseDatetimeToMillis(row.end_time)!, allDay: !!Number(row.all_day) };
-  await saveIcs(cx, series.id, ical.updateEventIcs(series.ics, times, { recurrenceId: String(row.recurrence_id), scope: 'occurrence', userTimeZone: timeZone, tzid: timeZone }));
+  await saveIcs(cx, series.id, ical.updateEventIcs(series.ics, timesIn(row, timeZone), { recurrenceId: String(row.recurrence_id), scope: 'occurrence', userTimeZone: timeZone, tzid: timeZone }));
 }
 
 /** DELETE /api/calendar/events/:id of a date of a local series: one date (an EXDATE, the row to the bin) or the whole series as one bin item. */

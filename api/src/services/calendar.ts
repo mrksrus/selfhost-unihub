@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import { db } from '../state';
 import { getCalendarEventIdFromPath, getCalendarSubtaskIdFromPath } from '../../calendar-route-utils';
 import { sourceEmailPresentSql, presentSourceEmail } from './email-tasks';
+import { allDayDates } from './calendar-ical';
 import { attachRanks } from './task-order';
 import { attachMoveState, refuseWhileMoving, refuseIfMoved, fenceTaskLocks } from './calendar-move-state';
 import type { WritebackIdentity } from './calendar-move-state';
@@ -252,8 +253,9 @@ function serializeCalendarAttendee(row: CalendarAttendee) {
 }
 
 function serializeCalendarEvent(row: CalendarEvent, subtasks: ReturnType<typeof serializeCalendarSubtask>[] = [], attendees: ReturnType<typeof serializeCalendarAttendee>[] = []) {
-  const { source_email_json, source_email_present, ...stored } = row;
+  const { source_email_json, source_email_present, all_day_zone, ...stored } = row;
   void source_email_json;
+  void all_day_zone;
   return {
     ...stored,
     source_email: presentSourceEmail({ source_email_id: row.source_email_id, source_email_json, source_email_present }),
@@ -262,6 +264,7 @@ function serializeCalendarEvent(row: CalendarEvent, subtasks: ReturnType<typeof 
     calendar_id: row.calendar_id || null,
     start_time: row.start_time instanceof Date ? row.start_time.toISOString() : row.start_time,
     end_time: row.end_time instanceof Date ? row.end_time.toISOString() : row.end_time,
+    ...allDayDates(row, parseDatetimeToMillis(row.start_time), parseDatetimeToMillis(row.end_time)),
     done_at: row.done_at instanceof Date ? row.done_at.toISOString() : (row.done_at || null),
     created_at: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
     updated_at: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at,

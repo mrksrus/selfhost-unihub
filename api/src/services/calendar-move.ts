@@ -514,9 +514,10 @@ async function retryChanges(event: CalendarEvent, changes: Partial<CalendarEvent
   if (!keys.length) return false;
   if (('is_todo_only' in changes && Number(changes.is_todo_only)) || ('recurrence' in changes && changes.recurrence)) return true;
   if (!move.target_ics || !target.remote) return keys.some(key => FIELDS_OF[key]);
-  const frozen = frozenFields(move.target_ics, await calendarSync.resolveTimeZone(target.remote.account));
+  const timeZone = await calendarSync.resolveTimeZone(target.remote.account);
+  const frozen = frozenFields(move.target_ics, timeZone);
   if (!frozen) return true;
-  const asked = normalFields(calendarSync.eventFields({ ...event, ...changes }));
+  const asked = normalFields(calendarSync.eventFields({ ...event, ...changes }, timeZone));
   return keys.flatMap(key => FIELDS_OF[key] ?? []).some(field => JSON.stringify(asked[field]) !== JSON.stringify(frozen[field]));
 }
 
@@ -645,7 +646,7 @@ async function admitMove(userId: string, eventId: string, targetCalendarId: stri
   let ics: string | null = null;
   if (target.remote) {
     const timeZone = await calendarSync.resolveTimeZone(target.remote.account);
-    ics = ical.createEventIcs(calendarSync.eventFields(merged), { uid, userTimeZone: timeZone }).ics;
+    ics = ical.createEventIcs(calendarSync.eventFields(merged, timeZone), { uid, userTimeZone: timeZone }).ics;
     href = calendarSource.newObjectHref(target.remote, uid);
   }
   const sourceTimeZone = sourceObjectId ? await calendarSync.resolveTimeZone(source!.remote!.account) : null;
@@ -673,7 +674,7 @@ async function admitMove(userId: string, eventId: string, targetCalendarId: stri
       if (sourceObjectId) {
         const derivedFrom = links[0]?.external_etag ?? null;
         if (derivedFrom !== null ? derivedFrom !== sourceEtag
-          : JSON.stringify(frozenFields(link!.object.ics, sourceTimeZone!)) !== JSON.stringify(normalFields(calendarSync.eventFields(current)))) return DRIFTED;
+          : JSON.stringify(frozenFields(link!.object.ics, sourceTimeZone!)) !== JSON.stringify(normalFields(calendarSync.eventFields(current, sourceTimeZone!)))) return DRIFTED;
       }
       if (!target.remote && !sourceObjectId) {
         // Between UniHub lists: only the list changes.

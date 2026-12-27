@@ -66,7 +66,7 @@ interface CalendarPayload {
 }
 interface Copy { account: SyncAccount; calendar: SyncCalendar; timeZone: string; object: { id?: string; href: string; etag: string | null; ics: string } }
 
-const EVENT_COLUMNS = ['id', 'user_id', 'calendar_id', 'title', 'description', 'start_time', 'end_time', 'all_day', 'location', 'color', 'recurrence', 'reminder_minutes',
+const EVENT_COLUMNS = ['id', 'user_id', 'calendar_id', 'title', 'description', 'start_time', 'end_time', 'all_day', 'all_day_zone', 'location', 'color', 'recurrence', 'reminder_minutes',
   'reminders', 'todo_status', 'is_todo_only', 'done_at', 'created_at', 'updated_at', 'source_email_id', 'source_email_json', 'order_key', 'uid', 'assignee_id', 'assigned_by'] as const;
 const SUBTASK_COLUMNS = ['id', 'event_id', 'user_id', 'title', 'is_done', 'position', 'created_at', 'updated_at', 'created_by', 'assignee_id', 'assigned_by', 'in_progress', 'due_date'] as const;
 const ATTENDEE_COLUMNS = ['id', 'user_id', 'event_id', 'email', 'display_name', 'response_status', 'is_organizer', 'optional_attendee', 'comment', 'created_at', 'updated_at'] as const;

@@ -30,7 +30,7 @@ const COLUMNS: Readonly<Record<string, string>> = {
   calendar_event_external_refs: 'id user_id event_id calendar_id account_id provider external_event_id external_etag external_updated_at last_synced_at created_at updated_at remote_object_id@12 recurrence_id@12',
   calendar_event_moves: 'id user_id event_id source_calendar_id source_object_id source_etag target_calendar_id target_uid target_href target_etag target_ics state attempts last_error next_attempt_at created_at updated_at bin_item_id@25 counted_before_send@25 | 24',
   calendar_event_subtasks: 'id event_id user_id title is_done position created_at updated_at in_progress@36 due_date@36 created_by@30 assignee_id@36 assigned_by@36',
-  calendar_events: 'id user_id calendar_id title description start_time end_time all_day location color recurrence reminder_minutes reminders todo_status is_todo_only done_at created_at updated_at source_email_id@16 source_email_json@16 order_key@24 uid@25 series_id@30 recurrence_id@30 assignee_id@36 assigned_by@36',
+  calendar_events: 'id user_id calendar_id title description start_time end_time all_day location color recurrence reminder_minutes reminders todo_status is_todo_only done_at created_at updated_at source_email_id@16 source_email_json@16 order_key@24 uid@25 series_id@30 recurrence_id@30 assignee_id@36 assigned_by@36 all_day_zone@44',
   calendar_overlay_restores: 'id user_id calendar_id account_identity uid recurrence_id match_kind shape_title shape_start payload created_at expires_at failed_at failure | 25',
   calendar_reminders: 'id user_id event_id series_id reminders | 30',
   calendar_remote_objects: 'id user_id account_id calendar_id href href_hash etag uid ics created_at updated_at | 12',

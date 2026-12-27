@@ -5,6 +5,16 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.49.2 Calendar and ToDo
+
+One database upgrade (step 44), run at start: all-day events keep the time
+zone they were written in, taken from their owner's **Time zone** under
+Settings › Profile. For a person who has none saved, all-day events made
+before go on by each viewer's zone until their dates are saved again. The
+first minute after the start prepares every coming reminder once more; with
+many thousand events, notifications wait for it. What changed is in the
+[changelog](../CHANGELOG.md#0492-calendar-and-todo).
+
 ## 0.49.1 Mail
 
 No database upgrade and nothing to do. What changed is in the

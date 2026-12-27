@@ -283,6 +283,25 @@ function allDayRange(startMs: number, endMs: number, timeZone: string) {
   return { start, end };
 }
 
+interface AllDayRow { all_day?: unknown; all_day_zone?: unknown; [column: string]: unknown }
+/** The zone an all-day row's midnights are written in; null when it is not known (or the row has times). */
+const allDayZone = (row: AllDayRow) => Number(row.all_day) && isValidTimeZone(row.all_day_zone) ? row.all_day_zone : null;
+
+/** The dates an all-day row covers, both inclusive, the same for everyone; nothing for a row without a known zone. */
+function allDayDates(row: AllDayRow, startMs: number | null, endMs: number | null): { start_date?: string; end_date?: string } {
+  const zone = allDayZone(row);
+  if (!zone || startMs === null || endMs === null) return {};
+  const pad = (value: number, digits = 2) => String(value).padStart(digits, '0');
+  const dateOf = (ms: number) => { const { year, month, day } = utcToZonedFields(ms, zone); return `${pad(year, 4)}-${pad(month)}-${pad(day)}`; };
+  return { start_date: dateOf(startMs), end_date: dateOf(Math.max(startMs, endMs - 1)) };
+}
+
+/** An all-day event's times moved to another zone: from midnight to midnight there, on the same dates. */
+function allDayIn(startMs: number, endMs: number, from: string, to: string) {
+  const { start, end } = allDayRange(startMs, endMs, from);
+  return { startMs: icalTimeToMillis(start, to), endMs: icalTimeToMillis(end, to) };
+}
+
 // Write a time in the zone the server copy used, so a recurring series keeps
 // following its own DST rules; otherwise write UTC.
 function setTimeProperty(vevent: Component, name: string, ms: number, { allDayValue, template, userTimeZone, tzid: zone }: TimeOptions) {
@@ -533,6 +552,9 @@ export {
   shiftInZone,
   utcToZonedFields,
   allDayRange,
+  allDayZone,
+  allDayDates,
+  allDayIn,
   expandCalendarObject,
   splitIcsFeed,
   MAX_FEED_OBJECTS,

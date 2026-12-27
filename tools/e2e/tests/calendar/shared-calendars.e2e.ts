@@ -162,6 +162,45 @@ test('[32-02 32-06] alex adds, changes, deletes and restores an event in a calen
   }
 });
 
+// Blair writes from Berlin; alex has set New York, where her midnight is the evening before.
+test('an all-day event in a shared calendar is on the same date for a person in another time zone, repeating or not', { session: 'alex', timeout: 240_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop');
+  const [blair, alex] = [await signIn('blair'), await signIn('alex')];
+  const zone = async (api: typeof blair, name: string, timezone: string | null) => ok(await api('PUT', '/api/auth/profile', { full_name: name, timezone }), `${name} in ${timezone}`);
+  await clean();
+  try {
+    await zone(blair, people.blair.name, 'Europe/Berlin');
+    await zone(alex, people.alex.name, 'America/New_York');
+    const run = runId();
+    const group = await createGroup('Family', [await seededId('alex'), await seededId('blair')]);
+    const family = await makeCalendar(blair, `e2e Family ${run}`);
+    await share(blair, family.id, { kind: 'group', id: group.id }, 'read');
+    // 10 May of next year, whole, in Berlin.
+    const now = new Date(), year = now.getUTCFullYear() + 1;
+    const day = { calendar_id: family.id, all_day: true, start_time: `${year}-05-09T22:00:00Z`, end_time: `${year}-05-10T21:59:00Z` };
+    ok(await blair('POST', '/api/calendar/events', { ...day, title: `Birthday ${run}`, repeat: { freq: 'YEARLY' } }), 'a yearly event');
+    ok(await blair('POST', '/api/calendar/events', { ...day, title: `Holiday ${run}` }), 'a single event');
+
+    await app.open('/calendar');
+    await screen.getByRole('radio', 'Month', { exact: true }).tap();
+    const month = screen.getByRole('button', 'Today', { exact: true });
+    if (await month.isEnabled()) await month.tap();
+    for (let left = 12 - now.getUTCMonth() + 4; left > 0; left--) await screen.getByRole('button', 'Next month').tap();
+    const name = (date: number) => `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(Date.UTC(year, 4, date)).getUTCDay()]} ${date} May`;
+    await screen.getByRole('button', `${name(10)}, 2 events`, { exact: true }).tap();
+    const picked = screen.getByRole('region', name(10), { exact: true });
+    for (const title of ['Birthday', 'Holiday']) await expect(picked.getByRole('button', new RegExp(`${title} ${run}`))).toBeVisible();
+    await screen.getByRole('button', new RegExp(`^${name(9)}(,|$)`)).tap();
+    const before = screen.getByRole('region', name(9), { exact: true });
+    await expect(before).toBeVisible();
+    await expect(before.getByRole('button', new RegExp(run))).toHaveCount(0);
+  } finally {
+    await clean();
+    await zone(blair, people.blair.name, null);
+    await zone(alex, people.alex.name, null);
+  }
+});
+
 test('[32-07] a calendar synced from a provider offers no Share', { session: 'admin', timeout: 120_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop');
   await app.open('/calendar');

@@ -2,22 +2,24 @@ import { isOnline } from '@/lib/platform';
 import { onAppEvent } from '@/lib/app-events';
 import { useModules } from '@/hooks/use-modules';
 import { useEffect } from 'react';
-import { differenceInCalendarDays } from 'date-fns';
+import { differenceInCalendarDays, parseISO } from 'date-fns';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/useAuth';
-import { calendarApi, calendarQueryKeys, formatEventTime, zonedDay, type CalendarEvent } from '@/lib/calendar-api';
+import { calendarApi, calendarQueryKeys, eventDays, formatEventTime, zonedDay, type CalendarEvent } from '@/lib/calendar-api';
 import { calendarSettingsQueryOptions, selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
 import { pushEnabledForUser, showNotification } from '@/utils/service-worker';
 import { useAfterStart } from '@/lib/start-phase';
 import { t, tn } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
 
 const DAY_MS = 86400000;
 const NO_EVENTS: CalendarEvent[] = [];
 
 /** The server's words for a reminder (notification-rules.ts), at the moment it shows. */
 function reminderText(event: CalendarEvent, minutes: number, timezone: string | null) {
-  const ahead = differenceInCalendarDays(zonedDay(event.start_time, timezone), zonedDay(new Date(), timezone));
-  const date = formatEventTime(event.start_time, 'EEEE d MMMM', timezone);
+  const day = parseISO(eventDays(event, timezone).first);
+  const ahead = differenceInCalendarDays(day, zonedDay(new Date(), timezone));
+  const date = formatPattern(day, 'EEEE d MMMM');
   if (event.all_day) return ahead === 0 ? t('All day today') : ahead === 1 ? t('All day tomorrow') : t('All day on {date}', { date });
   if (minutes === 0) return t('Event is starting now');
   if (minutes < 60) return tn('Event starts in {count} minute', 'Event starts in {count} minutes', minutes);

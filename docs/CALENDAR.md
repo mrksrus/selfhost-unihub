@@ -206,6 +206,7 @@ Important fields:
 | `calendar_events` | `calendar_id` | Calendar ownership boundary |
 | `calendar_events` | `uid` | The item's identity across moves, restores and installations: a synced event's iCal UID (shared by a series' occurrences), else its id or a new UUID. UIDs compare byte for byte |
 | `calendar_events` | `is_todo_only` | Standalone ToDo item |
+| `calendar_events` | `all_day_zone` | The zone an all-day event's start and end are midnights in; NULL when not known or not all day |
 | `calendar_events` | `todo_status` | `done`, `changed`, `time_moved`, `cancelled`, `in_progress` (UniHub's own lists only), or null; `in_progress` counts as open |
 | `calendar_events` | `reminders` | JSON array of reminder offsets in minutes |
 | `calendar_events` | `source_email_id`, `source_email_json` | The email a task or event was made from (0.20.0): the id (no foreign key) and a snapshot of its header, see [Tasks from email](#tasks-from-email) |
@@ -235,7 +236,16 @@ database is created; other users when the calendar routes first need them.
 - Incoming values are normalized with `toMysqlDatetime`.
 - Datetime strings without an explicit timezone are interpreted as UTC.
 - Serialized API responses convert `Date` instances to ISO strings.
-- All-day events are stored as datetimes with `all_day = true`.
+- All-day events are stored as datetimes with `all_day = true`, from midnight
+  to midnight in the zone they were written in (`all_day_zone`: the series'
+  zone, the account's for a synced one, else the saving person's Settings zone
+  or the `time_zone` sent). Their dates are read in that zone for everyone:
+  every event answer has them as `start_date` and `end_date` (`YYYY-MM-DD`,
+  both inclusive), and every view, the event's window and a reminder's text
+  use them. A row without a known zone has no dates and falls on the viewer's
+  days. Changing the dates writes them in the zone of whoever changes them; a
+  series and a server's copy keep their own. A reminder is due by the stored
+  instant.
 - Every view puts an event on each day it covers, by one helper (`eventDays` in
   `src/lib/calendar-api.ts`); one that ends at midnight does not reach that day.
 
@@ -458,7 +468,8 @@ with every error code, are in `api/src/contracts/calendar-series.ts`.
 - **Time zone.** A series keeps its creator's time zone (`time_zone`, an IANA
   name; the person's own when left out), so 09:00 stays 09:00 across a
   daylight-saving change there, and people elsewhere see the same instants.
-  An all-day series repeats dates in that zone.
+  An all-day series repeats dates in that zone and is on those dates for
+  everyone.
 - **One date or all.** `PUT` and `DELETE` of a date take `scope`
   (`occurrence`, the default, or `series`). One date is changed as an
   exception in the series and its row; a changed date keeps its own time when
@@ -981,7 +992,7 @@ Supported event payload fields include `title`, `description`, `start_time`,
 every calendar the person reaches, at the [level](#levels) each write needs;
 on a calendar the person does not own, `reminders` are their own. Every
 event carries `series_key` (a UniHub series' id, a synced object's UID, or
-null) and every subtask `created_by` and `created_by_name`. Events and
+null), an all-day one its `start_date` and `end_date`, and every subtask `created_by` and `created_by_name`. Events and
 subtasks carry the [team task fields](#team-tasks-assigning-projects-and-boards).
 
 ## Tasks from email
@@ -1096,8 +1107,8 @@ rows from it: one row per occurrence within 365 days back and 730 days ahead.
 - **Recurrence and time zones.** `ical.js` expands `RRULE`, `RDATE`, `EXDATE`
   and overridden occurrences (`RECURRENCE-ID`), at most 1000 per series. Times
   are converted with the event's `VTIMEZONE` or IANA zone name. Floating times
-  and all-day events use the account's time zone, which is the browser's time
-  zone when the calendar was connected. Once a day every series is expanded
+  and all-day events use the account's time zone: the person's in Settings, or
+  the browser's when the calendar was connected. Once a day every series is expanded
   again so the window moves forward.
 - **Local state.** Occurrence rows are updated in place, so ToDo status and
   subtasks stay as long as the occurrence exists. Event colors follow the

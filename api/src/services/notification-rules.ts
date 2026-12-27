@@ -2,7 +2,7 @@
 import crypto from 'crypto';
 import { badRequest } from '../http/errors';
 import { msg, tr, type Lang } from '../i18n';
-import { utcToZonedFields } from './calendar-ical';
+import { allDayZone, utcToZonedFields } from './calendar-ical';
 
 interface ReminderEvent {
   id: string;
@@ -44,12 +44,13 @@ function reminderIsCurrent(event: ReminderEvent | null | undefined, payload: { r
  * What a reminder says: minutes below an hour, whole hours below a day, else
  * the day and the time on the person's clock. An all-day event has only its day.
  */
-function reminderText(event: { start_time: unknown; all_day?: boolean | number | null }, minutes: number, zone: string, lang: Lang, now = Date.now()) {
+function reminderText(event: { start_time: unknown; all_day?: boolean | number | null; all_day_zone?: unknown }, minutes: number, zone: string, lang: Lang, now = Date.now()) {
   const start = asUtcDate(event.start_time).getTime();
-  const dayOf = (ms: number) => { const { year, month, day } = utcToZonedFields(ms, zone); return Date.UTC(year, month - 1, day); };
-  const ahead = Math.round((dayOf(start) - dayOf(now)) / 86400000);
+  const dayOf = (ms: number, timeZone: string) => { const { year, month, day } = utcToZonedFields(ms, timeZone); return Date.UTC(year, month - 1, day); };
+  const startZone = allDayZone(event) ?? zone;
+  const ahead = Math.round((dayOf(start, startZone) - dayOf(now, zone)) / 86400000);
   const locale = lang === 'de' ? 'de-DE' : 'en-GB';
-  const date = new Intl.DateTimeFormat(locale, { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long' }).format(start);
+  const date = new Intl.DateTimeFormat(locale, { timeZone: startZone, weekday: 'long', day: 'numeric', month: 'long' }).format(start);
   if (event.all_day) return tr(lang, ahead === 0 ? 'All day today' : ahead === 1 ? 'All day tomorrow' : msg`All day on ${date}`);
   if (minutes === 0) return tr(lang, 'Event is starting now');
   if (minutes < 60) return tr(lang, msg`Event starts in ${minutes} minutes`);

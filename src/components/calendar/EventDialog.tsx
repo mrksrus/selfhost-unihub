@@ -3,7 +3,7 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2, Repeat } from 'lucide-react';
 import {
-  EVENT_LENGTHS, REMINDER_OPTIONS, calendarApi, isRemoteCalendarAccount, localDatetimeToIso, toDatetimeLocalValue,
+  EVENT_LENGTHS, REMINDER_OPTIONS, allDayTimes, browserTimeZone, calendarApi, eventDays, isRemoteCalendarAccount, localDatetimeToIso, toDatetimeLocalValue,
   type CalendarAccount, type CalendarCalendar, type CalendarEvent, type RecurrenceScope,
 } from '@/lib/calendar-api';
 import type { EventActions } from '@/hooks/use-event-actions';
@@ -51,9 +51,11 @@ const wallClock = (value: string) => Date.parse(`${value}Z`);
 function formFor(target: Exclude<EventDialogTarget, null>, timezone: string | null, calendarId: string, defaultReminder: number | null, reached: boolean, defaultLength: number): Form {
   if (target.kind === 'edit') {
     const event = target.event;
+    const days = eventDays(event, timezone);
     return {
       calendar_id: event.calendar_id || '', title: event.title, description: event.description || '',
-      start_time: toDatetimeLocalValue(event.start_time, timezone), end_time: toDatetimeLocalValue(event.end_time, timezone),
+      ...(event.all_day ? { start_time: `${days.first}T00:00`, end_time: `${days.last}T23:59` }
+        : { start_time: toDatetimeLocalValue(event.start_time, timezone), end_time: toDatetimeLocalValue(event.end_time, timezone) }),
       all_day: event.all_day, location: event.location || '', color: event.color, reminders: event.reminders || (reached ? [] : [0]),
       attendee_emails: (event.attendees || []).map(attendee => attendee.email).join(', '), repeat: null,
     };
@@ -203,13 +205,19 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     setForm(prev => ({ ...prev, repeat: followStart(rule, new Date(toDatetimeLocalValue(editing.start_time, timezone)), new Date(prev.start_time)) }));
   }
 
+  const times = (): Partial<CalendarEvent> => {
+    if (!form.all_day) return { all_day: false, start_time: localDatetimeToIso(form.start_time, timezone), end_time: localDatetimeToIso(form.end_time, timezone), time_zone: timezone ?? browserTimeZone() };
+    const days = { first: form.start_time.slice(0, 10), last: form.end_time.slice(0, 10) };
+    // Dates nobody changed are not sent: they stay as whoever wrote the event has them.
+    const kept = editing?.all_day ? eventDays(editing, timezone) : null;
+    return kept?.first === days.first && kept.last === days.last ? {} : allDayTimes(days, timezone);
+  };
+
   const payload = (scope?: RecurrenceScope): Partial<CalendarEvent> & { title: string } => ({
     calendar_id: form.calendar_id || undefined,
     title: form.title.trim(),
     description: form.description || null,
-    start_time: localDatetimeToIso(form.start_time, timezone),
-    end_time: localDatetimeToIso(form.end_time, timezone),
-    all_day: form.all_day,
+    ...times(),
     location: form.location || null,
     color: form.color,
     reminders: form.reminders.slice(0, maxReminders),
@@ -303,7 +311,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
             {calendars.filter(cal => !isReached(cal) && !cal.read_only && !cal.archived && accountOf(cal.id)?.provider === 'local').slice(0, 1).map(cal => (
               <Button key={cal.id} type="button" size="sm" variant="outline" disabled={personal || actions.create.isPending}
                 onClick={() => actions.create.mutate({ title: editing.title, start_time: editing.start_time, end_time: editing.end_time,
-                  all_day: editing.all_day, calendar_id: cal.id, description: editing.description, location: editing.location }, { onSuccess: () => setPersonal(true) })}>
+                  all_day: editing.all_day, ...(editing.all_day ? allDayTimes(eventDays(editing, timezone), timezone) : {}), calendar_id: cal.id, description: editing.description, location: editing.location }, { onSuccess: () => setPersonal(true) })}>
                 {personal ? t('Copied') : t('Copy this date to {name}', { name: cal.name })}
               </Button>
             ))}

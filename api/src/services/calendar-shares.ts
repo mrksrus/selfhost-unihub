@@ -356,7 +356,7 @@ async function calendarsWithAccess(userId: string, own: readonly RowDataPacket[]
   });
 }
 
-const BUSY_KEEP = new Set(['id', 'calendar_id', 'start_time', 'end_time', 'all_day', 'color']);
+const BUSY_KEEP = new Set(['id', 'calendar_id', 'start_time', 'end_time', 'all_day', 'start_date', 'end_date', 'color']);
 /** What a free/busy holder sees of an event: its times as "Busy", every other field empty. */
 function busy<T extends object>(event: T, titles = false): T {
   return Object.fromEntries(Object.entries(event).map(([key, value]) => [key,

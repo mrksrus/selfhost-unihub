@@ -20,14 +20,13 @@ On a trip, your calendar keeps the times of the zone you saved. To see local tim
 
 **People in other time zones**
 
-An event has no time zone of its own. Everyone sees it at the same moment, in their own time: 09:00 in Berlin is 03:00 in New York.
+Everyone sees an event at the same moment, in their own time: 09:00 in Berlin is 03:00 in New York.
 
-An all-day event can show on the day before for someone west of you. If it repeats, or comes from Google or another service, one hour west is enough. If the day matters, give the event times instead of **All day**.
+An all-day event has a date, not times. It is on the same date for everyone.
 
 ### If it does not work
 
 - A repeating event moves an hour for someone abroad: it keeps its time where it was made across clock changes.
-- All-day events show a day early on a trip west: choose the zone you live in under **Time zone**.
 - The week starts on the wrong day: change **Week starts on** under **Settings** › **Calendar and ToDo**.
 
 Related: [See your calendar by day, week or month](help:calendar-views) · [Change your name, time zone and pages](help:account-pages) · [Add, change or delete an event](help:calendar-add-event)
@@ -43,9 +42,9 @@ Each person: Settings › Profile › **Time zone** › **Save profile**. An eve
 - **Use this device's time zone** saves nothing (`null`). Each device then uses its clock's zone.
 - The list holds every zone the browser knows.
 - A UniHub series keeps its creator's zone: 09:00 stays 09:00 there across daylight-saving changes.
-- An all-day event is two instants plus a flag. A single UniHub event keeps the dialog's times (09:00 to 10:00 unless changed; they stay in the fields when **All day** is on). The dates of a UniHub series run from midnight to midnight in the series' zone.
-- Synced, subscribed and imported all-day events run from midnight in the account's zone, which floating times use too. That is the browser's zone at the moment the calendar was connected or the file imported.
-- Every view puts an event on the day its start instant falls on in the viewer's zone. A midnight start therefore shows on the day before for any viewer west of that zone, and the week with hours shows it on both days.
+- An all-day event has dates: midnight to midnight in the zone it was written in, which UniHub keeps with it. For a UniHub event that is the zone of whoever last set its dates, for a series the series' zone.
+- Synced, subscribed and imported all-day events are written in the account's zone, which floating times use too: the person's saved zone, or without one the browser's at the moment the calendar was connected or the file imported.
+- Every view puts an all-day event on its own dates and an event with times on the days it covers in the viewer's zone. An all-day event from before 0.49.2 whose owner has no saved zone keeps going by the viewer's zone until its dates are saved again.
 - **Week starts on** is a separate setting under Settings › Calendar and ToDo.
 
 ### When it fails
@@ -56,5 +55,5 @@ Each person: Settings › Profile › **Time zone** › **Save profile**. An eve
 ### What people ask
 
 - "My phone and my laptop disagree." No zone is saved; the devices' clocks are set to different zones.
-- "My all-day event is a day off for a colleague abroad." A repeating or synced one starts at midnight in its zone, so anyone in a zone west of it sees it a day early, its creator too after a change of zone. Giving it times avoids that.
+- "An all-day event is a day off for a colleague abroad." It was made before 0.49.2 by someone without a saved time zone. Saving it with other dates and back gives it its dates.
 - "The series moved by an hour for me." It keeps its creator's zone; the viewer's zone changed its clocks on another date.

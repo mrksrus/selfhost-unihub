@@ -68,7 +68,7 @@ test('Exchange calendars: sync by change key, removal only on "not found", serie
     const [single] = await rows(planning.id);
     assert.deepEqual([single.title, single.reminders], ['Planning', [15]]);
     const [allDay] = await rows(holiday.id);
-    assert.deepEqual([allDay.all_day, allDay.start_time.getTime()], [1, midnight(base + 2 * day)], 'the day it is in Auckland');
+    assert.deepEqual([allDay.all_day, allDay.start_time.getTime(), allDay.all_day_zone], [1, midnight(base + 2 * day), zone], 'the day it is in Auckland');
     const dates = await rows(weekly.id);
     assert.deepEqual(dates.map(row => [row.title, row.description, row.start_time.getTime()]),
       [['Weekly (later)', 'Moved', base + 7 * day + 3600000], ['Weekly', null, base + 21 * day]], 'the cancelled first and third dates are not there');
@@ -166,6 +166,11 @@ test('Exchange calendars: sync by change key, removal only on "not found", serie
     const [awayAtExchange] = inFolder('own-calendar', 'Away');
     assert.deepEqual([awayAtExchange.start, awayAtExchange.end, awayAtExchange.allDay], [midnight(base + 10 * day), midnight(base + 11 * day), true]);
     assert.equal(Date.parse((await call('GET', `/api/calendar/events/${away.id}`)).event.start_time), midnight(base + 10 * day));
+    // Moved two days on from a device in New York: the date chosen there, whole in Auckland.
+    const [date, next] = [12, 13].map(days => new Date(base + days * day).toISOString().slice(0, 10));
+    const inNewYork = (of: string) => { const [year, month, on] = of.split('-').map(Number); return new Date(zonedWallTimeToUtc({ year, month, day: on }, 'America/New_York')).toISOString(); };
+    const later = (await call('PUT', `/api/calendar/events/${away.id}`, { all_day: true, start_time: inNewYork(date), end_time: inNewYork(next), time_zone: 'America/New_York' })).event;
+    assert.deepEqual([awayAtExchange.start, awayAtExchange.end, later.start_date, later.end_date], [midnight(base + 12 * day), midnight(base + 13 * day), date, date]);
 
     const [optician] = inFolder('own-calendar', 'Optician');
     const key = optician.changeKey;
