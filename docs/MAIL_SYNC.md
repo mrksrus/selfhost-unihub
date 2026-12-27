@@ -913,7 +913,7 @@ conflict response.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/mail/emails` | List/paginate emails |
-| GET | `/api/mail/emails/:id` | Load full email and regular attachment list |
+| GET | `/api/mail/emails/:id` | Load the full email and the files its HTML does not show ([Attachments](ATTACHMENTS.md#frontend-rendering)) |
 | GET | `/api/mail/threads` | Conversations of a view, one row each (see [Conversations](#conversations)) |
 | GET | `/api/mail/emails/:id/thread` | Every message of the conversation that message belongs to, oldest first |
 | PUT | `/api/mail/emails/:id/read` | Set read state |

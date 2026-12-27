@@ -3,6 +3,7 @@ import type { SqlExecutor } from '../types';
 import { db } from '../state';
 import { isModuleEnabled } from './module-settings';
 import { appLockRefusal } from './devices';
+import { filesNotShown } from './mail-attachments';
 
 /**
  * A task or event made from an email. The task keeps a snapshot of the email's
@@ -15,7 +16,7 @@ export interface SourceEmailSnapshot {
   from_name: string | null;
   from_address: string;
   received_at: string | null;
-  /** File names of the regular attachments, at most SNAPSHOT_ATTACHMENTS. */
+  /** File names of the attachments the open message lists, at most SNAPSHOT_ATTACHMENTS. */
   attachments: string[];
   account: string | null;
   /** The email is a draft the user is writing; `to` is its first recipient. */
@@ -51,18 +52,17 @@ export async function sourceEmailLinkRefusal(userId: string, deviceId: string | 
 /** Reads the owned email that a new task points at, or null when it is not the user's. */
 export async function snapshotSourceEmail(userId: string, emailId: unknown, cx: SqlExecutor = db): Promise<SourceEmailSnapshot | null> {
   if (typeof emailId !== 'string' || !/^[0-9a-f-]{36}$/i.test(emailId)) return null;
-  const [[email]] = await cx.execute<RowDataPacket[]>(`SELECT e.subject, e.from_name, e.from_address, e.received_at, e.is_draft, e.to_addresses, a.email_address
+  const [[email]] = await cx.execute<RowDataPacket[]>(`SELECT e.subject, e.from_name, e.from_address, e.received_at, e.is_draft, e.to_addresses, e.body_html, a.email_address
     FROM emails e LEFT JOIN mail_accounts a ON a.id = COALESCE(e.filing_account_id, e.mail_account_id) AND a.user_id = e.user_id
     WHERE e.id = ? AND e.user_id = ?`, [emailId, userId]);
   if (!email) return null;
-  const [files] = await cx.execute<RowDataPacket[]>(`SELECT filename FROM email_attachments WHERE email_id = ? AND user_id = ? AND content_id IS NULL
-    ORDER BY filename LIMIT ${SNAPSHOT_ATTACHMENTS}`, [emailId, userId]);
+  const [files] = await cx.execute<RowDataPacket[]>('SELECT filename, content_type, size_bytes, content_id FROM email_attachments WHERE email_id = ? AND user_id = ? ORDER BY filename', [emailId, userId]);
   const snapshot: SourceEmailSnapshot = {
     subject: email.subject || null,
     from_name: email.from_name || null,
     from_address: String(email.from_address || ''),
     received_at: email.received_at instanceof Date ? email.received_at.toISOString() : email.received_at || null,
-    attachments: files.map(file => String(file.filename || '')).filter(Boolean),
+    attachments: filesNotShown(files, email.body_html).slice(0, SNAPSHOT_ATTACHMENTS).map(file => String(file.filename || '')).filter(Boolean),
     account: email.email_address || null,
   };
   if (Number(email.is_draft)) {

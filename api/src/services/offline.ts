@@ -5,6 +5,7 @@ import type { CalendarAccount, CalendarCalendar, CalendarSubtask, CalendarAttend
 import { db } from '../state';
 import { getOrderedUserModules, getUserPages } from './module-settings';
 import { presentMailFiling } from './mail-filing';
+import { filesNotShown } from './mail-attachments';
 import { folderConnections } from './mail-folder-reconciliation';
 import { loadMailFolderTree } from './mail-folders';
 import { keepsSnoozedInLists } from './mail-snooze';
@@ -145,7 +146,7 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string, l
   const events = [...own, ...reached.events];
   let attachmentRows: Record<string, unknown>[] = [];
   if (data.emails.length) {
-    const section = { columns: 'id email_id filename content_type size_bytes' };
+    const section = { columns: 'id email_id filename content_type size_bytes content_id' };
     const placeholders = data.emails.map(() => '?').join(',');
     const params = [userId, ...data.emails.map(row => row.id)];
     const query = `SELECT ${fieldsFor(section).join(', ')} FROM email_attachments WHERE user_id = ? AND email_id IN (${placeholders})`;
@@ -169,7 +170,8 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string, l
   const emails = data.emails.map(row => ({ ...presentMailFiling(row), to_addresses: parseRecipients(row.to_addresses),
     cc_addresses: parseRecipients(row.cc_addresses), bcc_addresses: parseRecipients(row.bcc_addresses),
     is_read: !!row.is_read, is_starred: !!row.is_starred, is_draft: false, has_attachments: !!row.has_attachments && row.smime_encryption !== 'locked',
-    smime_detail: smimeDetail(row.smime_detail), attachments: row.smime_encryption === 'locked' ? [] : attachmentsByEmail.get(row.id) || [] }));
+    smime_detail: smimeDetail(row.smime_detail), attachments: row.smime_encryption === 'locked' ? []
+      : filesNotShown(attachmentsByEmail.get(row.id) || [], row.body_html).map(({ content_id: _shown, ...file }) => file) }));
   // Company and the shared books the person sees now: a revoked book is gone from the next copy.
   const shared = modules.get('contacts') ? await offlineBooks(connection, userId) : { books: [], directory: [] };
   const local = new Set<unknown>(data.calendarAccounts.filter(row => row.provider === 'local').map(row => row.id));

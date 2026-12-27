@@ -40,6 +40,10 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
 - A picture inside a message shows when the message writes its name with
   percent codes. An SVG inside a message stays left out: a small one can
   freeze the page.
+- An open message lists every file it does not show in its text, and a forward
+  takes these along. Before, files that some mail programs mark like pictures
+  of the text, for example a PDF, were missing, and so was an SVG. This holds
+  for older mail too.
 - Enter in **To**, **Cc**, **Bcc** or **Subject** no longer sends the message:
   in an address field it ends the address, and only **Send** sends.
 - **Send** pressed while the draft saves itself is no longer lost: it waits for

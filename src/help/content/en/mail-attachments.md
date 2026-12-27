@@ -43,7 +43,7 @@ The app and the server check the same limits.
 - No file type is blocked, for sending or receiving.
 - A file is stored with the draft on the server when the draft is saved. One that failed can be tried again from its chip.
 - Choosing the same file twice (same name, size and date) adds it once, without a message.
-- Received attachments are stored at import. Inline pictures (with a Content-ID) and `smime.p7s` are not listed.
+- Received attachments are stored at import. Pictures the message shows in its text and `smime.p7s` are not listed. Every other file is, also an SVG picture that the text leaves out.
 - The viewer shows images, PDF (its own viewer, 50 % to 300 %), audio and video (the browser's player), and text, CSV, JSON, XML, ICS, VCF and Markdown as plain text. HTML is shown inert: "Shown without scripts, remote images or working links."
 - **Open in new tab** is offered only for PDF, text and PNG, JPEG, GIF, WebP, AVIF and BMP images.
 - The Android app has **Open with…**, **Save** (to Downloads) and **Share** instead.

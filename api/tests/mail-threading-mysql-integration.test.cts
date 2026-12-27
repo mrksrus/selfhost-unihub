@@ -240,6 +240,23 @@ test('imported mail keeps In-Reply-To and References and joins its conversation,
     ['"J\u00f6rg Example" <jorg@example.test>', 'Bo <bo@example.test>']);
   for (const header of ['Reply-To: Forms <Forms@example.test>', 'Reply-To: nobody', 'Reply-To: "a, b" <not an address>', 'X-Other: 1']) assert.deepEqual(await replyTo(header), [], header);
   assert.deepEqual(await replyTo('Reply-To: =?utf-8?Q?Al=0D=0AEve?= <alex@example.test>'), ['Al Eve <alex@example.test>'], 'a name on one line, as a recipient field takes it');
+
+  // Every file the message does not show is listed, also one with a Content-ID, online and offline alike.
+  const part = (type: string, name: string, content: string, cid = '') => ['--b', `Content-Type: ${type}; name="${name}"`, `Content-Disposition: attachment; filename="${name}"`,
+    ...cid ? [`Content-ID: <${cid}@example.test>`] : [], 'Content-Transfer-Encoding: base64', '', Buffer.from(content).toString('base64')];
+  peer.arrive('owner', ['Message-ID: <files@example.test>', 'From: Alice <alice@example.test>', 'To: owner@example.test', 'Subject: Files', 'Content-Type: multipart/related; boundary=b', '',
+    '--b', 'Content-Type: text/html', '', '<p>See below</p><img src="cid:shown@example.test"><IMG alt="Plan" SRC=\'cid:photo@example.test\'><img src="cid:drawing@example.test"><i style="background:url(\'cid:backdrop@example.test\')">x</i>',
+    ...part('image/png', 'shown.png', 'one', 'shown'), ...part('image/jpeg', 'photo.jpg', 'four', 'photo'), ...part('image/png', 'unused.png', 'three', 'unused'),
+    ...part('image/png', 'backdrop.png', 'backdrop', 'backdrop'), ...part('image/svg+xml', 'drawing.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>', 'drawing'),
+    ...part('application/pdf', 'invoice.pdf', 'pdf', 'invoice'), ...part('text/plain', 'notes.txt', 'notes'), '--b--', ''].join('\r\n'));
+  await importNew('owner');
+  const { id: withFiles } = await byId('<files@example.test>');
+  const { email: opened } = await messages['GET /api/mail/emails/:id']({ params: { id: withFiles }, headers: {} }, owner);
+  assert.deepEqual(opened.attachments.map((file: FixtureValue) => file.filename), ['backdrop.png', 'drawing.svg', 'invoice.pdf', 'notes.txt', 'unused.png']);
+  const { createOfflineSnapshot } = require('../dist/src/services/offline') as typeof import('../src/services/offline');
+  const offline = (await createOfflineSnapshot(owner)).emails.find((email: FixtureValue) => email.id === withFiles) as FixtureValue;
+  assert.deepEqual(offline.attachments.sort((a: FixtureValue, b: FixtureValue) => a.filename.localeCompare(b.filename)),
+    opened.attachments.map((file: FixtureValue) => ({ ...file, email_id: withFiles, offline_available: false })));
   assert.deepEqual(peer.errors, []);
 });
 

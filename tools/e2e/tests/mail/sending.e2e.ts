@@ -76,7 +76,7 @@ test('Enter in To, Cc, Bcc or Subject never sends the message', { session: 'admi
   expect(sends).toEqual([]);
 });
 
-// A forward takes the message's files along, each removable, and quotes the message with
+// A forward takes the message's files along, also one with a Content-ID, each removable, and quotes the message with
 // its formatting and its own picture; the sender's remote picture stays behind.
 test('a forward carries the files, the formatting and the inline picture of the message', { session: 'admin', timeout: 180_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop', 'phone');
@@ -84,7 +84,7 @@ test('a forward carries the files, the formatting and the inline picture of the 
   const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   await sendMail({ from: `Sam Sender <${outside.sam}>`, to: [people.admin.mailbox], subject, text: 'Plain words',
     html: '<p>The total is <b>due today</b>.</p><img alt="Logo" width="40" src="cid:logo@example.org"><img alt="Remote banner" src="http://images.example.org/open.png">',
-    attachments: [{ filename: 'logo.png', content: pixel, cid: 'logo@example.org' }, { filename: 'invoice.txt', content: 'Synthetic invoice' }, { filename: 'terms.txt', content: 'Synthetic terms' }] });
+    attachments: [{ filename: 'logo.png', content: pixel, cid: 'logo@example.org' }, { filename: 'invoice.txt', content: 'Synthetic invoice', cid: 'invoice@example.org' }, { filename: 'terms.txt', content: 'Synthetic terms' }] });
   await app.open('/mail');
   await openMessage(screen, subject, people.admin.mailbox);
   await screen.getByRole('button', 'Forward', { visible: true }).first().tap();

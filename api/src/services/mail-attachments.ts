@@ -117,6 +117,27 @@ function rewriteInlineAttachments(html: string | false | null | undefined, stage
   }) : null;
 }
 
+// Where the reader shows a picture of the message itself: one written into the HTML (mail-engine/content.ts), of a type
+// it allows (imageSource in src/lib/email-privacy.ts). It has no session to load one by its address.
+const OWN_PICTURE = /<img\b[^<>]*?\ssrc\s*=\s*(["'])data:(image\/(?:png|jpeg|gif|webp|avif|bmp));base64,/gi;
+
+/**
+ * The files of a message that its HTML does not show: what the open message lists and a forward takes along. Many mail
+ * programs give every file a Content-ID, so only a picture found in the HTML is left out.
+ * shortcut: a picture is found by its type and size, compare the content if two different ones ever share both.
+ */
+function filesNotShown<T extends Record<string, unknown>>(files: readonly T[], html: unknown): T[] {
+  const shown = new Set<string>();
+  if (typeof html === 'string' && files.some(file => file.content_id)) {
+    for (const match of html.matchAll(OWN_PICTURE)) {
+      const start = match.index + match[0].length, end = html.indexOf(match[1], start);
+      const padding = html.endsWith('==', end) ? 2 : html.endsWith('=', end) ? 1 : 0;
+      if (end > start) shown.add(`${match[2].toLowerCase()} ${(end - start) / 4 * 3 - padding}`);
+    }
+  }
+  return files.filter(file => !file.content_id || !shown.has(`${String(file.content_type).toLowerCase()} ${Number(file.size_bytes)}`));
+}
+
 interface AttachmentFile { path: string; size: number; filename: string; contentType: string }
 
 /**
@@ -159,4 +180,5 @@ export {
   discardStagedAttachments,
   insertStagedAttachments,
   rewriteInlineAttachments,
+  filesNotShown,
 };
