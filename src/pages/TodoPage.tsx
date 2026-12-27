@@ -112,7 +112,8 @@ const TodoPage = () => {
   const writable = useMemo(() => calendars.filter(calendar => !isReached(calendar) || !calendar.write_block), [calendars]);
   const movingFrom = movingList ? listOf(movingList) : undefined;
   const moveLists = movingFrom ? calendars.filter(calendar => sameOwner(calendar, movingFrom)) : calendars.filter(calendar => !isReached(calendar));
-  useNotificationEventLink(setEditing);
+  // Somebody else's task may not be the person's to edit: its row, with what they may do, is shown instead.
+  useNotificationEventLink(event => event.user_id === user?.id ? setEditing(event) : setLinkedTask(event.id));
   // Today and the command palette link here to start a new task.
   useEffect(() => {
     if (params.get('action') !== 'new') return;

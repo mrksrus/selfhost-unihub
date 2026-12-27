@@ -69,6 +69,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   instead of cutting off its start.
 - The bin names the first five items deleted together, such as with a calendar,
   and counts the rest ("and 195 more") instead of listing every title.
+- A tap on your own reminder for an event in a calendar shared with you opens
+  the event, instead of saying that it was not found.
 
 ## 0.49.1 Mail
 

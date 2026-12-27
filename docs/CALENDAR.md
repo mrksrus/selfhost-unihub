@@ -1032,8 +1032,10 @@ Enabled devices receive Web Push for new events/to-dos and due reminders. The
 server persists reminder schedules, checks due work every 30 seconds, and
 rechecks visibility, cancellation and completion before delivery. Notification
 links use `/calendar?event=<id>` or `/todo?event=<id>` and open the referenced
-item after an owner-scoped detail request, even when it falls outside the
-currently displayed calendar range. A reminder says how long before the start
+item, also one of somebody else's calendar the person can see, after a detail
+request that answers only what they may read, even when it falls outside the
+currently displayed calendar range. ToDo shows somebody else's task on its
+row. A reminder says how long before the start
 it is in minutes or whole hours, and from a day on the day and the time on the
 person's clock; an all-day event only its day. See [PWA notifications](PWA.md) for delivery
 timing and platform limits.

@@ -68,13 +68,38 @@ describe('notification event navigation', () => {
     await waitFor(() => expect(get.mock.calls.some(([endpoint]) => endpoint.startsWith('/calendar/events?') && endpoint.includes('calendar-1'))).toBe(true));
   });
 
-  it('rejects an event from another account without opening details', async () => {
-    vi.spyOn(api, 'get').mockResolvedValue({ data: { event: event('other') } });
-    const open = vi.fn();
-    renderPage(<LinkHarness open={open} />, '/calendar?event=target');
-    await waitFor(() => expect(state.toast).toHaveBeenCalled());
-    expect(open).not.toHaveBeenCalled();
-  });
+  // A person's own reminder on an event of a calendar they can only read.
+  for (const [path, Page] of [['calendar', CalendarPage], ['todo', TodoPage]] as const) {
+    it(`shows somebody else's ${path} item read-only, and says so when the server no longer lets them see it`, async () => {
+      const shared = { ...event('other'), is_todo_only: path === 'todo' };
+      const list = { id: 'calendar-1', user_id: 'other', account_id: 'acc-9', name: 'Shared', color: '#2563eb', is_visible: true, auto_todo_enabled: true, permission: 'read', mine: false,
+        read_only: false, write_block: 'permission', owner_kind: 'user', owner_name: 'Ben Example' };
+      const answer = vi.fn(async (endpoint: string) => {
+        if (endpoint === '/calendar/events/target') return { data: { event: shared } };
+        if (endpoint === '/calendar/accounts') return { data: { accounts: [] } };
+        if (endpoint === '/calendar/calendars') return { data: { calendars: [list] } };
+        return { data: { events: [shared] } };
+      });
+      vi.spyOn(api, 'get').mockImplementation(answer as never);
+      const scrolled = vi.fn(function (this: Element) { return this.id; });
+      Element.prototype.scrollIntoView = scrolled;
+      const page = renderPage(<Page />, `/${path}?event=target`);
+      if (path === 'calendar') {
+        const dialog = await screen.findByRole('dialog', { name: 'Event' });
+        expect(within(dialog).getByDisplayValue('Selected notification event')).toBeDisabled();
+        expect(within(dialog).queryByRole('button', { name: 'Delete' })).toBeNull();
+      } else {
+        await waitFor(() => expect(scrolled.mock.results.map(result => result.value)).toContain('task-target'));
+        expect(screen.queryByRole('dialog')).toBeNull();
+      }
+      expect(state.toast).not.toHaveBeenCalled();
+      page.unmount();
+      answer.mockImplementation(async endpoint => endpoint === '/calendar/events/target' ? { error: 'Event not found', status: 404 } as never : { data: { events: [], calendars: [], accounts: [] } } as never);
+      renderPage(<Page />, `/${path}?event=target`);
+      await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not open event' })));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  }
 
   it('aborts pending event selection at an account boundary and ignores its late response', async () => {
     let resolveOld!: (value: { data: { event: ReturnType<typeof event> } }) => void;
