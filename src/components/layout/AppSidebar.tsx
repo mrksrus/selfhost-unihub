@@ -1,7 +1,7 @@
 import { useRef, useState, type ComponentType } from 'react';
 import { flushSync } from 'react-dom';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Bell, LogOut, PanelLeft, Search, Settings, ShieldCheck } from 'lucide-react';
+import { Bell, CircleHelp, LogOut, PanelLeft, Search, Settings, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { useModules } from '@/hooks/use-modules';
 import { useChatWaiting, useNavigationCounts } from '@/hooks/use-navigation-counts';
@@ -132,6 +132,7 @@ export default function AppSidebar({ folded, onFold, slotRef }: { folded: boolea
         {mini && attentionTray}
         {admin && placeLink(admin.href, ShieldCheck, t('Admin'), pathname.startsWith('/admin'))}
         {placeLink('/settings', Settings, t('Settings'), pathname === '/settings' || pathname.startsWith(MY_GROUPS_PAGE.href))}
+        {placeLink('/help', CircleHelp, t('Help'), pathname.startsWith('/help'))}
         {!mini && <div aria-hidden="true" className="mx-1 my-1.5 border-t border-border" />}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

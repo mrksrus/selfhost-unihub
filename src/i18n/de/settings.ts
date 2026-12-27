@@ -233,6 +233,7 @@ export default {
   'Google refuses the client ID or secret. Enter them again; connected mailboxes wait and resume by themselves.': 'Google lehnt die Client-ID oder den Clientschlüssel ab. Gib sie erneut ein; verbundene Postfächer warten und machen von selbst weiter.',
   'Greyed levels are not available for your account.': 'Ausgegraute Stufen sind für dein Konto nicht verfügbar.',
   'Group a message with its replies in the list.': 'Zeigt eine Nachricht mit ihren Antworten als Unterhaltung in der Liste.',
+  'Help with AI access': 'Hilfe zum KI-Zugriff',
   'Hide until due': 'Ausblenden, bis es so weit ist',
   'How long Calendar has to be out of sight first: another page open, or UniHub in the background or closed.': 'Wie lange der Kalender zuvor nicht zu sehen sein muss: eine andere Seite geöffnet oder UniHub im Hintergrund oder geschlossen.',
   'How long a new event lasts at first. Each event can still be changed.': 'Wie lange ein neuer Termin zunächst dauert. Jeder Termin lässt sich weiterhin ändern.',

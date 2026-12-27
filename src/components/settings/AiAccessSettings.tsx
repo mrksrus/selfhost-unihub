@@ -24,6 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ErrorState } from '@/components/ui/page-states';
 import { AiIdentityFields, AiLevelsChoice } from '@/components/settings/AiLevelsChoice';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
+import { HelpLink } from '@/help/HelpLink';
 import { settingsHref } from '@/components/settings/settings-sections';
 import { cn } from '@/lib/utils';
 import { t } from '@/i18n';
@@ -157,7 +158,8 @@ export default function AiAccessSettings() {
       </div>
 
       <SettingsSection title={t('Connections')} description={limit === 1 ? t('The AI app you let into your UniHub. You can have one at a time; it ends by itself on its date.')
-        : t('The AI apps you let into your UniHub. You can have {count} at a time; each ends by itself on its date.', { count: limit })}>
+        : t('The AI apps you let into your UniHub. You can have {count} at a time; each ends by itself on its date.', { count: limit })}
+        action={<HelpLink article="account-ai-access" label={t('Help with AI access')} />}>
         {query.isLoading && <SettingsBlock><p className="text-sm text-muted-foreground">{t('Loading the connections…')}</p></SettingsBlock>}
         {query.error && (
           <SettingsBlock>

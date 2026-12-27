@@ -301,6 +301,7 @@ export default {
   'Has a task': 'Hat eine Aufgabe',
   'Has attachments': 'Hat Anhänge',
   'Has {count} tasks': 'Hat {count} Aufgaben',
+  'Help with Download and Sync': 'Hilfe zu Download und Abgleich',
   'Hidden. Paste a new address to replace it': 'Verborgen. Füge eine neue Adresse ein, um sie zu ersetzen',
   'Holds only folders': 'Enthält nur Ordner',
   'How should UniHub handle this account?': 'Wie soll UniHub mit diesem Konto umgehen?',

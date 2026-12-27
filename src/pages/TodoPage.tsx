@@ -26,6 +26,7 @@ import { assignedTo, isPlanned, listRefusal, movingTo, onceInLater, orderTasks, 
 import { EditTaskDialog, MoveListDialog, MoveTaskDialog, NewTaskDialog } from '@/components/todo/TaskDialogs';
 import { isReached, ownerName, sameOwner } from '@/components/calendar/calendar-access';
 import { t, tc } from '@/i18n';
+import { HelpLink } from '@/help/HelpLink';
 
 const VIEWS = {
   open: { label: tc('state', 'Open'), icon: ListTodo },
@@ -297,7 +298,10 @@ const TodoPage = () => {
       layout={(column, moved) => (
     <PageShell panel={lists(moved) || undefined} panelLabel={t('Task lists')}>
       {/* On a phone the rows' handle and menu stand where a floating action would: New task stays in the top bar there. */}
-      <PageHeader title={title} actions={phone && <Button size="icon" onClick={() => setCreating(true)} aria-label={t('New task')}><Plus aria-hidden="true" /></Button>}>{filters}</PageHeader>
+      <PageHeader title={title} actions={<>
+        {view === 'board' && <HelpLink article="todo-board" label={t('Help with the board')} />}
+        {phone && <Button size="icon" onClick={() => setCreating(true)} aria-label={t('New task')}><Plus aria-hidden="true" /></Button>}
+      </>}>{filters}</PageHeader>
       {!phone && <FloatingAction><Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t('New task')}</Button></FloatingAction>}
 
       <PageBody width={view === 'board' ? 'full' : columns.length > 1 ? 'wide' : 'reading'}>

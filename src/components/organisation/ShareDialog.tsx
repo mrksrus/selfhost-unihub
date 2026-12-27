@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import type { ShareCandidatesResponse } from '../../../api/src/contracts/address-books';
 import type { Principal } from '../../../api/src/contracts/organisation';
 import { t } from '@/i18n';
+import { HelpLink } from '@/help/HelpLink';
 
 // Who something is shared with (a shared address book, a calendar), for
 // whoever manages it: people, groups and (an administrator's) Everyone, each
@@ -18,8 +19,8 @@ import { t } from '@/i18n';
 
 // The sentences that name what is shared, whole per kind.
 const WORDS = {
-  book: { loadFailed: t('Could not load who has this book'), allHave: t('Everyone you can share with has this book already.') },
-  calendar: { loadFailed: t('Could not load who has this calendar'), allHave: t('Everyone you can share with has this calendar already.') },
+  book: { loadFailed: t('Could not load who has this book'), allHave: t('Everyone you can share with has this book already.'), help: 'contacts-shared-books' as const },
+  calendar: { loadFailed: t('Could not load who has this calendar'), allHave: t('Everyone you can share with has this calendar already.'), help: 'calendar-share' as const },
 };
 
 const principalKey = (principal: Principal) => (principal.kind === 'everyone' ? 'everyone' : `${principal.kind}:${principal.id}`);
@@ -147,7 +148,8 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
           </section>
           {children}
         </div>
-        <DialogFooter className="shrink-0">
+        <DialogFooter className="shrink-0 flex-row items-center justify-between sm:justify-between">
+          <HelpLink article={WORDS[noun].help} label={t('Help with sharing')} newTab />
           <Button type="button" onClick={onClose}>{t('Done')}</Button>
         </DialogFooter>
       </DialogContent>

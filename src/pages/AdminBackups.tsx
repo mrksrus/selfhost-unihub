@@ -25,6 +25,7 @@ import { BackupKeyDialog } from '@/components/admin/BackupKeyDialog';
 import { t, tc, tn } from '@/i18n';
 import { rich } from '@/i18n/rich';
 import { formatDayTime, formatFixed } from '@/components/admin/person-words';
+import { HelpLink } from '@/help/HelpLink';
 
 // Admin › Backups: the whole installation, encrypted with the backup key,
 // into a folder of this server's storage (or INSTANCE_BACKUP_DIR), daily
@@ -278,7 +279,7 @@ const AdminBackups = () => {
     );
 
   return (
-    <SettingsShell active="admin-backups" title={t('Backups')}>
+    <SettingsShell active="admin-backups" title={t('Backups')} actions={<HelpLink article="admin-backups" reader="admin" label={t('Help with backups and the backup key')} />}>
       <PageBody width="reading">{body}</PageBody>
       <PasswordConfirmDialog open={editing} onClose={() => { if (!saveSchedule.isPending) setEditing(false); }} title={t('Change the backup settings?')}
         description={t('Whether the daily run is on, its time, how many backups the folder keeps and whether synced mail is in them. Nothing already written is deleted by a change; the oldest beyond the number goes after the next verified success.')}
