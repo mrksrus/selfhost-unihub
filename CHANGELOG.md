@@ -16,8 +16,8 @@ chat, AI access, two-factor sign-in, the bin and backups. No database upgrade.
 - Signing out empties Chat on the device at once instead of after the
   sign-out has finished.
 - Two-factor sign-in: where it is required and the days to set it up are
-  over, downloads already started and remote images stop as well until the
-  person has set it up.
+  over, a download cannot be resumed and remote images do not load either
+  until the person has set it up.
 - Two-factor sign-in: the code that turned it on cannot be used to sign in.
 - Sharing: the installed web app keeps nothing that is shared while nobody is
   signed in. It says "Sign in, then share again".
@@ -25,7 +25,8 @@ chat, AI access, two-factor sign-in, the bin and backups. No database upgrade.
   browser does not say where a share comes from, UniHub shows it and asks
   first.
 - Mail: very large or oddly built emails, contact files and calendar files
-  no longer hold up the server for everyone while it reads them.
+  are read many times faster, so they no longer hold up the server for
+  everyone.
 - Mail: remote images load only from the web ports 80 and 443.
 - Mail: an email link fills in only the bare addresses, not names.
 - Mail: an inline picture whose name starts like another's shows its own
