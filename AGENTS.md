@@ -18,6 +18,7 @@ This guide holds what every task needs. Read the matching file before the work i
 | add a table, route, setting, policy, notification, shared resource, device behaviour, export or dependency | [Building toward 1.0](docs/agents/building-toward-1.0.md) |
 | change anything a person sees | [Visual style](docs/agents/visual-style.md) and [UI acceptance](docs/UI_ACCEPTANCE.md) |
 | add or change a text a person reads (page, refusal, notification, mail, Android) | [Languages](docs/LOCALISATION.md) |
+| change a screen that Help describes, rename a control, or write an article | [Help](docs/HELP.md) |
 | run checks, add tests or prepare a release | [Working and verification](docs/agents/verification.md), [unihub-verify](.agents/skills/unihub-verify/SKILL.md) |
 | review a change or brief a reviewer | [Code review](docs/agents/review.md) |
 
@@ -52,6 +53,7 @@ The standard deployment is one app container and one MariaDB container. Nginx se
 | Durable mail sync and operations | api/src/services/mail-engine/, api/src/services/mail-account-lock.ts, api/src/services/mail-sync-control.ts; docs/MAIL_MODES.md, docs/MAIL_SYNC.md |
 | Domain logic and persistence | api/src/services/, api/src/security/, api/src/services/database.ts; services/mail.ts is a facade over the mail-* modules |
 | Backup, restore and schema contracts | api/src/services/instance-backup*.ts, api/src/services/instance-restore*.ts, api/src/services/data-inventory.ts, api/src/services/database-migrations.ts; docker/mariadb/schema.sql |
+| Help: the page, its articles, pictures and search | src/pages/HelpPage.tsx, src/help/ (content/<lang>/*.md, search.ts, HelpText.tsx, HelpLink.tsx), public/help-pictures/, scripts/help-pictures.mts; docs/HELP.md |
 | Tests and deployment | src/test/, api/tests/, Dockerfile, docker-compose.yml, .github/workflows/ |
 
 For feature details, follow the corresponding file in docs/ rather than treating this guide as a second specification. Mail work usually spans src/pages/MailPage.tsx, src/lib/mail-api.ts, src/hooks/use-mail-queries.ts, api/src/routes/mail-* (combined in routes/mail.ts), and the api/src/services/mail-* files (re-exported by services/mail.ts). Backup and restore work spans api/src/services/instance-backup*, instance-restore*, and docs/DATA_RECOVERY.md; Export my data spans data-export.ts, export-zip.ts, export-jobs.ts and docs/DATA_EXPORT.md.

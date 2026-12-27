@@ -70,6 +70,7 @@ export default {
   'Given to {name}, who no longer sees this list': '{name} zugewiesen, sieht diese Liste aber nicht mehr',
   'Group by': 'Gruppieren nach',
   'Hand back task': 'Aufgabe zurückgeben',
+  'Help with the board': 'Hilfe zum Board',
   'In progress': 'In Arbeit',
   'In progress and yours': 'In Arbeit und bei dir',
   'Mark done': 'Als erledigt markieren',

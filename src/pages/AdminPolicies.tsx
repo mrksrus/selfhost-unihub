@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PageBody } from '@/components/layout/PageShell';
 import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { t } from '@/i18n';
+import { HelpLink } from '@/help/HelpLink';
 
 // Server › Policies: the rules of Everyone (the installation) or, chosen at
 // the top, of one group (0.30). The group's own page shows the same editor
@@ -27,7 +28,8 @@ const AdminPolicies = () => {
   const scope = requested && (group || groups.isLoading) ? { groupId: requested } : undefined;
 
   return (
-    <SettingsShell active="admin-policies" title={group ? t('Policies · {name}', { name: group.name }) : t('Policies')}>
+    <SettingsShell active="admin-policies" title={group ? t('Policies · {name}', { name: group.name }) : t('Policies')}
+      actions={<HelpLink article="admin-rules" reader="admin" label={t('Help with policies')} />}>
       <PageBody width="reading">
         {!can(user, 'server.settings') ? <p className="text-sm text-muted-foreground">{t('Only administrators can see this page.')}</p> : (
           <>

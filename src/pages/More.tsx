@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight, LogOut, Settings, ShieldCheck } from 'lucide-react';
+import { ChevronRight, CircleHelp, LogOut, Settings, ShieldCheck } from 'lucide-react';
 import { useModules } from '@/hooks/use-modules';
 import { useAppLock } from '@/hooks/use-app-lock';
 import { useChatWaiting, useNavigationCounts } from '@/hooks/use-navigation-counts';
@@ -32,6 +32,7 @@ const More = () => {
     { title: t('Settings'), href: '/settings', icon: Settings },
     // Admin opens on the first of its pages the person's permissions open.
     ...SERVER_PAGES.filter(page => can(user, page.permission)).slice(0, 1).map(page => ({ title: t('Admin'), href: page.href, icon: ShieldCheck })),
+    { title: t('Help'), href: '/help', icon: CircleHelp },
   ];
 
   return (

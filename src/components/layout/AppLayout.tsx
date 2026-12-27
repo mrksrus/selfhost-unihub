@@ -101,11 +101,16 @@ const AppLayout = () => {
   const { pathname, search } = useLocation();
   useEffect(() => { if (!pathname.startsWith('/chat')) beforeChat.path = pathname + search; }, [pathname, search]);
 
-  if (!user && serverUnavailable) {
+  // Help is read without signing in, and without the server: alone, without the shell.
+  const helpAlone = !user && /^\/help(\/|$)/.test(pathname);
+
+  if (!user && serverUnavailable && !helpAlone) {
     return <ServerUnavailable onRetry={retrySession} retrying={loading} />;
   }
 
   if (loading) return <StartingScreen />;
+
+  if (helpAlone) return <div className="h-dvh overflow-hidden bg-background pt-[env(safe-area-inset-top,0px)]"><Outlet /></div>;
 
   if (!user) {
     // An email link's composer and a waiting share (src/pages/SharePage.tsx) open once signed in.

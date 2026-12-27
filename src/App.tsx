@@ -47,6 +47,7 @@ const pageCode = {
   "/reset-password": () => import("./pages/ResetPassword"),
   "/ai/connect": () => import("./pages/AiConnect"),
   "/share": () => import("./pages/SharePage"),
+  "/help": () => import("./pages/HelpPage"),
 };
 void (pageCode as Record<string, () => Promise<unknown>>)[location.pathname === "/" ? lastStartPath() ?? "" : location.pathname]?.();
 const Auth = lazy(pageCode["/auth"]);
@@ -78,6 +79,7 @@ const InviteAccept = lazy(pageCode["/invite"]);
 const ResetPassword = lazy(pageCode["/reset-password"]);
 const AiConnect = lazy(pageCode["/ai/connect"]);
 const SharePage = lazy(pageCode["/share"]);
+const HelpPage = lazy(pageCode["/help"]);
 const NotFound = lazy(() => import("./pages/NotFound"));
 const AdminUserDetail = lazy(() => import("./pages/AdminUserDetail"));
 const GroupPage = lazy(() => import("./pages/GroupPage"));
@@ -117,6 +119,8 @@ const AuthenticatedApp = () => {
               <Route path="/chat" element={<ModuleGuard id="chat"><ChatPage /></ModuleGuard>} />
               <Route path="/more" element={<More />} />
               <Route path="/share" element={<SharePage />} />
+              {/* Readable without signing in: the layout shows it alone then. */}
+              <Route path="/help/:id?" element={<HelpPage />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/admin/users" element={<AdminUsers />} />
               <Route path="/admin/users/:id" element={<AdminUserDetail />} />

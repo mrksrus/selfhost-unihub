@@ -110,6 +110,7 @@ export default {
   'Group': 'Gruppe',
   'Group deleted': 'Gruppe gelöscht',
   'Group saved': 'Gruppe gespeichert',
+  'Help with sharing': 'Hilfe zum Teilen',
   'How long UniHub may stay unlocked while people use something else.': 'Wie lange UniHub entsperrt bleiben darf, während Personen etwas anderes verwenden.',
   'In every module; the four rows below can lower it for one module, never raise it. Read and write also lets a connection create, change, move and bin items, share calendars and task lists and give tasks to people.': 'In jedem Modul; die vier Zeilen darunter können es für ein Modul senken, nie anheben. Mit „Lesen und schreiben“ darf eine Verbindung auch Einträge erstellen, ändern, verschieben und in den Papierkorb legen, Kalender und Aufgabenlisten teilen und Personen Aufgaben zuweisen.',
   'It may have been deleted.': 'Sie wurde möglicherweise gelöscht.',

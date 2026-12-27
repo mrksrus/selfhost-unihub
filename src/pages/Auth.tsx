@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/useAuth';
 import { fetchPublicSignupMode, requestPasswordReset } from '@/lib/auth-api';
 import { connectReturnPath } from '@/lib/ai-access-api';
@@ -11,7 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Lock, ShieldCheck } from 'lucide-react';
+import { CircleHelp, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { z } from 'zod';
 import { t, tn } from '@/i18n';
 import { hasCode } from '@/lib/api-error';
@@ -405,6 +405,11 @@ const Auth = () => {
               </Tabs>
             </CardContent>
           </Card>
+          <p className="mt-4 text-center">
+            <Link to="/help" className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <CircleHelp aria-hidden="true" className="h-4 w-4" />{t('Help')}
+            </Link>
+          </p>
       </div>
     </div>
   );

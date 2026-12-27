@@ -13,6 +13,7 @@ import { AskForApproval } from '@/components/chat/ChatDeviceCode';
 import { deviceNames, useChatSnapshot } from '@/components/chat/chat-state';
 import { settingsHref } from '@/components/settings/settings-sections';
 import { t } from '@/i18n';
+import { HelpLink } from '@/help/HelpLink';
 
 interface Props {
   engine: ChatEngine;
@@ -93,7 +94,10 @@ export function ChatPassphraseGate({ engine, readiness, onLater, newKeyRefused }
     <form onSubmit={event => void submit(event)} className="mx-auto flex w-full max-w-md flex-col gap-6 py-6 md:py-10">
       <div className="space-y-2">
         <Icon aria-hidden="true" className="mb-4 h-8 w-8 text-accent" />
-        <h2 className="text-xl font-semibold tracking-tight">{words.title}</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xl font-semibold tracking-tight">{words.title}</h2>
+          <HelpLink article="chat-passphrase" label={t('Help with the chat passphrase')} newTab />
+        </div>
         <p className="text-sm text-muted-foreground">{words.text}</p>
         {upgrade && <p className="text-sm text-muted-foreground">{UPGRADE_ANY_DEVICE}</p>}
         {unsent && <p className="text-sm">{t('Messages you wrote are waiting on this device. They are sent as soon as this is done.')}</p>}

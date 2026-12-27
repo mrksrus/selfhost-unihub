@@ -68,7 +68,7 @@ describe('pages', () => {
     const pages = defaultPages(defaults).map(page => page.id === 'todo' || page.id === 'today' ? { ...page, visible: false } : page);
     renderWithClient(<><AppSidebar folded={false} onFold={() => {}} slotRef={() => {}} /><BottomNav /></>, defaults, '/mail', pages);
     const [sidebar, bar] = screen.getAllByRole('navigation', { name: 'Main' });
-    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Mail', 'Calendar', 'Contacts', 'Recordings', 'Music', 'Settings']);
+    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Mail', 'Calendar', 'Contacts', 'Recordings', 'Music', 'Settings', 'Help']);
     expect(within(bar).getAllByRole('link').map(link => link.textContent)).toEqual(['Mail', 'Calendar', 'Contacts', 'Recordings', 'More']);
     cleanup();
     const recordingsOff = defaults.map(item => item.id === 'recordings' ? { ...item, enabled: false } : item);
