@@ -617,7 +617,7 @@ export default {
   'Revoke setup link': 'Einrichtungslink widerrufen',
   'Revoke this connection?': 'Diese Verbindung widerrufen?',
   'Revoke {client_name}': 'Verbindung mit {client_name} widerrufen',
-  'Revoke {name}?': 'Verbindung mit {name} widerrufen?',
+  'Revoke <name>{name}</name>?': 'Verbindung mit <name>{name}</name> widerrufen?',
   'Revoked an AI connection': 'KI-Verbindung widerrufen',
   'Revoked the AI connection {connection}': 'KI-Verbindung {connection} widerrufen',
   'Revoked the setup link': 'Einrichtungslink widerrufen',
