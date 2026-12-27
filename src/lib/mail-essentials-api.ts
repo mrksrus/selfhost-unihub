@@ -1,7 +1,7 @@
 import { api } from '@/lib/api';
 import { ApiError } from '@/lib/api-error';
 import type {
-  MailTemplate, MailTemplateRequest, MailTemplateResponse, MailTemplatesResponse, ScheduleResponse, ScheduledSend,
+  MailTemplate, MailTemplateRequest, MailTemplateResponse, MailTemplatesResponse, ScheduleRequest, ScheduleResponse, ScheduledSend,
   SignatureRequest, SignatureResponse, SnoozeResponse,
 } from '../../api/src/contracts/mail';
 import { t } from '@/i18n';
@@ -33,9 +33,9 @@ export const updateMailTemplate = async (id: string, template: MailTemplateReque
 export const deleteMailTemplate = (id: string) =>
   unwrap(api.delete<{ deleted: boolean }>(`/mail/templates/${encodeURIComponent(id)}`), t('Could not delete the template'));
 
-/** Schedules a saved draft (or moves its time). Save the draft first: the stored draft is what gets sent. */
-export const scheduleMailDraft = async (draftId: string, sendAt: Date): Promise<ScheduledSend> =>
-  (await unwrap(api.post<ScheduleResponse>(`/mail/drafts/${encodeURIComponent(draftId)}/schedule`, { send_at: sendAt.toISOString() }), t('Could not schedule the message'))).schedule;
+/** Schedules a saved draft (or moves its time), for a chosen time or after a delay the server counts. Save the draft first: the stored draft is what gets sent. */
+export const scheduleMailDraft = async (draftId: string, when: Date | { delaySeconds: number }): Promise<ScheduledSend> =>
+  (await unwrap(api.post<ScheduleResponse>(`/mail/drafts/${encodeURIComponent(draftId)}/schedule`, (when instanceof Date ? { send_at: when.toISOString() } : { delay_seconds: when.delaySeconds }) satisfies ScheduleRequest), t('Could not schedule the message'))).schedule;
 export const cancelMailSchedule = (draftId: string) =>
   unwrap(api.delete<{ email_id: string; cancelled: boolean }>(`/mail/drafts/${encodeURIComponent(draftId)}/schedule`), t('Could not cancel the scheduled send'));
 

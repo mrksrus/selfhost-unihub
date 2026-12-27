@@ -27,8 +27,8 @@ export interface ScheduledSend {
   status: 'scheduled' | 'sending' | 'sent' | 'failed' | 'unknown';
   last_error: string | null;
 }
-/** POST /api/mail/drafts/:id/schedule */
-export interface ScheduleRequest { send_at: string }
+/** POST /api/mail/drafts/:id/schedule: a chosen time, or a send delay the server counts from now by its own clock. */
+export type ScheduleRequest = { send_at: string } | { delay_seconds: number }
 export interface ScheduleResponse { schedule: ScheduledSend }
 /** POST /api/mail/emails/:id/snooze */
 export interface SnoozeRequest { until: string }

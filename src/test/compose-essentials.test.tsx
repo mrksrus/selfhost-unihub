@@ -345,6 +345,8 @@ describe('optional compose features', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(posts.filter(path => path === '/mail/drafts/d-1/schedule')).toHaveLength(2));
+    // The server counts the delay: this device's clock can be wrong.
+    expect(vi.mocked(api.post).mock.calls.at(-1)?.[1]).toEqual({ delay_seconds: 30 });
     // Signed out or switched account before the answer: no "Sending in" notice with its Undo.
     scope.ended = true;
     await act(async () => { answer(undefined); });

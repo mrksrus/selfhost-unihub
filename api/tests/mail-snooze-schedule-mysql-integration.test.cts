@@ -208,6 +208,12 @@ test('a scheduled draft sends once at its time, waits while Mail is off, recover
   // A send delay schedules half a minute ahead; a few seconds is refused.
   assert.equal((await schedule(owner, draft, 0.05)).body.code, 'SCHEDULE_TIME_PAST');
   assert.equal((await schedule(owner, draft, 0.5)).status, 200);
+  // The delay itself counts from this server's clock, whatever the device's says.
+  const delay = (seconds: unknown) => owner.request('POST', `/api/mail/drafts/${draft}/schedule`, { delay_seconds: seconds });
+  const asked = Date.now(), { send_at: at } = (await delay(30)).body.schedule as FixtureValue;
+  const sendsAt = Date.parse(at);
+  assert.ok(sendsAt >= asked + 29_000 && sendsAt <= Date.now() + 30_000, `sends at ${at}`);
+  for (const [seconds, code] of [[5, 'SCHEDULE_TIME_PAST'], [1e9, 'SCHEDULE_TIME_FAR'], [1e300, 'SCHEDULE_TIME_INVALID'], ['30', 'SCHEDULE_TIME_INVALID']]) assert.equal((await delay(seconds)).body.code, code);
 
   const first = await schedule(owner, draft, 30);
   assert.equal(first.status, 200);

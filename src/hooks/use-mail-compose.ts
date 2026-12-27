@@ -973,7 +973,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     try {
       const revision = revisionRef.current;
       // The delay counts from the saved draft, so the notice says how long is left.
-      const schedule = await scheduleMailDraft(draftId, delay === null ? when as Date : new Date(Date.now() + delay * 1000));
+      const schedule = await scheduleMailDraft(draftId, when);
       if (scope.ended) return;
       void invalidateMailQueries(queryClient);
       // Typed while the schedule was set: saved too (a scheduled draft can still

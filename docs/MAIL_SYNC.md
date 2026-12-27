@@ -924,7 +924,7 @@ conflict response.
 | PUT | `/api/mail/drafts/:id` | Update an app-local draft; answers the draft and `uploaded` |
 | DELETE | `/api/mail/drafts/:id` | Delete an app-local draft and its attachments |
 | POST | `/api/mail/drafts/:id/send` | Send an app-local draft and remove it after SMTP succeeds |
-| POST | `/api/mail/drafts/:id/schedule` | Schedule a saved draft (`{ send_at }`), or move its time (see [Scheduled send](#scheduled-send)) |
+| POST | `/api/mail/drafts/:id/schedule` | Schedule a saved draft (`{ send_at }`, or `{ delay_seconds }` counted from the server's now), or move its time (see [Scheduled send](#scheduled-send)) |
 | DELETE | `/api/mail/drafts/:id/schedule` | Cancel a draft's schedule; the draft stays |
 | POST | `/api/mail/emails/:id/snooze` | Snooze a message until `{ until }` (see [Snooze](#snooze)) |
 | DELETE | `/api/mail/emails/:id/snooze` | Bring a snoozed message back now |
@@ -1034,7 +1034,8 @@ time; the draft is saved first, then scheduled, and the composer closes with an
 Undo on the toast that cancels the schedule.
 
 A send delay (`compose_send_delay`, Settings, Mail: 30 seconds to 15 minutes)
-makes Send a schedule at the end of the delay, counted from the saved draft:
+makes Send a schedule at the end of the delay, which the server counts by its
+own clock from the saved draft, so a device with a wrong clock changes nothing:
 the composer closes with "Sending in …" and Undo, which cancels the schedule
 and opens the draft again. The arrow half then starts with "Send now", which
 sends at once, also with Send later off. A refused schedule is shown and the

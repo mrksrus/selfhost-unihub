@@ -51,8 +51,11 @@ const present = (row: ScheduleRow): ScheduledSend => ({
   email_id: row.email_id, send_at: new Date(row.send_at).toISOString(), status: row.status, last_error: row.last_error,
 });
 
-function parseSendAt(value: unknown, now = Date.now()) {
-  const sendAt = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) ? new Date(value) : null;
+/** The time to send at: `send_at`, or `delay_seconds` from now by this server's clock (a device's own clock can be wrong). */
+function parseSendAt(input: { send_at?: unknown; delay_seconds?: unknown } | null, now = Date.now()) {
+  const { send_at: at, delay_seconds: delay } = input ?? {};
+  const sendAt = typeof delay === 'number' ? new Date(now + delay * 1000)
+    : typeof at === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(at) ? new Date(at) : null;
   if (!sendAt || Number.isNaN(sendAt.getTime())) throw badRequest('SCHEDULE_TIME_INVALID', 'Choose when the message should be sent');
   if (sendAt.getTime() < now + MIN_LEAD_MS) throw badRequest('SCHEDULE_TIME_PAST', 'Choose a time at least 10 seconds from now');
   if (sendAt.getTime() > now + MAX_LEAD_MS) throw badRequest('SCHEDULE_TIME_FAR', 'Choose a time within a year');
@@ -63,7 +66,7 @@ const inProgress = () => conflict('SCHEDULED_SEND_IN_PROGRESS', 'This message is
 
 /** Schedules one of the user's drafts, or moves its time. A draft whose earlier send failed, is unknown or was by hand gets a new key. */
 async function scheduleDraft(userId: string, draftId: string, input: unknown): Promise<ScheduledSend> {
-  const sendAt = parseSendAt((input as { send_at?: unknown } | null)?.send_at);
+  const sendAt = parseSendAt(input as Parameters<typeof parseSendAt>[0]);
   const draft = await loadDraftEmail(userId, draftId);
   if (!draft) throw notFound('DRAFT_NOT_FOUND', 'Draft not found');
   await releaseStoppedSend(userId, draftId);
