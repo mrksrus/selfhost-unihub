@@ -327,7 +327,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     <Dialog open={!!target} onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[560px]">
         <DialogHeader>
-          <DialogTitle>{busy ? t('Busy') : readOnly ? t('Event') : editing ? t('Edit event') : t('New event')}</DialogTitle>
+          <DialogTitle>{eventCalendar?.permission === 'freebusy' ? t('Busy') : readOnly ? t('Event') : editing ? t('Edit event') : t('New event')}</DialogTitle>
           {(readOnly || (editing && isRepeating(editing))) && (
             <DialogDescription>
               {editing && isRepeating(editing) && <Repeat className="mr-1.5 inline h-3.5 w-3.5 align-[-0.125em]" aria-hidden />}

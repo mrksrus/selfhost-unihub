@@ -151,12 +151,17 @@ test('[32-02 32-06] alex adds, changes, deletes and restores an event in a calen
     await expect(screen.getByText('Restored', { exact: true }).first()).toBeVisible();
     expect((await eventsOf(blair, team.id)).map((event) => event.title), 'back in the calendar').toContain(`${title} moved`);
 
-    // Out of the group, the group's calendar is gone at the next load.
+    // Out of the group, the group's calendar is gone at the next load; the other one now shows titles.
+    await share(blair, away.id, { kind: 'user', id: alexId }, 'titles');
     ok(await (await signIn('admin'))('DELETE', `/api/groups/${group.id}/members/${alexId}`), 'alex leaves the group');
     await app.open('/calendar');
     await expect(shared.getByText(away.name, { exact: true })).toBeVisible();
     await expect(screen.getByText(team.name, { exact: true })).toHaveCount(0);
     await expect(screen.getByText(`${title} moved`)).toHaveCount(0);
+    await screen.getByRole('button', new RegExp(`Dentist ${run}`)).first().tap();
+    const titled = screen.getByRole('dialog', 'Event');
+    await expect(titled.getByLabel('Title', { exact: true })).toHaveValue(`Dentist ${run}`);
+    await expect(titled.getByText('You can see times and titles only.', { exact: true })).toBeVisible();
   } finally {
     await clean();
   }
