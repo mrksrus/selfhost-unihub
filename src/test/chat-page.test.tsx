@@ -272,6 +272,12 @@ describe('the chat passphrase', () => {
     const start = dialog.getByRole('button', { name: 'Start a new key' });
     fireEvent.change(dialog.getByLabelText('Chat passphrase'), { target: { value: 'a brand new passphrase' } });
     fireEvent.change(dialog.getByLabelText('Your password'), { target: { value: 'account-password' } });
+    // A weak passphrase is refused, also repeated correctly.
+    for (const field of ['Chat passphrase', 'Repeat the passphrase']) fireEvent.change(dialog.getByLabelText(field), { target: { value: 'lowercaseonly' } });
+    expect(dialog.getByText('Too weak. Make it longer, or use several unrelated words.')).toBeInTheDocument();
+    expect(start).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText('Repeat the passphrase'), { target: { value: '' } });
+    fireEvent.change(dialog.getByLabelText('Chat passphrase'), { target: { value: 'a brand new passphrase' } });
     // The repeat is missing: nothing can be started yet.
     expect(start).toBeDisabled();
     fireEvent.change(dialog.getByLabelText('Repeat the passphrase'), { target: { value: 'a brand new passphrase' } });

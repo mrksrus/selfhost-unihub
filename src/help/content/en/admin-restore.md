@@ -15,6 +15,8 @@ A restore goes onto a new, empty installation with its own volumes; a running in
 
 Chat messages newer than the backup are lost, also on the devices that held them.
 
+A backup file brings its own owner account, people and rules. Restore only a file you trust.
+
 The steps on the page, with the `.uhib` file and its backup key, are in [Backups and restore](help:admin-backups).
 
 **By command**

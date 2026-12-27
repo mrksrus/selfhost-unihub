@@ -35,6 +35,8 @@ interface WorkerScope {
   registration: ServiceWorkerRegistration;
   // From workers/sw-custom.ts: runs task with whether userId is the bound account.
   unihubWithBoundUser?: (userId: string, task: (bound: boolean) => Promise<void>) => Promise<unknown>;
+  // From workers/sw-custom.ts: the person signed out in this browser, whether or not the server heard it.
+  unihubSignedOut?: () => Promise<boolean>;
   addEventListener(type: 'sync', listener: (event: SyncEvent) => void): void;
   addEventListener(type: 'message', listener: (event: ExtendableMessageEvent) => void): void;
 }
@@ -76,6 +78,7 @@ const uploadRequest: UploadRequest = request;
 async function signedInUser(): Promise<string | null | 'offline'> {
   const response = await request('GET', '/auth/me?background=1');
   if (response.status === 0 || response.status >= 500) return 'offline';
+  if (await scope.unihubSignedOut?.()) return null;
   const user = response.body?.user as { id?: unknown } | undefined;
   return response.status === 200 && typeof user?.id === 'string' ? user.id : null;
 }

@@ -28,7 +28,7 @@ beforeEach(() => { stores.clear(); vi.stubGlobal('caches', fakeCaches); });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('what the browser kept from a share', () => {
-  it('is offered once, to the account signed in when it was shared, or to whoever signs in after a signed-out share', async () => {
+  it('is offered once, to the account signed in when it was shared, or to whoever signs in when the server could not say', async () => {
     stash('user-a');
     expect(await receiveShared('user-b')).toBeNull();
     // Dropped, not kept for its owner either: another account's page has seen that it exists.

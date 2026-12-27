@@ -29,8 +29,7 @@ const turnedOff = (module: 'mail' | 'calendar' | 'contacts') => ({
  * calendar or contact file to its import first. Nothing is sent or written
  * before the person chooses, and the import keeps its own review.
  */
-export default function SharePage() {
-  const { user } = useAuth();
+function ReceivedShare({ userId }: { userId: string }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const { toast } = useToast();
@@ -42,12 +41,12 @@ export default function SharePage() {
   const started = useRef(false);
 
   useEffect(() => {
-    if (started.current || !user) return;
+    if (started.current) return;
     started.current = true;
-    void receiveShared(user.id)
+    void receiveShared(userId)
       .then(async items => setReceived(items && (items.files.length || items.text.trim() || items.title.trim()) ? { kind: await shareKind(items), items } : (items?.refused.length ? { kind: 'mail', items } : null)))
       .catch(caught => { setError(caught); setReceived(null); });
-  }, [user]);
+  }, [userId]);
 
   const importCalendar = useSessionMutation({
     mutationFn: async (file: File) => {
@@ -84,9 +83,10 @@ export default function SharePage() {
     importCalendar.mutate(file);
   };
 
-  // Text and other files go straight to the composer once the modules and mail accounts are known.
+  // Text and other files go straight to the composer once the modules and mail accounts are known, unless the person is asked first.
   const ready = received !== 'reading' && !!received && !modulesPending && !(isEnabled('mail') && accounts.isPending);
-  const straightToEmail = ready && received.kind === 'mail' && (received.items.files.length > 0 || !!received.items.text.trim() || !!received.items.title.trim());
+  const forEmail = ready && received.kind === 'mail' && (received.items.files.length > 0 || !!received.items.text.trim() || !!received.items.title.trim());
+  const straightToEmail = forEmail && !received.items.ask;
   const sentOn = useRef(false);
   useEffect(() => {
     if (!straightToEmail || sentOn.current) return;
@@ -108,7 +108,22 @@ export default function SharePage() {
     if (received === 'reading' || (received && !ready) || straightToEmail) return <LoadingState label={t('Reading what was shared…')} />;
     if (!received) return <EmptyState icon={Share2} title={t('Nothing was shared')}
       description={t('What another app shares to UniHub is offered here once. Share it again from that app.')} />;
-    if (received.kind === 'mail') return <div className="space-y-4">{refusedNote}</div>;
+    if (received.kind === 'mail' && !forEmail) return <div className="space-y-4">{refusedNote}</div>;
+    const discard = received.items.ask && <Button variant="ghost" disabled={importCalendar.isPending} onClick={() => navigate('/', { replace: true })}>{t('Discard')}</Button>;
+    if (received.kind === 'mail') return (
+      <section className="space-y-4 rounded-xl bg-card p-5" aria-labelledby="share-choice">
+        <h2 id="share-choice" className="text-base font-semibold">{t('Open this in a new email?')}</h2>
+        <p className="text-sm text-muted-foreground">{t('UniHub cannot tell which app or website this comes from. Discard it if you did not share it yourself.')}</p>
+        <p className="line-clamp-6 whitespace-pre-wrap break-words text-sm">
+          {[received.items.title, received.items.text, ...received.items.files.map(file => file.name)].filter(part => part.trim()).join('\n')}
+        </p>
+        {refusedNote}
+        <div className="flex flex-wrap gap-2">
+          <Button autoFocus onClick={() => toEmail(received.items)}><Mail aria-hidden="true" />{t('Open in a new email')}</Button>
+          {discard}
+        </div>
+      </section>
+    );
     const [file] = received.items.files;
     const calendar = received.kind === 'calendar';
     return (
@@ -129,16 +144,26 @@ export default function SharePage() {
           <Button variant="outline" disabled={importCalendar.isPending} onClick={() => toEmail(received.items)}>
             <Mail aria-hidden="true" />{t('Attach to a new email')}
           </Button>
+          {discard}
         </div>
         {importCalendar.error && <p role="alert" className="text-sm text-destructive">{importCalendar.error.message}</p>}
       </section>
     );
   };
 
+  return body();
+}
+
+export default function SharePage() {
+  const { user } = useAuth();
   return (
     <PageShell>
       <PageHeader title={t('Shared with UniHub')} hideSearch />
-      <PageBody width="reading">{body()}</PageBody>
+      <PageBody width="reading">
+        {user ? <ReceivedShare userId={user.id} /> : <EmptyState icon={Share2} title={t('Sign in, then share again')}
+          description={t('Nobody was signed in to UniHub here, so nothing was kept.')}
+          action={<Button asChild><Link to="/auth">{t('Sign in')}</Link></Button>} />}
+      </PageBody>
     </PageShell>
   );
 }

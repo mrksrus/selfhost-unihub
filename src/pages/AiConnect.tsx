@@ -18,7 +18,7 @@ import { Chip, ChipGroup } from '@/components/ui/chips';
 import { ErrorState, LoadingState, StartingScreen } from '@/components/ui/page-states';
 import { RadioRow } from '@/components/ui/radio';
 import { t, tn } from '@/i18n';
-import { rich } from '@/i18n/rich';
+import { isolated, rich } from '@/i18n/rich';
 
 // /ai/connect?<the AI client's request>: where an AI client sends the person
 // to allow it in (AI access over MCP). It stands alone, outside the app's
@@ -95,7 +95,7 @@ function ConnectForm({ request, search }: { request: AuthorizeAnswer; search: st
     }
   };
 
-  if (leaving) return <LoadingState label={t('Returning to {name}…', { name: client.name })} className="items-start py-0 text-left" />;
+  if (leaving) return <LoadingState label={rich('Returning to <name>{name}</name>…', ...isolated(client.name))} className="items-start py-0 text-left" />;
 
   return (
     <form className="flex flex-col gap-6" onSubmit={event => { event.preventDefault(); void submit(); }}>
@@ -111,8 +111,12 @@ function ConnectForm({ request, search }: { request: AuthorizeAnswer; search: st
       <section aria-label={t('What connecting means')} className="space-y-2 rounded-row bg-warning/10 p-4 text-sm">
         <p className="text-[15px] font-medium leading-snug [overflow-wrap:anywhere]">
           {shownKind === 'admin'
-            ? t('This app calls itself {name} ({redirect_host}). If you connect it, it can use your administration tools and act for you.', { name: client.name, redirect_host: client.redirect_host })
-            : t('This app calls itself {name} ({redirect_host}). If you connect it, it can use the data you allow below and act for you.', { name: client.name, redirect_host: client.redirect_host })}
+            ? rich('This app calls itself <name>{name}</name>. If you connect it, it can use your administration tools and act for you.', ...isolated(client.name))
+            : rich('This app calls itself <name>{name}</name>. If you connect it, it can use the data you allow below and act for you.', ...isolated(client.name))}
+        </p>
+        <p>
+          <span className="text-muted-foreground">{t('It returns you to this address:')}</span>
+          <strong className="block text-[15px] font-medium [overflow-wrap:anywhere]">{client.redirect_host}</strong>
         </p>
         <p className="text-muted-foreground">{t('Check the address and permissions before you connect. Hidden instructions can trick the app into doing things you did not ask for. Your Activity log shows what it changed. Your administrator can see and revoke this connection. Revoke it in Settings › AI access when you no longer need it.')}</p>
       </section>

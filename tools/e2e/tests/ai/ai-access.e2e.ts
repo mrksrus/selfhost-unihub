@@ -162,7 +162,8 @@ test('[43-01] a person connects an AI client through sign-in with two-factor aut
     await screen.getByLabel('Authentication code').fill(await code());
     await screen.getByRole('button', 'Verify and sign in').tap();
     await expect(screen.getByRole('heading', 'Connect an AI app')).toBeVisible();
-    await expect(screen.getByText(/^This app calls itself Synthetic Agent \(127\.0\.0\.1:\d+\)\./)).toBeVisible();
+    await expect(screen.getByText(/^This app calls itself Synthetic Agent\./)).toBeVisible();
+    await expect(screen.getByText(/^127\.0\.0\.1:\d+$/)).toBeVisible();
     await expect(screen.getByText(person.email, { exact: false })).toBeVisible();
 
     // Mail to read only; nothing else.

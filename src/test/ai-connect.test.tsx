@@ -72,7 +72,9 @@ describe('the Connect page of AI access', () => {
     expect(await screen.findByRole('heading', { name: 'Connect an AI app' }, { timeout: 10_000 })).toBeInTheDocument();
     expect(window.location.pathname + window.location.search).toBe(`/ai/connect${QUERY}`);
     expect(asked()).toEqual([`/ai/authorize${QUERY}`]);
-    expect(screen.getByText(/calls itself Synthetic assistant \(assistant\.example\)/)).toBeInTheDocument();
+    // The app chose its name: isolated, so it cannot turn the sentence around, with the address on a line of its own.
+    expect(screen.getByText('Synthetic assistant').tagName).toBe('BDI');
+    expect(screen.getByText('assistant.example')).toBeInTheDocument();
   });
 
   it('keeps the way back for ten minutes and for the Connect page only', () => {
@@ -97,7 +99,7 @@ describe('the Connect page of AI access', () => {
 
     vi.mocked(api.get).mockImplementation(async (path: string) => (path === '/policies/effective' ? policiesAnswer() : answer('Assistant asked as Blair')) as never);
     rerender(<App user={BLAIR} />);
-    expect(await screen.findByText(/calls itself Assistant asked as Blair/, {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(await screen.findByText('Assistant asked as Blair', {}, { timeout: 10_000 })).toBeInTheDocument();
     await act(async () => { forAda.resolve(answer('Assistant asked as Ada')); });
     expect(screen.queryByText(/Assistant asked as Ada/)).not.toBeInTheDocument();
     expect(screen.getByText('Blair Example (blair@example.com)')).toBeInTheDocument();

@@ -3,7 +3,7 @@ interface NotificationOptions { renotify?: boolean }
 interface Payload { version?: unknown; userId?: unknown; dedupeKey?: unknown; title?: unknown; body?: unknown; url?: unknown; eventId?: unknown; emailId?: unknown; tag?: unknown; kind?: unknown; module?: unknown }
 interface WorkerMessage { type?: string; userId?: unknown; payload?: Payload | null }
 interface NotificationWorkerEvents { activate: ExtendableEvent; push: PushEvent; message: ExtendableMessageEvent & { data: WorkerMessage }; sync: ExtendableEvent & { tag: string }; periodicsync: ExtendableEvent; notificationclick: NotificationEvent }
-interface NotificationWorkerScope extends Pick<ServiceWorkerGlobalScope, 'registration' | 'location' | 'clients'> { unihubWithBoundUser: <T>(userId: string, task: (bound: boolean) => Promise<T>) => Promise<T>; addEventListener<K extends keyof NotificationWorkerEvents>(type: K, listener: (event: NotificationWorkerEvents[K]) => void): void }
+interface NotificationWorkerScope extends Pick<ServiceWorkerGlobalScope, 'registration' | 'location' | 'clients'> { unihubWithBoundUser: <T>(userId: string, task: (bound: boolean) => Promise<T>) => Promise<T>; unihubSignedOut: () => Promise<boolean>; addEventListener<K extends keyof NotificationWorkerEvents>(type: K, listener: (event: NotificationWorkerEvents[K]) => void): void }
 const notificationScope = self as unknown as NotificationWorkerScope;
 
 // Delivery is driven by server Web Push. Periodic sync is not an alarm clock.
@@ -79,6 +79,9 @@ function enqueueDelivery<T>(task: () => Promise<T>): Promise<T> {
 // in this queue, so a sign-out or account switch cannot land between them.
 notificationScope.unihubWithBoundUser = <T>(userId: string, task: (bound: boolean) => Promise<T>) => enqueueDelivery(async () =>
   task(await readStore('meta', 'userId') === userId));
+// The page unbinds the account at sign-out (null; undefined was never bound). The server may not have
+// heard of it yet, so its session alone does not say that someone is signed in here.
+notificationScope.unihubSignedOut = () => enqueueDelivery(async () => await readStore('meta', 'userId') === null);
 function safeTargetUrl(input: unknown) {
   try {
     const url = new URL(typeof input === 'string' ? input : '/dashboard', notificationScope.location.origin);
@@ -181,20 +184,29 @@ notificationScope.addEventListener('message', event => {
 // arrive as a POST to /share. They are kept in Cache Storage for the /share
 // page, which takes them once (src/lib/platform.ts receiveShared), with the
 // account signed in now, so a later session of another account drops them.
+// While nobody is signed in nothing is kept: it would reach whoever signs in next.
 const SHARE_CACHE = 'unihub-share';
 const SHARE_MAX_FILES = 20;
 const SHARE_MAX_BYTES = 64 * 1024 * 1024;
 interface ShareFetchEvent { request: Request; respondWith(response: Promise<Response>): void }
-async function signedInUserId() {
+/** The account signed in now, false when nobody is, null when the server gave no answer. */
+async function signedInUserId(): Promise<string | false | null> {
   try {
     const response = await fetch('/api/auth/me?background=1', { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(4000), headers: { Accept: 'application/json', 'X-Background-Sync': '1' } });
+    if (response.status === 401) return false;
     const id = response.ok ? (await response.json())?.user?.id : null;
-    return typeof id === 'string' ? id : null;
+    if (typeof id !== 'string') return null;
+    return await notificationScope.unihubSignedOut() ? false : id;
   } catch { return null; }
 }
 async function stashShare(request: Request) {
+  // Another website's form. A page can also hide where it comes from ("null"): then /share asks first.
+  const origin = request.headers.get('origin');
+  if (origin && origin !== 'null' && origin !== notificationScope.location.origin) return Response.redirect('/share', 303);
   try {
     const form = await request.formData();
+    const owner = await signedInUserId();
+    if (owner === false) return Response.redirect('/share?signed-out', 303);
     const field = (name: string) => { const value = form.get(name); return typeof value === 'string' ? value : ''; };
     await caches.delete(SHARE_CACHE);
     const cache = await caches.open(SHARE_CACHE);
@@ -208,7 +220,7 @@ async function stashShare(request: Request) {
       await cache.put(`/share/file/${kept.length}`, new Response(file));
       kept.push(file);
     }
-    await cache.put('/share/items', new Response(JSON.stringify({ at: Date.now(), owner: await signedInUserId(), title: field('title'), text: field('text'), url: field('url'),
+    await cache.put('/share/items', new Response(JSON.stringify({ at: Date.now(), owner, ask: origin === 'null', title: field('title'), text: field('text'), url: field('url'),
       files: kept.map(file => ({ name: file.name, type: file.type })), refused })));
   } catch (error) {
     // The page then says that nothing waits.

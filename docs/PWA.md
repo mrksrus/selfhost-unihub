@@ -42,7 +42,8 @@ UniHub shows an **Install UniHub** card where there is something to install: the
 
 An email link (`mailto:`) opens UniHub's composer, filled with the link's
 to, cc, bcc, subject and body as plain text (`src/lib/mailto.ts`, the same
-rules as the Android app's `Mailto.kt`). Other headers are ignored, nothing
+rules as the Android app's `Mailto.kt`). Of the recipients only the bare
+addresses are kept, not a name the link gives them. Other headers are ignored, nothing
 is attached and nothing is sent by itself. This holds for an address in
 Contacts, a link inside a message and a `mailto:` link or a plain email
 address in a chat message. Settings › Mail › **Email addresses** (the user
@@ -78,9 +79,13 @@ it in Cache Storage (`unihub-share`) with the time and the account signed in
 then, and opens `/share`. The page takes it once and deletes it at once. It
 drops a share that is older than ten minutes or was made while another
 account was signed in, and the end of a signed-in session (signing out, the
-session ending, another account) deletes one that still waits. A share made
-while signed out waits through signing in, for the person who signs in
-next. At most 20 files and 64 MB in all are kept; the page names the files
+session ending, another account) deletes one that still waits. While nobody
+is signed in the service worker keeps nothing, and the page says "Sign in,
+then share again". When the server gives no answer (offline), it cannot tell
+who is signed in: the share then waits, also through signing in. A post
+from another website is refused and leaves a waiting share alone. When the
+browser does not say where a post comes from (`Origin: null`), the page shows
+what it holds and asks: "Open in a new email" or "Discard". At most 20 files and 64 MB in all are kept; the page names the files
 that were not. Without the service worker (a browser that dropped it) the
 post is answered with the page, which says that nothing was shared.
 

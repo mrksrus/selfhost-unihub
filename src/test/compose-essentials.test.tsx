@@ -168,6 +168,14 @@ describe('compose format', () => {
     expect(window.location.search).toBe('');
   });
 
+  it('a compose link gives the recipients as bare addresses, without the names it brings', async () => {
+    const mailto = 'mailto:"accounts@example.org" <other@example.test>, "Doe, Jane" <jane@example.test>?cc=Accounts <copy@example.test>';
+    window.history.replaceState({}, '', `/mail?action=compose&mailto=${encodeURIComponent(mailto)}`);
+    wrap();
+    expect(await screen.findByLabelText('To')).toHaveValue('other@example.test, jane@example.test');
+    expect(screen.getByLabelText('Cc')).toHaveValue('copy@example.test');
+  });
+
   it('suggests a teammate whose name starts with the typed text before personal contacts that only contain it', async () => {
     const personal = Array.from({ length: 9 }, (_, i) => ({ id: `p-${i}`, display_name: `Natalie ${i}`, emails: [{ value: `natalie${i}@example.org`, preferred: true }] }));
     vi.mocked(api.get).mockImplementation(async (path: string) => {

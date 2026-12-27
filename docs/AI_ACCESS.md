@@ -64,8 +64,8 @@ Settings › AI access shows: `https://<UniHub's address>/api/mcp`. Then:
    **Connect** page. Someone not signed in signs in first, with
    two-factor authentication, and comes back to the request (in the same
    tab, within ten minutes).
-2. The page names the app as it calls itself and the address it returns to,
-   warns about what connecting means, and offers **What it may do**: each
+2. The page names the app as it calls itself, shows the address it returns
+   to on a line of its own, warns about what connecting means, and offers **What it may do**: each
    module Off, Read or Read and write, Read until the person chooses, levels
    above the administrator's greyed with the reason. An administrator with
    Administrator AI access on chooses between their own data and

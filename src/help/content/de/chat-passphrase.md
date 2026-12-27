@@ -33,7 +33,7 @@ Der Hinweis **Die Chat-Passphrase wurde geändert** erscheint. Die neue gilt auf
 
 ### Wenn es nicht klappt
 
-- **Schwach. Mach sie länger oder verwende mehrere Wörter ohne Zusammenhang.**: UniHub nimmt sie trotzdem an.
+- **Zu schwach. Mach sie länger oder verwende mehrere Wörter ohne Zusammenhang.**: UniHub nimmt keine schwache neue Passphrase an. Füge Wörter hinzu, bis die Zeile unter dem Feld „Mittel“ oder „Stark“ sagt. Eine früher gewählte öffnet deine Chats weiterhin.
 - **Neue Passphrase festlegen…** fehlt: Dieses Gerät hat deine früheren Nachrichten nicht. Nimm ein Gerät, das deine Chats zeigt.
 - Du hast die Passphrase vergessen: Lies [Ich habe meine Chat-Passphrase vergessen](help:chat-forgot-passphrase).
 
@@ -46,7 +46,7 @@ Jede Person wählt die Passphrase beim ersten Öffnen von Chat und ändert sie u
 ### So funktioniert es
 
 - Die Passphrase verlässt die Geräte der Person nie. Auf dem Server liegt nur das Backup ihres Verlaufsschlüssels, mit der Passphrase geschützt.
-- Mindestens 12 Zeichen nach Unicode-Normalisierung, zweimal eingegeben. Eine schwache wird mit einem Hinweis angenommen. Überspringen lässt sie sich nicht: Vorher ist Chat nicht nutzbar.
+- Mindestens 12 Zeichen nach Unicode-Normalisierung, zweimal eingegeben. Eine schwache neue wird abgelehnt; eine früher gewählte öffnet die Chats weiterhin. Überspringen lässt sich die Passphrase nicht: Vorher ist Chat nicht nutzbar.
 - **Neue Passphrase festlegen…** braucht das Kontopasswort und ein Gerät, das den Verlauf hält, nicht die alte Passphrase. Die neue ersetzt die Passphrase auf allen Geräten der Person.
 - Wer kein solches Gerät hat, wählt **Neuen Schlüssel beginnen…**. Erhalten bleiben nur die früheren Nachrichten auf dem Gerät, auf dem die Person das wählt: UniHub sichert sie unter dem neuen Schlüssel neu. Alle anderen früheren Nachrichten sind für die Person verloren. Die anderen Personen im Chat behalten ihre Nachrichten. Im Sicherheitsprotokoll steht `chat.new_key`.
 

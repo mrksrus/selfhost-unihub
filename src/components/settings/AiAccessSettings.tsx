@@ -29,7 +29,7 @@ import { settingsHref } from '@/components/settings/settings-sections';
 import { cn } from '@/lib/utils';
 import { t } from '@/i18n';
 import { formatPattern } from '@/i18n/format';
-import { rich } from '@/i18n/rich';
+import { isolated, rich } from '@/i18n/rich';
 
 const day = (iso: string) => formatPattern(new Date(iso), 'd MMM yyyy');
 
@@ -38,7 +38,7 @@ export function connectionLabel(connection: AiConnection) {
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       <Bot aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 truncate">{connection.client_name}</span>
+      <bdi className="min-w-0 truncate">{connection.client_name}</bdi>
       <span className="min-w-0 truncate font-normal text-muted-foreground">{connection.redirect_host}</span>
       {connection.kind === 'admin' && <Badge variant="secondary">{t('Administration')}</Badge>}
     </span>
@@ -103,7 +103,7 @@ function ChangeLevels({ connection, ceilings, onClose }: { connection: AiConnect
     <Dialog open onOpenChange={open => { if (!open && !save.isPending) onClose(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t('Change the permissions of {client_name}', { client_name: connection.client_name })}</DialogTitle>
+          <DialogTitle>{rich('Change the permissions of <name>{name}</name>', ...isolated(connection.client_name))}</DialogTitle>
           <DialogDescription>{t('Less access is saved at once. More access needs your password and an authentication code.')}</DialogDescription>
         </DialogHeader>
         <form className="space-y-4 pt-2" onSubmit={submit}>
@@ -204,7 +204,7 @@ export default function AiAccessSettings() {
       <AlertDialog open={revoking !== null} onOpenChange={open => { if (!open && !revoke.isPending) setRevoking(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{revoking?.client_name ? t('Revoke {name}?', { name: revoking.client_name }) : t('Revoke this connection?')}</AlertDialogTitle>
+            <AlertDialogTitle>{revoking?.client_name ? rich('Revoke <name>{name}</name>?', ...isolated(revoking.client_name)) : t('Revoke this connection?')}</AlertDialogTitle>
             <AlertDialogDescription>
               {t('It loses its access at once. Nothing in UniHub is deleted, and what it changed stays. To use it again, connect it again from the AI app.')}
             </AlertDialogDescription>

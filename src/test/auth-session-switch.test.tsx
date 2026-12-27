@@ -46,6 +46,49 @@ describe('authentication changes in other tabs', () => {
   });
 });
 
+describe('a sign-out the server has not confirmed', () => {
+  const MARK = 'unihub:sign-out-pending';
+
+  it('signs the other tabs out at once, and their late answers sign nobody in', async () => {
+    let answer!: (value: { data: { user: { id: string; email: string } } }) => void;
+    const get = vi.spyOn(api, 'get')
+      .mockResolvedValueOnce({ data: { user: { id: 'A', email: 'a@example.com' }, csrfToken: 'a-token' } })
+      .mockImplementationOnce(() => new Promise(done => { answer = done; }))
+      .mockResolvedValue({ error: 'No network connection.' });
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await waitFor(() => expect(result.current.user?.id).toBe('A'));
+    act(() => window.dispatchEvent(new Event('unihub:retry-session')));
+    // The other tab signs out while this one still waits for a session check.
+    localStorage.setItem(MARK, '1');
+    act(() => window.dispatchEvent(new StorageEvent('storage', { key: MARK, newValue: '1' })));
+    await act(async () => { answer({ data: { user: { id: 'A', email: 'a@example.com' } } }); });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.user).toBeNull();
+    expect(result.current.serverUnavailable).toBe(false);
+    expect(get.mock.calls.map(([path]) => path)).toEqual(['/start', '/start', '/auth/me']);
+  });
+
+  it('is sent before a new sign-in and never after it', async () => {
+    localStorage.setItem(MARK, '1');
+    const sent: string[] = [];
+    let reachable = false;
+    vi.spyOn(api, 'get').mockImplementation(async () => reachable ? { data: { csrfToken: 'old-token' } } : { error: 'No network connection.' });
+    vi.spyOn(api, 'post').mockImplementation(async (path, _body, options) => {
+      sent.push(`${path} ${options?.headers?.['X-CSRF-Token'] ?? ''}`.trim());
+      return path === '/auth/signin' ? { data: { user: { id: 'B', email: 'b@example.com' }, csrfToken: 'b-token' } } : { data: {} };
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(sent).toEqual([]);
+    reachable = true;
+    await act(async () => { await result.current.signIn('b@example.com', 'a-password'); });
+    act(() => window.dispatchEvent(new Event('online')));
+    expect(sent).toEqual(['/auth/signout old-token', '/auth/signin']);
+    expect(result.current.user?.id).toBe('B');
+    expect(localStorage.getItem(MARK)).toBeNull();
+  });
+});
+
 describe('the start answer', () => {
   const START = new URL('/api/start', location.href).href;
   const answer = (status: number, body: unknown, url = START) => {
@@ -119,6 +162,19 @@ describe('the app lock across sign-in and sign-out', () => {
     expect(post).toHaveBeenCalledWith('/devices/current/lock-state', { state: 'locked' }, { keepalive: false });
     expect(await readPin('A')).toBeUndefined();
     expect(await readTimeline('A')).toBeUndefined();
+  });
+
+  it('sign-out deletes the chat store before the server has answered anything', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { user: { id: 'A', email: 'a@example.com' }, csrfToken: 'a-token' } });
+    let answer!: (value: { data: object }) => void;
+    vi.spyOn(api, 'post').mockReturnValue(new Promise(done => { answer = done; }));
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await waitFor(() => expect(result.current.user?.id).toBe('A'));
+    await new Promise<void>(done => { const opening = indexedDB.open('unihub-chat:A'); opening.onsuccess = () => { opening.result.close(); done(); }; });
+    let leaving!: Promise<void>;
+    act(() => { leaving = result.current.signOut(); });
+    await waitFor(async () => expect((await indexedDB.databases()).map(database => database.name)).not.toContain('unihub-chat:A'));
+    await act(async () => { answer({ data: {} }); await leaving; });
   });
 
   it('a session of another person removes the previous person’s lock records and keeps the current one’s', async () => {

@@ -30,6 +30,7 @@ import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PolicyNote } from '@/components/ui/policy-note';
 import { Switch } from '@/components/ui/switch';
 import { t } from '@/i18n';
+import { isolated, rich } from '@/i18n/rich';
 import { formatPattern } from '@/i18n/format';
 
 // The person page's own sections (0.30), above what an administrator does
@@ -265,7 +266,7 @@ export function PersonAiConnections({ person }: { person: Person }) {
           </SettingsRow>
         ))}
       <PasswordConfirmDialog open={!!revoking && revoking.userId === person.id} onClose={() => setRevoking(null)} target={personTarget(person)}
-        title={revoking?.connection.client_name ? t('Revoke {name}?', { name: revoking.connection.client_name }) : t('Revoke this connection?')}
+        title={revoking?.connection.client_name ? rich('Revoke <name>{name}</name>?', ...isolated(revoking.connection.client_name)) : t('Revoke this connection?')}
         description={t('It loses its access at once. Nothing is deleted, and what it changed stays. The person can connect it again.')}
         actionLabel={t('Revoke')} destructive pending={revoke.isPending}
         onConfirm={password => { if (revoking?.userId === person.id) revoke.mutate({ userId: revoking.userId, id: revoking.connection.id, password }); }} />

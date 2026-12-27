@@ -33,7 +33,7 @@ The notice **The chat passphrase was changed** appears. The new one counts on al
 
 ### If it does not work
 
-- **Weak. Make it longer, or use several unrelated words.**: UniHub accepts it anyway.
+- **Too weak. Make it longer, or use several unrelated words.**: UniHub does not accept a weak new passphrase. Add words until the line below the field says "Fair" or "Strong". One you chose earlier still opens your chats.
 - No **Set a new passphrase…**: this device does not have your earlier messages. Use a device that shows your chats.
 - You forgot the passphrase: see [I forgot my chat passphrase](help:chat-forgot-passphrase).
 
@@ -46,7 +46,7 @@ Each person chooses the passphrase at the first opening of Chat and changes it u
 ### How it works
 
 - The passphrase never leaves the person's devices. The server holds only the backup of the person's history key, wrapped by the passphrase.
-- At least 12 characters after Unicode normalisation, typed twice. A weak one is accepted with a hint. It cannot be skipped: Chat cannot be used before.
+- At least 12 characters after Unicode normalisation, typed twice. A weak new one is refused; one chosen earlier still opens the chats. The passphrase cannot be skipped: Chat cannot be used before.
 - **Set a new passphrase…** needs the account password and a device that holds the history, not the old passphrase. It replaces the passphrase on all the person's devices.
 - **Start a new key…** is for someone without such a device. Only the earlier messages on the device that starts it are kept, sealed again under the new key. What that device does not hold is lost. Other people keep theirs. It is written to the security log as `chat.new_key`.
 

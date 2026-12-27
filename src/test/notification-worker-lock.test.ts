@@ -31,7 +31,7 @@ async function worker(userId = 'alex') {
   const context = vm.createContext({ self, indexedDB, URL, console, Promise, setTimeout, clearTimeout, Date, caches: { delete: async () => true } });
   vm.runInContext(source, context);
   await context.setUser(userId);
-  return { shown, context, self: self as typeof self & { unihubWithBoundUser: <T>(userId: string, task: (bound: boolean) => Promise<T>) => Promise<T> } };
+  return { shown, context, self: self as typeof self & { unihubWithBoundUser: <T>(userId: string, task: (bound: boolean) => Promise<T>) => Promise<T>; unihubSignedOut: () => Promise<boolean> } };
 }
 
 let count = 0;
@@ -54,5 +54,12 @@ describe('notifications while the app lock is on', () => {
     expect(shown.map(({ title, options }) => [title, options.body])).toEqual([['New Email', 'Dana Example: Quarterly figures'], ['Dentist at 10', 'Event is starting now']]);
     expect(await self.unihubWithBoundUser('alex', async bound => bound)).toBe(true);
     expect(await self.unihubWithBoundUser('blair', async bound => bound)).toBe(false);
+  });
+
+  it('the worker counts the browser as signed out once the page unbound its person, whatever the server’s session says', async () => {
+    const { context, self } = await worker();
+    expect(await self.unihubSignedOut()).toBe(false);
+    await context.setUser(null);
+    expect(await self.unihubSignedOut()).toBe(true);
   });
 });

@@ -191,7 +191,7 @@ class ApiClient {
       this.probeConnection();
       return { error: OFFLINE_WRITE_MESSAGE, code: 'OFFLINE_WRITE' };
     }
-    if (this.csrfToken && ['POST', 'PUT', 'DELETE'].includes(method)) {
+    if (this.csrfToken && !headers['X-CSRF-Token'] && ['POST', 'PUT', 'DELETE'].includes(method)) {
       headers['X-CSRF-Token'] = this.csrfToken;
     }
 

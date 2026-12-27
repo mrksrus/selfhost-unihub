@@ -847,20 +847,20 @@
       "bytes": 48030
     },
     "first-run-phone-dark.png": {
-      "sha256": "1f72f8fe226d101e12952e7b0524e644d017f714d24417fb99834368507edaea",
-      "bytes": 57676
+      "sha256": "44ed281aed946d4bf1dfc80f79d88a26c46bcd3314fa6d842878b55587a3e78f",
+      "bytes": 63107
     },
     "first-run-phone-light.png": {
-      "sha256": "a5b1bbf84b505a122fd45d71b64c451dc3dd718b28daa3d73c522b25f196b5fe",
-      "bytes": 58626
+      "sha256": "44f7f910032eb4cb8342781f718ae6f5b361eb34126651b152320c5515f7329b",
+      "bytes": 63885
     },
     "first-run-wide-dark.png": {
-      "sha256": "8022daabfd0121c2927ca0f88c10253cb990126273a64e2b2a43bfc66823ac51",
-      "bytes": 65374
+      "sha256": "25e182e49d4edcc5e1d4df5366ba353733bd996959344e0fdba56d7cb2441961",
+      "bytes": 73172
     },
     "first-run-wide-light.png": {
-      "sha256": "66bed7a688d31e8e941374d11e4ae151f0aa40f70cf278395665ab5fa5811197",
-      "bytes": 66409
+      "sha256": "b7303fa810229554689d104648ab553a9937b0482237fe2b564071332c4584f3",
+      "bytes": 74026
     },
     "group-policies-wide-dark.png": {
       "sha256": "62054ee2a110dd5ca5aa8557af9f01042556b10383c2749e5b29ef789ebc04b2",
@@ -7206,6 +7206,48 @@
         "chat-passphrase-choose-phone-dark.png",
         "chat-passphrase-choose-wide-light.png",
         "chat-passphrase-choose-phone-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-27T12:08:50.790Z",
+      "reason": "First-run page: one sentence under Restore from a backup says that a backup file brings its own owner account, people and rules (0.49.0, accepted by the maintainer on 2026-12-27).",
+      "source": {
+        "commit": "875b2a15d9dbf4d5f7ce9a3aff161873222149dd",
+        "branch": "part/0.49.0-web",
+        "dirty": false,
+        "digest": "6488735faed0956b0359c17254cf1f5be7dd96a87a0a7b716a3eb3889f55da1d"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "first-run-phone-dark.png",
+        "first-run-phone-light.png",
+        "first-run-wide-dark.png",
+        "first-run-wide-light.png"
       ],
       "removed": []
     }

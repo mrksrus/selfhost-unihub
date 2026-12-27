@@ -3,6 +3,8 @@
 // because the production CSP allows only 'self'. In the page's language, by
 // the rule of resolveLanguage in src/i18n/index.ts.
 (() => {
+  // A sign-out the server has not confirmed yet (src/lib/sign-out.ts): nobody is signed in here, so nothing is asked for.
+  try { if (localStorage.getItem('unihub:sign-out-pending') !== null) return; } catch { /* Storage may be disabled. */ }
   const stored = key => { try { const value = localStorage.getItem(key); return value === 'en' || value === 'de' ? value : null; } catch { return null; } };
   const device = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language])
     .map(tag => String(tag).split('-')[0].toLowerCase()).find(tag => tag === 'en' || tag === 'de');

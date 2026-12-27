@@ -32,7 +32,7 @@ export const sanitizeComposeHtml = (html: string) =>
 
 export const sanitizeReturnTo = (value: string | null) => {
   if (!value) return null;
-  if (!value.startsWith('/') || value.startsWith('//') || /^https?:\/\//i.test(value)) return null;
+  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\') || /^https?:\/\//i.test(value)) return null;
   if (value.startsWith('/auth')) return null;
   return value;
 };

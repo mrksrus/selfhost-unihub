@@ -8,6 +8,10 @@ describe('email links', () => {
     expect(parseMailto('https://example.org')).toBeNull();
   });
 
+  it('a link with half of a surrogate pair still gives a composer page', () => {
+    expect(composePath(parseMailto('mailto:\ud800a@example.org?subject=Hi')!)).toBe('/mail?action=compose&to=%EF%BF%BDa%40example.org&subject=Hi');
+  });
+
   it('opens the composer page with every value on one line except the body, cut to fit the address', () => {
     const path = composePath({ to: ['a@example.org'], cc: [], bcc: [], subject: 'Hi\r\nthere', body: `${'😀'.repeat(3000)}` }, '/chat?c=1');
     const params = new URLSearchParams(path.split('?')[1]);

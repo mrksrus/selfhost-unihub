@@ -136,7 +136,10 @@ export default function FirstRun() {
                 </Button>
               </section>
               <section aria-labelledby={`${id}-restore`} className="space-y-3">
-                <h2 id={`${id}-restore`} className="text-sm font-medium">{t('Restore from a backup')}</h2>
+                <div>
+                  <h2 id={`${id}-restore`} className="text-sm font-medium">{t('Restore from a backup')}</h2>
+                  <p className="text-sm text-muted-foreground">{t('A backup file brings its own owner account, people and rules. Restore only a file you trust.')}</p>
+                </div>
                 {status.isLoading ? <LoadingState compact label={t('Looking for backups…')} />
                   : status.error ? <ErrorState title={t('Could not look for backups')} error={status.error} onRetry={() => void status.refetch()} retrying={status.isFetching} />
                   : candidates.length === 0 ? <div className="space-y-2 text-sm text-muted-foreground">

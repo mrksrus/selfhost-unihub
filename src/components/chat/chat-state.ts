@@ -131,7 +131,7 @@ export function passphraseStrength(passphrase: string): { level: 0 | 1 | 2 | 3; 
   const missing = MIN_PASSPHRASE_LENGTH - length;
   if (missing > 0) return { level: 0, hint: length ? tn('{count} more character', '{count} more characters', missing) : t('At least {minimum} characters', { minimum: MIN_PASSPHRASE_LENGTH }) };
   const kinds = [/\p{Ll}/u, /\p{Lu}/u, /\d/, /[^\p{L}\d]/u].filter(kind => kind.test(passphrase)).length;
-  if (new Set(passphrase.toLowerCase()).size < 6 || (length < 16 && kinds < 2)) return { level: 1, hint: t('Weak. Make it longer, or use several unrelated words.') };
+  if (new Set(passphrase.toLowerCase()).size < 6 || (length < 16 && kinds < 2)) return { level: 1, hint: t('Too weak. Make it longer, or use several unrelated words.') };
   if (length >= 20 && kinds >= 2) return { level: 3, hint: t('Strong.') };
   return { level: 2, hint: t('Fair. Longer is stronger: four or more unrelated words work well.') };
 }

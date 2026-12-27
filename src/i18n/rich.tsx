@@ -2,6 +2,12 @@ import { Fragment, type ReactNode } from 'react';
 import { t } from '.';
 
 /**
+ * For a name someone else chose, marked `<name>{name}</name>` in the sentence: rich('Revoke <name>{name}</name>?', ...isolated(name)).
+ * `<bdi>` keeps its writing direction to itself, and the name never goes through the sentence's own tags.
+ */
+export const isolated = (name: string) => [{ name: () => <bdi>{name}</bdi> }, { name: '' }] as const;
+
+/**
  * A sentence with marked words: rich('Read the <a>upgrade notes</a> first.', { a: text => <Link to="/x">{text}</Link> }).
  * Plain tag names without attributes, not nested; the German has the same tags.
  */
