@@ -160,7 +160,7 @@ function calendarIcs(name: string, events: readonly Row[], subtasks: readonly Ro
     if (task) {
       // Undated: no DTSTART or DUE.
     } else if (flag(event.all_day)) {
-      const range = allDayRange(startMs, endMs ?? startMs, allDayZone(event) ?? timeZone);
+      const range = allDayRange(startMs, endMs ?? startMs, allDayZone(event, startMs) ?? timeZone);
       item.addPropertyWithValue('dtstart', range.start);
       item.addPropertyWithValue('dtend', range.end);
     } else {

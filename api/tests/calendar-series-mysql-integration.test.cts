@@ -248,6 +248,17 @@ test('repeating local events: dates in place, one or all, the bin, levels, remin
   await call(alex, 'PUT', ev(june), { ...days(9, 9, newYork, 5), scope: 'series' });
   const zones = (await rows('SELECT DISTINCT all_day_zone FROM calendar_events WHERE series_id = ?', [birthday.series_key])).map(row => row.all_day_zone);
   assert.deepEqual([await datesSeen(blair, birthday.id), await datesSeen(blair, june), await datesSeen(blair, july), zones], [[may(11), may(11)], [may(9, 6), may(9, 6)], [may(9, 7), may(9, 7)], ['Europe/Berlin']]);
+  // A zone the dates were not written in, as the upgrade can give (the owner's of that day) and an Undo by Alex sends, counts as none:
+  // no wrong date is shown, and a date renamed meanwhile keeps its day in the series.
+  await pool.query("UPDATE calendar_events SET all_day_zone = 'America/New_York' WHERE series_id = ?", [birthday.series_key]);
+  assert.deepEqual(await datesSeen(blair, july), [undefined, undefined]);
+  await call(blair, 'PUT', ev(july), { title: 'Birthday Kim' });
+  const [{ ics: renamed }] = await rows('SELECT ics FROM calendar_series WHERE id = ?', [birthday.series_key]);
+  assert.match(String(renamed).split('BEGIN:VEVENT').find(part => part.includes('Birthday Kim'))!, new RegExp(`DTSTART;VALUE=DATE:${year}0709\\s[^]*DTEND;VALUE=DATE:${year}0710\\s`));
+  await call(blair, 'PUT', ev(july), { title: 'Birthday Jo', scope: 'series' });
+  assert.deepEqual(await datesSeen(alex, july), [may(9, 7), may(9, 7)], 'known again once the series is written');
+  await call(alex, 'PUT', ev(holiday.id), days(10, 10, berlin));
+  assert.deepEqual(await datesSeen(blair, holiday.id), [undefined, undefined]);
   // Without a known zone there are no dates, as before; a timed event has none either.
   await pool.query('UPDATE users SET timezone = NULL WHERE id = ?', [ids.member]);
   const [unknown, sent] = [await make('Zone unknown', days(10, 10, berlin)), await make('Zone sent', { ...days(10, 10, berlin), time_zone: 'Europe/Berlin' })];

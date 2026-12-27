@@ -204,7 +204,8 @@ async function startSeries(cx: SqlExecutor, userId: string, ownerId: string | nu
 
 /** A row's times as its series' text takes them: an all-day date keeps its date in the series' zone. */
 function timesIn(row: { start_time?: unknown; end_time?: unknown; all_day?: unknown; all_day_zone?: unknown }, timeZone: string) {
-  const [startMs, endMs, zone] = [parseDatetimeToMillis(row.start_time)!, parseDatetimeToMillis(row.end_time)!, ical.allDayZone(row)];
+  const [startMs, endMs] = [parseDatetimeToMillis(row.start_time)!, parseDatetimeToMillis(row.end_time)!];
+  const zone = ical.allDayZone(row, startMs);
   return { ...(zone ? ical.allDayIn(startMs, endMs, zone, timeZone) : { startMs, endMs }), allDay: !!Number(row.all_day) };
 }
 

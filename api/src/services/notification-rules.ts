@@ -47,7 +47,7 @@ function reminderIsCurrent(event: ReminderEvent | null | undefined, payload: { r
 function reminderText(event: { start_time: unknown; all_day?: boolean | number | null; all_day_zone?: unknown }, minutes: number, zone: string, lang: Lang, now = Date.now()) {
   const start = asUtcDate(event.start_time).getTime();
   const dayOf = (ms: number, timeZone: string) => { const { year, month, day } = utcToZonedFields(ms, timeZone); return Date.UTC(year, month - 1, day); };
-  const startZone = allDayZone(event) ?? zone;
+  const startZone = allDayZone(event, start) ?? zone;
   const ahead = Math.round((dayOf(start, startZone) - dayOf(now, zone)) / 86400000);
   const locale = lang === 'de' ? 'de-DE' : 'en-GB';
   const date = new Intl.DateTimeFormat(locale, { timeZone: startZone, weekday: 'long', day: 'numeric', month: 'long' }).format(start);

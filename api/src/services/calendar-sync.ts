@@ -1424,7 +1424,7 @@ function assertNotMeeting(account: Pick<Account, 'provider' | 'base_url'>, ics: 
 function eventFields(event: CalendarEvent, timeZone?: string) {
   const reminders = jsonValue(event.reminders, null);
   const times = { startMs: parseDatetimeToMillis(event.start_time)!, endMs: parseDatetimeToMillis(event.end_time)! };
-  const zone = ical.allDayZone(event);
+  const zone = ical.allDayZone(event, times.startMs);
   return {
     title: event.title,
     description: event.description || null,

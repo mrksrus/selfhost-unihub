@@ -44,7 +44,7 @@ Each person: Settings › Profile › **Time zone** › **Save profile**. An eve
 - A UniHub series keeps its creator's zone: 09:00 stays 09:00 there across daylight-saving changes.
 - An all-day event has dates: midnight to midnight in the zone it was written in, which UniHub keeps with it. For a UniHub event that is the zone of whoever last set its dates, for a series the series' zone.
 - Synced, subscribed and imported all-day events are written in the account's zone, which floating times use too: the person's saved zone, or without one the browser's at the moment the calendar was connected or the file imported.
-- Every view puts an all-day event on its own dates and an event with times on the days it covers in the viewer's zone. An all-day event from before 0.49.2 whose owner has no saved zone keeps going by the viewer's zone until its dates are saved again.
+- Every view puts an all-day event on its own dates and an event with times on the days it covers in the viewer's zone. An all-day event from before 0.49.2 whose owner had no saved zone at the upgrade, or another one than it was written in, keeps going by the viewer's zone until its dates are saved again.
 - **Week starts on** is a separate setting under Settings › Calendar and ToDo.
 
 ### When it fails
@@ -55,5 +55,5 @@ Each person: Settings › Profile › **Time zone** › **Save profile**. An eve
 ### What people ask
 
 - "My phone and my laptop disagree." No zone is saved; the devices' clocks are set to different zones.
-- "An all-day event is a day off for a colleague abroad." It was made before 0.49.2 by someone without a saved time zone. Saving it with other dates and back gives it its dates.
+- "An all-day event is a day off for a colleague abroad." It was made before 0.49.2 by someone without a saved time zone, or in another zone than the one saved at the upgrade. Saving it with other dates and back gives it its dates.
 - "The series moved by an hour for me." It keeps its creator's zone; the viewer's zone changed its clocks on another date.

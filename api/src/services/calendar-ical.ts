@@ -69,6 +69,17 @@ function shiftInZone(ms: number, deltaMs: number, anchorMs: number, timeZone: st
   return zonedWallTimeToUtc({ year: wall.getUTCFullYear(), month: wall.getUTCMonth() + 1, day: wall.getUTCDate(), hour: wall.getUTCHours(), minute: wall.getUTCMinutes(), second: wall.getUTCSeconds() }, timeZone);
 }
 
+// A date's first moment in a zone: midnight, or an hour later where that night's clock change skips it.
+function dayStart(date: WallTime, timeZone: string) {
+  const ms = zonedWallTimeToUtc({ year: date.year, month: date.month, day: date.day }, timeZone);
+  return utcToZonedFields(ms, timeZone).hour === 23 ? ms + 3600000 : ms;
+}
+
+function startsDay(ms: number, timeZone: string) {
+  const { day, hour, minute, second } = utcToZonedFields(ms, timeZone);
+  return (!hour && !minute && !second) || day !== utcToZonedFields(ms - 1, timeZone).day;
+}
+
 function resolveUserTimeZone(value: unknown): string {
   if (isValidTimeZone(value)) return value;
   const server = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -106,7 +117,7 @@ function parseIcs(ics: unknown) {
 // Times with a known zone convert directly. A TZID without a VTIMEZONE is used
 // when it is an IANA name; otherwise floating times use the user's zone.
 function icalTimeToMillis(time: Time, userTimeZone: string) {
-  if (time.isDate) return zonedWallTimeToUtc({ year: time.year, month: time.month, day: time.day }, userTimeZone);
+  if (time.isDate) return dayStart(time, userTimeZone);
   const tzid = time.zone?.tzid;
   if (tzid && tzid !== 'floating') return time.toUnixTime() * 1000;
   const named = isValidTimeZone(time.timezone) ? time.timezone : userTimeZone;
@@ -158,7 +169,7 @@ function occurrenceFromComponent(vevent: Component, startTime: Time, endTime: Ti
   const allDay = !!startTime.isDate;
   const startMs = icalTimeToMillis(startTime, userTimeZone);
   let endMs = endTime ? icalTimeToMillis(endTime, userTimeZone) : startMs;
-  if (allDay && endMs <= startMs) endMs = zonedWallTimeToUtc(
+  if (allDay && endMs <= startMs) endMs = dayStart(
     { year: startTime.year, month: startTime.month, day: startTime.day + 1 }, userTimeZone);
   if (endMs < startMs) endMs = startMs;
   return {
@@ -276,20 +287,18 @@ function dateInZone(ms: number, timeZone: string, addDays = 0) {
 // later day (a hand-entered range) still covers that last day.
 function allDayRange(startMs: number, endMs: number, timeZone: string) {
   const start = dateInZone(startMs, timeZone);
-  const endFields = utcToZonedFields(endMs, timeZone);
-  const endMidnight = endFields.hour === 0 && endFields.minute === 0 && endFields.second === 0;
-  let end = dateInZone(endMs, timeZone, endMidnight ? 0 : 1);
+  let end = dateInZone(endMs, timeZone, startsDay(endMs, timeZone) ? 0 : 1);
   if (end.compare(start) <= 0) end = dateInZone(startMs, timeZone, 1);
   return { start, end };
 }
 
 interface AllDayRow { all_day?: unknown; all_day_zone?: unknown; [column: string]: unknown }
-/** The zone an all-day row's midnights are written in; null when it is not known (or the row has times). */
-const allDayZone = (row: AllDayRow) => Number(row.all_day) && isValidTimeZone(row.all_day_zone) ? row.all_day_zone : null;
+/** The zone an all-day row's midnights are written in; null when it is not known: none kept, or one the row's start is no midnight in (or the row has times). */
+const allDayZone = (row: AllDayRow, startMs: number | null) => Number(row.all_day) && startMs !== null && isValidTimeZone(row.all_day_zone) && startsDay(startMs, row.all_day_zone) ? row.all_day_zone : null;
 
 /** The dates an all-day row covers, both inclusive, the same for everyone; nothing for a row without a known zone. */
 function allDayDates(row: AllDayRow, startMs: number | null, endMs: number | null): { start_date?: string; end_date?: string } {
-  const zone = allDayZone(row);
+  const zone = allDayZone(row, startMs);
   if (!zone || startMs === null || endMs === null) return {};
   const pad = (value: number, digits = 2) => String(value).padStart(digits, '0');
   const dateOf = (ms: number) => { const { year, month, day } = utcToZonedFields(ms, zone); return `${pad(year, 4)}-${pad(month)}-${pad(day)}`; };

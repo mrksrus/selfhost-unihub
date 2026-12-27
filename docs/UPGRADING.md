@@ -9,8 +9,9 @@ version-specific upgrade guidance. Preserve existing data and keys when upgradin
 
 One database upgrade (step 44), run at start: all-day events keep the time
 zone they were written in, taken from their owner's **Time zone** under
-Settings › Profile. For a person who has none saved, all-day events made
-before go on by each viewer's zone until their dates are saved again. The
+Settings › Profile. All-day events made before by a person who has none saved,
+or in another time zone than the one saved at the upgrade, go on by each
+viewer's zone until their dates are saved again. The
 first minute after the start prepares every coming reminder once more; with
 many thousand events, notifications wait for it. What changed is in the
 [changelog](../CHANGELOG.md#0492-calendar-and-todo). The Android app

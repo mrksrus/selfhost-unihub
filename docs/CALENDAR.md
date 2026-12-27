@@ -243,7 +243,9 @@ database is created; other users when the calendar routes first need them.
   every event answer has them as `start_date` and `end_date` (`YYYY-MM-DD`,
   both inclusive), and every view, the event's window and a reminder's text
   use them. A row without a known zone has no dates and falls on the viewer's
-  days. Changing the dates writes them in the zone of whoever changes them; a
+  days; so does one whose start is no midnight in the zone kept with it
+  (`allDayZone` in `calendar-ical.ts`), as after the upgrade when the owner had
+  another zone saved than the event was written in. Changing the dates writes them in the zone of whoever changes them; a
   series and a server's copy keep their own. A reminder is due by the stored
   instant.
 - Every view puts an event on each day it covers, by one helper (`eventDays` in

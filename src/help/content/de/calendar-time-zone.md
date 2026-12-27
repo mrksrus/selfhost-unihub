@@ -44,7 +44,7 @@ Jede Person: Einstellungen › Profil › **Zeitzone** › **Profil speichern**.
 - Eine UniHub-Serie behält die Zone der Person, die sie angelegt hat: 09:00 bleibt dort 09:00, auch über die Zeitumstellung hinweg.
 - Ein ganztägiger Termin hat Daten: von Mitternacht bis Mitternacht in der Zone, in der er geschrieben wurde; UniHub merkt sie sich. Bei einem UniHub-Termin ist das die Zone der Person, die seine Daten zuletzt gesetzt hat, bei einer Serie die Zone der Serie.
 - Abgeglichene, abonnierte und importierte ganztägige Termine stehen in der Zone des Kontos, die auch für Zeiten ohne Zone gilt: der gespeicherten Zone der Person, ohne eine der des Browsers beim Verbinden des Kalenders oder beim Import der Datei.
-- Jede Ansicht setzt einen ganztägigen Termin auf seine eigenen Daten und einen Termin mit Uhrzeiten auf die Tage, die er in der Zone der betrachtenden Person umfasst. Ein ganztägiger Termin von vor 0.49.2, dessen Person keine Zone gespeichert hat, richtet sich weiter nach der Zone der betrachtenden Person, bis seine Daten neu gespeichert werden.
+- Jede Ansicht setzt einen ganztägigen Termin auf seine eigenen Daten und einen Termin mit Uhrzeiten auf die Tage, die er in der Zone der betrachtenden Person umfasst. Ein ganztägiger Termin von vor 0.49.2, dessen Person beim Update keine Zone gespeichert hatte oder eine andere als die, in der er geschrieben wurde, richtet sich weiter nach der Zone der betrachtenden Person, bis seine Daten neu gespeichert werden.
 - **Woche beginnt am** ist eine eigene Einstellung unter Einstellungen › Kalender und Aufgaben.
 
 ### Wenn es fehlschlägt
@@ -55,5 +55,5 @@ Jede Person: Einstellungen › Profil › **Zeitzone** › **Profil speichern**.
 ### Was Personen fragen
 
 - „Mein Telefon und mein Laptop zeigen verschiedene Zeiten.“ Es ist keine Zone gespeichert; die Uhren der Geräte stehen auf verschiedenen Zonen.
-- „Ein ganztägiger Termin liegt für jemanden im Ausland einen Tag daneben.“ Er wurde vor 0.49.2 von jemandem ohne gespeicherte Zeitzone angelegt. Andere Daten speichern und wieder zurück gibt ihm seine Daten.
+- „Ein ganztägiger Termin liegt für jemanden im Ausland einen Tag daneben.“ Er wurde vor 0.49.2 von jemandem ohne gespeicherte Zeitzone angelegt oder in einer anderen Zone als der, die beim Update gespeichert war. Andere Daten speichern und wieder zurück gibt ihm seine Daten.
 - „Die Serie hat sich bei mir um eine Stunde verschoben.“ Sie behält die Zone der Person, die sie angelegt hat; in der Zone der betrachtenden Person wurden die Uhren an einem anderen Tag umgestellt.

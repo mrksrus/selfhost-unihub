@@ -10,7 +10,7 @@ import { db } from '../state';
 import { currentLanguage } from '../i18n/language';
 import { clientError, conflict, forbidden, notFound } from '../http/errors';
 import { withTransaction } from '../services/transactions';
-import { isValidTimeZone } from '../services/calendar-ical';
+import { allDayZone as knownZone, isValidTimeZone } from '../services/calendar-ical';
 import { idempotencyKey } from './mail-route-helpers';
 import { sourceEmailPresentSql, snapshotSourceEmail, sourceEmailLinkRefusal } from '../services/email-tasks';
 import {
@@ -167,7 +167,7 @@ function eventFieldUpdates(body: Input, current: CalendarEvent, { remote, remind
   }
   // Times sent again unchanged keep their zone: they are midnights where the event was written, not where it is edited.
   const moved = resolvedStart !== toMysqlDatetime(current.start_time) || resolvedEnd !== toMysqlDatetime(current.end_time);
-  const allDayZone = !allDay ? null : moved || !wasAllDay ? zone : current.all_day_zone ?? null;
+  const allDayZone = knownZone({ all_day: allDay, all_day_zone: moved || !wasAllDay ? zone : current.all_day_zone }, parseDatetimeToMillis(resolvedStart));
   if (startProvided || endProvided || (!remote && allDayZone !== (current.all_day_zone ?? null))) {
     updates.push('all_day_zone = ?');
     params.push(allDayZone);
