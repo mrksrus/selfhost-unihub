@@ -8,34 +8,52 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## 0.49.0 Security
 
-Fixes from a security check of the whole app: mail, AI access, two-factor
-sign-in, the bin and backups. No database upgrade.
+Fixes from a security check of the whole app: signing out, sharing, mail,
+chat, AI access, two-factor sign-in, the bin and backups. No database upgrade.
 
-- Mail: very large or oddly built emails, contact files and calendar files
-  no longer hold up the server for everyone while it reads them.
-- Mail: an inline picture whose name starts like another's shows its own
-  picture.
-- Mail: remote images load only from the web ports 80 and 443.
-- Calendar: a synced event whose description contains the words of a
-  reminder is recognised as a meeting.
+- Signing out without a connection now holds: this browser stays signed out,
+  also after a reload, and ends the session on the server as soon as it can.
+- Signing out empties Chat on the device at once instead of after the
+  sign-out has finished.
 - Two-factor sign-in: where it is required and the days to set it up are
   over, downloads already started and remote images stop as well until the
   person has set it up.
 - Two-factor sign-in: the code that turned it on cannot be used to sign in.
+- Sharing: the installed web app keeps nothing that is shared while nobody is
+  signed in. It says "Sign in, then share again".
+- Sharing: another website can no longer fill UniHub's composer. When the
+  browser does not say where a share comes from, UniHub shows it and asks
+  first.
+- Mail: very large or oddly built emails, contact files and calendar files
+  no longer hold up the server for everyone while it reads them.
+- Mail: remote images load only from the web ports 80 and 443.
+- Mail: an email link fills in only the bare addresses, not names.
+- Mail: an inline picture whose name starts like another's shows its own
+  picture.
+- Chat: a new passphrase rated weak is refused. A passphrase you chose
+  earlier still opens your chats.
+- Chat: a broken email link in a message no longer blanks UniHub.
 - AI access: a draft or an email an AI app writes contains no images; the app
   is told to leave them out, and you can add them yourself.
-- AI access: line breaks and characters that change the writing direction are
-  removed from the name an app gives itself.
-- AI access: a sign-in code an app uses twice at the same moment ends the
-  connection, as it did when the second use came later.
+- AI access: the page that connects an AI app shows the address it returns to
+  on a line of its own, and an app's name can no longer change the text
+  around it.
+- AI access: a sign-in code an app uses more than once always ends the
+  connection.
 - AI access: an app connected as Administration cannot end a security
   finding about the administrator it acts for.
 - Bin: deleting for good from the bin of a calendar someone shared with you
   also needs the rules for that calendar's owner to allow it.
 - Contacts and Calendar: deleting a contact or an event that is not there
   answers "not found" instead of success.
+- Calendar: a synced event whose description contains the words of a
+  reminder is recognised as a meeting.
 - Backups: a restore stops and removes what it wrote when the backup file was
   replaced by another one while it ran.
+- Backups: the page that restores a backup on a new installation says that a
+  backup file brings its own owner account, people and rules.
+- When a page cannot be shown, UniHub says so and offers Reload; the rest of
+  the app keeps working.
 
 ## 0.48.0 Help
 
