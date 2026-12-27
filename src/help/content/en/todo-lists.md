@@ -28,7 +28,7 @@ The calendar is now one of your lists. Turning the switch off takes it out of To
 1. Open **Settings** and choose **Calendar and ToDo**.
 2. Under **New tasks go to**, choose a list.
 
-For a single task, choose another list under **List** in **New task**.
+**New task** starts with this list, or with the one you are looking at in ToDo. For a single task, choose another under **List**.
 
 A list from a calendar outside UniHub, for example Google, keeps only tasks with a time.
 

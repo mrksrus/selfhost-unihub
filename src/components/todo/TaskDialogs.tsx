@@ -20,10 +20,12 @@ type FormAssignee = (NonNullable<AssignTo> & { share?: boolean }) | null;
 const formAssignee = (person: AssignTo, share?: boolean): FormAssignee => person && { ...person, share };
 const emptyNewTask = { title: '', description: '', scheduled: false, start_time: '', end_time: '', location: '', calendar_id: '', assignee: null as FormAssignee };
 
-export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars = [] }: {
+export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars = [], listId = null }: {
   open: boolean; onOpenChange: (open: boolean) => void; actions: TaskActions; timezone: string | null;
   /** The person's lists and calendars, for the chooser; the server marks the default. */
   calendars?: CalendarCalendar[];
+  /** The list being looked at, chosen at first where it takes a task without a date. */
+  listId?: string | null;
 }) {
   const { toast } = useToast();
   const [form, setForm] = useState(emptyNewTask);
@@ -32,11 +34,13 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
   const defaultList = defaultTaskList(calendars);
   // The form is set when the dialog opens, never when the lists are fetched
   // again (another device may add a list while a title is being typed).
-  const latestLists = useRef(calendars);
-  latestLists.current = calendars;
+  const shown = calendars.find(calendar => calendar.id === listId);
+  const firstList = (shown && !listRefusal(shown, { undated: true }) ? shown : defaultList)?.id ?? '';
+  const latestFirst = useRef(firstList);
+  latestFirst.current = firstList;
   useEffect(() => {
     if (!open) return;
-    setForm({ ...emptyNewTask, calendar_id: defaultTaskList(latestLists.current)?.id ?? '' });
+    setForm({ ...emptyNewTask, calendar_id: latestFirst.current });
     setListNote(null);
   }, [open]);
   const chosen = calendars.find(calendar => calendar.id === form.calendar_id);
@@ -45,7 +49,7 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
   // blocked since gives way to the default, with a note, and nothing else changes.
   useEffect(() => {
     if (!open || calendars.length === 0) return;
-    if (!form.calendar_id) { if (defaultList) setForm(prev => ({ ...prev, calendar_id: defaultList.id })); return; }
+    if (!form.calendar_id) { if (firstList) setForm(prev => ({ ...prev, calendar_id: firstList })); return; }
     const current = calendars.find(calendar => calendar.id === form.calendar_id);
     const blocked = current ? listRefusal(current, { undated: !form.scheduled }) : null;
     if (current && !blocked) return;
@@ -53,7 +57,7 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
     if (!fallback) return;
     setForm(prev => ({ ...prev, calendar_id: fallback.id }));
     setListNote(current ? t('{name} no longer takes this task ({reason}); {other} is chosen instead.', { name: current.name, reason: lower(blocked!), other: fallback.name }) : t('The list chosen before is no longer available; {name} is chosen instead.', { name: fallback.name }));
-  }, [open, calendars, defaultList, form.calendar_id, form.scheduled]);
+  }, [open, calendars, defaultList, firstList, form.calendar_id, form.scheduled]);
   // Taking the time away from a task in a server calendar sends it back to the default list.
   const setScheduled = (scheduled: boolean) => setForm(prev => {
     const current = calendars.find(calendar => calendar.id === prev.calendar_id);

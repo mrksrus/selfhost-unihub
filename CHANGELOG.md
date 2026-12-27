@@ -61,6 +61,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
 - Deleting the last calendar of your only UniHub account says that it cannot be
   deleted and how to hide it, and no longer sends you to **Delete account**,
   which is greyed out there.
+- **New task** in ToDo starts with the list you are looking at, instead of the
+  default list.
 
 ## 0.49.1 Mail
 

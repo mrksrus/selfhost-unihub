@@ -343,7 +343,7 @@ const TodoPage = () => {
             </div>
           )}
       </PageBody>
-      <NewTaskDialog open={creating} onOpenChange={setCreating} actions={actions} timezone={timezone} calendars={writable} />
+      <NewTaskDialog open={creating} onOpenChange={setCreating} actions={actions} timezone={timezone} calendars={writable} listId={calendarId} />
       <EditTaskDialog task={editing} onClose={() => setEditing(null)} actions={actions} timezone={timezone} list={editing ? listOf(editing) : undefined} />
       <MoveTaskDialog task={moving} onClose={() => setMoving(null)} actions={actions} timezone={timezone} />
       {/* On a phone a tap on a list moves the task at once; a move the calendar server has not confirmed shows on its row. */}

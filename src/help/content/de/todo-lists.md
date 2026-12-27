@@ -28,7 +28,7 @@ Der Kalender ist jetzt eine deiner Listen. Schaltest du das wieder aus, verschwi
 1. Öffne **Einstellungen** und wähle **Kalender und Aufgaben**.
 2. Wähle unter **Neue Aufgaben kommen in** eine Liste.
 
-Für eine einzelne Aufgabe wählst du in **Neue Aufgabe** unter **Liste** eine andere Liste.
+**Neue Aufgabe** beginnt mit dieser Liste oder mit der, die du in Aufgaben gerade ansiehst. Für eine einzelne Aufgabe wählst du unter **Liste** eine andere.
 
 Eine Liste aus einem Kalender außerhalb von UniHub, zum Beispiel von Google, behält nur Aufgaben mit einer Zeit.
 
