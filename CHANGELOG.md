@@ -16,6 +16,9 @@ Fixes for accounts, groups and Admin.
   Google, Microsoft 365 or another server are only removed from UniHub.
 - Signing in to a deactivated account no longer says that the account waits
   for approval: "Your account is not active. Ask an administrator."
+- **Delete group** says what the members lose, the group's calendars and lists
+  and what is shared with it, and where an administrator finds its calendars
+  afterwards.
 
 ## 0.49.2 Calendar and ToDo
 

@@ -68,6 +68,8 @@ describe('Server › Groups', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Delete Support?' });
     // What goes with it is said before the password: its rules, so its members may get looser ones.
     expect(dialog).toHaveTextContent('which may be looser');
+    // And what they lose access to, and where its calendars are afterwards.
+    expect(dialog).toHaveTextContent(/lose the group's calendars and lists, and every calendar and address book shared with it.*under Admin › Calendars/);
     fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'admin-own-password' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete group' }));
     await waitFor(() => expect(api.delete).toHaveBeenLastCalledWith('/admin/groups/grp-support', { current_password: 'admin-own-password' }));

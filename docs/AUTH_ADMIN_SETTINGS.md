@@ -678,8 +678,10 @@ change and again in the transaction that writes it.
 
 Administrators with `groups.manage` create and delete groups, add and remove
 members and name managers. Deleting a group removes its memberships and its
-rules in one transaction; nobody's data changes, but its members may get
-looser rules, which the page says before the password.
+rules and every share given to it in one transaction. Nobody's data changes,
+but its members may get looser rules and lose the group's calendars and lists
+and what was shared with it; its own calendars become organisation calendars
+(Admin > Calendars). The page says so before the password.
 
 A **manager** is no role, only a membership: they manage their own groups
 from Settings > Your groups (`/api/groups`). They may:
