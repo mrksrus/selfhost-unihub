@@ -51,6 +51,9 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
 - Without a connection, **Manage folders** offers no **Add** and no **Delete**,
   as it already offered no **Rename** and **Move**. A folder change confirmed
   while the connection goes fails and says so; it no longer runs by itself later.
+- When one of several files is too large, only that one is left out, by name;
+  the others are attached. What another app shares is no longer lost when a
+  message is started while UniHub is still loading: it goes into that message.
 
 ## 0.49.0 Security
 

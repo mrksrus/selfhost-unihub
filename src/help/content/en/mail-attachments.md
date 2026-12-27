@@ -16,7 +16,7 @@ search: enclosure, add document, send photo, send PDF, paper clip, drag and drop
 
 Each file then shows under the message, on a phone as a small square with its file type. To take one out, press the **X** beside it. On a phone, tap the square and choose **Remove attachment**.
 
-An email takes up to 20 files, each up to 15 MB and all together up to 25 MB.
+An email takes up to 20 files, each up to 15 MB and all together up to 25 MB. A file that does not fit is left out and named; the others are attached.
 
 **Open a file you received**
 
@@ -59,7 +59,7 @@ The app and the server check the same limits.
 
 ### When it fails
 
-- "Attachment not added" with "You can attach at most 20 files.", "“<name>” is larger than the 15 MB attachment limit." or "Attachments exceed the 25 MB total limit.". The server's own wording: "Too many attachments (max 20)", "Attachment “<name>” exceeds 15MB limit", "Total attachment size exceeds 25MB limit".
+- "Attachment not added" with the file's name and "You can attach at most 20 files.", "Larger than the 15 MB attachment limit." or "Attachments exceed the 25 MB total limit.". The server's own wording: "Too many attachments (max 20)", "Attachment “<name>” exceeds 15MB limit", "Total attachment size exceeds 25MB limit".
 - "Attachment error" / "Failed to prepare attachments": a file could not be read.
 - "Could not load this attachment" with the cause: "Session expired. Please sign in again and retry.", "Attachment not found (it may not be available on disk).", "Server error while loading the attachment." or "Check your connection and try again."
 - "Could not show this PDF": damaged, or it uses features the viewer does not support.

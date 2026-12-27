@@ -16,7 +16,7 @@ search: Anlage, Dokument mitschicken, Foto senden, PDF senden, ziehen und ablege
 
 Jede Datei steht dann unter der Nachricht, auf dem Telefon als kleines Quadrat mit ihrem Dateityp. Tippe auf das **X** daneben, um sie wieder herauszunehmen. Auf dem Telefon tippst du auf das Quadrat und wählst **Anhang entfernen**.
 
-Eine E-Mail fasst bis zu 20 Dateien, jede bis 15 MB und alle zusammen bis 25 MB.
+Eine E-Mail fasst bis zu 20 Dateien, jede bis 15 MB und alle zusammen bis 25 MB. Eine Datei, die nicht passt, wird weggelassen und genannt; die anderen werden angehängt.
 
 **Eine Datei öffnen, die du bekommen hast**
 
@@ -59,7 +59,7 @@ App und Server prüfen dieselben Grenzen.
 
 ### Wenn es fehlschlägt
 
-- „Anhang nicht hinzugefügt“ mit „Du kannst höchstens 20 Dateien anhängen.“, „‚<Name>‘ ist größer als die Anhangsgrenze von 15 MB.“ oder „Die Anhänge überschreiten die Gesamtgrenze von 25 MB.“ Der Server sagt dazu: „Zu viele Anhänge (höchstens 20)“, „Der Anhang ‚<Name>‘ überschreitet die Grenze von 15 MB“, „Die Gesamtgröße der Anhänge überschreitet die Grenze von 25 MB“.
+- „Anhang nicht hinzugefügt“ mit dem Namen der Datei und „Du kannst höchstens 20 Dateien anhängen.“, „Größer als die Anhangsgrenze von 15 MB.“ oder „Die Anhänge überschreiten die Gesamtgrenze von 25 MB.“ Der Server sagt dazu: „Zu viele Anhänge (höchstens 20)“, „Der Anhang ‚<Name>‘ überschreitet die Grenze von 15 MB“, „Die Gesamtgröße der Anhänge überschreitet die Grenze von 25 MB“.
 - „Fehler beim Anhang“ / „Anhänge konnten nicht vorbereitet werden“: Eine Datei ließ sich nicht lesen.
 - „Dieser Anhang konnte nicht geladen werden“ mit der Ursache: „Sitzung abgelaufen. Melde dich erneut an und versuche es noch einmal.“, „Anhang nicht gefunden (vielleicht liegt er nicht mehr auf dem Datenträger).“, „Serverfehler beim Laden des Anhangs.“ oder „Prüfe deine Verbindung und versuche es erneut.“
 - „Dieses PDF konnte nicht angezeigt werden“: beschädigt, oder es nutzt Funktionen, die die Anzeige nicht unterstützt.

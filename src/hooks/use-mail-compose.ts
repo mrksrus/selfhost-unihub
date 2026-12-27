@@ -8,7 +8,7 @@ import { ApiError } from '@/lib/api-error';
 import { cancelMailSchedule, createMailTemplate, mailTemplatesKey, scheduleMailDraft, type MailTemplate } from '@/lib/mail-essentials-api';
 import { contactsQueryOptions } from '@/lib/contacts-api';
 import { sharedContactsQueryOptions } from '@/lib/address-books-api';
-import { plainTextToHtml, sanitizeComposeHtml, sanitizeReturnTo, isComposeBodyEmpty, isComposeMeaningful, validateComposeAttachments } from '@/lib/mail-compose';
+import { plainTextToHtml, sanitizeComposeHtml, sanitizeReturnTo, isComposeBodyEmpty, isComposeMeaningful, attachmentRefusal } from '@/lib/mail-compose';
 import { composePath, parseMailto } from '@/lib/mailto';
 import { composeBody, convertBody, htmlToPlainText, quoteOf, responseRecipients, responseSubject, signatureFor, type BodyParts, type ComposeFormat, type ResponseMode } from '@/lib/compose-body';
 import { formatWhen } from '@/lib/mail-times';
@@ -28,7 +28,7 @@ import {
   formatRecipient, getContactDisplayName,
   type ComposeAttachment, type ComposeForm, type ComposeMode, type ContactEmailSuggestion,
 } from '@/components/mail/mail-page-model';
-import { t } from '@/i18n';
+import { t, tn } from '@/i18n';
 
 type RecipientField = 'to' | 'cc' | 'bcc';
 
@@ -240,15 +240,21 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     // The browser's email link (the web app as its mail handler) brings the whole link; it reads as the Android app's.
     const mailto = parseMailto(link.get('mailto') || '');
     const params = mailto ? new URLSearchParams(composePath(mailto).split('?')[1]) : link;
-    // A message started while the settings loaded is kept; the link gives way.
-    if (compositionRef.current !== 0) {
+    // What another app shared (src/pages/SharePage.tsx): its text, subject and files, nothing sent.
+    const shared = params.get('shared') === '1' ? takeShared() : null;
+    const sharedSubject = shared?.title.replace(/\s*[\r\n]+\s*/g, ' ') ?? '';
+    // A message started while the settings loaded is kept: a link gives way, what was shared goes into it.
+    if (compositionRef.current !== 0 && (openRef.current || !shared)) {
       window.history.replaceState({}, '', window.location.pathname);
+      if (!shared) return;
+      const text = shared.text.trim() && (bodyFormat === 'plain' ? `${shared.text}\n\n` : plainTextToHtml(shared.text));
+      setComposeForm(prev => ({ ...prev, subject: prev.subject.trim() ? prev.subject : sharedSubject, body: `${text}${prev.body}` }));
+      markChanged();
+      addComposeFiles(shared.files);
       return;
     }
     newComposition();
     const returnTo = sanitizeReturnTo(params.get('returnTo'));
-    // What another app shared (src/pages/SharePage.tsx): its text, subject and files, nothing sent.
-    const shared = params.get('shared') === '1' ? takeShared() : null;
     const linkBody = shared ? shared.text : params.get('body') || '';
     setComposeMode('new');
     setBodyFormat(defaultFormat);
@@ -259,7 +265,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       to: linkRecipients(params.get('to')),
       cc: linkRecipients(params.get('cc')),
       bcc: linkRecipients(params.get('bcc')),
-      subject: (shared ? shared.title.replace(/\s*[\r\n]+\s*/g, ' ') : params.get('subject')) || '',
+      subject: (shared ? sharedSubject : params.get('subject')) || '',
       body: linkBody ? (defaultFormat === 'plain' ? linkBody : plainTextToHtml(linkBody)) : '',
     });
     setComposeReturnTo(returnTo);
@@ -346,32 +352,25 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     });
     if (uniqueIncomingFiles.length === 0) return;
 
-    const validationError = validateComposeAttachments(
-      [
-        ...existingDraftAttachments.map(attachment => ({
-          filename: attachment.filename,
-          size: attachment.size_bytes,
-        })),
-        ...composeAttachments.map(attachment => ({
-          filename: attachment.file.name,
-          size: attachment.file.size,
-        })),
-      ],
-      uniqueIncomingFiles
-    );
-    if (validationError) {
+    // Each file on its own: one that does not fit is left out and named, the others are attached.
+    const sizes = [...existingDraftAttachments.map(attachment => attachment.size_bytes), ...composeAttachments.map(attachment => attachment.file.size)];
+    const added: File[] = [];
+    const refused = new Map<string, string[]>();
+    for (const file of uniqueIncomingFiles) {
+      const reason = attachmentRefusal(sizes, file);
+      if (reason) { refused.set(reason, [...refused.get(reason) ?? [], file.name]); continue; }
+      sizes.push(file.size);
+      added.push(file);
+    }
+    if (refused.size) {
       toast({
-        title: t('Attachment not added'),
-        description: validationError,
+        title: tn('Attachment not added', '{count} attachments not added', uniqueIncomingFiles.length - added.length),
+        description: [...refused].map(([reason, names]) => `${names.join(', ')}: ${reason}`).join(' '),
         variant: 'destructive',
       });
-      return;
     }
-
-    setComposeAttachments(prev => [
-      ...prev,
-      ...uniqueIncomingFiles.map(file => ({ id: crypto.randomUUID(), file })),
-    ]);
+    if (added.length === 0) return;
+    setComposeAttachments(prev => [...prev, ...added.map(file => ({ id: crypto.randomUUID(), file }))]);
     markChanged({ attachments: true });
   };
 

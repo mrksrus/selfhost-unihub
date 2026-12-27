@@ -65,25 +65,8 @@ export const isComposeMeaningful = (
     existingAttachmentsCount > 0
   );
 
-export const validateComposeAttachments = (
-  existingAttachments: Array<{ filename: string; size: number }>,
-  newFiles: File[]
-) => {
-  const combinedCount = existingAttachments.length + newFiles.length;
-  if (combinedCount > MAIL_ATTACHMENT_MAX_COUNT) {
-    return t('You can attach at most {mailAttachmentMaxCount} files.', { mailAttachmentMaxCount: MAIL_ATTACHMENT_MAX_COUNT });
-  }
-
-  const oversizedFile = newFiles.find(file => file.size > MAIL_ATTACHMENT_MAX_BYTES);
-  if (oversizedFile) {
-    return t('"{name}" is larger than the 15 MB attachment limit.', { name: oversizedFile.name });
-  }
-
-  const totalBytes = existingAttachments.reduce((total, attachment) => total + attachment.size, 0)
-    + newFiles.reduce((total, file) => total + file.size, 0);
-  if (totalBytes > MAIL_ATTACHMENTS_TOTAL_MAX_BYTES) {
-    return t('Attachments exceed the 25 MB total limit.');
-  }
-
-  return null;
-};
+/** Why a file cannot be attached beside files of these sizes; null when it can. */
+export const attachmentRefusal = (sizes: number[], file: { size: number }) =>
+  file.size > MAIL_ATTACHMENT_MAX_BYTES ? t('Larger than the 15 MB attachment limit.')
+    : sizes.length >= MAIL_ATTACHMENT_MAX_COUNT ? t('You can attach at most {mailAttachmentMaxCount} files.', { mailAttachmentMaxCount: MAIL_ATTACHMENT_MAX_COUNT })
+    : sizes.reduce((total, size) => total + size, file.size) > MAIL_ATTACHMENTS_TOTAL_MAX_BYTES ? t('Attachments exceed the 25 MB total limit.') : null;

@@ -10,6 +10,7 @@ import { useMailCompose } from '@/hooks/use-mail-compose';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
 import { MailComposeDialog, MailComposeDialogs, MailInlineCompose } from '@/components/mail/MailCompose';
 import { SessionScopeContext } from '@/lib/session-scope';
+import { handShared } from '@/lib/share';
 import { userSettingsAnswer } from './settings-fixtures';
 
 const state = vi.hoisted(() => ({ toast: vi.fn(), settings: {} as Partial<UserSettingValues>, mailBackground: true }));
@@ -209,6 +210,30 @@ describe('compose format', () => {
     fireEvent.change(to, { target: { value: 'ali' } });
     expect(await screen.findByRole('button', { name: /Alice Teammate/ })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Natalie/ })).toHaveLength(7);
+  });
+
+  it('what was shared goes into a message started while the settings load, without the one file that is too large', async () => {
+    let answerSettings!: () => void;
+    const settingsAnswered = new Promise<void>(resolve => { answerSettings = resolve; });
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path.startsWith('/mail/accounts')) return { data: { accounts } };
+      if (path === '/settings/values') { await settingsAnswered; return userSettingsAnswer(state.settings); }
+      return { data: { contacts: [] } };
+    });
+    const film = Object.defineProperty(new File(['x'], 'film.mov'), 'size', { value: 16 * 1024 * 1024 });
+    handShared({ title: 'Shared page', text: 'https://example.org/page', files: [new File(['a'], 'a.pdf'), film, new File(['b'], 'b.pdf')], refused: [] });
+    window.history.replaceState({}, '', '/mail?action=compose&shared=1');
+    wrap();
+    await screen.findByText('2 accounts');
+    fireEvent.click(screen.getByRole('button', { name: 'New message' }));
+    fireEvent.change(await screen.findByLabelText('Subject'), { target: { value: 'My own' } });
+    await act(async () => { answerSettings(); });
+    expect(await screen.findByText('b.pdf')).toBeInTheDocument();
+    expect(screen.getByText('a.pdf')).toBeInTheDocument();
+    expect(screen.queryByText('film.mov')).not.toBeInTheDocument();
+    expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Attachment not added', description: 'film.mov: Larger than the 15 MB attachment limit.' }));
+    expect(document.getElementById('compose-body')!).toHaveTextContent('https://example.org/page');
+    expect(screen.getByLabelText('Subject')).toHaveValue('My own');
   });
 
   it('a compose link waiting for slow settings does not replace a message started meanwhile', async () => {
