@@ -44,7 +44,8 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
   in an address field it ends the address, and only **Send** sends.
 - **Send** pressed while the draft saves itself is no longer lost: it waits for
   the save and then sends.
-- A reopened draft that holds only a file, without a text, can be sent.
+- A message or a reopened draft that holds only a file, without a text, can be
+  sent.
 - **Discard** on a draft opened from **Drafts** drops only what was changed
   since it was opened. The draft stays as it was saved, with its files; before,
   it was deleted.
@@ -53,6 +54,9 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
 - Without a connection, **Manage folders** offers no **Add** and no **Delete**,
   as it already offered no **Rename** and **Move**. A folder change confirmed
   while the connection goes fails and says so; it no longer runs by itself later.
+- The same holds for every change in UniHub, for example **Send** or snoozing an
+  email: without a connection it is refused at once, and nothing goes out later
+  without you.
 - When one of several files is too large, only that one is left out, by name;
   the others are attached. What another app shares is no longer lost when a
   message is started while UniHub is still loading: it goes into that message.

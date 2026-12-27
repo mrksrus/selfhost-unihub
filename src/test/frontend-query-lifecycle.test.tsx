@@ -1,5 +1,5 @@
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { useQuery, QueryClient } from '@tanstack/react-query';
+import { onlineManager, useMutation, useQuery, QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionQueryProvider } from '@/components/SessionQueryProvider';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
@@ -32,6 +32,20 @@ describe('private query lifecycle', () => {
     await act(async () => { lateResult('A private contacts'); });
     expect(screen.queryByText('A private contacts')).not.toBeInTheDocument();
     expect(screen.getByText('B private contacts')).toBeInTheDocument();
+  });
+
+  it('a change made offline fails at once and does not run when the connection returns', async () => {
+    const request = vi.fn(async () => (await api.post('/mail/send', {})).error);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    onlineManager.setOnline(false);
+    try {
+      const { result } = renderHook(() => useMutation({ mutationFn: request }), { wrapper: ({ children }) => <SessionQueryProvider>{children}</SessionQueryProvider> });
+      act(() => result.current.mutate());
+      await waitFor(() => expect(result.current.data).toMatch(/^Offline mode is read-only/));
+      onlineManager.setOnline(true);
+      expect(request).toHaveBeenCalledTimes(1);
+    } finally { onlineManager.setOnline(true); vi.unstubAllGlobals(); }
   });
 
   it('never renders a prior account’s five-minute-fresh contacts after switching', async () => {
