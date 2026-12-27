@@ -567,20 +567,20 @@
       "bytes": 69507
     },
     "chat-passphrase-choose-phone-dark.png": {
-      "sha256": "98946f0c8d8b4d7de5257c049677a4ea16225b8f9afef5ca4a17c85c4f03744c",
-      "bytes": 59765
+      "sha256": "0eed8147a9de8495f5eeee0a157da2b20e4a72a7a4b9f39e2ce2b1a43b02d029",
+      "bytes": 60349
     },
     "chat-passphrase-choose-phone-light.png": {
-      "sha256": "d6ee4a2b1b961bba9ecc94c1dc0f9d55a78358b6cd7f639c02dbf4113275b4c8",
-      "bytes": 62689
+      "sha256": "687c839130ff984e9d2373c9d14b6723978b51fc7d8d703bed440443f883c8fe",
+      "bytes": 63204
     },
     "chat-passphrase-choose-wide-dark.png": {
-      "sha256": "77f4d2097d36eb67ced186d046f86e3320da79268095c64d76af5c12c1a93cd6",
-      "bytes": 96215
+      "sha256": "87b4307d8a3ac01ad81c79662734dbc79c81fec9de1a550a716312e88b53d38f",
+      "bytes": 98030
     },
     "chat-passphrase-choose-wide-light.png": {
-      "sha256": "89e911d72ca71c08d20fe157c4d668f8f7aa7deeae91ce7ba8f46d2eeac671ef",
-      "bytes": 98646
+      "sha256": "68fb0550035f9b4dbabeb9695b6b5189746b22963e5fe4c67344982002517cc7",
+      "bytes": 100295
     },
     "chat-passphrase-enter-phone-dark.png": {
       "sha256": "a7a7c8a98444950d9b1f4198d7cf4e3ef1f5b3fe222481b3c954ca89cf9ed8ab",
@@ -7164,6 +7164,48 @@
         "book-wide-light.png",
         "todo-wide-light.png",
         "todo-wide-light-paper.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-27T06:45:00.000Z",
+      "reason": "0.48.0 Help: the '?' beside 'Choose a chat passphrase', as on the other chat passphrase pictures approved with run 52063904742; these four failed there at a step (the field was looked up by a label the '?' shares) and are taken on the development machine, whose 28 other chat passphrase and settings pictures matched CI's exactly in the same run; replaced under P-27",
+      "source": {
+        "commit": "0984dc59806b10b9e883d6ac1f7a50fe3693a86c",
+        "branch": "feat/0.48.0-help",
+        "dirty": false,
+        "digest": "f2a0ec9848f3c863cbebf7578df714fb7322b45280fd827415facba5b15c5263"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "chat-passphrase-choose-wide-dark.png",
+        "chat-passphrase-choose-phone-dark.png",
+        "chat-passphrase-choose-wide-light.png",
+        "chat-passphrase-choose-phone-light.png"
       ],
       "removed": []
     }
