@@ -74,18 +74,20 @@ it('opens on today in the Settings zone when this browser kept no day', async ()
   }
 });
 
-it('lists an all-day event on Today only on its own date, also when its midnight elsewhere falls on that day', async () => {
+it('lists an all-day event on Today only on its own date, also when its midnight elsewhere falls on that day, and names the days a longer event starts and ends on', async () => {
   // 06:30 on 15 December in Auckland. Both were written in Berlin, whose midnight is noon in Auckland: the first runs on until noon on the 15th there.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2027-12-14T17:30:00Z'));
   const written = (id: string, title: string, day: number) => ({ ...event(id, title, `2027-12-${day - 1}T23:00:00Z`, `2027-12-${day}T22:59:00Z`, true), start_date: `2027-12-${day}`, end_date: `2027-12-${day}` });
   try {
     vi.spyOn(api, 'get').mockImplementation(async endpoint => endpoint.startsWith('/calendar/events?') && !endpoint.includes('respect_auto_todo=true')
-      ? { data: { events: [written('yesterday', 'Berlin fair', 14), written('today', 'Berlin party', 15)] } }
+      ? { data: { events: [written('yesterday', 'Berlin fair', 14), written('today', 'Berlin party', 15), event('retreat', 'Retreat', '2027-12-13T09:00:00Z', '2027-12-15T21:00:00Z', false)] } }
       : endpoint === '/modules' ? { data: { modules: [{ id: 'calendar', enabled: true, visible: true }] } } : { data: {} });
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><Dashboard /></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByText('Berlin party')).toBeInTheDocument();
     expect(screen.queryByText('Berlin fair')).toBeNull();
+    // Monday 22:00 to Thursday 10:00 in Auckland, where it is Wednesday.
+    expect(screen.getByRole('link', { name: /Retreat/ })).toHaveTextContent('Mon 22:00RetreatUntil Thu 10:00');
   } finally {
     vi.useRealTimers();
   }

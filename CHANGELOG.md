@@ -50,6 +50,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   shows that task in ToDo, instead of only opening the page.
 - On a phone the subtasks of a shared list are readable again: "added by" and
   the due day go under a title that needs the room, and **⋯** stays on screen.
+- On **Today** an event over several days names the weekday it started and the
+  one it ends, as Calendar does.
 
 ## 0.49.1 Mail
 

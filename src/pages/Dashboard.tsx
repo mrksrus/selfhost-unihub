@@ -40,17 +40,19 @@ function Section({ title, link, children }: { title: string; link?: { to: string
   );
 }
 
-/** One line of the schedule: time, calendar color, title. */
-function Slot({ event, timezone, label, now }: { event: CalendarEvent; timezone: string | null; label: string; now?: boolean }) {
+/** One line of the schedule on a `day`: time, calendar color, title. A start or an end on another day names it, as in Calendar. */
+function Slot({ event, timezone, day, label, now }: { event: CalendarEvent; timezone: string | null; day?: string; label?: string; now?: boolean }) {
+  const { first, last } = eventDays(event, timezone);
+  const time = (instant: string, its: string) => formatEventTime(instant, its === (day ?? first) ? 'HH:mm' : 'EEE HH:mm', timezone);
   return (
     <Link to={`/calendar?event=${encodeURIComponent(event.id)}`}
       className="grid grid-cols-[4.5rem_3px_1fr] items-stretch gap-3 rounded-row px-3 py-2.5 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-      <span className={cn('pt-0.5 text-sm tabular-nums', now ? 'font-semibold text-accent' : 'text-muted-foreground')}>{label}</span>
+      <span className={cn('pt-0.5 text-sm tabular-nums', now ? 'font-semibold text-accent' : 'text-muted-foreground')}>{label ?? (event.all_day ? t('All day') : time(event.start_time, first))}</span>
       <span aria-hidden="true" className="rounded-full" style={{ backgroundColor: event.color || 'hsl(var(--calendar-color))' }} />
       <span className="min-w-0">
         <span className="block truncate">{event.title}</span>
         <span className="block truncate text-sm text-muted-foreground">
-          {event.all_day ? t('All day') : t('Until {time}', { time: formatEventTime(event.end_time, 'HH:mm', timezone) })}{event.location ? `, ${event.location}` : ''}
+          {event.all_day ? t('All day') : t('Until {time}', { time: time(event.end_time, last) })}{event.location ? `, ${event.location}` : ''}
         </span>
       </span>
     </Link>
@@ -161,8 +163,7 @@ const Dashboard = () => {
                     : <>
                       {todayEvents.length === 0 && <Note>{t('Nothing scheduled today.')}</Note>}
                       {todayEvents.map(event => (
-                        <Slot key={event.id} event={event} timezone={timezone} now={event.id === current?.id}
-                          label={event.all_day ? t('All day') : formatEventTime(event.start_time, 'HH:mm', timezone)} />
+                        <Slot key={event.id} event={event} timezone={timezone} day={todayKey} now={event.id === current?.id} />
                       ))}
                     </>}
                 </Section>
