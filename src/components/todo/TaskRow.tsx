@@ -337,7 +337,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
   const state = subtaskState(subtask);
   const mine = !!me && subtask.assignee?.id === me && task.todo_status !== 'done' && !list?.archived;
   const team = !!list?.takes_assignees;
-  const takes = task.todo_status !== 'done' && startTakes(list, subtask, state, me);
+  const takes = startTakes(list, { task, subtask }, me);
   const teamReasonId = `subtask-${subtask.id}-team`;
   const due = subtask.due_date ? dueDay(subtask.due_date, timezone) : null;
   const update = (change: Parameters<TaskActions['updateSubtask']['mutate']>[0]['update'], shown?: Partial<Subtask>) =>

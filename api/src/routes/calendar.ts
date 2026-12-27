@@ -1096,7 +1096,7 @@ export = {
         await cx.execute('INSERT INTO calendar_event_subtasks (id, event_id, user_id, title, is_done, position, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
           [subtaskId, eventId, ownerId, String(body.title).trim(), !!body.is_done, position, userId]);
         // The point is the caller's own: its team fields follow the update's rules.
-        const team = (await taskAssign.pointChanges(cx, userId, calendarId, { event_id: eventId, user_id: ownerId, is_done: Number(!!body.is_done), assignee_id: null, assigned_by: null }, input, true))!;
+        const team = (await taskAssign.pointChanges(cx, userId, calendarId, locked.event, { event_id: eventId, user_id: ownerId, is_done: Number(!!body.is_done), assignee_id: null, assigned_by: null }, input, true))!;
         if (team.sets.length) await cx.execute(`UPDATE calendar_event_subtasks SET ${team.sets.join(', ')} WHERE id = ?`, [...team.params, subtaskId]);
         return team.notices;
       });
@@ -1149,7 +1149,7 @@ export = {
         const editor = calendarShares.atLeast(locked.level, 'edit');
         const author = editor || (calendarShares.atLeast(locked.level, 'contribute') && point.created_by === userId);
         if ((!editor && has(body, 'position')) || (!author && has(body, 'title'))) return 'refused';
-        const team = await taskAssign.pointChanges(cx, userId, calendarId, point, input, author);
+        const team = await taskAssign.pointChanges(cx, userId, calendarId, locked.event, point, input, author);
         if (!team) return 'refused';
         const sets = [...updates, ...team.sets];
         if (sets.length) await cx.execute(`UPDATE calendar_event_subtasks SET ${sets.join(', ')} WHERE id = ? AND event_id = ? AND user_id <=> ?`, [...params, ...team.params, subtaskId, eventId, ownerId]);

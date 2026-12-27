@@ -295,7 +295,7 @@ export function useTaskActions() {
   const moveItem = ({ task, subtask }: AssignedItem, to: TaskState, list: CalendarCalendar | undefined, { keepFree = false }: { keepFree?: boolean } = {}) => {
     const item = subtask ?? task;
     const from = subtask ? subtaskState(subtask) : taskState(task);
-    const claim = !keepFree && to === 'in_progress' && startTakes(list, item, from, user?.id) ? true as const : undefined;
+    const claim = !keepFree && to === 'in_progress' && startTakes(list, { task, subtask }, user?.id) ? true as const : undefined;
     const release = backFrees(list, item, from, to, user?.id) ? true as const : undefined;
     if (subtask) setSubtaskState(task.id, subtask.id, to, { from, claim, release });
     else setStatus.mutate({ id: task.id, todo_status: statusFor(to), claim, release });

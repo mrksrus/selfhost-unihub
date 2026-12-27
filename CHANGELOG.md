@@ -44,6 +44,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
 - The circle of a task on **Today** does what it does in ToDo: it takes a free
   task of your group's list, and is greyed with the reason where you may not
   change the task.
+- A subtask of a done or cancelled task can no longer be taken; open the task
+  again first.
 
 ## 0.49.1 Mail
 

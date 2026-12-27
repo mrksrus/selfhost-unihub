@@ -307,6 +307,17 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   // Without the flag an editor gives an item someone holds to another person, as before.
   assert.deepEqual([await codeOf(assign(alex, crate.id, { assignee_id: other })), await codeOf(point(alex, crate.id, lid.id, { assignee_id: pointOther }))], [[200, null], [200, null]]);
   assert.deepEqual([await held(crate.id), (await pointHeld(lid.id)).assignee_id], [{ todo_status: null, assignee_id: other, assigned_by: ids.manager }, pointOther], 'a plain reassignment');
+  // A subtask of a done or cancelled task is closed with it: it is neither taken nor given as a free one, until the task is opened again.
+  const attic = await card('Attic');
+  const boxes = (await call(alex, 'POST', `/api/calendar/events/${attic.id}/subtasks`, { title: 'Boxes' })).subtask;
+  for (const closed of ['done', 'cancelled']) {
+    await status(alex, attic.id, closed);
+    assert.deepEqual([await codeOf(point(blair, attic.id, boxes.id, { state: 'in_progress', claim: true })), await codeOf(point(alex, attic.id, boxes.id, gift(ids.member)))],
+      [[409, 'TASK_UNAVAILABLE'], [409, 'TASK_UNAVAILABLE']], `a ${closed} task`);
+  }
+  assert.deepEqual(await pointHeld(boxes.id), { is_done: 0, in_progress: 0, assignee_id: null });
+  await status(alex, attic.id, null);
+  assert.deepEqual(await codeOf(point(blair, attic.id, boxes.id, { state: 'in_progress', claim: true })), [200, null]);
   await pool.execute('DELETE FROM org_group_members WHERE group_id = ? AND user_id = ?', [groups.support, ids.stranger]);
 
   // ── At the detail none no title; a notice to someone who lost access is not sent ──
