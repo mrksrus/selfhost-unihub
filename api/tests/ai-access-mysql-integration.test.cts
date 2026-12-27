@@ -158,6 +158,15 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   const now = Date.now;
   Date.now = () => now() + 61000;
   try { assert.equal((await exchange(late)).body.error, 'invalid_grant', 'expired'); } finally { Date.now = now; }
+  // Used again while the first use is still being saved (it waits for the person's row): the connection it makes ends too.
+  const raced = codeOf(await approve(casey, ids.stranger, verifier, { levels: { calendar: 'read' } }));
+  const holder = await pool.getConnection();
+  await holder.beginTransaction();
+  await holder.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [ids.stranger]);
+  const uses = [exchange(raced), exchange(raced)];
+  try { assert.equal((await Promise.race(uses)).body.error, 'invalid_grant'); } finally { await holder.rollback(); holder.release(); }
+  assert.deepEqual((await Promise.all(uses)).map(reply => reply.body.error), ['invalid_grant', 'invalid_grant']);
+  assert.equal((await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS live FROM ai_connections WHERE user_id = ? AND revoked_at IS NULL', [ids.stranger]))[0][0].live, 0);
   const good = codeOf(await approve(blair, ids.member, verifier, { levels: { calendar: 'read', mail: 'read' } }));
   const tokens = await exchange(good);
   assert.equal(tokens.status, 200);

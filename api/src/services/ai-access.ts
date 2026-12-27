@@ -298,7 +298,7 @@ async function readAuthorizeRequest(userId: string, params: AuthorizeParams) {
 }
 
 // shortcut: pending codes live in this process for 60 s (one API process); a second API replica would need them in the database.
-interface PendingCode { userId: string; clientId: string; redirectUri: string; challenge: string; resource: string | null; kind: ConnectionKind; levels: Levels; days: number; until: number; connectionId?: string }
+interface PendingCode { userId: string; clientId: string; redirectUri: string; challenge: string; resource: string | null; kind: ConnectionKind; levels: Levels; days: number; until: number; connectionId?: string; reused?: boolean }
 const codes = new Map<string, PendingCode>();
 
 function sweepCodes(now = Date.now()) {
@@ -374,6 +374,7 @@ async function exchangeCode(input: Record<string, unknown>) {
   if (!pending || pending.until <= Date.now()) return oauthError('invalid_grant', 'The code is unknown or has expired.');
   // A code works once; used again, the connection it made is revoked (OAuth 2.1 section 4.1.3).
   if (pending.connectionId) {
+    pending.reused = true;
     codes.delete(key);
     await revokeConnections(db, { userId: pending.userId, id: pending.connectionId }, 'code_reused', null);
     return oauthError('invalid_grant', 'The code was already used.');
@@ -387,7 +388,7 @@ async function exchangeCode(input: Record<string, unknown>) {
   }
   pending.connectionId = crypto.randomUUID();
   const connectionId = pending.connectionId;
-  return withTransaction(async cx => {
+  const answer = await withTransaction(async cx => {
     // The person as now: still active, still with 2FA, still under the limit, AI access still on.
     const [[person]] = await cx.execute<PersonRow[]>('SELECT role, is_active, two_factor_enabled FROM users WHERE id = ? FOR UPDATE', [pending.userId]);
     const policies = await resolvePolicies(pending.userId, cx);
@@ -405,6 +406,12 @@ async function exchangeCode(input: Record<string, unknown>) {
       details: { connection: connectionId, client: client?.name ?? null, kind: pending.kind, levels: levelsText(pending.levels) || null, days: pending.days } }, cx);
     return tokens;
   });
+  // Used again while the connection was still being saved: there was nothing to revoke then, there is now.
+  if (pending.reused) {
+    await revokeConnections(db, { userId: pending.userId, id: connectionId }, 'code_reused', null);
+    return oauthError('invalid_grant', 'The code was already used.');
+  }
+  return answer;
 }
 
 async function refreshTokens(input: Record<string, unknown>) {
