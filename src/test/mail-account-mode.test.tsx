@@ -268,13 +268,14 @@ describe('sync policy upgrade gate', () => {
     const panel = await screen.findByRole('dialog');
     const notices = within(panel).getAllByRole('group');
     expect(notices).toHaveLength(2);
-    expect(notices[0]).toHaveTextContent('Turn on mail-client behavior for old@example.test: 5 emails that are no longer on the server will be removed from UniHub.');
+    expect(notices[0]).toHaveTextContent('Turn on mail-client behavior for old@example.test: 5 emails will be removed from UniHub.');
     expect(notices[1]).toHaveTextContent('Turn on mail-client behavior for empty@example.test: nothing is removed now');
     expect(within(notices[0]).getByRole('link', { name: 'Export first' })).toHaveAttribute('href', '/settings?section=export');
     await waitFor(() => expect(within(panel).getAllByText(/Turn on mail-client behavior for/)[0].closest('p')).toHaveFocus());
 
     fireEvent.click(within(notices[0]).getByRole('button', { name: 'Confirm…' }));
     const confirmDialog = await screen.findByRole('dialog', { name: 'Turn on mail-client behavior' });
+    expect(confirmDialog).toHaveTextContent(/5 emails will be removed.*This can be mail that is no longer on the server, of which UniHub has the only copy, mail older than the mail window, and extra copies/);
     const submit = within(confirmDialog).getByRole('button', { name: 'Turn on and remove 5 emails' });
     expect(submit).toBeDisabled();
     fireEvent.change(within(confirmDialog).getByLabelText(/to confirm/), { target: { value: 'other@example.test' } });

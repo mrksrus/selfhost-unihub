@@ -82,10 +82,11 @@ export function MailSyncPolicyConfirmDialog({ account, open, onOpenChange, touch
     <form className="space-y-4 text-sm" onSubmit={event => { event.preventDefault(); if (matches && !confirm.isPending) confirm.mutate(); }}>
       <p>
         {removals > 0
-          ? (removals === 1 ? rich('<b>{n} email</b> that is no longer on the server will be removed from UniHub, including attachments. UniHub can’t bring them back afterwards.', { b: bold }, { n: formatNumber(removals) })
-            : rich('<b>{n} emails</b> that are no longer on the server will be removed from UniHub, including attachments. UniHub can’t bring them back afterwards.', { b: bold }, { n: formatNumber(removals) }))
+          ? (removals === 1 ? rich('<b>{n} email</b> will be removed from UniHub, including attachments. UniHub can’t bring them back afterwards.', { b: bold }, { n: formatNumber(removals) })
+            : rich('<b>{n} emails</b> will be removed from UniHub, including attachments. UniHub can’t bring them back afterwards.', { b: bold }, { n: formatNumber(removals) }))
           : t('Nothing is removed now. From then on, mail deleted or moved on the server is removed or moved here too, including attachments.')}
       </p>
+      {removals > 0 && <p className="text-muted-foreground">{t('This can be mail that is no longer on the server, of which UniHub has the only copy, mail older than the mail window, and extra copies of the same message.')}</p>}
       <ExportFirstLink />
       <TypedAddressConfirm id={`mail-sync-policy-address-${account.id}`} address={account.email_address}
         value={typed} onChange={setTyped} matches={matches} />
@@ -117,7 +118,7 @@ export function MailSyncPolicyNotice({ account, touch, autoFocus, className }: {
       <span aria-hidden="true" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-warning" />
       <span className="font-medium">{rich('Turn on mail-client behavior for <a>{address}</a>:', { a: text => <span className="break-all">{text}</span> }, { address: account.email_address })}</span>{' '}
       {removals > 0
-        ? tn('{n} email that is no longer on the server will be removed from UniHub.', '{n} emails that are no longer on the server will be removed from UniHub.', removals, { n: formatNumber(removals) })
+        ? tn('{n} email will be removed from UniHub.', '{n} emails will be removed from UniHub.', removals, { n: formatNumber(removals) })
         : t('nothing is removed now; from then on, mail deleted or moved on the server is removed or moved here too.')}
     </p>
     <div className="flex flex-wrap items-start gap-2">
