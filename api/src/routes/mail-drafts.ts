@@ -14,6 +14,7 @@ import type { ReplyThreading } from '../services/mail-send';
 import type { PoolConnection } from 'mysql2/promise';
 import { deleteDraftUnlessSending, loadDraftEmail, loadMailAccountForDraft, saveDraftMutation } from '../services/mail-drafts';
 import { assertDraftEditable, releaseStoppedSend, sendDraftNow } from '../services/mail-scheduled-send';
+import { withoutStyles, withoutTags } from '../services/html-text';
 import { normalizeRecipients } from '../services/mail-recipients';
 import { extractMailRouteId, routeError, idempotencyKey } from './mail-route-helpers';
 import { smimeRequest } from '../services/smime-send';
@@ -54,14 +55,11 @@ function recipientFieldError(body: Input | undefined) {
 }
 
 function htmlToDraftText(value: unknown) {
-  return String(value || '')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+  return withoutTags(withoutStyles(String(value || ''))
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n\n')
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<\/p>/gi, '\n\n'))
     .replace(/&nbsp;/g, ' ')
-    .replace(/\s+\n/g, '\n')
+    .replace(/(?<!\s)\s+\n/g, '\n')
     .replace(/[ \t]+/g, ' ')
     .trim();
 }

@@ -325,6 +325,11 @@ test('draft routes create, update, and delete draft attachments', async (t) => {
   );
 
   assert.equal(updated.draft!.subject, 'Updated');
+  // The text of a large formatted draft is made without holding up the server.
+  const started = performance.now();
+  await routes['PUT /api/mail/drafts/:id']({ url: `/api/mail/drafts/${(created.draft! as FixtureValue).id}`, headers: { host: 'localhost' } } as FixtureValue, 'user-1',
+    { body: `<p>Large</p>${'\u00a0'.repeat(500000)}x${'<style'.repeat(100000)}`, isHtml: true });
+  assert.ok(performance.now() - started < 2000, `took ${Math.round(performance.now() - started)} ms`);
   assert.deepEqual(updated.uploaded, [{ client_id: 'file-b', id: updated.draft!.attachments[0].id }]);
   assert.equal(updated.draft!.attachments.length, 1);
   assert.equal(updated.draft!.attachments[0].filename, 'second.txt');

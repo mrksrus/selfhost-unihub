@@ -128,6 +128,14 @@ test('remote images through UniHub: owner and message only, no private address, 
     await refused(`${images.base}/unlabelled`, 404, 'REMOTE_IMAGE_NOT_IN_MESSAGE', caseys);
   });
 
+  await t.test('a large message of unfinished tags is searched for its images within two seconds', async () => {
+    const large = await ticketFor(await insertEmail(ids.member, `<img src="${images.base}/photo.png">${'<img '.repeat(1024 * 1024 / 5)}`));
+    const started = performance.now();
+    await refused(`${images.base}/unlabelled`, 404, 'REMOTE_IMAGE_NOT_IN_MESSAGE', large);
+    assert.equal((await load(`${images.base}/photo.png`, large)).status, 200);
+    assert.ok(performance.now() - started < 2000, `took ${Math.round(performance.now() - started)} ms`);
+  });
+
   await t.test('no private address, directly or after a redirect, and no other scheme', async () => {
     const before = images.requests.length;
     await refused(`http://localhost:${images.port}/photo.png`, 400, 'OUTBOUND_HOST_BLOCKED');

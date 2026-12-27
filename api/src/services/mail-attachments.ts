@@ -79,13 +79,20 @@ async function insertStagedAttachments(connection: SqlExecutor, staged: readonly
 }
 
 function rewriteInlineAttachments(html: string | false | null | undefined, staged: readonly Pick<StagedAttachment, 'id' | 'content_id'>[]) {
-  let result = html || null;
+  const ids = new Map<string, string>();
+  const lengths = new Set<number>();
   for (const attachment of staged) {
-    if (!result || !attachment.content_id) continue;
-    const cid = String(attachment.content_id).replace(/^<|>$/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    result = result.replace(new RegExp(`cid:${cid}`, 'gi'), `/api/mail/attachments/${attachment.id}`);
+    const cid = String(attachment.content_id || '').replace(/^<|>$/g, '');
+    if (!cid || ids.has(cid.toLowerCase())) continue;
+    ids.set(cid.toLowerCase(), attachment.id);
+    lengths.add(cid.length);
   }
-  return result;
+  const longestFirst = [...lengths].sort((a, b) => b - a);
+  // One pass whatever the number of attachments; a content id has at most 255 characters (mail-import.ts COLUMN_LENGTHS).
+  return html ? html.replace(/cid:((?:(?!cid:)[^"<>]){1,255})/gi, (text, rest: string) => {
+    const length = longestFirst.find(size => ids.has(rest.slice(0, size).toLowerCase()));
+    return length ? `/api/mail/attachments/${ids.get(rest.slice(0, length).toLowerCase())}${rest.slice(length)}` : text;
+  }) : null;
 }
 
 interface AttachmentFile { path: string; size: number; filename: string; contentType: string }

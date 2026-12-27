@@ -13,7 +13,7 @@ export async function importCalendar(userId: string, input: { ics?: unknown; tim
   if (typeof raw !== 'string' || Buffer.byteLength(raw) > 512 * 1024 || !/^BEGIN:VCALENDAR\s*$/im.test(raw) ||
     (raw.match(/^BEGIN:VEVENT\s*$/gim)?.length ?? 0) > 100 ||
     // A time zone's daylight-saving rules are RRULE lines too; only an event's own rules make it repeat.
-    /^(RRULE|RDATE|RECURRENCE-ID|BEGIN:VTODO|METHOD:(?!PUBLISH\b|REQUEST\b))/im.test(raw.replace(/^BEGIN:VTIMEZONE\s*$[\s\S]*?^END:VTIMEZONE\s*$/gim, ''))) throw invalid();
+    /^(RRULE|RDATE|RECURRENCE-ID|BEGIN:VTODO|METHOD:(?!PUBLISH\b|REQUEST\b))/im.test(raw.replace(/^BEGIN:VTIMEZONE[ \t]*$(?:(?!^BEGIN:VTIMEZONE)[\s\S])*?^END:VTIMEZONE[ \t]*$/gim, ''))) throw invalid();
   const zone = resolveUserTimeZone(input.timeZone);
   const parse = () => {
     const { name, objects } = splitIcsFeed(raw);

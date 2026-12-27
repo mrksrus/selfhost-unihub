@@ -111,7 +111,7 @@ function addressesOf(...values: unknown[]): string[] {
     if (typeof list === 'string') { try { list = JSON.parse(list); } catch { list = [list]; } }
     for (const entry of Array.isArray(list) ? list : []) {
       if (typeof entry !== 'string') continue;
-      const address = (/<([^<>\s]+@[^<>\s]+)>/.exec(entry)?.[1] ?? entry).trim().toLowerCase();
+      const address = (/<([^<>\s@]+@[^<>\s]+)>/.exec(entry)?.[1] ?? entry).trim().toLowerCase();
       if (address.includes('@') && address.length <= 320) out.add(address);
     }
   }

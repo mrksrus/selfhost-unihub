@@ -97,7 +97,8 @@ function remoteImageUrl(value: string) {
 
 /** Whether the address is the source of one of the message's images. */
 function messageHasImage(html: string, href: string) {
-  for (const [tag] of html.matchAll(/<img\b[^>]*>/gi)) {
+  // Up to the last ">", so every "<img" ends somewhere and no text is searched twice.
+  for (const [tag] of html.slice(0, html.lastIndexOf('>') + 1).matchAll(/<img\b[^>]*>/gi)) {
     const match = /[\s/]src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(tag);
     const source = match && decodeEntities(match[1] ?? match[2] ?? match[3]);
     if (source && remoteImageUrl(source)?.href === href) return true;

@@ -496,6 +496,12 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
 
   // The person's own data; another person's is not found, read or written.
   assert.equal((await tool(mine, 'mail_read_message', { id: blairMail })).text, 'Synthetic body text');
+  // A large message without a text part is turned into text without holding up the server.
+  const largeMail = await message(ids.member, account, 'Large');
+  await pool.execute("UPDATE emails SET body_text = NULL, folder = 'archive', body_html = CONCAT('<style>p{}</style><p>Large text</p>', REPEAT(?, 200000)) WHERE id = ?", ['\u00a0<style', largeMail]);
+  const readingSince = performance.now();
+  assert.match((await tool(mine, 'mail_read_message', { id: largeMail })).text, /^Large text/);
+  assert.ok(performance.now() - readingSince < 2000, `took ${Math.round(performance.now() - readingSince)} ms`);
   assert.deepEqual((await tool(mine, 'mail_search_messages', { folder: 'inbox' })).messages.map((row: FixtureValue) => row.id), [blairMail]);
   assert.equal((await tool(mine, 'contacts_get', { id: blairContact })).contact.name.given, 'Robin');
   assert.equal((await tool(mine, 'calendar_get_item', { id: blairEvent.id })).item.title, 'Blair review');

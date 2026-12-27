@@ -278,21 +278,24 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
       const userId = crypto.randomUUID();
       await connection.execute<ResultSetHeader>('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)', [userId, 'meeting@example.test', 'synthetic-hash']);
       const accountId = await insertCalDav(userId, 'meeting@example.test', current);
-      const meetingHref = `${CALENDAR_HREF}review-meeting.ics`, plainHref = `${CALENDAR_HREF}plain.ics`, reminderHref = `${CALENDAR_HREF}reminder.ics`;
+      const meetingHref = `${CALENDAR_HREF}review-meeting.ics`, plainHref = `${CALENDAR_HREF}plain.ics`, reminderHref = `${CALENDAR_HREF}reminder.ics`, wordsHref = `${CALENDAR_HREF}words.ics`;
       const start = Date.now() + 4 * 86400000;
       remote.ctag = 'meeting-1';
       remote.objects.set(meetingHref, { etag: '"m1"', ics: eventIcs('review-meeting@example.test', 'Board meeting', start, ['ORGANIZER:mailto:sam@example.test', 'ATTENDEE:mailto:meeting@example.test']) });
       remote.objects.set(plainHref, { etag: '"p1"', ics: eventIcs('plain@example.test', 'Plain', start, ['ORGANIZER:mailto:meeting@example.test']) });
       remote.objects.set(reminderHref, { etag: '"r1"', ics: eventIcs('reminder@example.test', 'Reminder', start,
         ['BEGIN:VALARM', 'ACTION:EMAIL', 'TRIGGER:-PT15M', 'SUMMARY:Soon', 'DESCRIPTION:Soon', 'ATTENDEE:mailto:meeting@example.test', 'END:VALARM']) });
+      // The words of a reminder inside a description hide no attendee.
+      remote.objects.set(wordsHref, { etag: '"w1"', ics: eventIcs('words@example.test', 'Words', start,
+        [`DESCRIPTION:${'BEGIN:VALARM'.repeat(4000)}`, 'ATTENDEE:mailto:meeting@example.test', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT15M', 'DESCRIPTION:Soon', 'END:VALARM']) });
       try {
         await calendarSync.syncCalendarAccount(accountId, { userId });
         const [[meeting]] = await connection.execute<RowDataPacket[]>("SELECT * FROM calendar_events WHERE user_id = ? AND title = 'Board meeting'", [userId]);
         const [[plain]] = await connection.execute<RowDataPacket[]>("SELECT * FROM calendar_events WHERE user_id = ? AND title = 'Plain'", [userId]);
         const [[reminder]] = await connection.execute<RowDataPacket[]>("SELECT * FROM calendar_events WHERE user_id = ? AND title = 'Reminder'", [userId]);
         // The event answer's meeting flag says what the refusal does.
-        const [flags] = await connection.execute<RowDataPacket[]>(`SELECT e.title, ${meetingSql('e')} AS meeting FROM calendar_events e WHERE e.user_id = ? AND e.title IN ('Board meeting', 'Plain', 'Reminder') ORDER BY e.title`, [userId]);
-        assert.deepEqual(flags.map(row => [row.title, Number(row.meeting)]), [['Board meeting', 1], ['Plain', 0], ['Reminder', 0]]);
+        const [flags] = await connection.execute<RowDataPacket[]>(`SELECT e.title, ${meetingSql('e')} AS meeting FROM calendar_events e WHERE e.user_id = ? AND e.title IN ('Board meeting', 'Plain', 'Reminder', 'Words') ORDER BY e.title`, [userId]);
+        assert.deepEqual(flags.map(row => [row.title, Number(row.meeting)]), [['Board meeting', 1], ['Plain', 0], ['Reminder', 0], ['Words', 1]]);
         serverWrites.length = 0;
         await assert.rejects(calendarSync.pushEventUpdate({ userId, event: meeting as FixtureValue, changes: { title: 'Renamed' } }),
           { code: 'CALENDAR_READ_ONLY', status: 403, message: 'Meetings are changed in your calendar app.' });
@@ -305,6 +308,7 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
         remote.objects.delete(meetingHref);
         remote.objects.delete(plainHref);
         remote.objects.delete(reminderHref);
+        remote.objects.delete(wordsHref);
         remote.ctag = 'meeting-2';
       }
     });
