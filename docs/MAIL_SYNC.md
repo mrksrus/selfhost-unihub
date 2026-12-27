@@ -1014,7 +1014,7 @@ sends it twice. The statuses are:
 | `scheduled` | Waiting; the draft can be edited, rescheduled, cancelled or sent by hand (which cancels the schedule) |
 | `sending` | Claimed; editing, deleting or cancelling the draft answers `409 SCHEDULED_SEND_IN_PROGRESS`. A claim with no outcome after 10 minutes is settled from its receipt; a send by hand that is not running is settled after 2 minutes (as its receipt turns unknown), when the scheduler or the person next touches the draft |
 | `sent` | Sent, but the draft could not be removed (normally the sent draft takes its schedule with it) |
-| `failed` | Refused before the message left; `last_error` holds a text written for the person, never the SMTP reply. Rescheduling uses a new key |
+| `failed` | Refused before the message left; `last_error` holds a text written for the person, never the SMTP reply; list rows return it as `scheduled_send_error`. Rescheduling uses a new key |
 | `unknown` | The connection ended after the message was handed over; never retried. The person checks Sent |
 
 Sending a draft by hand reserves it in the same row (`origin = 'send_now'`,
@@ -1040,7 +1040,7 @@ draft stays; it never falls back to sending at once. While the person's
 Mail background work is paused, Send sends at once, since the worker would
 not send the schedule until it is switched on again. A schedule is accepted
 from 10 seconds ahead. Drafts rows show the status above: `scheduled` with "Cancel
-schedule" and "Edit time", `failed` as "Not sent" with "Send now" and
+schedule" and "Edit time", `failed` as "Not sent" with the reason, "Send now" and
 "Reschedule", `unknown` as "May have been sent: check Sent" (never retried by
 the app), `sent` as sent with the draft still there; the latter two can be
 cleared. A save refused with `SCHEDULED_SEND_IN_PROGRESS` is shown to the

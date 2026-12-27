@@ -173,8 +173,6 @@ async function sendDraftNow(userId: string, draftId: string, clientKey: string |
 // name recipients, so only messages written for the client are kept.
 function failureText(error: unknown) {
   if (error instanceof ApiError || (typeof (error as ApiError)?.status === 'number' && (error as ApiError).status! < 500)) return String((error as Error).message).slice(0, 255);
-  const message = String((error as Error)?.message || '');
-  if (/inactive or disconnected|No password configured|Mail module is disabled|Account not found/.test(message)) return message.slice(0, 255);
   return s('The mail server did not accept the message.');
 }
 

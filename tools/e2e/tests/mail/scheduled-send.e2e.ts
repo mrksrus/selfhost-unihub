@@ -90,7 +90,7 @@ async function ensureRefusingAccount() {
   }), 'add the refusing account');
 }
 
-// 24-22: a scheduled send that the server refuses shows "Not sent" in Drafts with Send
+// 24-22: a scheduled send that the server refuses shows "Not sent" and why in Drafts with Send
 // now and Reschedule, and Reschedule sets a new time. The notification about it needs
 // a subscribed push device, which the stack has not.
 test('[24-22] a refused scheduled send shows Not sent and can be rescheduled', { session: 'admin', tags: ['slow'], timeout: 420_000 }, async ({ app, screen, browser }) => {
@@ -106,6 +106,7 @@ test('[24-22] a refused scheduled send shows Not sent and can be rescheduled', {
   const row = screen.getByRole('listitem').filter({ hasText: subject });
   await expect(row).toContainText('Scheduled for');
   await expect(row).toContainText('Not sent', { timeout: due.getTime() - Date.now() + 120_000 });
+  await expect(row).toContainText('The mail server did not accept the message.');
   await expect(row.getByRole('button', 'Send now')).toBeVisible();
   expect((await deliveredWithSubject(outside.sam, subject)).length).toBe(0);
 

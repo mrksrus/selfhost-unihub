@@ -19,7 +19,7 @@ export interface MailTemplateRequest { name: string; subject?: string; body_html
 export interface MailTemplatesResponse { templates: MailTemplate[] }
 export interface MailTemplateResponse { template: MailTemplate }
 
-/** A draft's scheduled send (POST/DELETE /api/mail/drafts/:id/schedule; list rows carry scheduled_send_at and scheduled_send_status). */
+/** A draft's scheduled send (POST/DELETE /api/mail/drafts/:id/schedule; list rows carry scheduled_send_at, scheduled_send_status and scheduled_send_error). */
 export interface ScheduledSend {
   email_id: string;
   send_at: string;

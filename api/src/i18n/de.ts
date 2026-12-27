@@ -658,6 +658,7 @@ export default {
   'Mail is off for these people; their mail and accounts stay and come back when it is allowed again.': 'E-Mail ist für diese Personen aus; ihre E-Mails und Konten bleiben und kommen zurück, wenn E-Mail wieder erlaubt ist.',
   'Mail is paused': 'E-Mail ist pausiert',
   'Mail is turned off. Enable it in Settings to link an email.': 'E-Mail ist ausgeschaltet. Schalte E-Mail in den Einstellungen ein, um eine E-Mail zu verknüpfen.',
+  'Mail account is inactive or disconnected': 'Das E-Mail-Konto ist inaktiv oder getrennt',
   'Mail mode must be download or sync.': 'Der E-Mail-Modus muss download oder sync sein.',
   'Mail module is disabled': 'Das Modul E-Mail ist ausgeschaltet',
   'Mail module paused or restore in progress': 'Das Modul E-Mail ist pausiert, oder eine Wiederherstellung läuft',

@@ -5,6 +5,7 @@ import { mailListColumns, mailListView, presentMailListRow } from '../services/m
 import { keepsSnoozedInLists } from '../services/mail-snooze';
 import { parseStoredRecipients, replyToRecipients } from '../services/mail-recipients';
 import { db } from '../state';
+import { currentLanguage } from '../i18n/language';
 import { attachmentFileForUser } from '../services/mail-attachments';
 import { tasksForEmail } from '../services/email-tasks';
 import { isModuleEnabled } from '../services/module-settings';
@@ -50,7 +51,8 @@ export = {
       const emails = rows.slice(0, limit);
       console.log(`[API] GET /api/mail/emails: Found ${emails.length} emails for user ${userId}, folder ${hasFolderFilter ? folder : 'all'}, account ${hasAccountFilter ? accountId : 'all'}, total ${includeCount ? total : 'not requested'}`);
 
-      const parsedEmails = emails.map(email => presentMailListRow(email, view));
+      const lang = await currentLanguage();
+      const parsedEmails = emails.map(email => presentMailListRow(email, view, lang));
       return {
         emails: parsedEmails,
         pagination: {

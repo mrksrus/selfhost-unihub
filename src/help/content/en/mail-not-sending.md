@@ -16,12 +16,13 @@ UniHub has no outbox. An email leaves when you press **Send**, or after the **Se
 
 **The line under "Failed to send email"**
 
-- It only repeats **Failed to send email**: the account may be disconnected or have no password. Open **Mail** and press the account's pencil. Enter the password and press **Save Changes**, or press **Sign in again** if it shows. See [Find out why email does not arrive](help:mail-not-arriving).
+- **Mail account is inactive or disconnected** or **No password configured for this account**: open **Mail** and press the account's pencil. Enter the password and press **Save Changes**, or press **Sign in again** if it shows.
+- It only repeats **Failed to send email**: your email service refused the email or did not answer. Check the addresses and try again. See [Find out why email does not arrive](help:mail-not-arriving).
 - It starts with **Microsoft refused sending** or **Google refused sending**: something has to be switched on at Microsoft or Google. Show the whole message to whoever looks after those accounts.
 
 **An email you planned for later**
 
-It waits in **Drafts** until its time. If it says **Not sent** or **May have been sent: check Sent** there, see [Send an email later](help:mail-send-later).
+It waits in **Drafts** until its time. If it says **Not sent** there, the reason stands below. For that and for **May have been sent: check Sent**, see [Send an email later](help:mail-send-later).
 
 ### If it does not work
 
@@ -43,7 +44,8 @@ A send is one request to the server. There is no outbox; only a scheduled or del
 
 ### When it fails
 
-- "Failed to send email" (8 s) with the same text under it: the server does not pass the reason on. Among the causes: the account is inactive or disconnected, or has no stored password. The person reconnects the account in its edit dialog.
+- "Failed to send email" (8 s) with "Mail account is inactive or disconnected" or "No password configured for this account": the person reconnects the account in its edit dialog.
+- "Failed to send email" with the same text under it: the mail server refused the message or could not be reached. Its answer is not shown, because it can name recipients.
 - "Failed to send email" with "Microsoft refused sending from this mailbox. "Authenticated SMTP" has to be switched on for it at Microsoft (Microsoft 365 admin center, Mail, Manage email apps)."
 - "Failed to send email" with "Google refused sending from this mailbox. In an organisation, IMAP and SMTP have to be allowed for it."
 - "The email may have been sent" (20 s, with **Send again**) and "The connection to the mail server was lost after the message was handed over, so it may have been sent. Check Sent, or ask a recipient, before sending it again."

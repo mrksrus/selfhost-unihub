@@ -9,6 +9,7 @@ import { isModuleEnabled } from './module-settings';
 import { normalizeComposerAttachments, stageAttachments, insertStagedAttachments, discardStagedAttachments } from './mail-attachments';
 import { finishReceipt, recordReceipt, withTransaction } from './mail-engine/repository';
 import { log } from '../log';
+import { conflict, forbidden, notFound } from '../http/errors';
 import { accountTlsOptions, mailLogin, toBooleanFlag } from './mail-host-policy';
 import { normalizeRecipients } from './mail-recipients';
 import { adoptReplies, boundReferences, messageIds, normalizeMessageId, resolveThreadKey, storedReferences } from './mail-threading';
@@ -134,15 +135,15 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       'SELECT * FROM mail_accounts WHERE id = ? AND user_id = ?',
       [accountId, userId]
     );
-    if (!accounts[0]) throw new Error('Account not found');
+    if (!accounts[0]) throw notFound('ACCOUNT_NOT_FOUND', 'Account not found');
 
     const account = accounts[0];
-    if (!toBooleanFlag(account.is_active) || account.disconnected_at) throw new Error('Mail account is inactive or disconnected');
+    if (!toBooleanFlag(account.is_active) || account.disconnected_at) throw conflict('MAIL_ACCOUNT_INACTIVE', 'Mail account is inactive or disconnected');
     const smtpAttachments = normalizeComposerAttachments(attachments).map(attachment => ({
       filename: attachment.filename, contentType: attachment.contentType, content: attachment.content,
     }));
 
-    if (!await isModuleEnabled(account.user_id, 'mail')) throw new Error('Mail module is disabled');
+    if (!await isModuleEnabled(account.user_id, 'mail')) throw forbidden('MODULE_DISABLED', 'Mail module is disabled', { module: 'mail' });
     // An AI connection's send (ai-access.ts): refused under "drafts only", else UniHub's notice heads each part and the Sent copy.
     const ai = require('./ai-access') as typeof import('./ai-access');
     const outgoing = await ai.aiOutgoing(account.user_id);
@@ -170,7 +171,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
     // Signed before any connection: the finished message goes as it is, with the recipients (Bcc too) in the envelope.
     const signed = smime?.sign || smime?.encrypt ? await signedMessage(account.user_id, accountId, message, !!smime.encrypt) : null;
     const login = await mailLogin(account);
-    if (!login) throw new Error('No password configured');
+    if (!login) throw conflict('MAIL_PASSWORD_MISSING', 'No password configured for this account');
 
     const smtpPort = Number(account.smtp_port) || 587;
     const target = await resolveMailConnectionTarget(account.smtp_host);

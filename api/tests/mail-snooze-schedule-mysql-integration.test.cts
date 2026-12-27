@@ -372,6 +372,20 @@ test('a scheduled draft sends once at its time, waits while Mail is off, recover
   assert.equal((await owner.request('DELETE', `/api/mail/drafts/${unclaimed}`)).status, 200);
   assert.equal(await status(unclaimed), undefined);
 
+  // An account that cannot send says why: at once, and in Drafts for a scheduled or delayed send.
+  const unsendable = await email({ subject: 'No way out', draft: true, folder: 'drafts', to: ['team@example.test'] });
+  for (const [columns, reason] of [["disconnected_at = UTC_TIMESTAMP(), is_active = FALSE", 'Mail account is inactive or disconnected'],
+    ['disconnected_at = NULL, is_active = TRUE, encrypted_password = NULL', 'No password configured for this account']]) {
+    await pool.execute(`UPDATE mail_accounts SET ${columns} WHERE id = ?`, [account]);
+    const direct = await owner.request('POST', '/api/mail/send', { account_id: account, to: 'team@example.test', subject: 'Now', body: 'Hello' });
+    assert.deepEqual([direct.status, direct.body.error], [409, reason]);
+    assert.equal((await owner.request('POST', `/api/mail/drafts/${unsendable}/send`, {})).body.error, reason);
+    assert.equal((await schedule(owner, unsendable, 5)).status, 200);
+    await scheduled.runDueScheduledSends(inMinutes(6));
+    const row = ((await owner.request('GET', '/api/mail/emails?folder=drafts')).body.emails as FixtureValue[]).find(item => item.id === unsendable);
+    assert.deepEqual([row.scheduled_send_status, row.scheduled_send_error], ['failed', reason]);
+  }
+
   // A deactivated person's scheduled mail does not go out.
   const inactive = await email({ subject: 'After leaving', draft: true, folder: 'drafts', to: ['team@example.test'] });
   await schedule(owner, inactive, 5);

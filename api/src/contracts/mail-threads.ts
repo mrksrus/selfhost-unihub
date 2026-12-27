@@ -39,6 +39,8 @@ export interface MailListRow {
   /** Drafts: the scheduled send, if any (see ScheduledSend in contracts/mail.ts). */
   scheduled_send_at: string | null;
   scheduled_send_status: 'scheduled' | 'sending' | 'sent' | 'failed' | 'unknown' | null;
+  /** Why it was not sent, or may not have been, in the reader's language. */
+  scheduled_send_error: string | null;
 }
 
 /** GET /api/mail/threads: the same filters as GET /api/mail/emails. */

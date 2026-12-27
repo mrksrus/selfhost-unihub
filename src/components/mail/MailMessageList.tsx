@@ -100,6 +100,7 @@ function ScheduledSendState({ email, schedule, readOnly }: { email: Email; sched
         {action(t('Reschedule'), () => schedule.setPicking(email))}
       </>}
       {schedule && (status === 'unknown' || status === 'sent') && action(t('Clear'), () => void schedule.cancel(email))}
+      {status === 'failed' && email.scheduled_send_error && <p className="basis-full text-xs text-muted-foreground">{email.scheduled_send_error}</p>}
     </div>
   );
 }
