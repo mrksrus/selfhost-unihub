@@ -210,48 +210,74 @@ async function releaseStoppedSend(userId: string, draftId: string) {
   if (rows[0]) await settleStoppedSendNow(rows[0]);
 }
 
-/** Sends the scheduled drafts that are due, each at most once. `send` is the draft sender (tests replace it). */
-async function runDueScheduledSends(now = new Date(), send: typeof sendStoredDraft = sendStoredDraft) {
+// The people whose due messages go out now. One person's messages leave one
+// after another; a few people are served side by side, so a mail server that
+// does not answer holds back only its own person's mail.
+// shortcut: this many people with silent servers at the same moment hold back everybody else, let each message take a turn when that happens.
+const PEOPLE_AT_ONCE = 5;
+const serving = new Set<string>();
+
+/**
+ * Starts sending the scheduled drafts that are due, each at most once; `done`
+ * settles when they went out. A later call serves the people no earlier one is
+ * still serving. `send` is the draft sender (tests replace it).
+ */
+async function startDueScheduledSends(now = new Date(), send: typeof sendStoredDraft = sendStoredDraft): Promise<{ done: Promise<{ sent: number }> }> {
   // Mail switched off, paused or being restored, or the person deactivated:
   // the schedule waits, and does not hold up anyone else's.
-  const blocked = [...await blockedBackgroundModulesByUser(db)].filter(([, modules]) => modules.has('mail')).map(([userId]) => userId);
+  const waiting = [...await blockedBackgroundModulesByUser(db)].filter(([, modules]) => modules.has('mail')).map(([userId]) => userId).concat(...serving);
   const [due] = await db.execute<ScheduleRow[]>(`SELECT s.* FROM mail_scheduled_sends s JOIN users u ON u.id = s.user_id AND u.is_active = TRUE
     WHERE ((s.status = 'scheduled' AND s.send_at <= ?) OR (${staleSql}))
-    ${blocked.length ? `AND s.user_id NOT IN (${blocked.map(() => '?').join(', ')})` : ''}
-    ORDER BY s.send_at LIMIT ${BATCH}`, [now, STALE_PENDING_SECONDS, STALE_SENDING_SECONDS, ...blocked]);
-  let sent = 0;
-  for (const row of due) {
-    // A claim older than the stale window whose send still runs here (a slow
-    // server) is alive: neither resumed nor settled as stopped.
-    if (isDraftSendRunning(row.user_id, row.email_id)) continue;
-    // Registered before the check: a restore that starts later waits for this send.
-    await trackDraftSend(async () => {
-      if (!await canRunModule(row.user_id, 'mail', { background: true })) return;
-      const [claim] = await db.execute<ResultSetHeader>(`UPDATE mail_scheduled_sends s SET s.status = 'sending', s.attempts = s.attempts + 1, s.updated_at = UTC_TIMESTAMP()
-        WHERE s.id = ? AND s.user_id = ? AND ((s.status = 'scheduled' AND s.send_at <= ?) OR (${staleSql}))`,
-      [row.id, row.user_id, now, STALE_PENDING_SECONDS, STALE_SENDING_SECONDS]);
-      if (!claim.affectedRows) return;
-      if (row.origin === 'send_now') { await settleStoppedSendNow(row); return; }
-      let result: Record<string, unknown>;
-      try {
-        result = await sendOnce({ userId: row.user_id, clientKey: row.client_key, request: { draftId: row.email_id, scheduled: true } },
-          () => send(row.user_id, row.email_id));
-      } catch (error) {
-        const code = (error as ApiError)?.code;
-        // Still running elsewhere (a stale claim of a live send): the claim was renewed, so it is looked at again later.
-        if (code === 'SEND_IN_PROGRESS') return;
-        if (code === 'SEND_OUTCOME_UNKNOWN') await settle(row, 'unknown', UNKNOWN_TEXT);
-        else await settle(row, 'failed', failureText(error));
-        return;
-      }
-      if (result.error) { await settle(row, 'failed', failureText(Object.assign(new Error(String(result.error)), { status: Number(result.status) || 400 }))); return; }
-      sent += 1;
-      // The sent draft took its schedule with it; one that could not be removed keeps a 'sent' mark.
-      await db.execute("UPDATE mail_scheduled_sends SET status = 'sent', last_error = NULL WHERE id = ? AND user_id = ?", [row.id, row.user_id]);
-      (require('./realtime') as typeof import('./realtime')).publishMailChanged(row.user_id, null, 'local');
-    }, { userId: row.user_id, draftId: row.email_id });
-  }
-  return { sent };
+    ${waiting.length ? `AND s.user_id NOT IN (${waiting.map(() => '?').join(', ')})` : ''}
+    ORDER BY s.send_at LIMIT ${BATCH}`, [now, STALE_PENDING_SECONDS, STALE_SENDING_SECONDS, ...waiting]);
+  const people = [...new Set(due.map(row => row.user_id))].filter(userId => !serving.has(userId)).slice(0, Math.max(0, PEOPLE_AT_ONCE - serving.size));
+  const turns = people.map(async userId => {
+    serving.add(userId);
+    try {
+      let sent = 0;
+      for (const row of due) if (row.user_id === userId && await sendDue(row, now, send)) sent += 1;
+      return sent;
+    } finally {
+      serving.delete(userId);
+    }
+  });
+  return { done: Promise.all(turns).then(counts => ({ sent: counts.reduce((sum, count) => sum + count, 0) })) };
 }
 
-export { scheduleDraft, cancelSchedule, sendDraftNow, assertDraftEditable, releaseStoppedSend, runDueScheduledSends, STALE_SENDING_SECONDS };
+/** The same, waiting until they went out. */
+const runDueScheduledSends = async (...args: Parameters<typeof startDueScheduledSends>) => (await startDueScheduledSends(...args)).done;
+
+/** Sends one due draft, or settles a send that stopped; true when it went out. */
+async function sendDue(row: ScheduleRow, now: Date, send: typeof sendStoredDraft): Promise<boolean> {
+  // A claim older than the stale window whose send still runs here (a slow
+  // server) is alive: neither resumed nor settled as stopped.
+  if (isDraftSendRunning(row.user_id, row.email_id)) return false;
+  // Registered before the check: a restore that starts later waits for this send.
+  return trackDraftSend(async () => {
+    if (!await canRunModule(row.user_id, 'mail', { background: true })) return false;
+    const [claim] = await db.execute<ResultSetHeader>(`UPDATE mail_scheduled_sends s SET s.status = 'sending', s.attempts = s.attempts + 1, s.updated_at = UTC_TIMESTAMP()
+      WHERE s.id = ? AND s.user_id = ? AND ((s.status = 'scheduled' AND s.send_at <= ?) OR (${staleSql}))`,
+    [row.id, row.user_id, now, STALE_PENDING_SECONDS, STALE_SENDING_SECONDS]);
+    if (!claim.affectedRows) return false;
+    if (row.origin === 'send_now') { await settleStoppedSendNow(row); return false; }
+    let result: Record<string, unknown>;
+    try {
+      result = await sendOnce({ userId: row.user_id, clientKey: row.client_key, request: { draftId: row.email_id, scheduled: true } },
+        () => send(row.user_id, row.email_id));
+    } catch (error) {
+      const code = (error as ApiError)?.code;
+      // Still running elsewhere (a stale claim of a live send): the claim was renewed, so it is looked at again later.
+      if (code === 'SEND_IN_PROGRESS') return false;
+      if (code === 'SEND_OUTCOME_UNKNOWN') await settle(row, 'unknown', UNKNOWN_TEXT);
+      else await settle(row, 'failed', failureText(error));
+      return false;
+    }
+    if (result.error) { await settle(row, 'failed', failureText(Object.assign(new Error(String(result.error)), { status: Number(result.status) || 400 }))); return false; }
+    // The sent draft took its schedule with it; one that could not be removed keeps a 'sent' mark.
+    await db.execute("UPDATE mail_scheduled_sends SET status = 'sent', last_error = NULL WHERE id = ? AND user_id = ?", [row.id, row.user_id]);
+    (require('./realtime') as typeof import('./realtime')).publishMailChanged(row.user_id, null, 'local');
+    return true;
+  }, { userId: row.user_id, draftId: row.email_id });
+}
+
+export { scheduleDraft, cancelSchedule, sendDraftNow, assertDraftEditable, releaseStoppedSend, startDueScheduledSends, runDueScheduledSends, STALE_SENDING_SECONDS };

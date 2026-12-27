@@ -10,6 +10,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 Fixes for reading, answering, writing and sending mail. No database upgrade.
 
+- Scheduled and delayed mail: a mail server that does not answer holds back
+  only the mail of the person whose server it is.
 - Sending from an account that is disconnected or has no password says so,
   and an email in **Drafts** that was not sent at its time shows the reason.
 - Changing an account from Download to Sync no longer says that nothing will

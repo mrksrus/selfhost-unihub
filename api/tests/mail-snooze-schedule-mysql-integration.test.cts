@@ -372,6 +372,35 @@ test('a scheduled draft sends once at its time, waits while Mail is off, recover
   assert.equal((await owner.request('DELETE', `/api/mail/drafts/${unclaimed}`)).status, 200);
   assert.equal(await status(unclaimed), undefined);
 
+  // A mail server that does not answer holds back only its own person's mail, also what falls due meanwhile.
+  const strangerId = ((await stranger.request('GET', '/api/auth/me')).body.user as FixtureValue).id as string;
+  const strangerAccount = crypto.randomUUID();
+  await pool.execute(`INSERT INTO mail_accounts (id, user_id, email_address, provider, smtp_host, encrypted_password, sync_mode, is_active)
+    VALUES (?, ?, 'schedule-stranger@example.test', 'custom', 'smtp.example.test', 'x', 'download', TRUE)`, [strangerAccount, strangerId]);
+  const due = async (person: string, personAccount: string, subject: string, minutes: number) => {
+    const id = crypto.randomUUID();
+    await pool.execute(`INSERT INTO emails (id, user_id, mail_account_id, subject, from_address, to_addresses, body_text, folder, is_draft)
+      VALUES (?, ?, ?, ?, 'sender@example.test', '["team@example.test"]', 'Synthetic body', 'drafts', TRUE)`, [id, person, personAccount, subject]);
+    await pool.execute(`INSERT INTO mail_scheduled_sends (id, user_id, email_id, mail_account_id, send_at, client_key)
+      VALUES (UUID(), ?, ?, ?, ?, ?)`, [person, id, personAccount, inMinutes(minutes), `scheduled-${id}`]);
+    return id;
+  };
+  const silent = [await due(ownerId, account, 'First to a silent server', -9), await due(ownerId, account, 'Second to a silent server', -8)];
+  let answer!: () => void;
+  const silence = new Promise<void>(resolve => { answer = resolve; });
+  const slowForOwner = async (userId: string, draftId: string) => { if (userId === ownerId) await silence; return deliver(userId, draftId); };
+  const others = [await due(strangerId, strangerAccount, 'Behind the silent server', -7)];
+  const pass = await scheduled.startDueScheduledSends(new Date(), slowForOwner);
+  const until = async (done: () => boolean) => { for (let wait = 0; !done() && wait < 100; wait++) await new Promise(resolve => setTimeout(resolve, 50)); };
+  await until(() => handedOver.includes(others[0]));
+  others.push(await due(strangerId, strangerAccount, 'Due while the server is silent', -1));
+  assert.deepEqual(await scheduled.runDueScheduledSends(new Date(), slowForOwner), { sent: 1 });
+  assert.deepEqual(handedOver.slice(-2), others);
+  assert.equal((await status(silent[1])).status, 'scheduled', 'one after another for the same person');
+  answer();
+  assert.deepEqual(await pass.done, { sent: 3 });
+  assert.deepEqual(handedOver.slice(-2), silent, 'in the order of their times, each once');
+
   // An account that cannot send says why: at once, and in Drafts for a scheduled or delayed send.
   const unsendable = await email({ subject: 'No way out', draft: true, folder: 'drafts', to: ['team@example.test'] });
   for (const [columns, reason] of [["disconnected_at = UTC_TIMESTAMP(), is_active = FALSE", 'Mail account is inactive or disconnected'],

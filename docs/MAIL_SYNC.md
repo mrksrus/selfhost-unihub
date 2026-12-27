@@ -1007,7 +1007,9 @@ A saved draft can be scheduled (`mail_scheduled_sends`, one row per draft;
 `services/mail-scheduled-send.ts`). Every 5 seconds the worker claims the due
 schedules and sends each draft through the same send-once path as Send, under
 the schedule's own key, so a second pass, a restart or a second process never
-sends it twice. The statuses are:
+sends it twice. One person's messages go out one after another, and up to five
+people are served side by side: a mail server that does not answer (up to a
+minute per message) holds back only its own person's mail. The statuses are:
 
 | Status | Meaning |
 | --- | --- |

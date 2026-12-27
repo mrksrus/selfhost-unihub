@@ -19,7 +19,7 @@ import { pruneIdleDevices } from './devices';
 import { pruneRemovedChatDevices } from './chat-devices';
 import { pruneLoginAttempts } from '../security/login-limits';
 import { runMailThreadBackfill } from './mail-thread-backfill';
-import { runDueScheduledSends } from './mail-scheduled-send';
+import { startDueScheduledSends } from './mail-scheduled-send';
 import { returnDueSnoozes } from './mail-snooze';
 import { photosHeldForUndo } from './contact-merge';
 import { purgeBin } from './bin';
@@ -68,7 +68,7 @@ interface BackgroundWorkDeps {
   stopCalendarWork: () => void;
   pruneAuditLog: () => Promise<number>;
   runMailThreadBackfill: () => Promise<unknown>;
-  runDueScheduledSends: () => Promise<unknown>;
+  startDueScheduledSends: () => Promise<unknown>;
   returnDueSnoozes: () => Promise<unknown>;
   purgeBin: (active: () => boolean) => Promise<{ items: number; merges: number }>;
   sweepContactPhotos: (active: () => boolean) => Promise<number>;
@@ -104,7 +104,8 @@ function defaultDeps(): BackgroundWorkDeps {
     idleSupervisor,
     pruneAuditLog: () => pruneAuditLog(),
     runMailThreadBackfill: () => runMailThreadBackfill(),
-    runDueScheduledSends: () => runDueScheduledSends(),
+    // Not waited for: a slow send must not hold back what falls due meanwhile.
+    startDueScheduledSends: async () => { (await startDueScheduledSends()).done.catch(error => log.error('SCHEDULED SEND', 'Failed', error)); },
     returnDueSnoozes: () => returnDueSnoozes(),
     purgeBin: active => purgeBin({ active }),
     sweepContactPhotos: active => sweepContactPhotos({ active, moduleEnabled: userId => isModuleEnabled(userId, 'contacts'), heldForUndo: userId => photosHeldForUndo(userId) }),
@@ -228,7 +229,7 @@ async function runStartup(deps: BackgroundWorkDeps, state: { stopped: boolean },
 
   // Scheduled sends that are due, each once (mail-scheduled-send.ts), and
   // snoozed messages whose time has come, with their notification.
-  every('SCHEDULED SEND', SCHEDULED_SEND_INTERVAL_MS, deps.runDueScheduledSends);
+  every('SCHEDULED SEND', SCHEDULED_SEND_INTERVAL_MS, deps.startDueScheduledSends);
   every('SNOOZE', SNOOZE_RETURN_INTERVAL_MS, deps.returnDueSnoozes);
 
   // Expired sessions, then devices left without a session for 30 days and
