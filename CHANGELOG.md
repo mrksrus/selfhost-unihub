@@ -36,6 +36,11 @@ No database upgrade.
   and a corrected directory entry are recorded in the security log.
 - German: the contact import's "Für alle" buttons say "Hinzufügen",
   "Zusammenführen" and "Überspringen"; they read "Als" and "Mit".
+- Reference pictures: 238 are replaced. Every wide picture, the folded
+  sidebar and the low window show "Help" under Settings; the chat passphrase,
+  the ToDo board, the share dialogs, Admin › Policies, Backups, the Google
+  and Microsoft set-up and the Download or Sync choice show their "?"; and
+  four pictures show a corrected screen text.
 
 ## 0.47.5 Sharing into UniHub
 
