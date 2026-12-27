@@ -91,6 +91,9 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.equal(registered.status, 201);
   assert.equal(registered.body.token_endpoint_auth_method, 'none');
   const clientId = registered.body.client_id as string;
+  // A name keeps no line break and no character that turns the text around it; without a visible one it is a missing name.
+  const named = async (client_name: string) => (await register({ client_name, redirect_uris: ['https://agent.example.test/cb'] })).body.client_name;
+  assert.deepEqual([await named('Claude\u202e\n'), await named(`${'\u200b'.repeat(99)}Claude`), await named('\u2066\u200b')], ['Claude', 'Claude', 'AI client']);
   // A client that never connected stays 30 days, like a connection.
   const idle = (await register({ client_name: 'Idle Agent', redirect_uris: ['https://idle.example.test/cb'] })).body.client_id;
   const kept = async (age: number) => {

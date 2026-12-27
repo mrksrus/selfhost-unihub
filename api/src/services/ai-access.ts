@@ -196,7 +196,8 @@ async function registerClient(input: unknown) {
   }
   const responses = body.response_types;
   if (responses !== undefined && (!Array.isArray(responses) || responses.some(type => type !== 'code'))) return oauthError('invalid_client_metadata', 'Only the code response type is offered.');
-  const name = typeof body.client_name === 'string' && body.client_name.trim() ? body.client_name.trim().slice(0, 100) : 'AI client';
+  // The name stands inside sentences: a line break or a character that turns the writing direction would change what they say.
+  const name = (typeof body.client_name === 'string' ? body.client_name : '').replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 100) || 'AI client';
   const id = crypto.randomUUID();
   // Old revoked or expired connections, then clients that never connected, go first.
   await db.execute('DELETE FROM ai_connections WHERE revoked_at < UTC_TIMESTAMP() - INTERVAL 30 DAY OR expires_at < UTC_TIMESTAMP() - INTERVAL 30 DAY');
