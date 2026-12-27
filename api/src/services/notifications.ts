@@ -27,6 +27,7 @@ import {
   reminderMinutes,
   reminderKey,
   reminderIsCurrent,
+  reminderText,
   hash,
   normalizeSubscription,
 } from './notification-rules';
@@ -184,7 +185,7 @@ interface MailSource extends RowDataPacket {
   id: string; subject: string | null; from_name: string | null; from_address: string | null; folder: string;
   mail_account_id: string | null; folder_id: string | null; special_use: string | null;
 }
-type CalendarSource = RowDataPacket & { id: string; user_id: string; calendar_id: string | null; title: string | null; start_time: unknown;
+type CalendarSource = RowDataPacket & { id: string; user_id: string; calendar_id: string | null; title: string | null; start_time: unknown; all_day?: boolean | number | null;
   reminders?: unknown; reminder_minutes?: unknown; todo_status: string; is_visible: boolean | number | null; is_todo_only: boolean | number };
 
 // The values of the record a source names; where it names none (or one that
@@ -216,11 +217,14 @@ async function mailLevel(userId: string, email: MailSource, connection: SqlExecu
   if (settings.quiet_hours_enabled && await inQuietHours(userId, settings.quiet_hours_start, settings.quiet_hours_end, connection)) return null;
   return settings.notify_detail;
 }
+async function zoneOf(userId: string, connection: SqlExecutor) {
+  const [[user]] = await connection.execute<RowDataPacket[]>('SELECT timezone FROM users WHERE id = ?', [userId]);
+  return resolveUserTimeZone(user?.timezone);
+}
 // Minutes after midnight in the person's time zone; an end before the start
 // runs over midnight. Checked again at delivery, so a held one is dropped.
 async function inQuietHours(userId: string, start: number, end: number, connection: SqlExecutor) {
-  const [[user]] = await connection.execute<RowDataPacket[]>('SELECT timezone FROM users WHERE id = ?', [userId]);
-  const { hour, minute } = utcToZonedFields(Date.now(), resolveUserTimeZone(user?.timezone));
+  const { hour, minute } = utcToZonedFields(Date.now(), await zoneOf(userId, connection));
   const now = hour * 60 + minute;
   return start <= end ? now >= start && now < end : now >= start || now < end;
 }
@@ -378,12 +382,15 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   }),
   calendar: newCalendarItem(s('New Calendar Event')),
   todo: newCalendarItem(s('New ToDo')),
-  reminder: defineSourceKind<CalendarSource>({
-    module: 'calendar', load: loadCalendarEvent, level: calendarLevel,
+  reminder: defineSourceKind<CalendarSource & { zone: string }>({
+    module: 'calendar', level: calendarLevel,
+    load: async (userId, eventId, connection) => {
+      const event = await loadCalendarEvent(userId, eventId, connection);
+      return event && { ...event, zone: await zoneOf(userId, connection) };
+    },
     matches: (event, payload, now) => reminderIsCurrent(event, payload, now),
     render: {
-      full: (event, payload, lang) => ({ title: String(event.title || ''),
-        body: tr(lang, Number(payload.reminderMinutes) === 0 ? 'Event is starting now' : msg`Event starts in ${Number(payload.reminderMinutes)} minutes`) }),
+      full: (event, payload, lang) => ({ title: String(event.title || ''), body: reminderText(event, Number(payload.reminderMinutes), event.zone, lang) }),
       none: (event, _payload, lang) => ({ title: tr(lang, event.is_todo_only ? 'ToDo reminder' : 'Event reminder'), body: '' }),
     },
     expiresAt: (event, payload) => new Date(asUtcDate(event.start_time).getTime() - Number(payload.reminderMinutes) * 60000 + REMINDER_GRACE_MS),

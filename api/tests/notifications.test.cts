@@ -5,7 +5,7 @@ const fs = (require('node:fs') as typeof import('node:fs'));
 const vm = (require('node:vm') as typeof import('node:vm'));
 const { createRequire } = (require('node:module') as typeof import('node:module'));
 const {
-  reminderMinutes, reminderKey, reminderIsCurrent, normalizeSubscription, retryDisposition,
+  reminderMinutes, reminderKey, reminderIsCurrent, reminderText, normalizeSubscription, retryDisposition,
 } = require('../dist/src/services/notification-rules') as typeof import('../src/services/notification-rules');
 const { isPublicAddress } = require('../dist/src/services/push-transport') as typeof import('../src/services/push-transport');
 
@@ -59,6 +59,17 @@ test('reminder delivery validates current occurrence, offset, cancellation and l
   assert.equal(reminderIsCurrent(event, payload, now), true);
   for (const mutation of [{ todo_status: 'done' }, { todo_status: 'cancelled' }, { is_visible: 0 }, { start_time: '2026-09-07 12:00:00' }, { reminders: [5] }]) assert.equal(reminderIsCurrent({ ...event, ...mutation }, payload, now), false);
   assert.equal(reminderIsCurrent(event, payload, now + 3 * 3600000), false);
+});
+test('a reminder an hour or more ahead reads in hours or as the day and time on the person\'s clock', () => {
+  const now = Date.parse('2026-02-02T08:00:00Z');
+  const says = (start: string, minutes: number, lang: 'en' | 'de' = 'en', all_day = false, zone = 'Europe/Berlin') => reminderText({ start_time: start, all_day }, minutes, zone, lang, now);
+  assert.deepEqual([says('2026-02-02T08:00:00Z', 0), says('2026-02-02T08:30:00Z', 30), says('2026-02-02T09:00:00Z', 60), says('2026-02-02T10:00:00Z', 120), says('2026-02-02T09:30:00Z', 90)],
+    ['Event is starting now', 'Event starts in 30 minutes', 'Event starts in 1 hour', 'Event starts in 2 hours', 'Event starts today at 10:30']);
+  assert.deepEqual([says('2026-02-03T08:00:00Z', 1440), says('2026-02-03T08:30:00Z', 1470, 'de'), says('2026-02-09T08:00:00Z', 10080), says('2026-02-09T08:00:00Z', 10080, 'de')],
+    ['Event starts tomorrow at 09:00', 'Termin beginnt morgen um 09:30', 'Event starts on Monday 9 February at 09:00', 'Termin beginnt am Montag, 9. Februar um 09:00']);
+  assert.equal(says('2026-02-03T08:00:00Z', 1440, 'en', false, 'America/New_York'), 'Event starts tomorrow at 03:00');
+  assert.deepEqual([says('2026-02-01T23:00:00Z', 0, 'en', true), says('2026-02-02T23:00:00Z', 1440, 'en', true), says('2026-02-08T23:00:00Z', 10080, 'de', true)],
+    ['All day today', 'All day tomorrow', 'Am Montag, 9. Februar ganztägig']);
 });
 test('subscription validation rejects SSRF targets and malformed keys', () => {
   assert.equal(normalizeSubscription(validSubscription()).endpoint, validSubscription().endpoint);

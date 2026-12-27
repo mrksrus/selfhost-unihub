@@ -168,6 +168,14 @@ test('shared calendars beyond the page: reminders, change notifications, revocat
   await move(blair, own, 5);
   await pass();
   assert.deepEqual([reminded('blair', hidden), reminded('blair', own), reminded('alex', own)], [1, 1, 1]);
+  // A week ahead: the day and the time on Blair's clock, in her language.
+  await pool.query("UPDATE users SET timezone = 'Pacific/Auckland' WHERE id = ?", [ids.member]);
+  await call(blair, 'PUT', '/api/settings/values', { values: { language: 'de' } });
+  const week = await from(blair, 'Week ahead', 7 * day - 1, { calendar_id: team.id, reminders: [7 * day] });
+  await pass();
+  const inAuckland = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Pacific/Auckland', ...options }).format(new Date(week.start_time));
+  assert.deepEqual(sentTo(endpoints.blair, 'reminder').filter(payload => payload.eventId === week.id).map(payload => payload.body),
+    [`Termin beginnt am ${inAuckland({ weekday: 'long', day: 'numeric', month: 'long' })} um ${inAuckland({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`]);
   // Casey's: nothing while Calendar is off, all of it after switching it on.
   await pool.query('UPDATE calendar_events SET start_time = ?, end_time = ? WHERE id = ?', [new Date(Date.now() + 300000), new Date(Date.now() + 3900000), paused.id]);
   await pass();

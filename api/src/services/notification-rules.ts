@@ -1,6 +1,8 @@
 
 import crypto from 'crypto';
 import { badRequest } from '../http/errors';
+import { msg, tr, type Lang } from '../i18n';
+import { utcToZonedFields } from './calendar-ical';
 
 interface ReminderEvent {
   id: string;
@@ -38,6 +40,23 @@ function reminderIsCurrent(event: ReminderEvent | null | undefined, payload: { r
   const due = start - minutes * 60000;
   return reminderKey(event, minutes) === payload.dedupeKey && due <= now && now - due <= REMINDER_GRACE_MS;
 }
+/**
+ * What a reminder says: minutes below an hour, whole hours below a day, else
+ * the day and the time on the person's clock. An all-day event has only its day.
+ */
+function reminderText(event: { start_time: unknown; all_day?: boolean | number | null }, minutes: number, zone: string, lang: Lang, now = Date.now()) {
+  const start = asUtcDate(event.start_time).getTime();
+  const dayOf = (ms: number) => { const { year, month, day } = utcToZonedFields(ms, zone); return Date.UTC(year, month - 1, day); };
+  const ahead = Math.round((dayOf(start) - dayOf(now)) / 86400000);
+  const locale = lang === 'de' ? 'de-DE' : 'en-GB';
+  const date = new Intl.DateTimeFormat(locale, { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long' }).format(start);
+  if (event.all_day) return tr(lang, ahead === 0 ? 'All day today' : ahead === 1 ? 'All day tomorrow' : msg`All day on ${date}`);
+  if (minutes === 0) return tr(lang, 'Event is starting now');
+  if (minutes < 60) return tr(lang, msg`Event starts in ${minutes} minutes`);
+  if (minutes < 1440 && minutes % 60 === 0) return tr(lang, minutes === 60 ? 'Event starts in 1 hour' : msg`Event starts in ${minutes / 60} hours`);
+  const time = new Intl.DateTimeFormat(locale, { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(start);
+  return tr(lang, ahead === 0 ? msg`Event starts today at ${time}` : ahead === 1 ? msg`Event starts tomorrow at ${time}` : msg`Event starts on ${date} at ${time}`);
+}
 function hash(value: unknown) { return crypto.createHash('sha256').update(String(value)).digest('hex'); }
 function normalizeSubscription(input: SubscriptionInput | null | undefined) {
   if (!input || typeof input.endpoint !== 'string' || input.endpoint.length > 4096) throw badRequest('PUSH_SUBSCRIPTION_INVALID', 'Invalid push subscription');
@@ -70,6 +89,7 @@ export {
   reminderMinutes,
   reminderKey,
   reminderIsCurrent,
+  reminderText,
   hash,
   normalizeSubscription,
   normalizeKeys,

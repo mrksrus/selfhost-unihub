@@ -1016,7 +1016,9 @@ server persists reminder schedules, checks due work every 30 seconds, and
 rechecks visibility, cancellation and completion before delivery. Notification
 links use `/calendar?event=<id>` or `/todo?event=<id>` and open the referenced
 item after an owner-scoped detail request, even when it falls outside the
-currently displayed calendar range. See [PWA notifications](PWA.md) for delivery
+currently displayed calendar range. A reminder says how long before the start
+it is in minutes or whole hours, and from a day on the day and the time on the
+person's clock; an all-day event only its day. See [PWA notifications](PWA.md) for delivery
 timing and platform limits.
 
 Since 0.24 each calendar can be switched off for notifications (calendar

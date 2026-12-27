@@ -17,6 +17,9 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   Calendar switched off no longer slows it down for all.
 - A device that turns notifications on is no longer sent reminders that were
   due before.
+- A reminder an hour or more ahead reads in hours or names the day and time
+  ("Event starts tomorrow at 09:00") instead of "in 1470 minutes", in your
+  language and time zone. An all-day event names its day.
 - Pages open faster with a long calendar: a page no longer loads all your
   events for its own reminders. It loads the coming 8 days, and only on a
   device with notifications on.

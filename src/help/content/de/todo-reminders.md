@@ -19,7 +19,7 @@ Erinnerungen hat nur eine Aufgabe mit Datum. Eine Aufgabe unter **Ohne Datum** h
 
 Bei einer neuen Aufgabe mit Datum ist eine Erinnerung voreingestellt: **Zum Terminbeginn**. Bei einer Aufgabe aus einer E-Mail mit Tag, aber ohne Uhrzeit bedeutet **Erinnere mich am Morgen**: um 9:00 Uhr.
 
-Die Erinnerung zeigt den Titel der Aufgabe mit **Termin beginnt in … Minuten** oder **Termin beginnt jetzt**. Dort steht „Termin“ auch bei einer Aufgabe. Sie kommt nicht, wenn die Aufgabe bis dahin erledigt ist.
+Die Erinnerung zeigt den Titel der Aufgabe und wann sie beginnt, zum Beispiel **Termin beginnt in 15 Minuten**, **Termin beginnt morgen um 09:00** oder **Termin beginnt jetzt**. Dort steht „Termin“ auch bei einer Aufgabe. Sie kommt nicht, wenn die Aufgabe bis dahin erledigt ist.
 
 Für heute fällige oder überfällige Aufgaben gibt es keine zusätzliche Benachrichtigung. Das Fälligkeitsdatum einer Unteraufgabe löst keine Erinnerung aus. Sieh auf der Seite **Heute** nach oder in Aufgaben in der Ansicht **Überfällig**.
 
@@ -50,7 +50,7 @@ Erinnerungen einer Aufgabe: Zeilenmenü › **Bearbeiten** › **Erinnerungen (b
 - Nur eine Aufgabe mit Datum hat Erinnerungen; eine neue bekommt „Zum Terminbeginn“. Eine Aufgabe ohne Datum hat keine, und das Fälligkeitsdatum einer Unteraufgabe löst keine aus.
 - Erinnerungen gelten je Person: Der Inhaber des Kalenders setzt seine, und alle anderen mit **Darf lesen** oder mehr setzen ihre eigenen.
 - Der Server prüft Erinnerungen alle 30 Sekunden. Eine Erinnerung entfällt, wenn die Aufgabe bis dahin erledigt oder gestrichen ist.
-- Text der Erinnerung: der Titel der Aufgabe, mit „Termin beginnt jetzt“ oder „Termin beginnt in <n> Minuten“, auch bei Aufgaben. Bei der Auswahl **Nichts, nur „Terminerinnerung“**: „Aufgabenerinnerung“ für eine Aufgabe ohne Zeit im Kalender, sonst „Terminerinnerung“.
+- Text der Erinnerung: der Titel der Aufgabe, mit „Termin beginnt jetzt“, „Termin beginnt in <n> Minuten“ (oder Stunden), „Termin beginnt morgen um <Uhrzeit>“ oder „Termin beginnt am <Datum> um <Uhrzeit>“, auch bei Aufgaben; ganztägig heißt es „Heute ganztägig“, „Morgen ganztägig“ oder „Am <Datum> ganztägig“. Tag und Uhrzeit gelten in der Zeitzone der Person. Bei der Auswahl **Nichts, nur „Terminerinnerung“**: „Aufgabenerinnerung“ für eine Aufgabe ohne Zeit im Kalender, sonst „Terminerinnerung“.
 - „Aufgabe für dich“: „<Person>: <Titel>“, bei einer Unteraufgabe „<Unteraufgabe> in <Aufgabe>“.
 - „Aufgabe erledigt“: „<Person> hat <Titel> erledigt“, an die zuweisende Person, wenn jemand anderes die Aufgabe erledigt.
 - „Aufgabe zurückgegeben“: „<Person> hat <Titel> zurückgegeben“, an die zuweisende Person, wenn die zugewiesene Person **Aufgabe zurückgeben** wählt oder ihren eigenen Eintrag einer Gruppenliste von In Arbeit zurück nach Offen verschiebt.

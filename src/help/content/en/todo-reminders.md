@@ -19,7 +19,7 @@ Only a task with a date has reminders. A task under **No date** has none.
 
 A new task with a date starts with one reminder, **At event time**. For a task made from an email with a day and no time, **Remind me in the morning** means 9:00.
 
-The reminder shows the task's title with **Event starts in … minutes** or **Event is starting now**. It says "Event" for a task too. It does not come if the task is done by then.
+The reminder shows the task's title and when it starts, for example **Event starts in 15 minutes**, **Event starts tomorrow at 09:00** or **Event is starting now**. It says "Event" for a task too. It does not come if the task is done by then.
 
 There is no extra notification when a task is due today or overdue. A subtask's due date sends no reminder. Look at **Today**, or at the view **Overdue** in ToDo.
 
@@ -50,7 +50,7 @@ A task's reminders: its row menu › **Edit** › **Reminders (up to 3)**. Each 
 - Only a dated task has reminders; a new one gets "At event time". An undated task has none, and a subtask's due day sends none.
 - Reminders are per person: the calendar's owner sets them, and anyone else with **Can read** or more sets their own.
 - The server checks reminders every 30 seconds. A reminder is dropped if the task is done or cancelled by then.
-- Reminder text: the task's title, with "Event is starting now" or "Event starts in <n> minutes", for tasks too. At the detail **Nothing, just “Event reminder”**: "ToDo reminder" for a task without a calendar time, otherwise "Event reminder".
+- Reminder text: the task's title, with "Event is starting now", "Event starts in <n> minutes" (or hours), "Event starts tomorrow at <time>" or "Event starts on <date> at <time>", for tasks too; one for all day says "All day today", "All day tomorrow" or "All day on <date>". Days and times are in the person's time zone. At the detail **Nothing, just “Event reminder”**: "ToDo reminder" for a task without a calendar time, otherwise "Event reminder".
 - "Task for you": "<actor>: <title>", for a subtask "<subtask> in <task>".
 - "Task done": "<actor> finished <title>", to whoever gave the task, when someone else sets it done.
 - "Task handed back": "<actor> handed back <title>", to whoever gave it, when its holder uses **Hand back task** or moves their own group item from In progress back to To do.
