@@ -371,7 +371,7 @@ function Strip({ strip, calendars, joins, layout, week, work, named, gutter, col
     return section(<>
       {edge(<>
         {named ? <Names calendars={calendars} room={layout.height} labels={labels.map(labelTop)} />
-          : layout.allDayRows > 0 && <span className={hourLabel} style={{ top: 7 }}>{t('All day')}</span>}
+          : layout.allDayRows > 0 && <span className={cn(hourLabel, 'left-0.5 whitespace-nowrap text-right [&:lang(de)]:tracking-tighter')} style={{ top: 7 }}>{t('All day')}</span>}
         {labels.map(hour => <span key={hour} className={hourLabel} style={{ top: labelTop(hour) }}>{String(hour).padStart(2, '0')}:00</span>)}
       </>)}
       <div className="flex min-w-0 flex-1 flex-col">

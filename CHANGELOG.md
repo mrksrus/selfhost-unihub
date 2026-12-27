@@ -65,6 +65,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   default list.
 - On a phone the chip of the chosen list is scrolled into view in ToDo, also
   when a link opened that list.
+- In German the week shows the whole word **Ganztägig** beside the all-day events
+  instead of cutting off its start.
 
 ## 0.49.1 Mail
 
