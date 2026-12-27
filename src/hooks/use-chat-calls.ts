@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useAuth } from '@/contexts/useAuth';
+import { useJoinedChat } from '@/hooks/use-chat-engine';
 import { useModules } from '@/hooks/use-modules';
 import { useUserSettings } from '@/hooks/use-settings';
 import { onAppEvent } from '@/lib/app-events';
@@ -13,23 +14,25 @@ const none = () => () => undefined;
 /**
  * The signed-in person's calls on this page and the call to show, shared by
  * every caller on the page; null while signed out, while Chat is off for the
- * person, and where this page does not run calls itself (callSupport()).
+ * person, and where this page does not run calls itself (callSupport()). The
+ * server is followed once a caller says `ask`: it refuses a device outside Chat.
  */
-export function useChatCalls(): { calls: ChatCalls; call: CallView | null } | null {
+export function useChatCalls(ask = false): { calls: ChatCalls; call: CallView | null } | null {
   const { user } = useAuth();
   const { isEnabled } = useModules();
   const id = user && isEnabled('chat') && callSupport() === 'page' ? user.id : null;
-  const [held, setHeld] = useState<{ id: string; calls: ChatCalls } | null>(null);
+  const [held, setHeld] = useState<{ id: string; calls: ChatCalls; open: () => void } | null>(null);
 
   useEffect(() => {
     if (!id) return;
     const acquired = acquireChatCalls(id);
-    setHeld({ id, calls: acquired.calls });
+    setHeld({ id, calls: acquired.calls, open: acquired.open });
     return () => {
       acquired.release();
       setHeld(null);
     };
   }, [id]);
+  useEffect(() => { if (ask) held?.open(); }, [ask, held]);
 
   // Never the previous person's calls, not even for the render before the effect.
   const calls = held && held.id === id ? held.calls : null;
@@ -48,7 +51,8 @@ export function useHandCallsToApp() {
   const { isEnabled } = useModules();
   const hidden = useRef(false);
   hidden.current = useUserSettings().values.chat_notification_detail === 'none';
-  const id = user && isEnabled('chat') && callSupport() === 'app' ? user.id : null;
+  const joined = useJoinedChat();
+  const id = user && isEnabled('chat') && callSupport() === 'app' && joined ? user.id : null;
 
   useEffect(() => {
     if (!id) return;

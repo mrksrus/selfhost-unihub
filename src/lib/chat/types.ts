@@ -187,6 +187,8 @@ export interface ChatSearchResult {
 
 export interface ChatEngineSnapshot {
   readiness: ChatReadiness;
+  /** This device is in Chat as far as it knows, also while its engine could not start: the server answers its chat requests. */
+  joined: boolean;
   /** Latest activity first. */
   conversations: ChatConversationSummary[];
   /** Whether this device holds the history key, so a new passphrase needs only the account password. */

@@ -67,6 +67,8 @@ describe('joining Chat on a device', { timeout: 60_000 }, () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await blair2.as(engine => engine.askApproval());
     const asked = blair2.engine.snapshot().readiness;
+    // Nothing but the joining is asked of the server until then: a call neither.
+    expect(blair2.engine.snapshot().joined).toBe(false);
     expect(asked).toMatchObject({ state: 'waiting', code: expect.stringMatching(/^\d{9}$/), code_expires_at: expect.any(String) });
     await blair.as(engine => engine.sync());
     expect(blair.engine.snapshot().approvals).toEqual([{ chat_device_id: own(BLAIR, 'b2').id, device: named(`${BLAIR}:b2`), requested_at: expect.any(String),
@@ -78,6 +80,7 @@ describe('joining Chat on a device', { timeout: 60_000 }, () => {
     await blair2.as(() => vi.advanceTimersByTimeAsync(10_000));
     await until(blair2, engine => engine.snapshot().readiness.state === 'ready' && engine.snapshot().holds_history_key && !engine.snapshot().restore);
     await until(otherTab, engine => engine.snapshot().readiness.state === 'ready' && engine.snapshot().holds_history_key);
+    expect(blair2.engine.snapshot().joined).toBe(true);
     await send(alex, conversation, 'after the approval');
     await blair2.as(engine => engine.sync());
     expect(texts(blair2, conversation)).toEqual(['before the new browser', 'while it waits', 'after the approval']);

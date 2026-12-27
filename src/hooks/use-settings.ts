@@ -1,3 +1,4 @@
+import { useContext } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import {
   DEFAULT_USER_SETTINGS,
@@ -20,6 +21,7 @@ import {
   type UserSettings,
   type UserSettingValues,
 } from '@/lib/settings-api';
+import { AuthContext } from '@/contexts/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { invalidateMailQueries } from '@/lib/mail-api';
 import { t, setLanguage } from '@/i18n';
@@ -130,7 +132,9 @@ const RELOAD_AFTER_SAVE: Partial<Record<keyof UserSettingValues, (client: QueryC
  */
 export function useUserSettings() {
   const client = useQueryClient();
-  const query = useQuery(userSettingsQueryOptions);
+  // The layout uses this before the session is known and on the sign-in page: nobody's settings are asked for there.
+  const signedOut = useContext(AuthContext)?.user === null;
+  const query = useQuery({ ...userSettingsQueryOptions, enabled: !signedOut });
   const mutation = useSettingsMutation<UserSettingValues>(async (_id, patch) => {
     const saved = await saveUserSettings(patch);
     for (const key of Object.keys(patch) as (keyof UserSettingValues)[]) void RELOAD_AFTER_SAVE[key]?.(client);

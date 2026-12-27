@@ -338,6 +338,7 @@ class Engine implements ChatEngine {
   snapshot(): ChatEngineSnapshot {
     this.snap ??= {
       readiness: this.readiness(),
+      joined: this.loaded && this.enrolled && !!this.account && !this.waiting,
       conversations: this.server.map(item => {
         const entries = this.thread(item.id)?.filter((entry): entry is ChatThreadMessage | ChatThreadCall => entry.kind === 'message' || entry.kind === 'call') ?? [];
         const messages = entries.filter((entry): entry is ChatThreadMessage => entry.kind === 'message');

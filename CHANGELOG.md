@@ -34,6 +34,8 @@ Fixes for accounts, groups and Admin.
 - **Admin › S/MIME** opens on Safari before 16.4.
 - The notice about changed rules no longer says that a rule for one group
   applies to everyone on the server.
+- Opening UniHub no longer makes two needless requests: for a call on a browser
+  that is not in Chat, and for settings before anybody is signed in.
 
 ## 0.49.2 Calendar and ToDo
 

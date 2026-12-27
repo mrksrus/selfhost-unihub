@@ -188,7 +188,9 @@ class Calls implements ChatCalls {
 
   constructor(private readonly me: string) {}
 
+  /** Follows the server from here on; only for a device that joined Chat, as the server refuses any other. */
   open() {
+    if (this.stops.length || this.closed) return;
     const later = () => void this.sync().catch(() => undefined);
     const onOnline = () => { later(); this.reconnect(); };
     const onVisible = () => { if (document.visibilityState === 'visible') later(); };
@@ -891,24 +893,25 @@ class Calls implements ChatCalls {
 
 let current: { calls: Calls; userId: string; users: number } | null = null;
 
-/** Calls for a person on this page; the app takes the shared one through acquireChatCalls. */
+/** Calls that follow the server at once; the app takes the shared one through acquireChatCalls. */
 export function startChatCalls(userId: string) {
   const calls = new Calls(userId);
   calls.open();
   return calls;
 }
 
-/** The person's calls on this page, started on first use; release when done (the last release stops them and ends a held call). */
-export function acquireChatCalls(userId: string): { calls: ChatCalls; release: () => void } {
+/** The person's calls on this page, made on first use and following the server once opened; release when done (the last release stops them and ends a held call). */
+export function acquireChatCalls(userId: string): { calls: ChatCalls; open: () => void; release: () => void } {
   if (current?.userId !== userId) {
     current?.calls.close();
-    current = { calls: startChatCalls(userId), userId, users: 0 };
+    current = { calls: new Calls(userId), userId, users: 0 };
   }
   const held = current;
   held.users++;
   let released = false;
   return {
     calls: held.calls,
+    open: () => held.calls.open(),
     release: () => {
       if (released) return;
       released = true;

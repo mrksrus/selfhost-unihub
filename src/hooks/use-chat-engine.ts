@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/useAuth';
 import { useModules } from '@/hooks/use-modules';
 import type { ChatEngine } from '@/lib/chat/types';
+import { useChatSnapshot } from '@/components/chat/chat-state';
 import { useAfterStart } from '@/lib/start-phase';
 
 /**
@@ -39,3 +40,6 @@ export function useChatEngine(): ChatEngine | null {
   // Never the previous person's engine, not even for the render before the effect.
   return held && held.id === id ? held.engine : null;
 }
+
+/** Whether this device is in Chat, so that the server answers it; false until the engine knows. */
+export const useJoinedChat = () => !!useChatSnapshot(useChatEngine())?.joined;
