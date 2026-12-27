@@ -335,9 +335,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSession(null);
     setLoading(false);
     setServerUnavailable(false);
-    // What this browser keeps goes before the waits below.
+    // What this browser keeps goes before the waits below: Chat's messages and history key, the offline copy.
     setOfflineAccount(null);
-    const wiped = Promise.allSettled([clearOfflineData()]);
+    const wipeChat = () => wipeChatStores(undefined, [leaving]).catch(() => undefined);
+    const wiped = Promise.allSettled([clearOfflineData(), wipeChat()]);
     void resetBackgroundNotificationState();
     // The device stops counting as unlocked before its session ends, so no
     // notification shows content on it meanwhile.
@@ -350,8 +351,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [offline] = await wiped;
     // Another check took over meanwhile, for example because someone signed in in another tab.
     if (version === authVersion.current) {
-      // Chat's messages and history key on this browser.
-      await wipeChatStores(undefined, [leaving]).catch(() => undefined);
+      // Chat may have been opening its store during the first wipe.
+      await wipeChat();
       clearLocalSession();
       broadcastAuthChange();
       // The last person's choice must not speak for the next one on this device; the page reloads only after a sign-out the server confirmed.

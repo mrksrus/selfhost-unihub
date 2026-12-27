@@ -93,8 +93,9 @@ Private React Query data belongs to the current account. Sign-in, sign-out and
 account changes notify other tabs; the previous account's query cache is
 unmounted and pending requests are cancelled before another account renders.
 Provisional authentication checks do not erase the service worker's notification
-deduplication state. Sign-out revokes the device subscription while the current
-session is still available, then clears local identity and offline data.
+deduplication state. Sign-out first deletes Chat's store and the offline data of
+this browser, then revokes the device subscription while the current session is
+still available, and then ends the session.
 
 Only the server can end a session, because its cookie is HttpOnly. A sign-out
 therefore first marks the browser as signed out (`unihub:sign-out-pending` in

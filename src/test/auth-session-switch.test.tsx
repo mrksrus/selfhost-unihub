@@ -164,6 +164,19 @@ describe('the app lock across sign-in and sign-out', () => {
     expect(await readTimeline('A')).toBeUndefined();
   });
 
+  it('sign-out deletes the chat store before the server has answered anything', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { user: { id: 'A', email: 'a@example.com' }, csrfToken: 'a-token' } });
+    let answer!: (value: { data: object }) => void;
+    vi.spyOn(api, 'post').mockReturnValue(new Promise(done => { answer = done; }));
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await waitFor(() => expect(result.current.user?.id).toBe('A'));
+    await new Promise<void>(done => { const opening = indexedDB.open('unihub-chat:A'); opening.onsuccess = () => { opening.result.close(); done(); }; });
+    let leaving!: Promise<void>;
+    act(() => { leaving = result.current.signOut(); });
+    await waitFor(async () => expect((await indexedDB.databases()).map(database => database.name)).not.toContain('unihub-chat:A'));
+    await act(async () => { answer({ data: {} }); await leaving; });
+  });
+
   it('a session of another person removes the previous person’s lock records and keeps the current one’s', async () => {
     await record('A');
     await record('B');
