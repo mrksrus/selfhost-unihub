@@ -199,7 +199,7 @@ export default {
   'Save the changed rules of this group?': 'Die geänderten Regeln dieser Gruppe speichern?',
   'Save the changed rules of {groupName}?': 'Die geänderten Regeln von {groupName} speichern?',
   'Save the changed rules?': 'Die geänderten Regeln speichern?',
-  'Saved changes are recorded in the activity log with your name.': 'Gespeicherte Änderungen werden mit deinem Namen im Aktivitätsprotokoll festgehalten.',
+  'Saved changes are recorded in the security log with your name.': 'Gespeicherte Änderungen werden mit deinem Namen im Sicherheitsprotokoll festgehalten.',
   'Screenshots in the apps': 'Screenshots in den Apps',
   'Set it up by {day}; after that you can only set it up or sign out.': 'Richte sie bis {day} ein; danach kannst du sie nur noch einrichten oder dich abmelden.',
   'Set it up soon; later you can only set it up or sign out.': 'Richte sie bald ein; später kannst du sie nur noch einrichten oder dich abmelden.',

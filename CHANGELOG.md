@@ -26,6 +26,11 @@ No database upgrade.
 - The articles are in English and German whatever the app's language is; a
   switch on the page changes them. How Help is written and checked is in
   [Help](docs/HELP.md).
+- Four screen texts said more than the app does and are corrected: Download
+  mode leaves the emails on the server as they are (folders you create,
+  rename or delete still change there), sender rules move mail when you
+  press Sort now, and what an administrator does for a person, a saved rule
+  and a corrected directory entry are recorded in the security log.
 
 ## 0.47.5 Sharing into UniHub
 

@@ -112,7 +112,7 @@ export default function MailRuleSettings() {
 
   return (
     <>
-      <SettingsSection title={t('Sender rules')} description={t('Move mail from a domain or sender into a folder as it arrives.')}>
+      <SettingsSection title={t('Sender rules')} description={t('Move mail from a domain or sender into a folder when you press Sort now.')}>
         <SettingsRow label={t('Sort the inbox')} description={sortCursor ? t('Part of the inbox is sorted.') : t('Apply the rules to mail already in the inbox.')}>
           <Button variant="outline" onClick={() => sort.mutate()} disabled={sort.isPending}>
             {sort.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{sortCursor ? t('Continue sorting') : t('Sort now')}

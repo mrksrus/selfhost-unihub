@@ -794,7 +794,7 @@ export default {
   'Undo: move the message back': ['Rückgängig: Nachricht zurückverschieben', 'Rückgängig: Nachrichten zurückverschieben'],
   'Undo: move {label} back': 'Rückgängig: {label} zurückverschieben',
   'Undo: rename {label} back': 'Rückgängig: {label} zurückbenennen',
-  'UniHub copies mail and never changes the server.': 'UniHub kopiert E-Mails und ändert den Server nie.',
+  'UniHub copies mail and leaves the emails on the server as they are.': 'UniHub kopiert E-Mails und lässt sie auf dem Server, wie sie sind.',
   'UniHub could not update its own copy yet. Delete the folder again to finish.': 'UniHub konnte seine eigene Kopie noch nicht aktualisieren. Lösche den Ordner erneut, um abzuschließen.',
   'UniHub fetches them for you, so their servers never see your address or device, but they can tell that the message was opened. Blocking them again cannot undo a request already made. These choices reset when you leave this message.': 'UniHub ruft sie für dich ab, deshalb sehen ihre Server nie deine Adresse oder dein Gerät, können aber erkennen, dass die Nachricht geöffnet wurde. Erneutes Blockieren macht eine bereits gestellte Anfrage nicht rückgängig. Diese Auswahl wird zurückgesetzt, wenn du die Nachricht verlässt.',
   'UniHub is locked. Unlock it and try again.': 'UniHub ist gesperrt. Entsperre es und versuche es erneut.',

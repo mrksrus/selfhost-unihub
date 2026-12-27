@@ -44,7 +44,7 @@ const modes: { value: Mode; title: string; summary: string; details: string[] }[
   {
     value: 'download',
     title: t('Download — keep a local copy'),
-    summary: t('UniHub copies mail and never changes the server.'),
+    summary: t('UniHub copies mail and leaves the emails on the server as they are.'),
     details: [
       t('Everything stays in UniHub, even after it is deleted on the server.'),
       t('Reading, starring and filing here stay in UniHub.'),

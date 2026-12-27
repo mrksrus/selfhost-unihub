@@ -302,7 +302,7 @@ export default {
   'Modules': 'Module',
   'More actions for {label}': 'Weitere Aktionen für {label}',
   'Move down': 'Nach unten',
-  'Move mail from a domain or sender into a folder as it arrives.': 'Verschiebt E-Mails einer Domain oder eines Absenders beim Eintreffen in einen Ordner.',
+  'Move mail from a domain or sender into a folder when you press Sort now.': 'Verschiebt E-Mails einer Domain oder eines Absenders in einen Ordner, wenn du „Jetzt sortieren“ wählst.',
   'Move to': 'Verschieben nach',
   'Move up': 'Nach oben',
   'Moves to {folder}': 'Verschiebt nach {folder}',

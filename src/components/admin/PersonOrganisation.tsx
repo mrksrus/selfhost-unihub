@@ -115,7 +115,7 @@ export function PersonDirectory({ person }: { person: Person }) {
   });
   if (!manage) return null;
   return (
-    <SettingsSection title={t('Company directory')} description={t('What colleagues see about {name} in the Company address book, beside the name and email. They fill it in themselves under Settings › Profile; a correction here is recorded in the activity log.', { name })}>
+    <SettingsSection title={t('Company directory')} description={t('What colleagues see about {name} in the Company address book, beside the name and email. They fill it in themselves under Settings › Profile; a correction here is recorded in the security log.', { name })}>
       {!person.is_active ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('{name} is not listed while the account is inactive. The entry is kept.', { name })}</p></SettingsBlock>
         : entry.data ? <DirectoryEntryForm id={`directory-${person.id}`} entry={entry.data} pending={correct.isPending} saveLabel={t('Save correction')} onSave={input => correct.mutate(input)} />
         : entry.error ? <SettingsBlock><ErrorState title={t('Could not load the directory entry')} error={entry.error} onRetry={() => void entry.refetch()} retrying={entry.isFetching} /></SettingsBlock>
