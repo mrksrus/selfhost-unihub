@@ -296,6 +296,20 @@ Evidence: `src/components/calendar/EventDialog.tsx`,
 (`EVENT_LENGTHS`), `api/src/services/settings-registry.ts`
 (`default_event_length`), `tools/e2e/tests/calendar/preferences.e2e.ts`.
 
+#### P-92 Calendar information, assignments and invitations are separate
+
+Accepted (maintainer), recorded 2026-12-21. Built in 0.42.1.
+
+Group calendars announce dates without a type picker or attendance prompt.
+Give projects their own group task lists. A member can take a task or add
+a personal reminder without answering a meeting. Preserve older combined
+calendars. Allow personal grants to override inherited calendar visibility
+in either direction. Keep invitation replies with the originating account
+even when the default for new items changes. Show whose calendar will
+change and who will be notified before an external write. See
+[Calendar collaboration](../CALENDAR.md#calendar-collaboration) for
+the implemented subset.
+
 #### P-91 An upgrade never silently deletes people's files
 
 Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0
@@ -968,7 +982,7 @@ Accepted, 2026-10-27 (maintainer's direction after the first agent e2e run:
 "start a goal or thread where the full roadmap gets just implemented and
 tested without me having to cover everything myself … I'm comfortable with
 switching the approach now"). Supersedes the habit of the maintainer testing
-every tracker row by hand; the five-step [version flow](version-flow.md) stays.
+every tracker row by hand; the [version flow](version-flow.md) stays.
 
 Agents implement each version and prove it end to end themselves: the web e2e
 harness (`tools/e2e`: the image's nginx, API, MariaDB, synthetic mail
@@ -1930,6 +1944,18 @@ mention it in PRs when something changes").
   ([P-42](#p-42-small-parts-a-blocking-bar-for-reviews-one-test-layer-per-behaviour):
   say it once, link instead of repeating).
 
+#### P-97 Every release carries the iPhone files
+
+Accepted 2026-12-27 (maintainer: "always release the most current .ipa iPhone
+app file in every release even if there were no changes, so users don't have
+to look for it").
+
+- Every GitHub release `v<version>` has `UniHub.ipa`, `UniHub-full.ipa` and
+  `SHA256SUMS`. When the iPhone app did not change, they are the files of the
+  release before, byte for byte, and the release text says since which version
+  they are the current ones.
+- How: [the version flow](version-flow.md), step 4.
+
 ## Open decisions and conflicts
 
 Open proposals do not override accepted decisions.
@@ -2182,15 +2208,3 @@ date it was superseded and a pointer to the replacement.
 > Evidence: `android/app/src/main/java/io/github/mrksrus/unihub/ContactsSync.kt`,
 > `ContactsServices.kt`, `MainActivity.kt`, `android/scripts/contacts-test.sh`,
 > `docs/ANDROID.md` (Contacts on the phone), CHANGELOG 0.22.0.
-
-#### P-92 Calendar information, assignments and invitations are separate
-
-Group calendars announce dates without a type picker or attendance prompt.
-Give projects their own group task lists. A member can take a task or add
-a personal reminder without answering a meeting. Preserve older combined
-calendars. Allow personal grants to override inherited calendar visibility
-in either direction. Keep invitation replies with the originating account
-even when the default for new items changes. Show whose calendar will
-change and who will be notified before an external write. See
-[Calendar collaboration](../CALENDAR.md#calendar-collaboration) for
-the implemented subset.
