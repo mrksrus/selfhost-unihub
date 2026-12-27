@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Loader2, Plus, X } from 'lucide-react';
 import { REMINDER_OPTIONS, isWriteTimeout, localDatetimeToIso, toDatetimeLocalValue, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
-import { defaultTaskList, isPlanned, listRefusal } from '@/lib/tasks';
+import { defaultTaskList, isPlanned, listRefusal, taskState } from '@/lib/tasks';
 import type { AssignTo, TaskActions } from '@/hooks/use-task-actions';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -180,7 +180,7 @@ export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t('Edit task')}</DialogTitle>
-          <DialogDescription>{t('Saving marks the task as changed.')}</DialogDescription>
+          <DialogDescription>{task && taskState(task) !== 'open' ? t('Saving keeps the task\'s state.') : t('Saving marks the task as changed.')}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">

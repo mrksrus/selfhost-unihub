@@ -758,7 +758,8 @@ in `api/src/contracts/tasks.ts`.
 - **States.** A task is To do (`todo_status` null), `in_progress` or `done`;
   `in_progress` counts as open in the list, ToDo's sections, reminders, the
   order and the widgets. Saving an edit or "Move to another time" keeps a
-  task in progress. A subtask answers `state` (`open`, `in_progress`,
+  task in progress, done or cancelled, with the time it was done. A subtask
+  answers `state` (`open`, `in_progress`,
   `done`); a done subtask is never in progress. A subtask that becomes in
   progress makes its task in progress in the same write, unless the task is
   done or cancelled. The subtask's answer does not carry the task, so the

@@ -126,13 +126,23 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   assert.deepEqual(told('blair'), [['Task done', 'Alex Manager finished Order paper']], 'done by someone else tells who gave it');
   await status(alex, task.id, null);
 
-  // ── An edit and a time move keep a task in progress; a planned task stays out of a server's calendar ──
+  // ── An edit and a time move keep a task's state; a planned task stays out of a server's calendar ──
   const dated = (await call(blair, 'POST', '/api/calendar/events', { title: 'Print flyers', start_time: '2031-05-01T09:00:00Z', end_time: '2031-05-01T10:00:00Z', calendar_id: team.id })).event;
   await status(blair, dated.id, 'in_progress');
   await status(blair, dated.id, 'changed');
   await status(blair, dated.id, 'time_moved', { start_time: '2031-05-02T09:00:00Z', end_time: '2031-05-02T10:00:00Z' });
   const moved = await read(blair, dated.id);
   assert.deepEqual([moved.todo_status, moved.start_time], ['in_progress', '2031-05-02T09:00:00.000Z']);
+  // A done or cancelled one stays that too, with the time it was done.
+  await status(blair, dated.id, 'done');
+  await pool.execute("UPDATE calendar_events SET done_at = '2031-04-01 08:00:00' WHERE id = ?", [dated.id]);
+  await status(blair, dated.id, 'changed');
+  await status(blair, dated.id, 'time_moved', { start_time: '2031-05-03T09:00:00Z', end_time: '2031-05-03T10:00:00Z' });
+  const kept = await read(blair, dated.id);
+  assert.deepEqual([kept.todo_status, kept.done_at, kept.start_time], ['done', '2031-04-01T08:00:00.000Z', '2031-05-03T09:00:00.000Z']);
+  await status(blair, dated.id, 'cancelled');
+  await status(blair, dated.id, 'changed');
+  assert.equal((await read(blair, dated.id)).todo_status, 'cancelled');
   await status(blair, dated.id, null);
   const deadline = (await call(blair, 'POST', `/api/calendar/events/${dated.id}/subtasks`, { title: 'Proofread', due_date: '2031-04-30' })).subtask;
   assert.equal(deadline.due_date, '2031-04-30');

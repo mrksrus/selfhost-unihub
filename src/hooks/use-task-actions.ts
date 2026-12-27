@@ -93,7 +93,7 @@ export function useTaskActions() {
     onError: failed(t('Could not create the task')),
   });
 
-  // Editing a task marks it as changed, so its history shows it moved on from the original plan.
+  // Editing an open task marks it as changed, so its history shows it moved on from the original plan; the server leaves any other state as it is.
   const update = useSessionMutation({
     mutationFn: async ({ id, update }: { id: string; update: Partial<CalendarEvent> }) => {
       await calendarApi.updateEvent(id, update);

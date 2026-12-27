@@ -39,6 +39,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
 - Pages open faster with a long calendar: a page no longer loads all your
   events for its own reminders. It loads the coming 8 days, and only on a
   device with notifications on.
+- A done or cancelled task stays done or cancelled when you edit it, with the
+  time it was done, and its reminders stay quiet.
 
 ## 0.49.1 Mail
 

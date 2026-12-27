@@ -936,15 +936,12 @@ export = {
       const editor = !!level && calendarShares.atLeast(level, 'edit');
       if (!editor && !['done', 'in_progress', null].includes(todo_status!)) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
 
-      // Saving an edit or moving the time keeps a task in progress.
-      const updates = ["todo_status = IF(todo_status = 'in_progress' AND ? IN ('changed', 'time_moved'), todo_status, ?)"];
-      const params = [todo_status || null, todo_status || null];
-
-      if (todo_status === 'done') {
-        updates.push('done_at = NOW()');
-      } else {
-        updates.push('done_at = NULL');
-      }
+      // An edit or a new time leaves a task in progress, done or cancelled as it is. done_at first: it reads the state as it was.
+      const edited = todo_status === 'changed' || todo_status === 'time_moved';
+      const updates = edited
+        ? ["done_at = IF(todo_status = 'done', done_at, NULL)", "todo_status = IF(todo_status IN ('in_progress', 'done', 'cancelled'), todo_status, ?)"]
+        : [`done_at = ${todo_status === 'done' ? 'NOW()' : 'NULL'}`, 'todo_status = ?'];
+      const params = [todo_status || null];
 
       if (todo_status === 'time_moved' && (start_time || end_time)) {
         const currentStartMs = parseDatetimeToMillis(currentEvents[0].start_time);
