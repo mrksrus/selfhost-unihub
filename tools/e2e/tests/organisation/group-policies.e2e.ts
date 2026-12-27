@@ -65,6 +65,7 @@ test('[30-04] alex, a member, is told about the group\'s rule and sees the contr
     await app.open('/settings?section=bin');
     const notice = screen.getByRole('dialog', NOTICE);
     await expect(notice).toBeVisible();
+    await expect(notice.getByText(/those of your groups/)).toBeVisible();
     await notice.getByRole('button', 'OK', { exact: true }).tap();
     await expect(notice).toBeHidden();
     await expect(screen.getByRole('button', 'Empty bin')).toBeDisabled();

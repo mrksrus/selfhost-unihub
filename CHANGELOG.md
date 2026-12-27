@@ -21,6 +21,8 @@ Fixes for accounts, groups and Admin.
   afterwards.
 - **Deactivate** no longer promises that activating brings everything back: a
   calendar handed over or deleted while deactivating stays so.
+- The notice about changed rules no longer says that a rule for one group
+  applies to everyone on the server.
 
 ## 0.49.2 Calendar and ToDo
 
