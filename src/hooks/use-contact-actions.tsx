@@ -40,7 +40,8 @@ export function useContactActions() {
     mutationFn: (id: string) => contactsApi.remove(id),
     // Deleted contacts wait in the bin; the notice offers Undo.
     onSuccess: binItemIds => { refresh(); bin.movedToBin(tn('{count} contact', '{count} contacts', 1), binItemIds); },
-    onError: failed(t('Could not delete the contact')),
+    // It may be gone already: the list then shows so.
+    onError: error => { refresh(); failed(t('Could not delete the contact'))(error); },
   });
 
   const removeMany = useSessionMutation({
