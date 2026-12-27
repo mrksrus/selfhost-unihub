@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import type { Email, MailAccount } from '@/lib/mail-api';
 import { userSettingsQueryOptions, type UserSettingValues } from '@/lib/settings-api';
-import { composeBody, htmlToPlainText, quoteOf, responseRecipients, responseSubject } from '@/lib/compose-body';
+import { composeBody, quoteOf, responseRecipients, responseSubject } from '@/lib/compose-body';
+import { htmlToPlainText } from '@/lib/html-text';
 import { useMailCompose } from '@/hooks/use-mail-compose';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
 import { MailComposeDialog, MailComposeDialogs, MailInlineCompose } from '@/components/mail/MailCompose';
@@ -118,6 +119,12 @@ describe('a forward and its quote', () => {
     expect(quote.html).not.toMatch(/sender\.example|steal|\/api\/mail\/attachments/);
     // Plain text is quoted as text.
     expect(quote.text).toMatch(/> Here is the quote$/);
+  });
+
+  it('quotes the words of a text part that holds HTML, not its tags', () => {
+    const quote = quoteOf({ ...received, body_html: null, body_text: '<html><head><style>p{color:red}</style></head><body><p>Dear Sam,</p><p>1 &lt; 2</p></body></html>' } as Email, 'reply', null);
+    expect(quote.text).toMatch(/\n\n> Dear Sam,\n> 1 < 2$/);
+    expect(quote.html).toMatch(/<blockquote><p>Dear Sam,<br>1 &lt; 2<\/p><\/blockquote>$/);
   });
 
   it('in the plain-text version every paragraph and every quote keeps its own line', () => {

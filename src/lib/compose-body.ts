@@ -1,4 +1,5 @@
 import type { Email, MailAccount } from '@/lib/mail-api';
+import { htmlToPlainText, wordsOf } from '@/lib/html-text';
 import { escapeHtml, plainTextToHtml, quotedHtml, sanitizeComposeHtml } from '@/lib/mail-compose';
 import { t } from '@/i18n';
 import { messageDate } from '@/lib/mail-times';
@@ -14,41 +15,6 @@ export interface BodyParts {
   intro?: { html: string | null; text: string } | null;
   /** The quoted message of a reply or forward. */
   quote?: { html: string; text: string } | null;
-}
-
-// Marks where a block starts until the lines are made.
-const BLOCK_START = '\uE000';
-
-/** The lines of a text with block marks: a block starts a new line only after text on the same line. */
-const tidyLines = (text: string) => text.split('\n')
-  .flatMap(line => { const parts = line.split(BLOCK_START); return parts.filter((part, index) => part.trim() || index === parts.length - 1); })
-  .map(line => line.replace(/^ +/, '')).join('\n')
-  .replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-
-/** Text of composed HTML: paragraphs and line breaks become new lines, a quote's lines start with "> ". */
-export function htmlToPlainText(html: string) {
-  if (!html) return '';
-  const template = document.createElement('template');
-  template.innerHTML = html.split(BLOCK_START).join('');
-  const content = template.content;
-  content.querySelectorAll('script, style, noscript, template').forEach(node => node.remove());
-  // A line break in the source is a space on the screen; a quoted message brings many.
-  const texts = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
-  while (texts.nextNode()) {
-    const text = texts.currentNode as Text;
-    if (!text.parentElement?.closest('pre')) text.data = text.data.replace(/[ \t\r\n]+/g, ' ');
-  }
-  content.querySelectorAll('br').forEach(node => node.replaceWith('\n'));
-  content.querySelectorAll('hr').forEach(node => node.replaceWith('\n--------\n'));
-  content.querySelectorAll('td, th').forEach(node => node.append(' '));
-  // A block ends its line, and starts a new one after text on the same line
-  // ("Name<div>Company</div>", as the editor writes a second line).
-  content.querySelectorAll('p, div, li, tr, h1, h2, h3, h4').forEach(node => { node.prepend(BLOCK_START); node.append('\n'); });
-  // The inner quotes first: a quote in a quote is marked twice.
-  Array.from(content.querySelectorAll('blockquote')).reverse().forEach(node => {
-    node.replaceWith(`\n${tidyLines(node.textContent || '').split('\n').map(line => `> ${line}`).join('\n')}\n`);
-  });
-  return tidyLines(content.textContent || '');
 }
 
 /** The account's signature in the given format, with the usual "-- " separator; empty without one. */
@@ -89,7 +55,7 @@ export function quoteOf(email: Email, mode: ResponseMode, timeZone: string | nul
   const label = mode === 'forward' ? t('Forwarded Message') : t('Original Message');
   const sender = email.from_name || email.from_address;
   const date = messageDate(email.received_at, timeZone);
-  const body = email.body_text || '';
+  const body = wordsOf(email.body_text || '');
   return {
     // i18n-skip: markup around the words
     html: `<p><strong>${label}</strong><br>${t('From:')} ${escapeHtml(sender)}<br>${t('Date:')} ${escapeHtml(date)}</p><blockquote>${email.body_html ? quotedHtml(email.body_html) : plainTextToHtml(body)}</blockquote>`,

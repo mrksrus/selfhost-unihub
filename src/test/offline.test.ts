@@ -45,6 +45,13 @@ describe('offline endpoint parity', () => {
     expect(resolveOfflineEndpoint(snapshot(), '/mail/emails/not-saved')).toMatchObject({ status: 404 });
     expect(resolveOfflineEndpoint(snapshot(), '/mail/attachments/attachment')).toMatchObject({ status: 503 });
   });
+  it('previews a text part that holds HTML as its words, and opens the message as it was sent', () => {
+    const saved = snapshot();
+    const html = `<html><head><style>${'p{color:red}'.repeat(200)}</style></head><body><p>Your order</p></body></html>`;
+    saved.emails = [html, '<b@example.test> wrote: use <b>'].map((body_text, index) => ({ id: `m${index}`, mail_account_id: 'mail-1', folder: 'inbox', received_at: `2026-09-06T1${2 - index}:00:00Z`, body_text }));
+    expect(resolveOfflineEndpoint(saved, '/mail/emails')).toMatchObject({ data: { emails: [{ body_text: 'Your order' }, { body_text: '<b@example.test> wrote: use <b>' }] } });
+    expect(resolveOfflineEndpoint(saved, '/mail/emails/m0')).toMatchObject({ data: { email: { body_text: html } } });
+  });
   it('handles virtual starred, account filters, search, pagination and count opt-out', () => {
     expect(data('/mail/emails?folder=starred&account_id=all').emails).toHaveLength(2);
     expect(data('/mail/emails?folder=starred&account_id=mail-1&search=searchable').emails).toHaveLength(1);
