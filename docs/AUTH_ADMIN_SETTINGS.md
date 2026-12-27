@@ -487,12 +487,15 @@ changed, and a manager's `group.renamed`,
 `group.member_added`, `group.member_removed`; a policy change names its
 target, the installation or the group), a calendar's change of owner
 (`admin.calendar_handed_over`, `admin.calendar_binned`,
-`admin.calendar_archived`, `admin.calendar_unarchived`, and a group
-manager's hand-over at once, `calendar.handed_over`, each with the
+`admin.calendar_archived`, `admin.calendar_unarchived`, and `calendar.handed_over`
+for a group manager's hand-over at once and for the calendars left by a person
+who deletes their own account, each with the
 calendar's id and the person whose calendar it was), and the removal of a person's mail
 data: disconnecting a mail account (`mail.account_disconnected`) and deleting
 it with UniHub's copy of its mail (`mail.account_purged`), and AI connections
-made, changed, revoked, refused and used (`ai.*`, [AI access](AI_ACCESS.md#logging)). Each entry names
+made, changed, revoked, refused and used (`ai.*`, [AI access](AI_ACCESS.md#logging)). Every action
+of `AUDIT_ACTIONS` has its sentence in the page's list (`src/lib/admin-api.ts`,
+a test compares the two). Each entry names
 the actor, the account concerned, the address and the request id; details hold
 only a role or mode, or for mail the account's id and the numbers of messages
 and calendar events removed, never a password, code, token or mail address. Entries about an account that later

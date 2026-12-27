@@ -29,6 +29,8 @@ Fixes for accounts, groups and Admin.
   activated.
 - A directory entry you are typing keeps your text when the entry changes on
   the server meanwhile.
+- **Admin › Security › Events** has words for every entry, such as a downloaded
+  backup, and says that a rule was removed instead of "to ?".
 - **Admin › S/MIME** opens on Safari before 16.4.
 - The notice about changed rules no longer says that a rule for one group
   applies to everyone on the server.
