@@ -41,7 +41,7 @@ Related: [Stop an email after pressing Send](help:mail-stop-sending)
 
 ## admin
 
-Settings › Mail and rules › Optional compose features: **Send later** and **Send delay** (Off, 30 seconds, 1 minute, 5 minutes, 15 minutes). Both are each person's own and off by default. An administrator can lock **Send later**; the person then sees "Set by your administrator".
+Settings › Mail and rules › Optional compose features: **Send later** and **Send delay** (Off, 30 seconds, 1 minute, 5 minutes, 15 minutes). Both are each person's own and off by default.
 
 ### How it works
 

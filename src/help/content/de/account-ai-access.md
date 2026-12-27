@@ -49,7 +49,7 @@ Verwaltung › Richtlinien › **KI-Zugriff**.
 - **Längste Verbindung**: 7, 30, 90 (Standard) oder 180 Tage.
 - **Verbindungen pro Person**: 1, 2, 3 (Standard), 5 oder 10. Ein kleinerer Wert widerruft sofort die am längsten nicht verwendeten.
 
-Gruppen machen es strenger, und es gilt die strengste Regel: Eine Gruppe, in der die vier Datenzeilen auf Aus stehen, hält ihre Mitglieder draußen. Eine Änderung erreicht bestehende Verbindungen bei ihrem nächsten Aufruf.
+Eine Gruppe kann **Was eine Verbindung höchstens darf** und die vier Datenzeilen strenger machen, und es gilt die strengste Regel: Eine Gruppe, in der die vier Datenzeilen auf Aus stehen, hält ihre Mitglieder draußen. Die übrigen Regeln gelten nur für alle. Eine Änderung erreicht bestehende Verbindungen bei ihrem nächsten Aufruf.
 
 ### So funktioniert es
 

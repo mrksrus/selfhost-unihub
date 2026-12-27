@@ -41,7 +41,7 @@ Verwandt: [Eine E-Mail nach dem Senden noch stoppen](help:mail-stop-sending)
 
 ## admin
 
-Einstellungen › E-Mail und Regeln › Optionale Funktionen beim Schreiben: **Später senden** und **Sendeverzögerung** (Aus, 30 Sekunden, 1 Minute, 5 Minuten, 15 Minuten). Beide Einstellungen gelten pro Person und sind standardmäßig ausgeschaltet. Die Administration kann **Später senden** sperren; die Person sieht dann „Von der Administration festgelegt“.
+Einstellungen › E-Mail und Regeln › Optionale Funktionen beim Schreiben: **Später senden** und **Sendeverzögerung** (Aus, 30 Sekunden, 1 Minute, 5 Minuten, 15 Minuten). Beide Einstellungen gelten pro Person und sind standardmäßig ausgeschaltet.
 
 ### So funktioniert es
 

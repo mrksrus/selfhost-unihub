@@ -25,7 +25,7 @@ To see every email on its own row again, turn **Conversations** off. The setting
 
 ## admin
 
-Settings › Mail and rules › Reading › **Conversations**. Off by default, stored with the account, lockable by an administrator.
+Settings › Mail and rules › Reading › **Conversations**. Off by default, stored with the account.
 
 ### How it works
 

@@ -54,7 +54,7 @@ Nach der Anmeldung fragt die Android-App einmal je Server, sofern die Person min
 
 ### Was du festlegen kannst
 
-Verwaltung › Richtlinien › Kontakte › **Kontakte auf dem Telefon**. Verboten: Die Anfragen des Telefons bekommen 403 `MODULE_DISABLED`, und **Auf meinen Telefonen** ist ausgegraut. Bei einer Änderung meldet UniHub: „Telefone entfernen UniHub-Kontakte beim nächsten Abgleich; in UniHub bleiben sie. Änderungen, die seit dem letzten Abgleich auf einem Telefon gemacht wurden, gehen verloren.“
+Verwaltung › Richtlinien › Telefon und offline › **Kontakte auf dem Telefon**. Verboten: Die Anfragen des Telefons bekommen 403 `MODULE_DISABLED`, und **Auf meinen Telefonen** ist ausgegraut. Bei einer Änderung meldet UniHub: „Telefone entfernen UniHub-Kontakte beim nächsten Abgleich; in UniHub bleiben sie. Änderungen, die seit dem letzten Abgleich auf einem Telefon gemacht wurden, gehen verloren.“
 
 ### Grenzen
 

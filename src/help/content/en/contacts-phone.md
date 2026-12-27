@@ -54,7 +54,7 @@ After sign-in the Android app asks once per server, when the person has at least
 
 ### What you can set
 
-Admin › Policies › Contacts › **Contacts on the phone**. Forbidden: the phone's requests get 403 `MODULE_DISABLED`, and **On my phones** is greyed. On a change UniHub says: "Phones remove UniHub contacts at their next sync; they stay in UniHub. Changes made on a phone since its last sync are lost."
+Admin › Policies › Phone and offline › **Contacts on the phone**. Forbidden: the phone's requests get 403 `MODULE_DISABLED`, and **On my phones** is greyed. On a change UniHub says: "Phones remove UniHub contacts at their next sync; they stay in UniHub. Changes made on a phone since its last sync are lost."
 
 ### Limits
 

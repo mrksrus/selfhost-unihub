@@ -49,7 +49,7 @@ Admin › Policies › **AI access**.
 - **Longest connection**: 7, 30, 90 (default) or 180 days.
 - **Connections per person**: 1, 2, 3 (default), 5 or 10. Lowering it revokes the least recently used at once.
 
-Groups make it stricter, and the strictest applies: a group with the four data rows Off keeps its members out. A change reaches live connections at their next call.
+A group can make **Most a connection may do** and the four data rows stricter, and the strictest applies: a group with the four data rows Off keeps its members out. The other rules are for everyone only. A change reaches live connections at their next call.
 
 ### How it works
 

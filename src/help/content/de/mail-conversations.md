@@ -25,7 +25,7 @@ Um wieder jede E-Mail in einer eigenen Zeile zu sehen, schalte **Unterhaltungen*
 
 ## admin
 
-Einstellungen › E-Mail und Regeln › Lesen › **Unterhaltungen**. Standardmäßig aus, mit dem Konto gespeichert, von der Administration sperrbar.
+Einstellungen › E-Mail und Regeln › Lesen › **Unterhaltungen**. Standardmäßig aus, mit dem Konto gespeichert.
 
 ### So funktioniert es
 
