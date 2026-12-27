@@ -159,6 +159,8 @@ class Engine implements ChatEngine {
   private flushAgain = false;
   /** What the server last said of people: senders, members and direct peers. */
   private readonly people = new Map<string, Pick<ChatSender, 'name' | 'active'>>();
+  /** Senders whose account is gone, while this device's messages still carry their id. */
+  private readonly deleted = new Set<string>();
   private readonly memberLists = new Map<string, ChatMember[]>();
   /** The chats whose members a sync reads again (null: all of them): every message is a hint on every member's device. */
   private readonly membersDue = new Set<string | null>();
@@ -367,7 +369,7 @@ class Engine implements ChatEngine {
   /** What the server last said of a person: a direct chat's peer, a member or a sender. */
   private person(userId: string | null, conversation?: ChatConversation) {
     if (!userId) return undefined;
-    return this.people.get(userId) ?? (conversation?.kind === 'direct' && conversation.peer.user_id === userId ? conversation.peer : undefined);
+    return conversation?.kind === 'direct' && conversation.peer.user_id === userId ? conversation.peer : this.people.get(userId);
   }
 
   private nameOf(userId: string | null, conversation?: ChatConversation) {
@@ -411,7 +413,7 @@ class Engine implements ChatEngine {
         kind: 'message', id: record.id, seq, sender_user_id: sender,
         sender_name: fromMe ? this.me.name : known?.active ? known.name : (record as Stored).sender_name,
         // A deleted person's messages on this device still name them; in the chat with them the peer says they are gone.
-        former_colleague: !fromMe && (!sender || known?.active === false || (conversation?.kind === 'direct' && conversation.peer.user_id === null)), from_me: fromMe, mentions, mentions_me: !fromMe && mentions.includes(this.me.id),
+        former_colleague: !fromMe && (!sender || this.deleted.has(sender) || known?.active === false || (conversation?.kind === 'direct' && conversation.peer.user_id === null)), from_me: fromMe, mentions, mentions_me: !fromMe && mentions.includes(this.me.id),
         text: record.text, files: 'deleted' in record && record.deleted ? [] : this.fileStates(record.files, sending),
         reply_to: null, edited: false, deleted: 'deleted' in record && record.deleted,
         unreadable: 'unreadable' in record && record.unreadable, created_at: record.created_at,
@@ -545,7 +547,27 @@ class Engine implements ChatEngine {
   }
 
   private async loadMembers(conversationId: string) {
-    this.setMembers(conversationId, await chatApi.members(conversationId));
+    const before = this.memberLists.get(conversationId);
+    const members = await chatApi.members(conversationId);
+    this.setMembers(conversationId, members);
+    if (!before || before.some(member => !members.some(({ user_id }) => user_id === member.user_id))) await this.findDeleted(conversationId, members).catch(() => undefined);
+  }
+
+  /** Whoever wrote here and is no member any more left the chat or was deleted: the server empties a deleted person's messages, so the newest one of each is asked for. */
+  private async findDeleted(conversationId: string, members: ChatMember[]) {
+    const newest = new Map<string, Stored>();
+    for (const record of this.messages.values()) {
+      const sender = record.sender_user_id;
+      if (record.conversation_id !== conversationId || record.kind !== 'message' || !sender || sender === this.me.id || this.deleted.has(sender) || members.some(({ user_id }) => user_id === sender)) continue;
+      if (record.seq > (newest.get(sender)?.seq ?? 0)) newest.set(sender, record);
+    }
+    for (const [sender, { id, seq }] of newest) {
+      const { messages: [found], senders } = await chatApi.messages(conversationId, seq - 1, 1);
+      if (found?.id !== id) continue;
+      if (found.sender_user_id) senders.forEach(person => this.people.set(person.user_id, person));
+      else this.deleted.add(sender);
+    }
+    if (newest.size) this.changed(conversationId);
   }
 
   private setMembers(conversationId: string, members: ChatMember[]) {

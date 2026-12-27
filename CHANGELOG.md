@@ -24,6 +24,9 @@ Fixes for accounts, groups and Admin.
 - **Deactivate** and **Delete person** say when the list of what the person
   shares is loading or could not be loaded, and offer to try again.
 - **Search contacts** works in a shared address book's bin, by name.
+- In a chat, "former colleague" stays on a deleted person's messages after a
+  reload, and appears or goes at once when a colleague is deactivated or
+  activated.
 - The notice about changed rules no longer says that a rule for one group
   applies to everyone on the server.
 

@@ -8,7 +8,7 @@ import { attachmentsRoot, rawRoot, mailPathUnderRoot, ownedMailPath } from './ma
 import { RECORDINGS_ROOT, deleteRecordingFiles } from './recordings';
 import { exportsRoot } from './export-jobs';
 import { photosRoot } from './contact-photos';
-import { realtime } from './realtime';
+import { publishChatChanged, realtime } from './realtime';
 import { fileRemovalGate } from './file-removal-gate';
 import { log } from '../log';
 import { assertFinalStep } from './final-step';
@@ -30,6 +30,8 @@ import { hintCalendarReach } from './calendar-shares';
 import { recordAudit, recordAuditAfter } from './audit';
 import { utcIso as iso } from './sql';
 import { msg, s } from '../i18n';
+
+const chat = () => require('./chat') as typeof import('./chat');
 
 type DeleteActor = 'self' | 'admin';
 interface DeleteUserResult { files: { removed: number; failed: number; deferred?: boolean } }
@@ -90,6 +92,8 @@ async function deleteUserNow(userId: string, { actor, actorId = null, req = null
   const mail = require('./mail') as typeof import('./mail');
   const [accounts] = await db.execute<(RowDataPacket & { id: string })[]>('SELECT id FROM mail_accounts WHERE user_id = ?', [userId]);
   const pauses: Awaited<ReturnType<typeof mail.stopOwnedMailAccountWork>>[] = [];
+  // Read before their membership goes: the chats that then show a former colleague.
+  const chats = await chat().chatsOf(userId);
   let removed: { deleted: boolean; files: Set<string>; recordingPaths: string[]; keptCalendars: string[] };
   try {
     for (const account of accounts) pauses.push(await mail.stopOwnedMailAccountWork(account.id, actor === 'admin' ? 'Account deleted by an administrator' : 'Account deleted'));
@@ -101,6 +105,7 @@ async function deleteUserNow(userId: string, { actor, actorId = null, req = null
   // The person's accounts and jobs are gone, and with them their turns.
   for (const pause of pauses) await mail.endOwnedMailAccountStop(pause);
   if (!removed.deleted) throw notFound('USER_NOT_FOUND', 'User not found');
+  for (const { id, people } of chats) publishChatChanged(people, id);
   for (const calendarId of removed.keptCalendars) await hintCalendarReach(calendarId).catch(() => undefined);
 
   // The rows are gone; while an instance backup copies files, they go after it.
@@ -321,8 +326,9 @@ async function setPersonActive(adminId: string, id: string, active: boolean, req
   });
   if (!found) return false;
   if (!active) realtime.closeUser(id);
-  // The company directory gained or lost the person.
+  // The company directory gained or lost the person, and their chats show how they stand.
   await hintEveryone().catch(() => undefined);
+  for (const { id: chatId, people } of await chat().chatsOf(id).catch(() => [])) publishChatChanged(people, chatId);
   await recordAuditAfter({ action: active ? 'admin.user_activated' : 'admin.user_deactivated', actorId: adminId, targetUserId: id, req });
   return true;
 }

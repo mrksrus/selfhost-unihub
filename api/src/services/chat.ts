@@ -824,6 +824,13 @@ async function notificationSource(userId: string, messageId: string, executor: S
   return { sender: row.sender ? String(row.sender) : 'Deleted person', chat: row.name === null ? null : String(row.name), mentioned };
 }
 
+/** The chats a person is in, active or not, each with its other people: whom to tell once the person was deactivated, activated or deleted. */
+async function chatsOf(userId: string): Promise<{ id: string; people: string[] }[]> {
+  const groups = (await groupsOf(userId)).map(({ id }) => ({ kind: 'group' as const, id }));
+  const ids = await Promise.all([{ kind: 'user' as const, id: userId }, ...groups, { kind: 'everyone' as const }].map(principal => grantedTo('conversation', principal)));
+  return Promise.all([...new Set(ids.flat())].map(async id => ({ id, people: (await conversationPeople(id)).filter(person => person !== userId) })));
+}
+
 // --- Presence ---------------------------------------------------------------------------
 
 // The state last sent per person; while it is held, later changes wait for its timer.
@@ -856,5 +863,5 @@ export type { ChatNotificationSource };
 export {
   CALL_PEOPLE, peerState, otherOf, listConversations, startConversation, createGroup, confirmJoined, postMessage, fetchMessages, deleteMessage, moveMarks,
   storeArchive, listArchive, notificationSource,
-  renameChat, addChatMembers, removeChatMember, leaveChat, unfollowChat, unfollowDeletedGroup, followedGroupChanged, chatMembers, setNotify, chatCandidates,
+  chatsOf, renameChat, addChatMembers, removeChatMember, leaveChat, unfollowChat, unfollowDeletedGroup, followedGroupChanged, chatMembers, setNotify, chatCandidates,
 };

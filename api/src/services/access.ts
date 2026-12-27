@@ -342,7 +342,7 @@ async function conversationsReach(ids: readonly string[], executor: SqlExecutor 
 }
 
 /** The resources of a kind a principal holds a grant on (the chats that follow a group). */
-async function grantedTo(kind: AccessKind, principal: Exclude<Principal, { kind: 'everyone' }>, executor: SqlExecutor = db): Promise<string[]> {
+async function grantedTo(kind: AccessKind, principal: Principal, executor: SqlExecutor = db): Promise<string[]> {
   const [rows] = await executor.execute<RowDataPacket[]>('SELECT resource_id FROM grants WHERE resource_kind = ? AND principal_kind = ? AND principal_id = ? ORDER BY resource_id',
     [kind, ...principalKey(principal)]);
   return rows.map(row => String(row.resource_id));

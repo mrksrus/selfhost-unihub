@@ -54,7 +54,7 @@ export const chatApi = {
   createGroup: (id: string, body: ChatGroupCreateRequest) => data(api.post(`${conversation(id)}/groups`, body)),
   joined: (groupId: string) => data(api.post(`/chat/groups/${encodeURIComponent(groupId)}/joined`)),
   post: async (id: string, body: ChatMessageCreateRequest): Promise<ChatMessage> => (await data(api.post<ChatMessageResponse>(`${conversation(id)}/messages`, body))).message,
-  messages: (id: string, after: number) => data(api.get<ChatMessagesResponse>(`${conversation(id)}/messages?after=${after}&limit=200`)),
+  messages: (id: string, after: number, limit = 200) => data(api.get<ChatMessagesResponse>(`${conversation(id)}/messages?after=${after}&limit=${limit}`)),
   delete: (messageId: string) => data(api.delete<ChatMessageDeletedResponse>(`/chat/messages/${encodeURIComponent(messageId)}`)),
   marks: (id: string, body: ChatMarksRequest) => data(api.put<ChatMarksResponse>(`${conversation(id)}/marks`, body)),
   storeArchive: (body: ChatArchiveRequest) => data(api.post('/chat/archive', body)),
