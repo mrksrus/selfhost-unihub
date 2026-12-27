@@ -16,6 +16,7 @@ import AppSidebar from './AppSidebar';
 import { SidebarContext } from './page-panel';
 import { usePersistedFlag } from '@/hooks/use-persisted-flag';
 import BottomNav from './BottomNav';
+import { PageErrorBoundary } from './PageErrorBoundary';
 import GlobalCommandPalette from '@/components/GlobalCommandPalette';
 import { MailPeek } from '@/components/mail/MailPeek';
 import { emitAppEvent } from '@/lib/app-events';
@@ -98,7 +99,7 @@ const AppLayout = () => {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [folded, setFolded] = usePersistedFlag('unihub:sidebar:folded');
   const sidebar = useMemo(() => ({ slot, folded }), [slot, folded]);
-  const { pathname, search } = useLocation();
+  const { pathname, search, key } = useLocation();
   useEffect(() => { if (!pathname.startsWith('/chat')) beforeChat.path = pathname + search; }, [pathname, search]);
 
   // Help is read without signing in, and without the server: alone, without the shell.
@@ -111,7 +112,8 @@ const AppLayout = () => {
 
   if (loading) return <StartingScreen />;
 
-  if (alone) return <div className="h-dvh overflow-hidden bg-background pt-[env(safe-area-inset-top,0px)]"><Outlet /></div>;
+  const page = <PageErrorBoundary at={key}><Outlet /></PageErrorBoundary>;
+  if (alone) return <div className="h-dvh overflow-hidden bg-background pt-[env(safe-area-inset-top,0px)]">{page}</div>;
 
   if (!user) {
     // An email link's composer and a waiting share (src/pages/SharePage.tsx) open once signed in.
@@ -154,9 +156,7 @@ const AppLayout = () => {
       <main className="flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top,0px)] md:pt-0">
         <OfflineBanner />
         <TwoFactorReminder />
-        <div className="min-h-0 flex-1">
-          <Outlet />
-        </div>
+        <div className="min-h-0 flex-1">{page}</div>
       </main>
       <GlobalCommandPalette />
       <MailPeek />

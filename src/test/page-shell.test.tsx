@@ -38,6 +38,7 @@ function mount(path = '/contacts') {
                   <PageHeader title="Contacts" scope="All contacts" />
                 </PageShell>} />
               <Route path="/mail" element={<PageShell panel={<PanelItem>Inbox</PanelItem>} panelLabel="Folders"><PageHeader title="Mail" /></PageShell>} />
+              <Route path="/dashboard" element={<BrokenPage />} />
               <Route path="/settings" element={
                 <PageShell panel={<PanelItem>Profile</PanelItem>} panelLabel="Settings sections" panelBeside><PageHeader title="Settings" scope="Profile" /></PageShell>} />
             </Route>
@@ -47,6 +48,7 @@ function mount(path = '/contacts') {
     </QueryClientProvider>,
   );
 }
+function BrokenPage(): never { throw new Error('This page cannot be drawn'); }
 const sidebar = () => screen.getAllByRole('navigation', { name: 'Main' })[0];
 
 beforeEach(() => {
@@ -104,6 +106,19 @@ describe('the sidebar and a page\'s lists', () => {
     expect(sidebar().contains(sections)).toBe(false);
     expect(within(sidebar()).getByRole('link', { name: 'Contacts' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Profile', expanded: false })).not.toBeInTheDocument();
+  });
+});
+
+describe('a page that cannot be drawn', () => {
+  it('says so in its own place; the navigation around it stays and opens another page', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mount('/dashboard');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong on this page');
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+    fireEvent.click(within(sidebar()).getByRole('link', { name: 'Contacts' }));
+    expect(await screen.findByRole('heading', { name: 'Contacts' })).toBeInTheDocument();
+    expect(screen.queryByText('Something went wrong on this page')).not.toBeInTheDocument();
+    logged.mockRestore();
   });
 });
 
