@@ -4,7 +4,7 @@ import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/reac
 import { useNavigate } from 'react-router-dom';
 import { deleteDraft, fetchAttachment, saveDraft, sendDraft, sendMessage, type AttachmentPayload, type DraftInput, type OutgoingMessage, type ReplyThreading } from '@/lib/mail-compose-api';
 import { fetchMailDetail, invalidateMailQueries, type Email, type EmailAttachment } from '@/lib/mail-api';
-import { hasCode } from '@/lib/api-error';
+import { ApiError, hasCode } from '@/lib/api-error';
 import { cancelMailSchedule, createMailTemplate, mailTemplatesKey, scheduleMailDraft, type MailTemplate } from '@/lib/mail-essentials-api';
 import { contactsQueryOptions } from '@/lib/contacts-api';
 import { sharedContactsQueryOptions } from '@/lib/address-books-api';
@@ -32,6 +32,12 @@ import {
 import { t } from '@/i18n';
 
 type RecipientField = 'to' | 'cc' | 'bcc';
+
+/** The content of a stored file; null when the server has it no more. */
+const storedContent = (attachmentId: string) => fetchAttachment(attachmentId).catch((error: Error & { status?: number }) => {
+  if (error.status === 404) return null;
+  throw new Error(t('Failed to read attachment'));
+});
 
 const EMPTY_COMPOSE_FORM: ComposeForm = { to: '', cc: '', bcc: '', subject: '', body: '' };
 /** A recipients field as it is sent: without empty entries and names typed without an address. */
@@ -199,7 +205,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   // save deletes them on the server, and Discard puts them back.
   // `scheduled`: sending it later was asked for here, whatever the answer; Discard takes that back.
   const draftRef = useRef<{ composition: number; id: string | null; uploaded: Map<string, string>; created?: boolean;
-    opened?: Email; changed?: boolean; removed: Map<string, Promise<Blob>>; scheduled?: boolean }>(
+    opened?: Email; changed?: boolean; removed: Map<string, Promise<Blob | null>>; scheduled?: boolean }>(
     { composition: 0, id: null, uploaded: new Map(), removed: new Map() });
   // A message's saves run one at a time, each from the message as it is when
   // it starts, so two saves never race over the same draft or upload.
@@ -387,10 +393,16 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     markChanged({ attachments: true });
   };
 
+  /** Keeps the content of a stored file that is taken out, for Discard. */
+  const keepContent = ({ removed }: typeof draftRef.current, attachmentId: string) => {
+    const content = storedContent(attachmentId);
+    content.catch(() => {}); // The next save asks for it again.
+    removed.set(attachmentId, content);
+    return content;
+  };
+
   const removeExistingDraftAttachment = (attachmentId: string) => {
-    const content = fetchAttachment(attachmentId);
-    content.catch(() => {}); // Said by Discard, when the file is needed.
-    draftRef.current.removed.set(attachmentId, content);
+    void keepContent(draftRef.current, attachmentId);
     setExistingDraftAttachments(prev => prev.filter(att => att.id !== attachmentId));
     markChanged({ attachments: true });
   };
@@ -715,7 +727,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         uploading = toUpload.map(attachment => attachment.id);
         markUploads(uploading, 'uploading');
         payload.attachments = await buildAttachmentPayload(toUpload);
-        await Promise.allSettled(owner.removed.values());
+        // The save drops the files taken out: without their content it waits for the next one.
+        await Promise.all([...owner.removed].map(([id, content]) => content.catch(() => keepContent(owner, id))));
         if (composition !== compositionRef.current) return null;
       }
 
@@ -820,13 +833,14 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       if (draftRef.current === owner) setScheduledAt(null);
     }
     const files = opened.attachments ?? [];
-    const stored = new Set((await fetchMailDetail(opened.id)).attachments?.map(file => file.id));
-    const gone = await Promise.all(files.filter(file => !stored.has(file.id)).map(async file => {
-      const content = await removed.get(file.id);
-      if (!content) throw new Error(t('Failed to read {name}', { name: file.filename }));
-      return { id: file.id, file: new File([content], file.filename, { type: file.content_type }) };
-    }));
-    await saveDraft(opened.id, {
+    // A file taken out is stored again. Saves wait for its content, so without that it is still there, or was gone before.
+    const again = (await Promise.all(files.map(async file => {
+      const content = await removed.get(file.id)?.catch(() => null);
+      return content ? [{ id: file.id, file: new File([content], file.filename, { type: file.content_type }) }] : [];
+    }))).flat();
+    const kept = files.filter(file => !again.some(({ id }) => id === file.id));
+    const attachments = await buildAttachmentPayload(again);
+    const { draft } = await saveDraft(opened.id, {
       account_id: opened.mail_account_id,
       to: opened.to_addresses?.join(', ') ?? '',
       cc: opened.cc_addresses?.join(', ') ?? '',
@@ -836,9 +850,11 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       isHtml: !!opened.body_html,
       text: opened.body_text ?? '',
       smime: { sign: opened.smime_signature === 'requested', encrypt: opened.smime_encryption === 'requested' },
-      existing_attachment_ids: files.map(file => file.id),
-      attachments: await buildAttachmentPayload(gone),
+      existing_attachment_ids: kept.map(file => file.id),
+      attachments,
     });
+    const lost = kept.filter(file => !draft.attachments?.some(({ id }) => id === file.id));
+    if (lost.length) toast({ title: t('Not every file is back in the draft'), description: lost.map(file => file.filename).join(', '), variant: 'destructive' });
     if (scheduled && opened.scheduled_send_status === 'scheduled') {
       await scheduleMailDraft(opened.id, new Date(opened.scheduled_send_at!)).catch((error: Error) =>
         toast({ title: t('The draft is no longer scheduled'), description: error.message, variant: 'destructive' }));
@@ -862,7 +878,13 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       }
       // A save still running may be creating the draft, or changing the one opened.
       if ((!owner.id || owner.opened) && pendingSavesRef.current) await savesRef.current.catch(() => {});
-      if (owner.opened) await restoreOpenedDraft(owner, owner.opened);
+      if (owner.opened) {
+        await restoreOpenedDraft(owner, owner.opened).catch(error => {
+          if (!(error instanceof ApiError) || error.status !== 404) throw error;
+          toast({ title: t('There was no draft to restore'), description: t('UniHub did not find it any more. It may have been sent or deleted meanwhile.') });
+          void invalidateMailQueries(queryClient);
+        });
+      }
       else if (owner.id) await deleteDraftById(owner.id);
       if (composition !== compositionRef.current) return;
       setComposeClosePromptOpen(false);

@@ -35,7 +35,7 @@ function pendingReads() {
 
 beforeEach(() => {
   vi.mocked(api.getBlob).mockResolvedValue({ blob: new Blob(['A']) });
-  vi.mocked(api.get).mockImplementation(async path => ({ data: path === '/mail/emails/draft-a' ? { email: draft } : path.startsWith('/mail/accounts') ? { accounts: [account] } : path === '/settings/values' ? userSettingsAnswer().data : { contacts: [] } }));
+  vi.mocked(api.get).mockImplementation(async path => ({ data: path.startsWith('/mail/accounts') ? { accounts: [account] } : path === '/settings/values' ? userSettingsAnswer().data : { contacts: [] } }));
   vi.mocked(api.post).mockResolvedValue({ data: { message: 'sent' } });
   vi.mocked(api.put).mockResolvedValue({ data: { draft } });
   vi.mocked(api.delete).mockResolvedValue({ data: {} });
@@ -296,6 +296,54 @@ describe('attachments and saves of one draft (B-12)', () => {
     expect(hook.result.current.existingDraftAttachments).toEqual([]);
     await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2), { timeout: 2500 });
     expect(putBody(1)).toHaveProperty('existing_attachment_ids', []);
+  });
+
+  it('a file taken out without a connection is in the draft again after Discard, whether a save dropped it or not', async () => {
+    const withAttachment = { ...draft, attachments: [stored] } as Email;
+    vi.mocked(api.put).mockResolvedValue({ data: { draft: withAttachment } });
+    vi.mocked(api.getBlob).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const hook = mount();
+    act(() => hook.result.current.openDraftForCompose(withAttachment));
+    act(() => hook.result.current.removeExistingDraftAttachment('att-stored'));
+    const save = () => act(async () => { await hook.result.current.saveCurrentDraft({ quiet: true }).catch(() => {}); });
+    // Still not readable: the draft is not saved without it.
+    await save();
+    expect(api.put).not.toHaveBeenCalled();
+    await save();
+    expect(putBody(0)).toHaveProperty('existing_attachment_ids', []);
+    await act(async () => { await hook.result.current.discardCurrentCompose(); });
+    expect(putBody(1)).toEqual(expect.objectContaining({ existing_attachment_ids: [], attachments: [expect.objectContaining({ filename: 'kept.txt', dataBase64: 'QQ==' })] }));
+    expect(hook.result.current.isComposeOpen).toBe(false);
+
+    // A text save only, and the content is not here: the stored file stays.
+    act(() => hook.result.current.openDraftForCompose(withAttachment));
+    act(() => hook.result.current.updateComposeForm({ subject: 'edited' }));
+    await save();
+    vi.mocked(api.getBlob).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    act(() => hook.result.current.removeExistingDraftAttachment('att-stored'));
+    await act(async () => { await hook.result.current.discardCurrentCompose(); });
+    expect(putBody(3)).toEqual(expect.objectContaining({ existing_attachment_ids: ['att-stored'], attachments: [] }));
+    expect(hook.result.current.isComposeOpen).toBe(false);
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it('Discard says what it cannot bring back, a file or the whole draft, and closes', async () => {
+    vi.mocked(api.getBlob).mockRejectedValueOnce(Object.assign(new Error('Attachment not found'), { status: 404 }));
+    const hook = mount();
+    act(() => hook.result.current.openDraftForCompose({ ...draft, attachments: [stored] } as Email));
+    act(() => hook.result.current.removeExistingDraftAttachment('att-stored'));
+    await act(async () => { await hook.result.current.saveCurrentDraft({ quiet: true }); });
+    await act(async () => { await hook.result.current.discardCurrentCompose(); });
+    expect(state.toast.mock.calls).toEqual([[expect.objectContaining({ title: 'Not every file is back in the draft', description: 'kept.txt' })]]);
+    expect(hook.result.current.isComposeOpen).toBe(false);
+
+    vi.mocked(api.put).mockResolvedValueOnce({ data: { draft } }).mockResolvedValueOnce({ error: 'Draft not found', status: 404 });
+    act(() => hook.result.current.openDraftForCompose(draft));
+    act(() => hook.result.current.updateComposeForm({ subject: 'edited' }));
+    await act(async () => { await hook.result.current.saveCurrentDraft({ quiet: true }); });
+    await act(async () => { await hook.result.current.discardCurrentCompose(); });
+    expect(state.toast).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'There was no draft to restore' }));
+    expect(hook.result.current.isComposeOpen).toBe(false);
   });
 
   it('a file removed while it is being uploaded stays removed, and the draft drops it', async () => {
