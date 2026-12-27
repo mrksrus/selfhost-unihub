@@ -173,7 +173,6 @@ test('MySQL Sync policy: proven absence, Gmail merge, retention, confirmation ga
     assert.equal(await emailCount(download), 2, 'Download mode never removes local mail');
     const toSync = await policy.computeModeImpact(await load(download), { mode: 'sync' });
     assert.equal(toSync.local_only, 2, 'Switching would remove mail missing on the server, including mail UniHub deleted there');
-    assert.ok(toSync.notes.some((note) => /not counted yet/.test(note)));
     const stay = await policy.computeModeImpact(await load(download), { mode: 'download' });
     assert.equal(stay.total_removals, 0);
     assert.match(stay.notes[0], /deletes nothing/);

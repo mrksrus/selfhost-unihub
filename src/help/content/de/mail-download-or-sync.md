@@ -11,11 +11,11 @@ search: spiegeln, in beide Richtungen, lokale Kopie, Kopie behalten, wie Outlook
 - **Abgleich** verhält sich wie deine anderen E-Mail-Programme. Was du hier liest, mit Stern versiehst, verschiebst oder löschst, ändert sich auch bei deinem E-Mail-Dienst, und umgekehrt.
 - **Download** behält eine eigene Kopie. Was du hier liest, mit Stern versiehst, verschiebst oder löschst, bleibt in UniHub, und eine anderswo gelöschte E-Mail bleibt hier. Ein Ordner, den du erstellst, umbenennst, verschiebst oder löschst, ändert sich auch bei deinem E-Mail-Dienst. Die App nennt **Download** experimentell und sagt, dass es kein Backup ist.
 
-Der Wechsel zu **Abgleich** entfernt aus UniHub jede E-Mail, die dein E-Mail-Dienst nicht mehr hat. Standardmäßig verschwinden auch E-Mails in Gelöscht und Spam, die älter als einen Monat sind. Exportiere sie vorher, wenn du sie brauchst.
+Der Wechsel zu **Abgleich** entfernt aus UniHub jede E-Mail, die dein E-Mail-Dienst nicht mehr hat, auch solche, die du dort mit einem anderen Programm gelöscht hast. UniHub kann sie nicht zurückholen. Standardmäßig verschwinden auch E-Mails in Gelöscht und Spam, die älter als einen Monat sind. Exportiere sie vorher, wenn du sie brauchst.
 
 1. Öffne **E-Mail** und tippe auf den Stift neben dem Konto.
 2. Wähle unter **Wie soll UniHub mit diesem Konto umgehen?** entweder **Abgleich** oder **Download**.
-3. Lies **Vor dem Speichern**. Dort steht, wie viele E-Mails aus UniHub entfernt werden.
+3. Lies **Vor dem Speichern**. Dort steht, wie viele E-Mails aus UniHub entfernt werden. Mit einem anderen Programm gelöschte E-Mails sind nicht in der Zahl: UniHub kann sie vorher nicht zählen.
 
 ![Unter „Vor dem Speichern“ steht, dass 42 E-Mails aus UniHub entfernt werden, darunter die Schaltfläche „Zuerst meine E-Mails exportieren“.](img:mail-download-or-sync-before)
 
@@ -43,7 +43,7 @@ Je Konto: Stift › **E-Mail-Konto bearbeiten** › **Wie soll UniHub mit diesem
 - **Abgleich** überträgt Lesestatus, Sterne, Verschieben und Löschen auf den Server (Löschen verschiebt in dessen Ordner Gelöscht) und übernimmt Änderungen von anderswo. E-Mails, die nachweislich in keinem Serverordner mehr liegen, werden lokal samt Dateien entfernt, im Hintergrund in Stapeln von höchstens 200.
 - Der Abgleich hat zwei Zeiträume: **E-Mails behalten aus den letzten** (2 Wochen bis 1 Jahr oder Alle E-Mails; Standard Alle E-Mails) und **Gelöscht und Spam: behalten aus den letzten** (Standard 1 Monat). E-Mails außerhalb eines Zeitraums werden nur lokal entfernt. Ihr Alter ist das Empfangsdatum des Servers (INTERNALDATE).
 - Einen Ordner zu erstellen, umzubenennen, zu verschieben oder zu löschen ändert den Server in beiden Modi, ebenso das [Löschen auf dem Server](help:mail-server-deletion).
-- **Vor dem Speichern** zählt, was eine Änderung entfernt. Die Adresse ist nötig beim Wechsel zum Abgleich, wenn etwas entfernt würde, wenn das Zählen fehlschlug oder wenn der Server sie verlangt.
+- **Vor dem Speichern** zählt, was eine Änderung entfernt. E-Mails, die ein anderes Programm auf dem Server gelöscht hat, fehlen in der Zahl, weil ein Konto mit Download nie prüft, welche Nachrichten der Server noch hat; der Abgleich entfernt auch sie. Die Adresse ist nötig beim Wechsel zum Abgleich, wenn etwas entfernt würde, wenn das Zählen fehlschlug oder wenn der Server sie verlangt.
 - Der Wechsel vom Abgleich zum Download löscht nichts und verwirft die Bestätigung des Abgleichs; der Wechsel zurück fragt erneut.
 - Ein älteres Konto im Abgleich-Modus, das noch nicht bestätigt ist, zeigt „Verhalten wie ein E-Mail-Programm für <Adresse> einschalten:“ mit **Zuerst exportieren** und **Bestätigen…**. Unter „Braucht deine Aufmerksamkeit“ zählt es als „<n> E-Mail-Konten brauchen eine Entscheidung“. Bis dahin bleiben auf dem Server gelöschte E-Mails in UniHub.
 

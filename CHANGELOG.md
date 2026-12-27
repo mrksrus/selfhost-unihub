@@ -10,6 +10,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 Fixes for reading, answering, writing and sending mail. No database upgrade.
 
+- Changing an account from Download to Sync no longer says that nothing will
+  be removed, or that emails stay on the server when they are gone there: it
+  names the emails of which UniHub has the only copy, and says that mail
+  another app deleted on the server goes too and cannot be counted before.
 - **Reply** and **Reply all** go to the address a message asks to be answered
   at (its Reply-To), and the open message shows that address when it is not
   the sender's. This holds for older mail too, and for AI assistants.

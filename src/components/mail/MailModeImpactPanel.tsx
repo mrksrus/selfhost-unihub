@@ -42,7 +42,7 @@ export function MailModeImpactPanel({ account, review, typedAddress, onTypedAddr
   const impact = review.impact;
   const removals = impact?.total_removals ?? 0;
   const breakdown = impact ? [
-    [impact.local_only, t('no longer on the server')],
+    [impact.local_only, t('no longer on the server: UniHub has the only copy')],
     [impact.outside_window, t('older than the mail window')],
     [impact.outside_trash_window, t('in trash or spam, older than its window')],
     [impact.gmail_duplicates, t('extra Gmail copies of the same message')],
@@ -52,8 +52,8 @@ export function MailModeImpactPanel({ account, review, typedAddress, onTypedAddr
   return <section aria-labelledby="mail-mode-impact-title" aria-live="polite"
     className="space-y-3 rounded-row bg-warning/10 p-3 text-sm">
     <h3 id="mail-mode-impact-title" className="font-medium">{t('Before you save')}</h3>
-    {review.switchingToSync && <p className="text-muted-foreground">
-      {t('Sync makes the server the source of truth. Mail that is no longer on the server is removed from UniHub, including its files.')}
+    {review.switchingToSync && <p>
+      {t('Sync makes the server the source of truth. Mail that is no longer on the server is removed from UniHub with its files and cannot be brought back. This includes mail another app deleted there; UniHub cannot count it before you save.')}
     </p>}
     {review.loading ? <p role="status" className="flex items-center gap-2 text-muted-foreground">
       <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />{t('Checking what changes in UniHub…')}
@@ -63,7 +63,8 @@ export function MailModeImpactPanel({ account, review, typedAddress, onTypedAddr
       <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={review.retry}>{t('Try again')}</Button>
     </div> : impact && <div className="space-y-2">
       <p data-testid="mail-mode-impact-total" className={removals > 0 ? 'font-medium text-foreground' : 'text-muted-foreground'}>
-        {removals > 0 ? tn('{n} email will be removed from UniHub. They stay on the server.', '{n} emails will be removed from UniHub. They stay on the server.', removals, { n: formatNumber(removals) }) : t('Nothing will be removed from UniHub.')}
+        {removals > 0 ? tn('{n} email will be removed from UniHub.', '{n} emails will be removed from UniHub.', removals, { n: formatNumber(removals) })
+          : review.switchingToSync ? t('UniHub knows of no email that would be removed.') : t('Nothing will be removed from UniHub.')}
       </p>
       {breakdown.length > 0 && <ul className="space-y-0.5 text-xs text-muted-foreground">
         {breakdown.map(([count, text]) => <li key={text}><span className="tabular-nums">{formatNumber(count)}</span> {text}</li>)}

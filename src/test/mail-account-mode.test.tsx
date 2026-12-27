@@ -133,7 +133,7 @@ describe('pre-save impact for an existing account', () => {
     expect(saveButton(dialog)).toBeEnabled();
     chooseWindow(dialog, 'Keep mail from the last', '3 months');
     expect(saveButton(dialog)).toBeDisabled();
-    expect(await within(dialog).findByTestId('mail-mode-impact-total')).toHaveTextContent('1,234 emails will be removed from UniHub. They stay on the server.');
+    expect(await within(dialog).findByTestId('mail-mode-impact-total')).toHaveTextContent(/^1,234 emails will be removed from UniHub\.$/);
     expect(impactCalls()).toEqual(['/mail/accounts/a1/mode-impact?mode=sync&sync_window_days=90&trash_window_days=30']);
     expect(within(dialog).getByText('older than the mail window')).toBeInTheDocument();
     expect(within(dialog).getByText('Starred mail is kept.')).toBeInTheDocument();
@@ -180,6 +180,15 @@ describe('pre-save impact for an existing account', () => {
     expect(saveButton(dialog)).toBeEnabled();
   });
 
+  it('never says that nothing is lost by switching to Sync: mail another app deleted on the server is not in the count', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: impact({}) });
+    const dialog = mountEditor(downloadAccount);
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Sync — works like a mail client/ }));
+    expect(await within(dialog).findByTestId('mail-mode-impact-total')).toHaveTextContent('UniHub knows of no email that would be removed.');
+    expect(within(dialog).getByText(/cannot be brought back\. This includes mail another app deleted there; UniHub cannot count it before you save\./)).toBeInTheDocument();
+    expect(within(dialog).queryByText('Nothing will be removed from UniHub.')).not.toBeInTheDocument();
+  });
+
   it('switches Download to Sync with counts, an export first and the typed address', async () => {
     vi.mocked(api.get).mockResolvedValue({ data: impact({ local_only: 7, gmail_duplicates: 3, total_removals: 10 }) });
     const dialog = mountEditor(downloadAccount);
@@ -187,7 +196,7 @@ describe('pre-save impact for an existing account', () => {
     expect(within(dialog).getByText(/Sync makes the server the source of truth/)).toBeInTheDocument();
     expect(await within(dialog).findByTestId('mail-mode-impact-total')).toHaveTextContent('10 emails will be removed from UniHub.');
     expect(impactCalls()).toEqual(['/mail/accounts/a2/mode-impact?mode=sync&sync_window_days=&trash_window_days=30']);
-    expect(within(dialog).getByText('no longer on the server')).toBeInTheDocument();
+    expect(within(dialog).getByText('no longer on the server: UniHub has the only copy')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Export my mail first' })).toHaveAttribute('href', '/settings?section=export');
 
     expect(saveButton(dialog)).toBeDisabled();
