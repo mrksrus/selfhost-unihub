@@ -296,7 +296,7 @@ async function markAnsweredRead(userId: string, accountId: string, messageId: st
     if ((await settingValues('user', userId, userId)).mail_mark_read !== 'reply') return;
     const [copies] = await db.execute<RowDataPacket[]>('SELECT id, mail_account_id, is_read FROM emails WHERE user_id = ? AND message_id = ? AND is_draft = FALSE LIMIT 500', [userId, messageId]);
     const here = copies.filter(row => answeredId ? row.id === answeredId : row.mail_account_id === accountId);
-    const rows = (here.length || copies.length > 1 ? here : copies).filter(row => !toBooleanFlag(row.is_read));
+    const rows = (answeredId || here.length || copies.length > 1 ? here : copies).filter(row => !toBooleanFlag(row.is_read));
     if (rows.length) await (require('./mail-writebacks') as typeof import('./mail-writebacks')).mutateMessages(userId, rows.map(row => String(row.id)), { read: 1 });
   } catch (error) {
     log.warn('mail', 'a replied message could not be marked read', { user_id: userId, code: (error as NodeJS.ErrnoException)?.code || (error as Error)?.name || 'Error' });
