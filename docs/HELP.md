@@ -94,7 +94,7 @@ it. Pictures are recorded from the app's test screens with made-up people.
 
 Each picture exists once per language and look of the app:
 
-    public/help/img/<lang>/<name>.<mode>-<look>.webp
+    public/help-pictures/<lang>/<name>.<mode>-<look>.webp
 
 with `<mode>-<look>` one of `light-default`, `light-paper`, `light-contrast`,
 `light-colour-safe`, `dark-default`, `dark-oled`, `dark-dim`, `dark-contrast`,
@@ -138,7 +138,8 @@ account, the chat passphrase, the share dialogs, the ToDo board, Admin ›
 Policies, Admin › Backups, the Google and Microsoft set-up, and Settings › AI
 access. Keep them few: eight places at most. `LINKED_ARTICLES` in `src/help/use-help.ts` lists
 their articles, and the content test fails when one does not exist. In a
-dialog the article opens in a new tab, so what was typed stays. On an
+dialog the article opens in a new tab, and in the Android and iPhone apps in
+the phone's browser, so what was typed stays. On an
 administrator's page it opens the Admin version.
 
 ## Tests

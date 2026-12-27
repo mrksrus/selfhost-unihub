@@ -59,7 +59,12 @@ test('Help is read without signing in, in the look the device has', { timeout: 1
     await context.addInitScript(() => { localStorage.setItem('theme', 'light'); localStorage.setItem('unihub:theme:light', 'paper'); });
     const page = await context.newPage();
 
-    // An article by its address, with nobody signed in.
+    // Help by its address, with nobody signed in and no service worker yet: the server answers it.
+    await page.goto(`${stack.url}/help?for=admin`);
+    await page.getByRole('searchbox', { name: 'Search Help' }).waitFor({ timeout: TIMEOUT });
+    expect(new URL(page.url()).pathname).toBe('/help');
+
+    // An article by its address.
     await page.goto(`${stack.url}/help/mail-stop-sending`);
     await page.getByRole('heading', { name: 'Stop an email after pressing Send' }).waitFor({ timeout: TIMEOUT });
     expect(new URL(page.url()).pathname).toBe('/help/mail-stop-sending');
@@ -78,7 +83,7 @@ test('Help is read without signing in, in the look the device has', { timeout: 1
     });
     expect(look).toMatchObject({ theme: 'paper', light: true, page: look.token });
     expect(look.token).not.toBe('rgb(0, 0, 0)');
-    expect(look.picture).toBe('/help/img/en/mail-stop-sending-undo.light-paper.webp');
+    expect(look.picture).toBe('/help-pictures/en/mail-stop-sending-undo.light-paper.webp');
     const picture = await page.request.get(`${stack.url}${look.picture}`);
     expect(picture.headers()['content-type']).toBe('image/webp');
 

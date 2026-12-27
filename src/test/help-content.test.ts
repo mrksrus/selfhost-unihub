@@ -67,7 +67,7 @@ describe('Help articles', () => {
           if (missing.length) misses.push(`${file}: img:${name} lacks ${missing.join(', ')}`);
         }
       }
-      for (const name of Object.keys(__HELP_PICTURES__[language] ?? {})) if (!names.has(name)) misses.push(`public/help/img/${language}/${name}.*.webp: no ${language} article shows it`);
+      for (const name of Object.keys(__HELP_PICTURES__[language] ?? {})) if (!names.has(name)) misses.push(`public/help-pictures/${language}/${name}.*.webp: no ${language} article shows it`);
     }
     expect(misses).toEqual([]);
   });

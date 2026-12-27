@@ -1,4 +1,4 @@
-// Help's pictures as the build sees them: public/help/img/<lang>/<name>.<mode>-<look>.webp.
+// Help's pictures as the build sees them: public/help-pictures/<lang>/<name>.<mode>-<look>.webp.
 // For each language and name the size in file pixels and the looks that have a file, so the
 // page can reserve a picture's place and choose its file without asking the server
 // (docs/HELP.md). vite.config.ts and vitest.config.ts hand it to the page as __HELP_PICTURES__.
@@ -19,7 +19,7 @@ function webpSize(file: string): [number, number] {
   throw new Error(`${file} is not a WebP picture`);
 }
 
-export function helpPictures(root = path.resolve(import.meta.dirname, '../public/help/img')): HelpPictures {
+export function helpPictures(root = path.resolve(import.meta.dirname, '../public/help-pictures')): HelpPictures {
   const out: HelpPictures = {};
   for (const lang of fs.existsSync(root) ? fs.readdirSync(root).sort() : []) {
     for (const file of fs.readdirSync(path.join(root, lang)).sort()) {

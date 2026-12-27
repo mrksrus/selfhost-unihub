@@ -63,7 +63,8 @@ export interface HelpResults { hits: HelpHit[]; /** Not every word matched: thes
 
 /** The articles for a query, best first, each with the line of its text that matches most of it. */
 export function searchHelp(articles: Article[], reader: Reader, query: string, limit = 30): HelpResults {
-  const asked = [...new Set(words(query))];
+  // The first words are enough: a pasted page would be matched word by word on every keystroke.
+  const asked = [...new Set(words(query))].slice(0, 10);
   if (!asked.length) return { hits: [], close: false };
   const scored = indexOf(articles, reader).map(item => {
     let score = 0, matched = 0;

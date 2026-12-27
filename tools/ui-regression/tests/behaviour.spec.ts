@@ -196,7 +196,7 @@ test.describe('the page itself never scrolls', () => {
       return Math.min(box.bottom, element.parentElement!.getBoundingClientRect().bottom, frame.bottom) - box.top;
     });
     // The lists start under the last page, so this window has about 290 px for them before any scrolling.
-    expect(shown).toBeGreaterThanOrEqual(250);
+    expect(shown).toBeGreaterThanOrEqual(280);
   });
 });
 

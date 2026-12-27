@@ -63,7 +63,7 @@ function inline(text: string, context: Context): ReactNode[] {
     else if (code !== undefined) out.push(<code key={end} className="rounded-md bg-muted px-1 py-0.5 font-mono text-[0.875em]">{code}</code>);
     else {
       // A place in the app is a path of this page, never another site.
-      const href = kind === 'help' ? context.helpHref(target) : /^\/(?!\/)/.test(target) ? target : null;
+      const href = kind === 'help' ? context.helpHref(target) : /^\/(?![/\\])/.test(target) ? target : null;
       out.push(href ? <Link key={end} to={href} className={LINK}>{inline(label, context)}</Link> : <Fragment key={end}>{inline(label, context)}</Fragment>);
     }
   }
