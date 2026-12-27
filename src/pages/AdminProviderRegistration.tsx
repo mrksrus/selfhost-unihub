@@ -26,6 +26,7 @@ import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog'
 import { ROW_LINK, formatDay } from '@/components/admin/person-words';
 import { cn } from '@/lib/utils';
 import { t, tc, tn } from '@/i18n';
+import { HelpLink } from '@/help/HelpLink';
 
 // Server › Microsoft 365 and Server › Google: the registration people sign in
 // through at that provider, one page with each provider's own fields. The
@@ -241,7 +242,8 @@ const AdminProviderRegistration = ({ provider }: { provider: SignInProvider }) =
   const google = useQuery({ ...googleRegistrationQueryOptions, enabled: allowed && provider === 'google' });
   const query = provider === 'microsoft' ? microsoft : google;
   return (
-    <SettingsShell active="admin-settings" title={name}>
+    <SettingsShell active="admin-settings" title={name}
+      actions={<HelpLink article={provider === 'google' ? 'admin-google-sign-in' : 'admin-microsoft-365'} reader="admin" label={t('Help with setting up {name}', { name })} />}>
       <PageBody width="reading">
         {!allowed ? <p className="text-sm text-muted-foreground">{t('Only administrators can see this page.')}</p>
           : query.isLoading ? <LoadingState label={t('Loading the {name} registration…', { name })} />

@@ -16,6 +16,8 @@ import { formatDate } from '@/i18n/format';
 // i18n-skip: format names
 const FORMAT_TEXT: Record<ImportSummary['format'], string> = { vcard4: 'vCard 4.0', vcard3: 'vCard 3.0', vcard21: 'vCard 2.1', 'google-csv': 'Google CSV', 'outlook-csv': 'Outlook CSV' };
 const DECISION_TEXT: Record<ImportDecisionKind, string> = { add: t('Add as new'), merge: t('Merge into existing'), skip: t('Skip') };
+// The buttons that set every line at once: a word of their own, since a long text's first word says nothing in German.
+const DECISION_SHORT: Record<ImportDecisionKind, string> = { add: t('Add'), merge: t('Merge'), skip: t('Skip') };
 const MATCH_TEXT: Record<ImportGroup['match'], string> = { new: t('New'), uid: t('Same contact (identity)'), identical: t('Already present'), duplicate: t('Likely duplicate') };
 // A group's line in the preview: "Contacts 3, 4: likely duplicate, high confidence".
 const WITH_CONFIDENCE: Record<string, (match: string) => string> = {
@@ -160,7 +162,7 @@ export function ContactImportDialog({ open, onClose, onImported, book, file }: {
               <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
                 <span className="mr-1 text-xs text-muted-foreground">{t('For all:')}</span>
                 {choices.map(decision => (
-                  <Button key={decision} type="button" variant="ghost" size="sm" onClick={() => setAll(decision, decided)}>{DECISION_TEXT[decision].split(' ')[0]}</Button>
+                  <Button key={decision} type="button" variant="ghost" size="sm" onClick={() => setAll(decision, decided)}>{DECISION_SHORT[decision]}</Button>
                 ))}
                 {conflicting.length > 0 && <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => setShowConflicts(value => !value)}>{showConflicts ? t('Hide conflicts') : t('Review conflicts ({count})', { count: conflicting.length })}</Button>}
               </div>

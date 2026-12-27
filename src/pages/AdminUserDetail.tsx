@@ -278,7 +278,7 @@ const AdminUserDetail = () => {
         {tab === 'account' && <PersonAccount person={person} actions={actions} />}
         {tab === 'data' && <>
         <p className={`${dataLock ? 'mb-2' : 'mb-8'} max-w-prose text-sm text-muted-foreground`}>
-          {t('What you do below is done for {name} as if they did it, with your password, and recorded in the activity log. A rule that forbids them an action does not apply to you.', { name })}
+          {t('What you do below is done for {name} as if they did it, with your password, and recorded in the security log. A rule that forbids them an action does not apply to you.', { name })}
         </p>
         {dataLock && <PolicyNote reason={dataLock} className="mb-8 max-w-prose text-sm" />}
         {nothingAtAll && (

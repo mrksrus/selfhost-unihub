@@ -8,6 +8,7 @@ import { usePolicies } from '@/hooks/use-policies';
 import { PolicyNote } from '@/components/ui/policy-note';
 import { policyLock } from '@/lib/policies-api';
 import { t, tc } from '@/i18n';
+import { HelpLink } from '@/help/HelpLink';
 
 type Mode = 'download' | 'sync';
 
@@ -43,7 +44,7 @@ const modes: { value: Mode; title: string; summary: string; details: string[] }[
   {
     value: 'download',
     title: t('Download — keep a local copy'),
-    summary: t('UniHub copies mail and never changes the server.'),
+    summary: t('UniHub copies mail and leaves the emails on the server as they are.'),
     details: [
       t('Everything stays in UniHub, even after it is deleted on the server.'),
       t('Reading, starring and filing here stay in UniHub.'),
@@ -92,7 +93,7 @@ export function MailAccountModeSettings(props: Props) {
   useEffect(() => { if (requiredDelete && mode === 'download' && !deleteOnServer) onDeleteChange(true); }, [requiredDelete, mode, deleteOnServer, onDeleteChange]);
 
   return <fieldset className="space-y-3">
-    <legend className="mb-2 text-sm font-medium">{t('How should UniHub handle this account?')}</legend>
+    <legend className="mb-2 text-sm font-medium">{t('How should UniHub handle this account?')}<HelpLink article="mail-download-or-sync" label={t('Help with Download and Sync')} newTab className="ml-1 align-middle" /></legend>
     <div role="radiogroup" aria-label={t('Account mode')} className="grid gap-2 sm:grid-cols-2">
       {modes.map(option => {
         const selected = props.mode === option.value;

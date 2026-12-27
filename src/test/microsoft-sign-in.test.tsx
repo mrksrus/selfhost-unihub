@@ -87,7 +87,7 @@ describe('signing in at Microsoft from the mail account dialog', () => {
     expect(signInButton(dialog)).toBeDisabled();
     for (const label of ['Email Address', 'Username', 'IMAP Server', 'SMTP Server']) expect(within(dialog).queryByLabelText(label)).toBeNull();
     expect(within(dialog).queryByLabelText(/^Password/)).toBeNull();
-    expect(within(dialog).queryByRole('link')).toBeNull();
+    expect(within(dialog).queryByRole('link', { name: 'Server settings, Microsoft 365' })).toBeNull();
   });
 
   it('gives whoever may set it up the link to the page', async () => {

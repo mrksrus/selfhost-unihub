@@ -109,7 +109,7 @@ const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
     description: t('Existing accounts keep their mode; a rule applies when an account is added or changed.'),
     rows: [
       { key: 'mail.mode.new_accounts', label: t('New accounts use'), description: t('Preselected and locked in the account dialog when set.') },
-      { key: 'mail.mode.download', label: t('Download mode'), description: t('UniHub keeps a copy and never changes the mail server.') },
+      { key: 'mail.mode.download', label: t('Download mode'), description: t('UniHub keeps a copy and leaves the emails on the mail server as they are.') },
       { key: 'mail.mode.sync', label: t('Sync mode'), description: t('The mail server decides what people see.') },
       { key: 'mail.provider_delete', label: t('Deleting downloaded mail at the provider'), description: '' },
     ],
@@ -462,7 +462,7 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
         </div>
       )}
       <SettingsBlock>
-        <p className="text-xs text-muted-foreground">{t('Saved changes are recorded in the activity log with your name.')}</p>
+        <p className="text-xs text-muted-foreground">{t('Saved changes are recorded in the security log with your name.')}</p>
       </SettingsBlock>
       <PasswordConfirmDialog open={confirming} onClose={closeSave} title={!group ? t('Save the changed rules?') : groupName ? t('Save the changed rules of {groupName}?', { groupName }) : t('Save the changed rules of this group?')}
         description={listsRules ? t('Review all the changes before saving. The rules take effect when you save. UniHub tells affected people the next time they open it.')

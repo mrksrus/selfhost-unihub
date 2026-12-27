@@ -8,7 +8,7 @@ import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, CheckSquare, Keyboard, Mail, Mic, Plus, Settings, UserCheck, Users } from 'lucide-react';
+import { Calendar, CheckSquare, CircleHelp, Keyboard, Mail, Mic, Plus, Settings, UserCheck, Users } from 'lucide-react';
 import { api } from '@/lib/api';
 import { navigationPages } from '@/lib/navigation';
 import { KeyboardShortcuts } from '@/components/KeyboardShortcuts';
@@ -22,6 +22,8 @@ import {
   CommandSeparator,
 } from '@/components/ui/command';
 import { t } from '@/i18n';
+import { searchHelp } from '@/help/search';
+import { helpHref, storedHelpLanguage, storedReader, useHelpArticles } from '@/help/use-help';
 
 type SearchResult = {
   id: string;
@@ -91,6 +93,14 @@ const GlobalCommandPalette = () => {
     staleTime: 30000,
   });
 
+  // Help's articles, searched on the device for the reader and language Help last had here; only whole matches.
+  const helpWanted = open && query.trim().length >= 2;
+  const helpArticles = useHelpArticles(storedHelpLanguage(), helpWanted).data;
+  const helpHits = useMemo(() => {
+    const found = helpWanted && helpArticles ? searchHelp(helpArticles, storedReader(), query, 4) : null;
+    return found && !found.close ? found.hits : [];
+  }, [helpWanted, helpArticles, query]);
+
   const commands = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const matches = (label: string) => !needle || label.toLowerCase().includes(needle);
@@ -100,6 +110,7 @@ const GlobalCommandPalette = () => {
         ...navigationPages(pages, canNavigate).map(page => ({ id: page.id, label: page.name, href: page.href, icon: page.icon })),
         ...(canNavigate('/todo') ? [{ id: 'assigned', label: t('Assigned to me'), href: '/todo?view=assigned', icon: UserCheck }] : []),
         { id: 'settings', label: t('Settings'), href: '/settings', icon: Settings },
+        { id: 'help', label: t('Help'), href: '/help', icon: CircleHelp },
       ].filter(page => matches(page.label)),
       shortcuts: matches(t('Keyboard shortcuts')),
     };
@@ -121,7 +132,7 @@ const GlobalCommandPalette = () => {
         onValueChange={setQuery}
       />
       <CommandList>
-        <CommandEmpty>{isFetching ? t('Searching…') : t('Nothing found.')}</CommandEmpty>
+        {helpHits.length === 0 && <CommandEmpty>{isFetching ? t('Searching…') : t('Nothing found.')}</CommandEmpty>}
         {commands.create.length > 0 && (
           <CommandGroup heading={t('Create')}>
             {commands.create.map(action => (
@@ -181,6 +192,20 @@ const GlobalCommandPalette = () => {
               })}
             </CommandGroup>
           </>
+        )}
+        {helpHits.length > 0 && (
+          <CommandGroup heading={t('Help')} forceMount>
+            {/* forceMount: found by Help's own search (other words for it, a typo), which the list's filter would hide. */}
+            {helpHits.map(hit => (
+              <CommandItem key={hit.article.id} forceMount value={`help ${hit.article.id}`} onSelect={() => runCommand(helpHref(hit.article.id))}>
+                <CircleHelp className="mr-2 h-4 w-4 shrink-0" />
+                <div className="min-w-0">
+                  <p className="truncate">{hit.title}</p>
+                  {hit.line && <p className="truncate text-xs text-muted-foreground">{hit.line}</p>}
+                </div>
+              </CommandItem>
+            ))}
+          </CommandGroup>
         )}
       </CommandList>
       </CommandDialog>

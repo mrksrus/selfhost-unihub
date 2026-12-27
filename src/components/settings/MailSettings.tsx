@@ -237,7 +237,7 @@ export default function MailSettings() {
       <SigningSection senders={senders} loading={accountsQuery.isLoading} />
 
       <SettingsSection title={t('Rules')}>
-        <SettingsRow label={t('Sender rules')} description={t('Move mail from a domain or sender into a folder as it arrives.')}>
+        <SettingsRow label={t('Sender rules')} description={t('Move mail from a domain or sender into a folder when you press Sort now.')}>
           <Button variant="outline" asChild><Link to={settingsHref('mail-rules')} state={FROM_ABOVE}>{t('Open rules')}</Link></Button>
         </SettingsRow>
       </SettingsSection>

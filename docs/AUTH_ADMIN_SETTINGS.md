@@ -1191,7 +1191,9 @@ person.
 change, or by the request gate for someone added later; only while empty, so
 it counts from the first time). Turning 2FA on clears it. The grace runs
 once: the start stays when the rule stops applying, and a later application
-(a new rule, rejoining a group) resumes it. During the
+(a new rule, rejoining a group) resumes it. A person whose 2FA an
+administrator resets gets 7 new days: turning 2FA on had cleared the start,
+so it is set again at their next request. During the
 grace nothing is refused: `GET /api/policies/effective` carries `two_factor:
 { required, grace_ends_at }` and the app shows a reminder. After it, every
 route that is not exempt (below) answers `403 TWO_FACTOR_REQUIRED` with

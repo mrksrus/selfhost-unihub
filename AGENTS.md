@@ -18,6 +18,7 @@ This guide holds what every task needs. Read the matching file before the work i
 | add a table, route, setting, policy, notification, shared resource, device behaviour, export or dependency | [Building toward 1.0](docs/agents/building-toward-1.0.md) |
 | change anything a person sees | [Visual style](docs/agents/visual-style.md) and [UI acceptance](docs/UI_ACCEPTANCE.md) |
 | add or change a text a person reads (page, refusal, notification, mail, Android) | [Languages](docs/LOCALISATION.md) |
+| change a screen that Help describes, rename a control, or write an article | [Help](docs/HELP.md) |
 | run checks, add tests or prepare a release | [Working and verification](docs/agents/verification.md), [unihub-verify](.agents/skills/unihub-verify/SKILL.md) |
 | review a change or brief a reviewer | [Code review](docs/agents/review.md) |
 
@@ -52,6 +53,7 @@ The standard deployment is one app container and one MariaDB container. Nginx se
 | Durable mail sync and operations | api/src/services/mail-engine/, api/src/services/mail-account-lock.ts, api/src/services/mail-sync-control.ts; docs/MAIL_MODES.md, docs/MAIL_SYNC.md |
 | Domain logic and persistence | api/src/services/, api/src/security/, api/src/services/database.ts; services/mail.ts is a facade over the mail-* modules |
 | Backup, restore and schema contracts | api/src/services/instance-backup*.ts, api/src/services/instance-restore*.ts, api/src/services/data-inventory.ts, api/src/services/database-migrations.ts; docker/mariadb/schema.sql |
+| Help: the page, its articles, pictures and search | src/pages/HelpPage.tsx, src/help/ (content/<lang>/*.md, search.ts, HelpText.tsx, HelpLink.tsx), public/help-pictures/, scripts/help-pictures.mts; docs/HELP.md |
 | Tests and deployment | src/test/, api/tests/, Dockerfile, docker-compose.yml, .github/workflows/ |
 
 For feature details, follow the corresponding file in docs/ rather than treating this guide as a second specification. Mail work usually spans src/pages/MailPage.tsx, src/lib/mail-api.ts, src/hooks/use-mail-queries.ts, api/src/routes/mail-* (combined in routes/mail.ts), and the api/src/services/mail-* files (re-exported by services/mail.ts). Backup and restore work spans api/src/services/instance-backup*, instance-restore*, and docs/DATA_RECOVERY.md; Export my data spans data-export.ts, export-zip.ts, export-jobs.ts and docs/DATA_EXPORT.md.
@@ -87,6 +89,7 @@ Maintainer's rules of 2026-11-15 ([P-42](docs/agents/PROJECT-PREFERENCES.md#p-42
 - **One owning test layer per behaviour.** A server rule (permission, policy, ownership, recovery) is proven by a real-database test through the request handler. A user flow is proven by an e2e test. A component test is for state only the client has: stale responses, account switches, focus. Do not prove the same behaviour again at another layer: a user-visible change to a server rule gets one e2e test of the flow and the rule's cases (stranger, revoked member, refused policy) in the real-database test.
 - **Tests and documents scale with the change.** A small fix gets the one test that fails without it and a CHANGELOG line, not a new document or a new test file per layer.
 - **Say it once.** CHANGELOG.md tells users what changed. One feature page in docs/ holds the contract. docs/UPGRADING.md holds only what an upgrade requires someone to do. PROJECT-PREFERENCES.md holds the decision. Link instead of repeating.
+- **Documentation follows the change.** A change to what a person sees or can do, or to a setting, rule or limit, carries its documentation in the same pull request ([P-95](docs/agents/PROJECT-PREFERENCES.md#p-95-documentation-follows-the-change)): the feature page in docs/, and the Help article in English and German with its pictures and the spec entry, where they exist. The pull request description names the documents it changed, or says that none is affected and why.
 - **Comments.** One line for the reason the code cannot show. No version numbers, foundation or decision ids, review rounds or history in code and tests.
 - **A review fix stays small** ([Code review](docs/agents/review.md)): it adds no table, migration, queue, lock layer, route, state or option.
 - **Test tooling and CI changes** ship in a pull request of their own, never inside a fix release.

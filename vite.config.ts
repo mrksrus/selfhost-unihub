@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react-swc";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "path";
 import fs from "node:fs";
+import { helpPictures } from "./scripts/help-pictures.mts";
 
 const alias = { "@": path.resolve(__dirname, "./src") };
 const RECORDING_UPLOADS_WORKER = "recording-uploads-sw.js";
@@ -195,6 +196,8 @@ export default defineConfig(() => ({
   resolve: {
     alias,
   },
+  // Help's pictures, their sizes and looks (scripts/help-pictures.mts).
+  define: { __HELP_PICTURES__: JSON.stringify(helpPictures()) },
   // The page waits for the German chunk while it starts, so that chunk must not import from the page's own chunk: what both use of date-fns' locales gets a chunk of its own.
   build: { rollupOptions: { output: { manualChunks: (id: string) => id.includes("/date-fns/locale/_lib/") ? "date-locale" : undefined } } },
 }));

@@ -161,7 +161,7 @@ function chatPassphraseAndSettings(viewport: 'wide' | 'phone', theme: string) {
       await withChat(page, { readiness: { state: 'choose-passphrase' } });
       await open('/chat');
       // Long enough and of two kinds, so the hint under the field reads "Strong."
-      await page.getByLabel('Chat passphrase').fill('correct horse battery');
+      await page.getByLabel('Chat passphrase', { exact: true }).fill('correct horse battery');
       await expect(page.getByText('Strong.')).toBeVisible();
       await settle();
       await expectBaseline(page, `chat-passphrase-choose-${viewport}-${theme}.png`);

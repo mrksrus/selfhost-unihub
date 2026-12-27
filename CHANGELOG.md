@@ -6,6 +6,43 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.48.0 Help
+
+UniHub explains itself: a Help page inside the app, in English and German.
+No database upgrade.
+
+- "Help" stands under Settings in the sidebar, on the phone's More page, in
+  Search (Ctrl K) and on the sign-in page. It can be read without signing in.
+- Every topic is written for two readers, chosen with a switch at the top
+  right: "User" says how to get a thing done, "Admin" how it works and what
+  an administrator can set. The device remembers the choice.
+- The search also finds what other products call a thing ("recall",
+  "unsend"), parts of German words and a word with one letter wrong. Search
+  (Ctrl K) lists matching articles too. What you type into Help's own search
+  stays on the device.
+- Articles show pictures of the app in the look you have chosen.
+- A small "?" opens the matching article where people get stuck: Download or
+  Sync, the chat passphrase, sharing, the ToDo board, Admin › Policies,
+  Backups, the Google and Microsoft set-up and AI access.
+- The articles are in English and German whatever the app's language is; a
+  switch on the page changes them. How Help is written and checked is in
+  [Help](docs/HELP.md).
+- For whoever maintains or extends UniHub: [spec sheets](docs/spec/README.md)
+  hold the facts behind every article, one entry each: the path, the limits
+  and messages, how it works and the rules that change it.
+- Four screen texts said more than the app does and are corrected: Download
+  mode leaves the emails on the server as they are (folders you create,
+  rename or delete still change there), sender rules move mail when you
+  press Sort now, and what an administrator does for a person, a saved rule
+  and a corrected directory entry are recorded in the security log.
+- German: the contact import's "Für alle" buttons say "Hinzufügen",
+  "Zusammenführen" and "Überspringen"; they read "Als" and "Mit".
+- Reference pictures: 238 are replaced. Every wide picture, the folded
+  sidebar and the low window show "Help" under Settings; the chat passphrase,
+  the ToDo board, the share dialogs, Admin › Policies, Backups, the Google
+  and Microsoft set-up and the Download or Sync choice show their "?"; and
+  four pictures show a corrected screen text.
+
 ## 0.47.5 Sharing into UniHub
 
 Share to UniHub from other apps, in the Android app and in the installed

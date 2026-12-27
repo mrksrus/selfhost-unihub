@@ -81,7 +81,7 @@ export function AdminMailAccountDialog({ account, open, onClose, pending, onSubm
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[560px]">
         <DialogHeader>
           <DialogTitle>{account ? t('Change {name}', { name: account.email_address }) : t('Add a mail account')}</DialogTitle>
-          <DialogDescription>{account ? t('Only the fields you fill in change; the password stays unless you type a new one.') : t('The account is checked against its servers as if the person added it, and recorded in the activity log.')}</DialogDescription>
+          <DialogDescription>{account ? t('Only the fields you fill in change; the password stays unless you type a new one.') : t('The account is checked against its servers as if the person added it, and recorded in the security log.')}</DialogDescription>
         </DialogHeader>
         {target && <TargetLine target={target} />}
         <form className="space-y-4" onSubmit={submit}>
@@ -109,7 +109,7 @@ export function AdminMailAccountDialog({ account, open, onClose, pending, onSubm
           </div>
           <fieldset className="space-y-1">
             <legend className="mb-1 text-sm font-medium">{t('Mode')}</legend>
-            <RadioRow id="admin-mail-mode-download" name="admin-mail-mode" label={t('Download')} description={t('UniHub keeps a copy and never changes the mail server.')} checked={fields.sync_mode === 'download'} onChange={() => set('sync_mode', 'download')} />
+            <RadioRow id="admin-mail-mode-download" name="admin-mail-mode" label={t('Download')} description={t('UniHub keeps a copy and leaves the emails on the mail server as they are.')} checked={fields.sync_mode === 'download'} onChange={() => set('sync_mode', 'download')} />
             <RadioRow id="admin-mail-mode-sync" name="admin-mail-mode" label={t('Sync')} description={t('The mail server decides what the person sees.')} checked={fields.sync_mode === 'sync'} onChange={() => set('sync_mode', 'sync')} />
             {fields.sync_mode === 'download' && (
               <label className="flex items-start gap-3 px-2 py-2 text-sm">
