@@ -31,7 +31,7 @@ test('MySQL notification schema, atomic outbox, due reminders, stale cancellatio
   setDb(executor as FixtureValue);
   t.after(async () => { webPush.sendNotification = originalSend; setDb(null); await connection.end(); });
   const options = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
-  await connection.execute(`CREATE TEMPORARY TABLE users (id CHAR(36) PRIMARY KEY, email VARCHAR(255), role VARCHAR(16), is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ${options}`);
+  await connection.execute(`CREATE TEMPORARY TABLE users (id CHAR(36) PRIMARY KEY, email VARCHAR(255), role VARCHAR(16), is_active BOOLEAN DEFAULT TRUE, timezone VARCHAR(64), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ${options}`);
   await connection.execute(`CREATE TEMPORARY TABLE sessions (id CHAR(36) PRIMARY KEY, user_id CHAR(36), token VARCHAR(512), expires_at DATETIME, user_agent TEXT, device_id CHAR(36)) ${options}`);
   // A subscription joins its session's device (services/devices.ts, step 26).
   await connection.execute(`CREATE TEMPORARY TABLE devices (id CHAR(36) PRIMARY KEY, user_id CHAR(36), key_hash CHAR(64), kind VARCHAR(16), app_version VARCHAR(32),
