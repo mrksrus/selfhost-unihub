@@ -37,6 +37,7 @@ export function usePinFolders() {
   const { toast } = useToast();
   return useMutation({
     mutationKey: PIN_FOLDERS,
+    networkMode: 'always',
     scope: { id: 'mail-pin-folders' },
     mutationFn: ({ account, refs }: PinSave) => saveMailAccountSettings(account, { pinned_folders: refs }),
     onMutate: async ({ account, refs }) => {
@@ -89,6 +90,8 @@ export function useMoveFolder() {
   // An answer after an account switch shows no notice, so its Undo can never run in the next session.
   const move = useSessionMutation({
     mutationKey: MOVE_FOLDER,
+    // Offline it fails at once: a move held back would run by itself when the connection returns.
+    networkMode: 'always',
     mutationFn: async ({ slug, name, parentId }: FolderMove) => {
       const response = await api.put<{ pending?: boolean }>(`/mail/folders/${encodeURIComponent(slug)}`, { name, parent_id: parentId } satisfies FolderMoveRequest);
       if (response.error) throw new Error(response.error);

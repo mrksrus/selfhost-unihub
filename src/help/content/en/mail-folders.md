@@ -40,6 +40,7 @@ For a folder that exists only in UniHub, press **Delete folder**. Its emails mov
 ### If it does not work
 
 - **Add** is grey: you are in **All accounts**. Press one account first.
+- Everything is grey: there is no connection. Folders can only be changed online.
 - An icon is grey: **Inbox**, **Sent** and UniHub's other own folders cannot be renamed, moved or deleted.
 
 Related: [Move, archive or delete an email](help:mail-move-delete) · [Sort email from a sender into a folder](help:mail-sender-rules) · [Use more than one email account](help:mail-accounts)

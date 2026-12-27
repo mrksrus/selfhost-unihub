@@ -3,9 +3,10 @@ import type { RouteRequest, ApiError } from '../types';
 import { presentMailFiling } from '../services/mail-filing';
 import { mailListColumns, mailListView, presentMailListRow } from '../services/mail-list';
 import { keepsSnoozedInLists } from '../services/mail-snooze';
-import { parseStoredRecipients } from '../services/mail-recipients';
+import { parseStoredRecipients, replyToRecipients } from '../services/mail-recipients';
 import { db } from '../state';
-import { attachmentFileForUser } from '../services/mail-attachments';
+import { currentLanguage } from '../i18n/language';
+import { attachmentFileForUser, filesNotShown } from '../services/mail-attachments';
 import { tasksForEmail } from '../services/email-tasks';
 import { isModuleEnabled } from '../services/module-settings';
 import { appLockRefusal } from '../services/devices';
@@ -50,7 +51,8 @@ export = {
       const emails = rows.slice(0, limit);
       console.log(`[API] GET /api/mail/emails: Found ${emails.length} emails for user ${userId}, folder ${hasFolderFilter ? folder : 'all'}, account ${hasAccountFilter ? accountId : 'all'}, total ${includeCount ? total : 'not requested'}`);
 
-      const parsedEmails = emails.map(email => presentMailListRow(email, view));
+      const lang = await currentLanguage();
+      const parsedEmails = emails.map(email => presentMailListRow(email, view, lang));
       return {
         emails: parsedEmails,
         pagination: {
@@ -99,6 +101,7 @@ export = {
         to_addresses: parseStoredRecipients(email.to_addresses),
         cc_addresses: parseStoredRecipients(email.cc_addresses),
         bcc_addresses: parseStoredRecipients(email.bcc_addresses),
+        reply_to_addresses: await replyToRecipients(email.raw_storage_path, userId, email.from_address),
         is_read: toBooleanFlag(effective_is_read),
         is_starred: toBooleanFlag(effective_is_starred),
         read_sync_pending: !!email.read_sync_pending,
@@ -109,25 +112,19 @@ export = {
         smime_earlier_signed: !!Number(earlier_signed) && !email.is_draft && email.folder !== 'sent' && !email.smime_signature && !email.smime_encryption,
       };
 
-      // Fetch attachments (exclude inline attachments from list - they're embedded in HTML)
       const [attachments] = await db.execute<RowDataPacket[]>(
         'SELECT id, filename, content_type, size_bytes, content_id FROM email_attachments WHERE email_id = ? AND user_id = ? ORDER BY filename',
         [id, userId]
       );
 
-      // Separate inline and regular attachments
-      const inlineAttachments = attachments.filter(att => att.content_id);
-      const regularAttachments = attachments.filter(att => !att.content_id);
-
       // A locked message's only file is its own ciphertext; the raw archive keeps it.
-      parsedEmail.attachments = email.smime_encryption === 'locked' ? [] : regularAttachments.map(att => ({
+      parsedEmail.attachments = email.smime_encryption === 'locked' ? [] : filesNotShown(attachments, email.body_html).map(att => ({
         id: att.id,
         filename: att.filename,
         content_type: att.content_type,
         size_bytes: att.size_bytes,
       }));
 
-      // Note: Inline attachments are already embedded in body_html via URL replacement
       // The tasks made from this email are Calendar data: none while that
       // module is off, or locked for this device (the app lock gate).
       parsedEmail.tasks = await isModuleEnabled(userId, 'calendar') && !await appLockRefusal(userId, req.sessionDeviceId ?? null, ['calendar'])

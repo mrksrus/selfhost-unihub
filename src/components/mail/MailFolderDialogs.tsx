@@ -80,6 +80,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
   const pinningAccounts = [...new Set(folders.flatMap(folder => Object.keys(folder.pins ?? {})))].filter(id => !activeMailAccountId || id === activeMailAccountId);
 
   const createFolder = useMutation({
+    networkMode: 'always',
     mutationFn: async (displayName: string) => {
       const response = await api.post<{ folder: MailFolder; remoteFolder?: { status: string } }>('/mail/folders',
         { display_name: displayName, mail_account_id: activeMailAccountId, parent_id: parents.some(row => row.folder.id === inside) ? inside : undefined });
@@ -100,6 +101,8 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
   });
 
   const deleteFolder = useMutation({
+    // Offline it fails at once and says so; the default would hold it and delete when the connection returns.
+    networkMode: 'always',
     // The copies the person was shown go with the request: the server deletes only those, while each is still the folder shown.
     mutationFn: async ({ folder }: { folder: MailFolder }) => {
       const copies = folder.server_copies ?? [];
@@ -164,7 +167,8 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
                 const name = newFolderName.trim();
                 if (name) createFolder.mutate(name);
               }}
-              disabled={createFolder.isPending || !newFolderName.trim() || !activeMailAccountId}
+              disabled={offline || createFolder.isPending || !newFolderName.trim() || !activeMailAccountId}
+              title={offline ? t('Not available offline') : undefined}
             >
               <Plus className="h-4 w-4 mr-2" />
               {t('Add')}
@@ -231,9 +235,9 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
                         size="icon"
                         variant="ghost"
                         onClick={() => { setDeleteOnServer(false); setFolderToDelete(folder); }}
-                        disabled={folder.is_system}
+                        disabled={folder.is_system || offline}
                         aria-label={t('Delete {path}', { path })}
-                        title={folder.is_system ? t('System folders cannot be deleted') : t('Delete folder')}
+                        title={offline ? t('Not available offline') : folder.is_system ? t('System folders cannot be deleted') : t('Delete folder')}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>

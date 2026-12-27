@@ -200,8 +200,7 @@ async function modeImpact(account: Account, { mode, syncWindowDays, trashWindowD
     local_duplicates: Number(unlinked.n) || 0, total_removals: 0 };
   result.total_removals = result.local_only + result.outside_window + result.outside_trash_window + result.gmail_duplicates
     + result.local_duplicates;
-  const notes = [s('Only local copies are removed. Mail on the server is not changed by this.')];
-  if (downloadNow) notes.push(s('Messages deleted on the server since the last sync are not counted yet; Sync removes them too once it sees they are gone.'));
+  const notes = [s('Mail on the server is not changed by this.')];
   if (result.outside_window || result.outside_trash_window) notes.push(s('Messages older than the chosen windows stay on the server and are no longer kept locally.'));
   if (result.gmail_duplicates) notes.push(s('Gmail copies of the same message (one per label) are merged into one message.'));
   if (result.local_duplicates) notes.push(s('Local copies that are not linked to the server, such as UniHub\'s own copy of sent mail, are removed once the same message has been downloaded from the server.'));

@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useTheme } from 'next-themes';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { emailSrcDoc, prepareEmailHtml, remoteImageAddress } from '@/lib/email-privacy';
+import { emailSrcDoc, messageLink, prepareEmailHtml, remoteImageAddress } from '@/lib/email-privacy';
+import { parseMailto } from '@/lib/mailto';
 import { fetchRemoteImageTicket, mailQueryKeys } from '@/lib/mail-api';
 import type { MailRemoteImages, ReadingFormat } from '@/lib/settings-api';
 import { t } from '@/i18n';
@@ -42,6 +43,40 @@ function opensOriginal(format: ReadingFormat, dark: boolean, bodyHtml: string) {
   return !dark;
 }
 
+interface TextPart { text: string; href?: string; anchor: Element | null }
+/** The reading view: a message's text, its links the only thing kept of its HTML. Parsing inside a template loads nothing. */
+function readableParts(html: string, composeLink: SafeEmailContentProps['composeLink']) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const content = template.content;
+  content.querySelectorAll('script, style, noscript, template').forEach(node => node.remove());
+  content.querySelectorAll('br').forEach(node => node.replaceWith('\n'));
+  const links = new Map<Element, string>();
+  content.querySelectorAll('a[href]').forEach(node => {
+    const link = node.getAttribute('href')!.trim(), href = messageLink(link, composeLink);
+    if (!href) return;
+    links.set(node, href);
+    // A link's address stays readable where its text does not already show it.
+    const address = parseMailto(link)?.to.join(', ') ?? link.replace(/^tel:/i, '');
+    if (address && !node.textContent?.includes(address)) node.append(` (${address})`);
+  });
+  content.querySelectorAll('p, div, tr, li, h1, h2, h3').forEach(node => node.append('\n'));
+  const parts: TextPart[] = [];
+  const texts = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const anchor = texts.currentNode.parentElement?.closest('a') ?? null, text = texts.currentNode.nodeValue ?? '', last = parts.at(-1);
+    if (last?.anchor === anchor) last.text += text;
+    else parts.push({ text, anchor, href: anchor ? links.get(anchor) : undefined });
+  }
+  while (parts.length && !parts[0].text.trim()) parts.shift();
+  while (parts.length && !parts.at(-1)!.text.trim()) parts.pop();
+  if (parts.length) {
+    parts[0].text = parts[0].text.trimStart();
+    parts.at(-1)!.text = parts.at(-1)!.text.trimEnd();
+  }
+  return parts;
+}
+
 // A keyed child discards both choices on navigation, including A -> B -> A.
 export function SafeEmailContent(props: SafeEmailContentProps) {
   return <MessageContent key={props.emailId} {...props} />;
@@ -74,26 +109,20 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
     composeLink,
     remoteImageUrl: ticket ? href => remoteImageAddress(ticket, href) : undefined,
   }), [bodyHtml, ticket, blockSuspectedTrackers, composeLink]);
-  const readableText = useMemo(() => {
-    // Some senders put HTML into the text part, so the reading view reads the HTML part when there is one.
-    if (!bodyHtml) return bodyText || t('(No content)');
-    const template = document.createElement('template');
-    template.innerHTML = bodyHtml;
-    const content = template.content;
-    content.querySelectorAll('script, style, noscript, template').forEach(node => node.remove());
-    content.querySelectorAll('br').forEach(node => node.replaceWith('\n'));
-    // A link's address stays readable where its text does not already show it.
-    content.querySelectorAll('a[href^="http"]').forEach(node => { const href = node.getAttribute('href') || ''; if (!node.textContent?.includes(href)) node.append(` (${href})`); });
-    content.querySelectorAll('p, div, tr, li, h1, h2, h3').forEach(node => node.append('\n'));
-    return content.textContent?.trim() || bodyText || t('(No text content. Open the original email to view it.)');
-  }, [bodyText, bodyHtml]);
+  // Some senders put HTML into the text part, so the reading view reads the HTML part when there is one.
+  const readable = useMemo(() => bodyHtml ? readableParts(bodyHtml, composeLink) : [], [bodyHtml, composeLink]);
   if (bodyHtml && !original) {
     return <div className="space-y-3">
       <div className="flex items-center justify-between gap-3 rounded-row bg-muted p-3">
         <span className="text-sm text-muted-foreground">{readingLabel}</span>
         <Button type="button" size="sm" variant="outline" onClick={() => setOriginal(true)}>{t('Original email appearance')}</Button>
       </div>
-      <div className="whitespace-pre-wrap break-words text-foreground">{readableText}</div>
+      <div className="whitespace-pre-wrap break-words text-foreground">
+        {readable.length ? readable.map((part, index) => part.href
+          ? <a key={index} href={part.href} target="_blank" rel="noopener noreferrer"
+              className="rounded-sm text-accent underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:-my-3 touch:py-3">{part.text}</a>
+          : part.text) : bodyText || t('(No text content. Open the original email to view it.)')}
+      </div>
     </div>;
   }
   if (bodyHtml) {

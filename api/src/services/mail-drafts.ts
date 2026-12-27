@@ -4,6 +4,7 @@ import type { SqlExecutor } from '../types';
 import fs from 'fs';
 import { db } from '../state';
 import { log, requestOrigin } from '../log';
+import { ApiError } from '../http/errors';
 // Through the facade, as the draft routes did, so their tests can stub sending.
 import { toBooleanFlag, deleteStoredAttachmentFiles, replyThreading, sendEmail } from './mail';
 import { draftThreading } from './mail-send';
@@ -100,6 +101,10 @@ async function saveDraftMutation({ db, userId, emailId, isNew = false, body, mut
     committed = true;
   } catch (error) {
     if (connection) await connection.rollback().catch(() => {});
+    // Only the text and the pictures in it go through the database; files have their own limits.
+    if ((error as NodeJS.ErrnoException).code === 'ER_NET_PACKET_TOO_LARGE') {
+      throw new ApiError(413, 'DRAFT_TOO_LARGE', 'The text with its pictures is too large for a draft. Take some pictures out.');
+    }
     throw error;
   } finally {
     connection?.release();

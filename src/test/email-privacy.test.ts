@@ -42,6 +42,17 @@ describe('email display privacy', () => {
     expect(result.html).not.toContain('<style');
   });
 
+  it('reads a very large style sheet at once and still finds its hidden rules', () => {
+    const image = '<img class="late" src="https://images.example/late"><img src="https://images.example/shown">';
+    const rule = '/* note */ .late { display: none }';
+    const started = performance.now();
+    for (const filler of ['a'.repeat(1_000_000), '/*'.repeat(500_000), '{'.repeat(1_000_000), `${'a'.repeat(1_000_000)}}`]) {
+      const result = prepareEmailHtml(`<style>${rule}${filler}</style>${image}`, allowed);
+      expect(sources(result.html)).toEqual(['https://images.example/shown']);
+    }
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
+
   it('removes every alternate resource path even when the tracker filter is disabled', () => {
     const input = '<link rel="prefetch" href="https://other.example/prefetch"><base href="https://other.example/"><style>@import "https://other.example/sheet";</style><table background="https://other.example/bg"><tr><td style="background-image:url(https://other.example/css);color:blue">Text</td></tr></table><picture><source srcset="https://other.example/source"><img src="https://images.example/ok" srcset="https://other.example/srcset 2x"></picture><svg><image href="https://other.example/svg"/></svg><object data="https://other.example/object"></object><iframe src="https://other.example/frame"></iframe><video poster="https://other.example/poster" src="https://other.example/video"></video><input type="image" src="https://other.example/input"><div style="background: image-set(\'https://other.example/set\' 1x)">More</div>';
     const output = prepareEmailHtml(input, allImages).html;

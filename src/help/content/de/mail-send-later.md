@@ -34,7 +34,7 @@ Um den Zeitpunkt zu ändern oder die E-Mail zu stoppen, öffne **Entwürfe**. Ti
 ### Wenn es nicht klappt
 
 - Die E-Mail liegt nach ihrem Zeitpunkt noch in den **Entwürfen**: Öffne **Einstellungen** › **Seiten und Module**. Schalte bei **E-Mail** die **Arbeit im Hintergrund** ein.
-- **Nicht gesendet** bei der E-Mail in den **Entwürfen**: Dein E-Mail-Dienst hat sie abgelehnt. Tippe auf **Jetzt senden** oder **Neu planen**.
+- **Nicht gesendet** bei der E-Mail in den **Entwürfen**: Die Zeile darunter nennt den Grund, zum Beispiel ein getrenntes Konto. Behebe ihn und tippe dann auf **Jetzt senden** oder **Neu planen**.
 - **Vielleicht gesendet: Sieh unter Gesendet nach**: Prüfe unter **Gesendet**, ob sie schon raus ist, bevor du sie noch einmal sendest.
 
 Verwandt: [Eine E-Mail nach dem Senden noch stoppen](help:mail-stop-sending)
@@ -61,5 +61,5 @@ Einstellungen › E-Mail und Regeln › Optionale Funktionen beim Schreiben: **S
 
 ### Wenn es fehlschlägt
 
-- In der Zeile in den Entwürfen steht „Nicht gesendet“, dazu kommt die Benachrichtigung „Geplante E-Mail nicht gesendet“: Der E-Mail-Server hat die Nachricht abgelehnt. **Jetzt senden** oder **Neu planen**.
+- In der Zeile in den Entwürfen steht „Nicht gesendet“ und darunter der Grund, dazu kommt die Benachrichtigung „Geplante E-Mail nicht gesendet“: Das Konto ist inaktiv oder getrennt oder hat kein Passwort, oder der E-Mail-Server hat die Nachricht abgelehnt. **Jetzt senden** oder **Neu planen**.
 - In der Zeile steht „Vielleicht gesendet: Sieh unter Gesendet nach“, dazu kommt die Benachrichtigung „Geplante E-Mail wurde vielleicht nicht gesendet“: Das Ergebnis ist unbekannt. UniHub versucht es nicht von selbst erneut. Die Person prüft Gesendet, bevor sie noch einmal sendet; **Entfernen** nimmt den Vermerk weg.

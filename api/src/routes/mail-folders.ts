@@ -189,6 +189,16 @@ function decodeSenderRuleBackfillCursor(value: unknown) {
   }
 }
 
+/** Whether the person has a rule for the same sender and the same account (or all accounts); two would hide which one applies. */
+async function hasSameRule(userId: string, matchType: string, matchValue: string, accountId: string | null) {
+  const [rows] = await db.execute<RowDataPacket[]>(
+    'SELECT 1 FROM mail_sender_rules WHERE user_id = ? AND match_type = ? AND LOWER(TRIM(match_value)) = ? AND mail_account_id <=> ? LIMIT 1',
+    [userId, matchType, matchValue, accountId]);
+  return rows.length > 0;
+}
+// A new object each time: the boundary takes the status out of it.
+const sameRule = () => ({ error: 'There is already a rule for this sender.', status: 409 });
+
 export = {
   'GET /api/mail/folders': async (req: Request, userId: string | null) => {
     if (!userId) return { error: 'Unauthorized', status: 401 };
@@ -398,6 +408,7 @@ export = {
         const [accounts] = await db.execute<RowDataPacket[]>('SELECT id FROM mail_accounts WHERE id = ? AND user_id = ? LIMIT 1', [accountId, userId]);
         if (!accounts.length) return { error: 'Invalid mail_account_id', status: 400 };
       }
+      if (await hasSameRule(userId, parsed.matchType!, parsed.matchValue!, accountId)) return sameRule();
       const priorityNumber = Number.parseInt(String(body?.priority ?? '100'), 10);
       const priority = Number.isFinite(priorityNumber) ? priorityNumber : 100;
       const isActive = body?.is_active === undefined ? true : !!body.is_active;
@@ -444,6 +455,9 @@ export = {
         const [accounts] = await db.execute<RowDataPacket[]>('SELECT id FROM mail_accounts WHERE id = ? AND user_id = ? LIMIT 1', [accountId, userId]);
         if (!accounts.length) return { error: 'Invalid mail_account_id', status: 400 };
       }
+      // Only when the edit makes it the same: one of two that are the same already can still be paused.
+      const moved = parsed.matchType !== existing.match_type || parsed.matchValue !== String(existing.match_value).trim().toLowerCase() || accountId !== (existing.mail_account_id || null);
+      if (moved && await hasSameRule(userId, parsed.matchType!, parsed.matchValue!, accountId)) return sameRule();
       const priorityCandidate = body?.priority !== undefined ? body.priority : existing.priority;
       const parsedPriority = Number.parseInt(String(priorityCandidate), 10);
       const priority = Number.isFinite(parsedPriority) ? parsedPriority : 100;

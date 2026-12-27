@@ -6,6 +6,78 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.49.1 Mail
+
+Fixes for reading, answering, writing and sending mail. No database upgrade.
+
+- Links in the reading view (the default in dark looks) work: web links open
+  in a new tab and email links in UniHub's composer, each with its address
+  after its text.
+- The date in an open message and in the header of a quote reads like the
+  rest of the app: day first, 24-hour clock, in your language and time zone.
+- **Mark messages as read: On reply** marks only the email you answered, not
+  copies of it in your other accounts.
+- The send delay counts from the moment the server takes the email: a device
+  whose clock is wrong no longer sends late or is refused.
+- Scheduled and delayed mail: a mail server that does not answer holds back
+  only the mail of the person whose server it is.
+- Sending from an account that is disconnected or has no password says so,
+  and an email in **Drafts** that was not sent at its time shows the reason.
+- Changing an account from Download to Sync no longer says that nothing will
+  be removed, or that emails stay on the server when they are gone there: it
+  names the emails of which UniHub has the only copy, and says that mail
+  another app deleted on the server goes too and cannot be counted before. The
+  confirmation of a Sync account from before 0.13 no longer calls all emails it
+  removes gone from the server: some are older than the mail window or copies.
+- **Reply** and **Reply all** go to the address a message asks to be answered
+  at (its Reply-To), and the open message shows that address when it is not
+  the sender's. This holds for older mail too, and for AI assistants.
+- A formatted message with an attachment and no plain-text version has its
+  text in the list, in the search and in a reply or forward. This holds for
+  mail that arrives from now on.
+- The mail list, also without a connection, and a reply or forward show text
+  and no HTML tags for a message whose plain-text version holds HTML.
+- A picture inside a message shows when the message writes its name with
+  percent codes. An SVG inside a message stays left out: a small one can
+  freeze the page.
+- An open message lists every file it does not show in its text, and a forward
+  takes these along. Before, files that some mail programs mark like pictures
+  of the text, for example a PDF, were missing, and so was an SVG. This holds
+  for older mail too.
+- Enter in **To**, **Cc**, **Bcc** or **Subject** no longer sends the message:
+  in an address field it ends the address, and only **Send** sends.
+- **Send** pressed while the draft saves itself is no longer lost: it waits for
+  the save and then sends.
+- A message or a reopened draft that holds only a file, without a text, can be
+  sent.
+- **Discard** on a draft opened from **Drafts** drops only what was changed
+  since it was opened. The draft stays as it was saved, with its files; before,
+  it was deleted.
+- **Discard** pressed twice no longer leaves a new message open with "Draft
+  not found", and the question **Save this draft?** closes when its message
+  was sent meanwhile.
+- With a send delay, the notice with **Undo** stays until its time when another
+  notice comes, for example after deleting an email.
+- Without a connection, **Manage folders** offers no **Add** and no **Delete**,
+  as it already offered no **Rename** and **Move**. A folder change confirmed
+  while the connection goes fails and says so; it no longer runs by itself later.
+- The same holds for every change in UniHub, for example **Send** or snoozing an
+  email: without a connection it is refused at once, and nothing goes out later
+  without you.
+- When one of several files is too large, only that one is left out, by name;
+  the others are attached. What another app shares is no longer lost when a
+  message is started while UniHub is still loading: it goes into that message.
+- **Forward** takes the message's files along; each can be removed. A reply or
+  forward in formatted text quotes the message with its formatting and its own
+  pictures; a reply leaves them out when they are more than 1 MB together.
+  Remote images stay behind, so no tracking image is passed on. A draft whose
+  pictures are too large to be saved says so.
+- Settings › **Mail and rules** › **Open rules** lists every sender rule under
+  **Your rules**, also paused ones and those for one account, and **Add rule…**
+  takes any address or domain. A second rule for the same sender and account is
+  refused.
+- Opening a message with very large styles no longer freezes the page.
+
 ## 0.49.0 Security
 
 Fixes from a security check of the whole app: signing out, sharing, mail,

@@ -759,7 +759,7 @@ For each selected folder:
    message; above that there is none (the conversion blocks the API process).
    `mailparser` makes this text, except for HTML over 128 Ki characters that
    shows one word of more than 4,000 characters, such as a table written
-   without a space: joining such a word takes it time that grows with the
+   without a space (the HTML parts of one message count together): joining such a word takes it time that grows with the
    square of the size, so there one pass drops the tags and decodes the
    entities, and the text has no link addresses. If an incomplete message is
    absent from the provider, its guarded local `.eml` archive can supply the
@@ -857,11 +857,13 @@ Resolution order:
 4. older creation time first
 5. ID tie-breaker
 
+A second rule for the same type, value and account is refused with 409, on create and on an edit that would make one.
+
 Rule endpoints:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/mail/sender-rules` | List rules |
+| GET | `/api/mail/sender-rules` | List every rule of the person, paused and account-scoped ones too |
 | POST | `/api/mail/sender-rules` | Create rule |
 | PUT | `/api/mail/sender-rules/:id` | Update rule |
 | DELETE | `/api/mail/sender-rules/:id` | Delete rule |
@@ -911,7 +913,7 @@ conflict response.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/mail/emails` | List/paginate emails |
-| GET | `/api/mail/emails/:id` | Load full email and regular attachment list |
+| GET | `/api/mail/emails/:id` | Load the full email and the files its HTML does not show ([Attachments](ATTACHMENTS.md#frontend-rendering)) |
 | GET | `/api/mail/threads` | Conversations of a view, one row each (see [Conversations](#conversations)) |
 | GET | `/api/mail/emails/:id/thread` | Every message of the conversation that message belongs to, oldest first |
 | PUT | `/api/mail/emails/:id/read` | Set read state |
@@ -924,7 +926,7 @@ conflict response.
 | PUT | `/api/mail/drafts/:id` | Update an app-local draft; answers the draft and `uploaded` |
 | DELETE | `/api/mail/drafts/:id` | Delete an app-local draft and its attachments |
 | POST | `/api/mail/drafts/:id/send` | Send an app-local draft and remove it after SMTP succeeds |
-| POST | `/api/mail/drafts/:id/schedule` | Schedule a saved draft (`{ send_at }`), or move its time (see [Scheduled send](#scheduled-send)) |
+| POST | `/api/mail/drafts/:id/schedule` | Schedule a saved draft (`{ send_at }`, or `{ delay_seconds }` counted from the server's now), or move its time (see [Scheduled send](#scheduled-send)) |
 | DELETE | `/api/mail/drafts/:id/schedule` | Cancel a draft's schedule; the draft stays |
 | POST | `/api/mail/emails/:id/snooze` | Snooze a message until `{ until }` (see [Snooze](#snooze)) |
 | DELETE | `/api/mail/emails/:id/snooze` | Bring a snoozed message back now |
@@ -952,8 +954,8 @@ The person's `mail_mark_read` (Settings › Mail › Reading) decides when an
 unread message becomes read ([User scope](AUTH_ADMIN_SETTINGS.md#user-scope)).
 `open`, the default, is the page's: opening a message, also from a
 notification or unfolded in a conversation, sends `PUT …/read`. With `reply`
-the page sends nothing on open; the server marks the person's unread copies
-of the message answered read once a reply or reply to all is delivered
+the page sends nothing on open; the server marks the message answered read
+(not its copies in other accounts) once a reply or reply to all is delivered
 (`services/mail-send.ts`, immediate, delayed and scheduled sends alike), through
 the same writeback as the Read action, so it reaches the provider. A forward
 does not count, and a failure there only leaves the message unread. With
@@ -1007,14 +1009,16 @@ A saved draft can be scheduled (`mail_scheduled_sends`, one row per draft;
 `services/mail-scheduled-send.ts`). Every 5 seconds the worker claims the due
 schedules and sends each draft through the same send-once path as Send, under
 the schedule's own key, so a second pass, a restart or a second process never
-sends it twice. The statuses are:
+sends it twice. One person's messages go out one after another, and up to five
+people are served side by side: a mail server that does not answer (up to a
+minute per message) holds back only its own person's mail. The statuses are:
 
 | Status | Meaning |
 | --- | --- |
 | `scheduled` | Waiting; the draft can be edited, rescheduled, cancelled or sent by hand (which cancels the schedule) |
 | `sending` | Claimed; editing, deleting or cancelling the draft answers `409 SCHEDULED_SEND_IN_PROGRESS`. A claim with no outcome after 10 minutes is settled from its receipt; a send by hand that is not running is settled after 2 minutes (as its receipt turns unknown), when the scheduler or the person next touches the draft |
 | `sent` | Sent, but the draft could not be removed (normally the sent draft takes its schedule with it) |
-| `failed` | Refused before the message left; `last_error` holds a text written for the person, never the SMTP reply. Rescheduling uses a new key |
+| `failed` | Refused before the message left; `last_error` holds a text written for the person, never the SMTP reply; list rows return it as `scheduled_send_error`. Rescheduling uses a new key |
 | `unknown` | The connection ended after the message was handed over; never retried. The person checks Sent |
 
 Sending a draft by hand reserves it in the same row (`origin = 'send_now'`,
@@ -1032,7 +1036,8 @@ time; the draft is saved first, then scheduled, and the composer closes with an
 Undo on the toast that cancels the schedule.
 
 A send delay (`compose_send_delay`, Settings, Mail: 30 seconds to 15 minutes)
-makes Send a schedule at the end of the delay, counted from the saved draft:
+makes Send a schedule at the end of the delay, which the server counts by its
+own clock from the saved draft, so a device with a wrong clock changes nothing:
 the composer closes with "Sending in …" and Undo, which cancels the schedule
 and opens the draft again. The arrow half then starts with "Send now", which
 sends at once, also with Send later off. A refused schedule is shown and the
@@ -1040,7 +1045,7 @@ draft stays; it never falls back to sending at once. While the person's
 Mail background work is paused, Send sends at once, since the worker would
 not send the schedule until it is switched on again. A schedule is accepted
 from 10 seconds ahead. Drafts rows show the status above: `scheduled` with "Cancel
-schedule" and "Edit time", `failed` as "Not sent" with "Send now" and
+schedule" and "Edit time", `failed` as "Not sent" with the reason, "Send now" and
 "Reschedule", `unknown` as "May have been sent: check Sent" (never retried by
 the app), `sent` as sent with the draft still there; the latter two can be
 cleared. A save refused with `SCHEDULED_SEND_IN_PROGRESS` is shown to the
@@ -1171,6 +1176,13 @@ conversation. Another user's message, or one without a usable
 `Message-ID`, adds nothing. A reply draft keeps this link (see
 [Conversations](#conversations)), so a reply finished later from Drafts goes out
 with the same headers.
+
+The email detail returns `reply_to_addresses`: the addresses of the message's
+`Reply-To`, read from the header part of its raw source on each opening, so mail
+imported at any time has them and nothing is stored twice. Names are kept,
+unusable addresses are left out, and the list is empty when the header is
+missing or names only the sender. A reply goes to these addresses instead of
+`from_address`; the AI access tool that reads a message lists them too.
 
 Send and draft requests take `to`, `cc` and `bcc` as comma-separated strings;
 at least one of them needs a recipient. The Sent copy and drafts keep all three

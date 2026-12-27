@@ -38,7 +38,7 @@ function deps(timers: ReturnType<typeof fakeTimers>) {
       runCalendarSyncPass: async () => {},
       pruneAuditLog: async () => 0,
       runMailThreadBackfill: async () => { calls.push('thread backfill'); },
-      runDueScheduledSends: async () => { calls.push('scheduled sends'); },
+      startDueScheduledSends: async () => { calls.push('scheduled sends'); },
       returnDueSnoozes: async () => { calls.push('snoozes'); },
       purgeBin: async () => { calls.push('bin'); return { items: 0, merges: 0 }; },
       sweepContactPhotos: async () => { calls.push('contact photos'); return 0; },

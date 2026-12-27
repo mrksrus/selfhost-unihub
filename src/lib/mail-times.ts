@@ -39,6 +39,9 @@ const SNOOZE_LABELS: Record<SnoozeChoice, string> = {
 };
 export const snoozeChoiceLabel = (choice: SnoozeChoice) => SNOOZE_LABELS[choice];
 
+/** When a message arrived, in full, as the reader and a quote's header show it, in the person's time zone. */
+export const messageDate = (value: string, timeZone: string | null) => formatPattern(new Date(value), 'd MMM yyyy, HH:mm', timeZone);
+
 /** What happens to a snoozed message (Settings > Mail: Snoozed messages), for the snooze time pickers. */
 export const snoozeDescription = (keep: boolean) => keep
   ? t('The message stays in its folder. At this time you get a notification.')

@@ -30,6 +30,28 @@ export const plainTextToHtml = (value: string) =>
 export const sanitizeComposeHtml = (html: string) =>
   html ? prepareEmailHtml(html, { allowRemoteImages: true, blockSuspectedTrackers: false }).html : '';
 
+/**
+ * A message's HTML as a reply or forward quotes it: the reader's projection
+ * with the pictures the message carries itself, unless they are more than
+ * `maxPictureBytes` together, and no other. The composer would load a remote
+ * one straight from the sender's server, and a tracking image would go on to
+ * the next reader. The description of one left out stays as text.
+ */
+export const quotedHtml = (html: string, maxPictureBytes = Infinity) => {
+  const template = document.createElement('template');
+  const shown = prepareEmailHtml(html, { allowRemoteImages: false, blockSuspectedTrackers: true }).html;
+  template.innerHTML = shown;
+  const withPictures = pictureBytes(shown) <= maxPictureBytes;
+  for (const image of template.content.querySelectorAll('img')) {
+    if (!withPictures || !image.getAttribute('src')?.startsWith('data:')) image.replaceWith(image.alt);
+  }
+  return template.innerHTML;
+};
+
+/** The size in bytes of the pictures written into a body: they are sent as files and count as such. */
+export const pictureBytes = (html: string) =>
+  Array.from(html.matchAll(/"data:image\/\w+;base64,([^"]+)"/g), ([, data]) => data.length * 3 / 4).reduce((total, size) => total + size, 0);
+
 export const sanitizeReturnTo = (value: string | null) => {
   if (!value) return null;
   if (!value.startsWith('/') || value.startsWith('//') || /[\\\t\r\n]/.test(value) || /^https?:\/\//i.test(value)) return null;
@@ -65,25 +87,9 @@ export const isComposeMeaningful = (
     existingAttachmentsCount > 0
   );
 
-export const validateComposeAttachments = (
-  existingAttachments: Array<{ filename: string; size: number }>,
-  newFiles: File[]
-) => {
-  const combinedCount = existingAttachments.length + newFiles.length;
-  if (combinedCount > MAIL_ATTACHMENT_MAX_COUNT) {
-    return t('You can attach at most {mailAttachmentMaxCount} files.', { mailAttachmentMaxCount: MAIL_ATTACHMENT_MAX_COUNT });
-  }
-
-  const oversizedFile = newFiles.find(file => file.size > MAIL_ATTACHMENT_MAX_BYTES);
-  if (oversizedFile) {
-    return t('"{name}" is larger than the 15 MB attachment limit.', { name: oversizedFile.name });
-  }
-
-  const totalBytes = existingAttachments.reduce((total, attachment) => total + attachment.size, 0)
-    + newFiles.reduce((total, file) => total + file.size, 0);
-  if (totalBytes > MAIL_ATTACHMENTS_TOTAL_MAX_BYTES) {
-    return t('Attachments exceed the 25 MB total limit.');
-  }
-
-  return null;
-};
+/** Why a file cannot be attached beside files of these sizes and the pictures in the text; null when it can. */
+export const attachmentRefusal = (sizes: number[], file: { size: number }, pictures = 0) =>
+  file.size === 0 ? t('The file is empty.')
+    : file.size > MAIL_ATTACHMENT_MAX_BYTES ? t('Larger than the 15 MB attachment limit.')
+    : sizes.length >= MAIL_ATTACHMENT_MAX_COUNT ? t('You can attach at most {mailAttachmentMaxCount} files.', { mailAttachmentMaxCount: MAIL_ATTACHMENT_MAX_COUNT })
+    : sizes.reduce((total, size) => total + size, file.size + pictures) > MAIL_ATTACHMENTS_TOTAL_MAX_BYTES ? t('Attachments exceed the 25 MB total limit.') : null;

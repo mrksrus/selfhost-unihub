@@ -106,19 +106,23 @@ test('[24-12] reply all reaches To and Cc but not the sender', { session: 'admin
 
 // 23-24: answering a message whose subject already starts with "Re:" keeps one prefix, as
 // mail programs do; "Re: Re: …" piles up in long threads. (On 0.24.2 the composer always
-// adds "Re: ", src/hooks/use-mail-compose.ts.)
-test('[23-24] a reply to a "Re:" message keeps a single Re: prefix', { session: 'admin' }, async ({ app, screen, browser }) => {
+// adds "Re: ", src/hooks/use-mail-compose.ts.) Sam asks for answers at carol's address: the
+// open message says so, and the reply goes there and not to sam.
+test('[23-24] a reply to a "Re:" message keeps a single Re: prefix and goes to its Reply-To address', { session: 'admin' }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop');
   const id = runId();
   const subject = `Re: Prefix ${id}`;
-  await sendMail({ from: `Sam Sender <${outside.sam}>`, to: [mailbox], subject, text: 'An answer in a longer thread.' });
+  await sendMail({ from: `Sam Sender <${outside.sam}>`, to: [mailbox], replyTo: `Carol Example <${outside.carol}>`, subject, text: 'An answer in a longer thread.' });
   await app.open('/mail');
   await openMessage(screen, subject, mailbox);
+  await expect(screen.getByText(`Reply to: Carol Example <${outside.carol}>`)).toBeVisible();
   await screen.getByRole('button', 'Reply', { visible: true }).first().tap();
   await expect(screen.getByLabel('Subject')).toHaveValue(subject);
+  await expect(screen.getByLabel('To', { exact: true })).toHaveValue(`Carol Example <${outside.carol}>`);
   await typeAtStart(screen, 'Still the same thread.');
   await screen.getByRole('button', 'Send', { visible: true }).tap();
-  // Sam's mailbox holds only the reply; wait for it whatever its subject became.
-  await expect.poll(async () => (await delivered(outside.sam)).filter((m) => m.subject.endsWith(`Prefix ${id}`)).map((m) => m.subject),
+  // Carol's mailbox holds only the reply; wait for it whatever its subject became.
+  await expect.poll(async () => (await delivered(outside.carol)).filter((m) => m.subject.endsWith(`Prefix ${id}`)).map((m) => m.subject),
     { timeout: 60_000 }).toEqual([subject]);
+  expect((await delivered(outside.sam)).filter((m) => m.subject.endsWith(`Prefix ${id}`)), 'nothing goes to the From address').toEqual([]);
 });

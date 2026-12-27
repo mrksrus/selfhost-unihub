@@ -72,3 +72,26 @@ test('an oversized HTML-only message keeps its HTML but is not converted to text
   assert.equal(parsed.text || '', '');
   assert.equal(String(parsed.html).length, big.length);
 });
+
+test('a message\'s own pictures are written into its HTML, whichever way the address spells their id; an SVG is not', async () => {
+  const part = (type: string, id: string, bytes: string) => ['--b', `Content-Type: ${type}`, `Content-ID: <${id}>`,
+    'Content-Disposition: inline', 'Content-Transfer-Encoding: base64', '', Buffer.from(bytes).toString('base64')];
+  const parsed = await parseMessage(Buffer.from(['From: sender@example.test', 'MIME-Version: 1.0', 'Content-Type: multipart/related; boundary=b', '',
+    '--b', 'Content-Type: text/html; charset=utf-8', '',
+    '<img src="cid:plain@example.test"><img src="cid:logo%244@example.test"><img src="cid:100%@example.test"><img src="cid:drawing@example.test">',
+    ...part('image/png', 'plain@example.test', 'one'), ...part('image/png', 'logo$4@example.test', 'two'),
+    ...part('image/png', '100%@example.test', 'three'), ...part('image/svg+xml', 'drawing@example.test', '<svg/>'), '--b--', ''].join('\r\n')));
+  const picture = (bytes: string) => `<img src="data:image/png;base64,${Buffer.from(bytes).toString('base64')}">`;
+  assert.equal(String(parsed.html).trim(), `${picture('one')}${picture('two')}${picture('three')}<img src="cid:drawing@example.test">`);
+});
+
+test('an HTML message with a file or a picture and no text part gets its text from the HTML', async () => {
+  const message = (kind: string, html: string) => Buffer.from(['From: sender@example.test', 'MIME-Version: 1.0', `Content-Type: multipart/${kind}; boundary=b`, '',
+    '--b', 'Content-Type: text/html; charset=utf-8', '', html, '--b', 'Content-Type: image/png', 'Content-ID: <logo@example.test>', '', 'picture', '--b--', ''].join('\r\n'));
+  const text = async (raw: Buffer) => (await parseMessage(raw)).text;
+  const html = '<style>p{color:red}</style><p>Grüße Alex, the invoice for <b>March</b> is attached.</p><img alt="Logo" src="cid:logo@example.test">';
+  for (const kind of ['mixed', 'related']) assert.match(String(await text(message(kind, html))), /^Grüße Alex, the invoice for March is attached\.\s+Logo$/);
+  const started = Date.now();
+  assert.equal(await text(message('mixed', '<td>cell</td>'.repeat(MAX_HTML_TO_TEXT_CHARS / 10))) || '', '');
+  assert.ok(Date.now() - started < 5000, 'a bounded parse');
+});

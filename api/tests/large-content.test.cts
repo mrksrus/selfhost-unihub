@@ -3,7 +3,7 @@ const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const { withoutStyles, withoutTags } = require('../dist/src/services/html-text') as typeof import('../src/services/html-text');
 const { addressesOf } = require('../dist/src/services/mail-threading') as typeof import('../src/services/mail-threading');
-const { rewriteInlineAttachments } = require('../dist/src/services/mail-attachments') as typeof import('../src/services/mail-attachments');
+const { filesNotShown, rewriteInlineAttachments } = require('../dist/src/services/mail-attachments') as typeof import('../src/services/mail-attachments');
 const { normalizeMailFolderSlug } = require('../dist/src/services/mail-folders') as typeof import('../src/services/mail-folders');
 const { valueKey } = require('../dist/src/services/contact-keys') as typeof import('../src/services/contact-keys');
 const { importCalendar } = require('../dist/src/services/calendar-import') as typeof import('../src/services/calendar-import');
@@ -34,6 +34,10 @@ test('large content of any shape is read within two seconds', async () => {
   await quickly('a message with a thousand inline images', () => rewriteInlineAttachments(filled('cid:picture'), images));
   const lengths = Array.from({ length: 255 }, (_, index) => ({ id: `stored-${index}`, content_id: 'x'.repeat(index + 1) }));
   for (const text of ['cid:=', `cid:${'y'.repeat(255)}`]) await quickly(`inline images of every id length, ${text.length}`, () => rewriteInlineAttachments(filled(text), lengths));
+  for (const text of ['<img ', ' src=', '<img src="data:image/png;base64,']) await quickly(`the files beside HTML of ${text}`, () => filesNotShown(images, `<img${filled(text)}`));
+  const part = `--b\r\nContent-Type: text/html\r\n\r\n${filled('synthetic<td>', MB / 10)}\r\n`;
+  // Beside a text part the parser turns every HTML part into text itself.
+  await quickly('forty parts of one long word each', () => parseMessage(Buffer.from(`Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nx\r\n${part.repeat(40)}--b--`)));
   await quickly('HTML of one long word', () => parseMessage(Buffer.from(`Content-Type: text/html\r\n\r\n${filled('synthetic<td>')}`)));
 });
 

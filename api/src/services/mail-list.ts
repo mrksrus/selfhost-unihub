@@ -10,6 +10,9 @@ import { escapeLike, placeholders } from './sql';
 import { EMAIL_TASK_COUNT_SQL } from './email-tasks';
 import { isModuleEnabled } from './module-settings';
 import { badRequest, notFound } from '../http/errors';
+import { textOf } from './html-text';
+import { trMaybe, type Lang } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 import { keepsSnoozedInLists, NOT_SNOOZED_SQL, SNOOZED_SQL } from './mail-snooze';
 
 // The mail list's view (folder, account, read/star and search filters) and
@@ -18,6 +21,9 @@ import { keepsSnoozedInLists, NOT_SNOOZED_SQL, SNOOZED_SQL } from './mail-snooze
 
 // Enough for five preview lines on a wide list (Settings, Mail: preview lines).
 const MAIL_LIST_PREVIEW_LENGTH = 700;
+// Some senders put HTML into the text part. Its words can stand after a long style sheet, so more of it is read.
+const HTML_PREVIEW_LENGTH = 32_000;
+const HOLDS_HTML = /^\s*<(?:!doctype html|!--|(?:html|head|meta|title|style|body|div|p|span|font|table|center|a|b|strong|br|img|h[1-6])[\s/>])/i;
 const MAIL_THREAD_MAX_MESSAGES = 200;
 const PARTICIPANTS_PER_THREAD = 5;
 
@@ -95,7 +101,8 @@ function mailListView(searchParams: URLSearchParams, userId: string, keepSnoozed
 
 // A draft's scheduled send, if any (mail-scheduled-send.ts).
 const SCHEDULED_SEND_SQL = `(SELECT s.send_at FROM mail_scheduled_sends s WHERE s.email_id = emails.id AND s.user_id = emails.user_id) AS scheduled_send_at,
-          (SELECT s.status FROM mail_scheduled_sends s WHERE s.email_id = emails.id AND s.user_id = emails.user_id) AS scheduled_send_status`;
+          (SELECT s.status FROM mail_scheduled_sends s WHERE s.email_id = emails.id AND s.user_id = emails.user_id) AS scheduled_send_status,
+          (SELECT s.last_error FROM mail_scheduled_sends s WHERE s.email_id = emails.id AND s.user_id = emails.user_id) AS scheduled_send_error`;
 
 // Task counts are Calendar data: none while that module is off.
 async function mailListColumns(userId: string) {
@@ -111,6 +118,7 @@ async function mailListColumns(userId: string) {
           to_addresses,
           CASE
             WHEN body_text IS NULL THEN NULL
+            WHEN LEFT(body_text, 100) RLIKE '^[[:space:]]*<' THEN LEFT(body_text, ${HTML_PREVIEW_LENGTH})
             WHEN CHAR_LENGTH(body_text) > ${MAIL_LIST_PREVIEW_LENGTH}
               THEN CONCAT(LEFT(body_text, ${MAIL_LIST_PREVIEW_LENGTH}), '...')
             ELSE body_text
@@ -139,16 +147,25 @@ async function mailListColumns(userId: string) {
           ${taskCountSql} AS task_count`;
 }
 
-function presentMailListRow(email: RowDataPacket, view?: Pick<MailListView, 'folder' | 'hasFolderFilter'>) {
+/** The preview column: HTML in the text part reads as its text, cut like any other. */
+function previewOf(text: unknown) {
+  if (typeof text !== 'string' || !/^\s*</.test(text)) return text;
+  const shown = HOLDS_HTML.test(text) ? textOf(text) : text;
+  return shown.length > MAIL_LIST_PREVIEW_LENGTH ? `${shown.slice(0, MAIL_LIST_PREVIEW_LENGTH)}...` : shown;
+}
+
+function presentMailListRow(email: RowDataPacket, view: Pick<MailListView, 'folder' | 'hasFolderFilter'> | undefined, lang: Lang) {
   return {
     ...presentMailFiling(email),
     ...(view?.hasFolderFilter && view.folder !== 'starred' && view.folder !== 'snoozed' ? { folder: view.folder } : {}),
+    body_text: previewOf(email.body_text),
     to_addresses: typeof email.to_addresses === 'string' ? JSON.parse(email.to_addresses || '[]') : email.to_addresses,
     is_read: toBooleanFlag(email.is_read),
     is_starred: toBooleanFlag(email.is_starred),
     read_sync_pending: !!email.read_sync_pending,
     star_sync_pending: !!email.star_sync_pending,
     is_draft: !!email.is_draft,
+    scheduled_send_error: trMaybe(lang, email.scheduled_send_error),
     task_count: Number(email.task_count) || 0,
   };
 }
@@ -176,6 +193,7 @@ async function listMailThreads(userId: string, searchParams: URLSearchParams): P
   const view = mailListView(searchParams, userId, await keepsSnoozedInLists(userId));
   const cursor = parseCursor(searchParams.get('cursor'));
   const columns = await mailListColumns(userId);
+  const lang = await currentLanguage();
   // The newest message in the view of its conversation: no message of the
   // same conversation that comes before it in the list is in the view. The
   // innermost query re-applies the view's conditions to that message under
@@ -221,7 +239,7 @@ async function listMailThreads(userId: string, searchParams: URLSearchParams): P
         ${EFFECTIVE_READ_SQL} AS is_read, ${pendingFlagSql('read')} AS read_sync_pending
       FROM emails WHERE ${view.whereSql} AND thread_key IN (${placeholders(keys)}) ORDER BY received_at DESC, id ASC`, [...view.params, ...keys]);
     for (const row of listed) {
-      members.set(row.thread_key, [...(members.get(row.thread_key) || []), memberOf(presentMailListRow(row, view) as unknown as MailListRow)]);
+      members.set(row.thread_key, [...(members.get(row.thread_key) || []), memberOf(presentMailListRow(row, view, lang) as unknown as MailListRow)]);
     }
     const [whole] = await db.execute<RowDataPacket[]>(`SELECT thread_key, COUNT(*) AS total_count FROM emails
       WHERE user_id = ? AND thread_key IN (${placeholders(keys)}) AND NOT COALESCE(is_draft, FALSE)${snoozedSql} GROUP BY thread_key`, [userId, ...keys]);
@@ -233,7 +251,7 @@ async function listMailThreads(userId: string, searchParams: URLSearchParams): P
   }
 
   const threads = page.map((row): MailThreadSummary => {
-    const latest = presentMailListRow(row, view) as unknown as MailListRow;
+    const latest = presentMailListRow(row, view, lang) as unknown as MailListRow;
     const counts = row.thread_key ? inView.get(row.thread_key) : undefined;
     const people = row.thread_key ? (senders.get(row.thread_key) || [])
       .sort((a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime()) : [];
@@ -267,6 +285,7 @@ async function mailThreadMessages(userId: string, emailId: string): Promise<Mail
   const [[anchor]] = await db.execute<RowDataPacket[]>('SELECT thread_key FROM emails WHERE id = ? AND user_id = ?', [emailId, userId]);
   if (!anchor) throw notFound('EMAIL_NOT_FOUND', 'Email not found');
   const columns = await mailListColumns(userId);
+  const lang = await currentLanguage();
   const snoozedSql = await keepsSnoozedInLists(userId) ? '' : ` AND (id = ? OR ${NOT_SNOOZED_SQL})`;
   const [rows] = anchor.thread_key
     ? await db.execute<RowDataPacket[]>(`SELECT ${columns} FROM emails WHERE user_id = ? AND thread_key = ?${snoozedSql}
@@ -282,7 +301,7 @@ async function mailThreadMessages(userId: string, emailId: string): Promise<Mail
   }
   return {
     thread_key: anchor.thread_key ?? null,
-    messages: kept.reverse().map(row => presentMailListRow(row) as unknown as MailListRow),
+    messages: kept.reverse().map(row => presentMailListRow(row, undefined, lang) as unknown as MailListRow),
     truncated,
   };
 }

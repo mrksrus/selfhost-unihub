@@ -104,7 +104,7 @@ the person; nothing was read or changed.
 
 | Module | Read | Read and write adds |
 | --- | --- | --- |
-| Mail | Accounts, folders, list and search, a message as text with its attachments listed | Drafts, sending ([below](#mail-and-invitations-an-assistant-sends)), read and starred, moving, Trash, Mail's own settings |
+| Mail | Accounts, folders, list and search, a message as text with its attachments listed and the address answers go to | Drafts, sending ([below](#mail-and-invitations-an-assistant-sends)), read and starred, moving, Trash, Mail's own settings |
 | Contacts | Address books, search, a contact | Create, change, favourite, move to the bin, Contacts' own settings |
 | Calendar and ToDo | Calendars (each says whether it shows in ToDo), events, tasks, people to share with or give a task to | Create, change, move, set a task's state, move to the bin; create calendars and task lists and change their name, colour and ToDo; share calendars and task lists; give tasks to people; the module's own settings |
 | Recordings | List, details, the audio up to 8 MiB | Change details, move to the bin |

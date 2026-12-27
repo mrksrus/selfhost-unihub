@@ -78,3 +78,37 @@ test('[23-28] one file saved twice is in the draft once', { session: 'admin', ti
   expect(stored).toHaveLength(1);
   expect(stored[0].attachments).toEqual([PDF]);
 });
+
+// Discard on a draft opened from Drafts drops what was changed since, also what the
+// autosave had already written into it: the text, a file added and a file taken out.
+test('Discard on a reopened draft keeps the draft as it was saved', { session: 'admin', timeout: 180_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop', 'phone');
+  const subject = `Draft discard ${runId()}`;
+  await app.open('/mail');
+  await openCompose(screen, people.admin.mailbox);
+  await screen.getByLabel('To', { exact: true }).fill(outside.sam);
+  await screen.getByLabel('Subject', { exact: true }).fill(subject);
+  await typeAtStart(screen, 'Words that were saved. ');
+  await attachFiles(browser, [fixtures.pdf.path]);
+  await screen.getByRole('button', 'Save draft', { visible: true }).tap();
+  await expect.poll(async () => (await storedDrafts(browser, subject))[0]?.attachments, { timeout: 30_000 }).toEqual([PDF]);
+
+  await reopenDraft(app, screen, browser, subject);
+  await removeAttachment(screen, browser, fixtures.pdf.name);
+  await attachFiles(browser, [fixtures.jpg.path]);
+  await typeAtStart(screen, 'Changed. ');
+  await expect.poll(async () => (await storedDrafts(browser, subject))[0]?.attachments, { timeout: 30_000 }).toEqual([JPG]);
+  await typeAtStart(screen, 'Changed again. ');
+  await screen.getByRole('button', 'Close', { visible: true }).first().tap();
+  const prompt = screen.getByRole('alertdialog');
+  await expect(prompt).toContainText('the draft stays as you had saved it');
+  await prompt.getByRole('button', 'Discard').tap();
+  await expect(composeDialog(screen)).toBeHidden({ timeout: 30_000 });
+
+  const stored = await storedDrafts(browser, subject);
+  expect(stored.map(draft => draft.attachments)).toEqual([[PDF]]);
+  await reopenDraft(app, screen, browser, subject);
+  await expect(messageBody(screen)).toContainText('Words that were saved.');
+  await expect(messageBody(screen)).not.toContainText('Changed');
+  await expect(attachedFile(screen, fixtures.pdf.name)).toBeVisible();
+});

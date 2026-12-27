@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { androidApp, iosApp } from '@/lib/platform';
 import { mailQueryKeys, type MailAccount } from '@/lib/mail-api';
 import { createMailTemplate, deleteMailTemplate, fetchMailTemplates, mailTemplatesKey, saveMailSignature, updateMailTemplate, type MailTemplate, type MailTemplateRequest } from '@/lib/mail-essentials-api';
-import { htmlToPlainText } from '@/lib/compose-body';
+import { htmlToPlainText } from '@/lib/html-text';
 import { SEND_DELAYS, snoozeChoiceLabel } from '@/lib/mail-times';
 import { ApiError } from '@/lib/api-error';
 import { plainTextToHtml, sanitizeComposeHtml } from '@/lib/mail-compose';

@@ -644,7 +644,9 @@ HTML mail renders only through `SafeEmailContent` with its privacy controls. In
 the dark theme a message opens in the dark reading view with "Original email
 appearance" one click away; remote-image consent and the appearance choice are
 scoped to one message and reset on leaving it. Sender HTML is never rendered as
-application UI.
+application UI. A reply or forward quotes it through the same cleaning and
+without any remote image, whatever the reader's setting: the composer would
+load it straight from the sender's server.
 
 Evidence: `src/components/mail/SafeEmailContent.tsx`, `src/test/dark-email-content.test.tsx`,
 `src/test/safe-email-content.test.tsx`, [Visual style](visual-style.md)
@@ -1063,7 +1065,9 @@ Accepted 2026-12-05 and 2026-12-06 (maintainer, for 0.40.3). Built in 0.40.3.
   browser keeps no copy of the data. Mail on Sync accounts gets it too: the
   Undo is a second move, which the server orders after the first and never
   sends on a guess, and the notice never says the provider did it before it
-  did. One notice at a time. Ctrl+Z (Cmd+Z on a Mac) presses the Undo of the
+  did. One notice at a time; only the notice of a message waiting for its send
+  delay stays above a newer one, so its Undo is there until its time.
+  Ctrl+Z never presses that one. Ctrl+Z (Cmd+Z on a Mac) presses the Undo of the
   notice on screen and nothing else; while a text field has the keyboard it
   stays the field's own (maintainer, 2026-12-11, for 0.40.16). Notices go with a sign-out, a change of account
   and the app lock, so an Undo never runs for another account. No Undo for

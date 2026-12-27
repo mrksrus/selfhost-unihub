@@ -34,7 +34,7 @@ To change the time or stop the email, open **Drafts**. Press **Edit time** or **
 ### If it does not work
 
 - Still in **Drafts** after its time: open **Settings** › **Pages and modules**. Turn on **Background work** for **Mail**.
-- **Not sent** on the email in **Drafts**: your email service refused it. Press **Send now** or **Reschedule**.
+- **Not sent** on the email in **Drafts**: the line below says why, for example that the account is disconnected. Put that right, then press **Send now** or **Reschedule**.
 - **May have been sent: check Sent**: look in **Sent** before you send it again.
 
 Related: [Stop an email after pressing Send](help:mail-stop-sending)
@@ -61,5 +61,5 @@ Settings › Mail and rules › Optional compose features: **Send later** and **
 
 ### When it fails
 
-- The row in Drafts says "Not sent", with the notification "Scheduled email not sent": the mail server refused the message. **Send now** or **Reschedule**.
+- The row in Drafts says "Not sent", with the reason below it and the notification "Scheduled email not sent": the account is inactive or disconnected or has no password, or the mail server refused the message. **Send now** or **Reschedule**.
 - The row says "May have been sent: check Sent", with the notification "Scheduled email may not have been sent": the outcome is unknown. UniHub does not try again by itself. The person checks Sent before sending again; **Clear** removes the note.

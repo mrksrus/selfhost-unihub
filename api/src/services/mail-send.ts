@@ -9,6 +9,7 @@ import { isModuleEnabled } from './module-settings';
 import { normalizeComposerAttachments, stageAttachments, insertStagedAttachments, discardStagedAttachments } from './mail-attachments';
 import { finishReceipt, recordReceipt, withTransaction } from './mail-engine/repository';
 import { log } from '../log';
+import { conflict, forbidden, notFound } from '../http/errors';
 import { accountTlsOptions, mailLogin, toBooleanFlag } from './mail-host-policy';
 import { normalizeRecipients } from './mail-recipients';
 import { adoptReplies, boundReferences, messageIds, normalizeMessageId, resolveThreadKey, storedReferences } from './mail-threading';
@@ -49,12 +50,14 @@ interface OutgoingEmail {
   references?: string[];
   /** The conversation of the message answered; the Sent copy joins it. */
   threadKey?: string | null;
+  /** The UniHub id of the message answered, when the request named it. */
+  answeredId?: string | null;
   /** Sign with the account's S/MIME certificate, and encrypt; refused, never sent unsigned or unencrypted, when it cannot. */
   smime?: { sign: boolean; encrypt?: boolean };
 }
 
 /** What a reply carries: the threading headers it sends and the conversation its Sent copy joins. */
-interface ReplyThreading { inReplyTo: string; references: string[]; threadKey: string | null }
+interface ReplyThreading { inReplyTo: string; references: string[]; threadKey: string | null; answeredId?: string }
 
 const storedRecipients = (recipients: string[]) => recipients.length ? JSON.stringify(recipients) : null;
 
@@ -74,7 +77,7 @@ async function replyThreading(userId: string, emailId: unknown): Promise<ReplyTh
   if (!messageId) return null;
   const earlier = messageIds(parent.references_header);
   const chain = (earlier.length ? earlier : messageIds(parent.in_reply_to).slice(0, 1)).filter(id => id !== messageId);
-  return { inReplyTo: messageId, references: boundReferences([...chain, messageId]),
+  return { inReplyTo: messageId, answeredId: emailId, references: boundReferences([...chain, messageId]),
     threadKey: typeof parent.thread_key === 'string' && /^[0-9a-f]{64}$/.test(parent.thread_key) ? parent.thread_key : null };
 }
 
@@ -122,9 +125,20 @@ function dataPhaseWatcher() {
   return watcher;
 }
 
+/** The pictures written into an HTML body (a quoted message's) as parts of their own: most mail programs show no `data:` picture. */
+function picturesAsParts(body: string) {
+  const parts: { cid: string; filename: string; contentType: string; contentDisposition: 'inline'; content: Buffer }[] = [];
+  const html = body.replace(/(<img\b[^<>]*?\ssrc=")data:(image\/(png|jpeg|gif|webp|avif|bmp));base64,([a-z0-9+/=\s]+)"/gi, (_picture, start: string, contentType: string, type: string, data: string) => {
+    const cid = `${crypto.randomUUID()}@unihub.local`;
+    parts.push({ cid, filename: `picture-${parts.length + 1}.${type.toLowerCase()}`, contentType, contentDisposition: 'inline', content: Buffer.from(data, 'base64') });
+    return `${start}cid:${cid}"`;
+  });
+  return { html, parts };
+}
+
 // The account is looked up with its owner: a stored reference (a draft's
 // account) cannot send from another user's account.
-async function sendEmail({ userId, accountId }: { userId: string; accountId: string }, { subject, body, isHtml = false, text = null, attachments = [], inReplyTo = null, references = [], threadKey = null, smime, ...recipients }: OutgoingEmail) {
+async function sendEmail({ userId, accountId }: { userId: string; accountId: string }, { subject, body, isHtml = false, text = null, attachments = [], inReplyTo = null, references = [], threadKey = null, answeredId = null, smime, ...recipients }: OutgoingEmail) {
   // SMTP and the Sent copy get the same parsed recipients, names kept, whichever route sent.
   const to = normalizeRecipients(recipients.to);
   const cc = normalizeRecipients(recipients.cc);
@@ -134,15 +148,15 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       'SELECT * FROM mail_accounts WHERE id = ? AND user_id = ?',
       [accountId, userId]
     );
-    if (!accounts[0]) throw new Error('Account not found');
+    if (!accounts[0]) throw notFound('ACCOUNT_NOT_FOUND', 'Account not found');
 
     const account = accounts[0];
-    if (!toBooleanFlag(account.is_active) || account.disconnected_at) throw new Error('Mail account is inactive or disconnected');
+    if (!toBooleanFlag(account.is_active) || account.disconnected_at) throw conflict('MAIL_ACCOUNT_INACTIVE', 'Mail account is inactive or disconnected');
     const smtpAttachments = normalizeComposerAttachments(attachments).map(attachment => ({
       filename: attachment.filename, contentType: attachment.contentType, content: attachment.content,
     }));
 
-    if (!await isModuleEnabled(account.user_id, 'mail')) throw new Error('Mail module is disabled');
+    if (!await isModuleEnabled(account.user_id, 'mail')) throw forbidden('MODULE_DISABLED', 'Mail module is disabled', { module: 'mail' });
     // An AI connection's send (ai-access.ts): refused under "drafts only", else UniHub's notice heads each part and the Sent copy.
     const ai = require('./ai-access') as typeof import('./ai-access');
     const outgoing = await ai.aiOutgoing(account.user_id);
@@ -154,6 +168,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
         if (text) text = `${notice}\n\n${text}`;
       } else body = `${notice}\n\n${body}`;
     }
+    const pictures = isHtml ? picturesAsParts(body) : null;
     const message = {
       from: { name: account.display_name || '', address: account.email_address },
       to: to.length ? to : undefined,
@@ -161,8 +176,8 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       bcc: bcc.length ? bcc : undefined,
       subject,
       text: isHtml ? text || undefined : body,
-      html: isHtml ? body : undefined,
-      attachments: smtpAttachments.length > 0 ? smtpAttachments : undefined,
+      html: pictures?.html,
+      attachments: smtpAttachments.length || pictures?.parts.length ? [...smtpAttachments, ...pictures?.parts ?? []] : undefined,
       ...(inReplyTo ? { inReplyTo, references: references.length ? references : [inReplyTo] } : {}),
       disableFileAccess: true,
       disableUrlAccess: true,
@@ -170,7 +185,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
     // Signed before any connection: the finished message goes as it is, with the recipients (Bcc too) in the envelope.
     const signed = smime?.sign || smime?.encrypt ? await signedMessage(account.user_id, accountId, message, !!smime.encrypt) : null;
     const login = await mailLogin(account);
-    if (!login) throw new Error('No password configured');
+    if (!login) throw conflict('MAIL_PASSWORD_MISSING', 'No password configured for this account');
 
     const smtpPort = Number(account.smtp_port) || 587;
     const target = await resolveMailConnectionTarget(account.smtp_host);
@@ -269,7 +284,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       console.error('Sent message delivered but local Sent copy failed:', sentCopyError);
     }
 
-    if (inReplyTo) await markAnsweredRead(account.user_id, inReplyTo);
+    if (inReplyTo) await markAnsweredRead(account.user_id, accountId, inReplyTo, answeredId);
     // The Sent copy's id; a scheduled send runs in the worker, with no request, as a job.
     await recordActivity({ module: 'mail', action: 'sent', itemType: 'email', ownerId: account.user_id, itemId: sentCopyId, details: { account: accountId } });
     return { success: true, sent: true, messageId: signed?.messageId || info.messageId,
@@ -282,14 +297,18 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
   }
 }
 
-// "Mark messages as read: On reply": the person's unread copies of the
-// message answered, through the same writeback as the Read action. The
-// message is already sent, so a failure here only leaves them unread.
-async function markAnsweredRead(userId: string, messageId: string) {
+// "Mark messages as read: On reply": the message answered, through the same
+// writeback as the Read action; its copies in other accounts keep their state.
+// A reply sent from Drafts knows the message only by its Message-ID: that is
+// the copy in the account it is sent from, or the person's only one. The reply
+// is already out, so a failure here only leaves the message unread.
+async function markAnsweredRead(userId: string, accountId: string, messageId: string, answeredId: string | null) {
   try {
     const { settingValues } = require('./settings') as typeof import('./settings');
     if ((await settingValues('user', userId, userId)).mail_mark_read !== 'reply') return;
-    const [rows] = await db.execute<RowDataPacket[]>('SELECT id FROM emails WHERE user_id = ? AND message_id = ? AND is_read = FALSE AND is_draft = FALSE LIMIT 500', [userId, messageId]);
+    const [copies] = await db.execute<RowDataPacket[]>('SELECT id, mail_account_id, is_read FROM emails WHERE user_id = ? AND message_id = ? AND is_draft = FALSE LIMIT 500', [userId, messageId]);
+    const here = copies.filter(row => answeredId ? row.id === answeredId : row.mail_account_id === accountId);
+    const rows = (answeredId || here.length || copies.length > 1 ? here : copies).filter(row => !toBooleanFlag(row.is_read));
     if (rows.length) await (require('./mail-writebacks') as typeof import('./mail-writebacks')).mutateMessages(userId, rows.map(row => String(row.id)), { read: 1 });
   } catch (error) {
     log.warn('mail', 'a replied message could not be marked read', { user_id: userId, code: (error as NodeJS.ErrnoException)?.code || (error as Error)?.name || 'Error' });

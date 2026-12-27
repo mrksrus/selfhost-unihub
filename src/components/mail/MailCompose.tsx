@@ -181,13 +181,17 @@ function RecipientInput({ compose, field, inputId, autoFocus, inline = false, ch
               compose.setFocusedRecipientInput(null);
               return;
             }
-            if (!chips) return;
-            // Enter completes the entry instead of sending the message; Backspace
-            // in an empty input takes the last chip back into the input to edit it.
+            // Enter completes the entry; Backspace in an empty input takes the
+            // last chip back into the input to edit it.
             if (event.key === 'Enter') {
               event.preventDefault();
-              if (!showSuggestions) setTyped('');
-            } else if (event.key === 'Backspace' && typing === '' && completed.length > 0) {
+              const { entries, draft } = splitRecipients(value);
+              // A name with matches is still being searched for.
+              if (showSuggestions && !looksLikeAddress(draft)) return;
+              if (chips) setTyped('');
+              else if (draft.trim()) compose.updateComposeForm({ [field]: joinRecipients([...entries, draft.trim()], '') });
+              compose.setFocusedRecipientInput(null);
+            } else if (chips && event.key === 'Backspace' && typing === '' && completed.length > 0) {
               event.preventDefault();
               setChips(completed.slice(0, -1), completed[completed.length - 1]);
             }
@@ -479,11 +483,13 @@ function saveDraftNow(compose: MailCompose) {
  * whose arrow half offers Send now (with a delay) and the Send later times.
  */
 function SendButton({ compose }: { compose: MailCompose }) {
-  const busy = compose.isSending || compose.isDraftSaving;
+  // Not while the draft saves itself: a send pressed then waits for that save.
+  const busy = compose.isSending;
   const [custom, setCustom] = useState(false);
   const { scheduledSend, sendDelay } = compose.features;
   const main = (
-    <Button type="submit" disabled={busy} className={cn((scheduledSend || sendDelay > 0) && 'rounded-r-none')}>
+    // Not a submit button: Enter in To or Subject would press it.
+    <Button type="button" onClick={() => void compose.send()} disabled={busy} className={cn((scheduledSend || sendDelay > 0) && 'rounded-r-none')}>
       {busy ? <><Loader2 aria-hidden="true" className="animate-spin" />{t('Sending...')}</> : <><Send aria-hidden="true" />{t('Send')}</>}
     </Button>
   );
@@ -680,6 +686,7 @@ function RichToolbar({ compose, editorRef, attachments, features, className, scr
 }
 
 /** The formatted message: a contenteditable area whose HTML follows the compose state. */
+// A quote is sent in the sender's colours; a dark look shows it in its own, or black text would be unreadable.
 function RichEditorArea({ compose, editorId, editorRef, className }: {
   compose: MailCompose; editorId: string; editorRef: RefObject<HTMLDivElement>; className?: string;
 }) {
@@ -701,7 +708,7 @@ function RichEditorArea({ compose, editorId, editorRef, className }: {
       contentEditable
       suppressContentEditableWarning
       data-placeholder={t('Write your message...')}
-      className={`text-sm outline-none overflow-y-auto overscroll-contain break-words [&:empty:before]:content-[attr(data-placeholder)] [&:empty:before]:text-muted-foreground [&_a]:text-accent [&_a]:underline [&_img]:max-w-full [&_img]:rounded-md [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 ${className ?? ''}`}
+      className={`text-sm outline-none overflow-y-auto overscroll-contain break-words [&:empty:before]:content-[attr(data-placeholder)] [&:empty:before]:text-muted-foreground [&_a]:text-accent [&_a]:underline dark:[&_blockquote_*:not(a)]:!bg-transparent dark:[&_blockquote_*:not(a)]:!text-inherit [&_img]:max-w-full [&_img]:rounded-md [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 ${className ?? ''}`}
       onInput={() => compose.updateComposeBodyFromEditor(editorRef)}
       onKeyUp={() => compose.rememberRichSelection(editorRef)}
       onMouseUp={() => compose.rememberRichSelection(editorRef)}
@@ -973,6 +980,7 @@ function AddTaskFromDraft({ compose, onAddTask, icon = false }: { compose: MailC
  * phone composer's (P-26): no Cancel (the close control does the same).
  */
 export function MailInlineCompose({ compose, onAddTask, fill = false }: { compose: MailCompose; onAddTask?: () => void; fill?: boolean }) {
+  const files = compose.existingDraftAttachments.length + compose.composeAttachments.length;
   return (
     <div className={fill ? 'min-h-0 flex-1' : 'max-h-[52vh] shrink-0 border-t border-border'}>
       <div className="mx-auto flex h-full max-w-4xl flex-col p-4">
@@ -990,7 +998,7 @@ export function MailInlineCompose({ compose, onAddTask, fill = false }: { compos
             <X className="h-4 w-4" />
           </Button>
         </div>
-        <form onSubmit={compose.handleSendEmail} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <form className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="grid shrink-0 gap-3 md:grid-cols-2">
             <RecipientRows compose={compose} idSuffix="-inline" rowClassName="md:order-last md:col-span-2" />
             <div className="space-y-2">
@@ -1005,7 +1013,11 @@ export function MailInlineCompose({ compose, onAddTask, fill = false }: { compos
           </div>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-3">
             <div className="space-y-2">
-              <Label htmlFor="compose-body-inline">{t('Message')}</Label>
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="compose-body-inline">{t('Message')}</Label>
+                {/* The files are listed below the message, out of view until it is scrolled. */}
+                {!fill && files > 0 && <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Paperclip aria-hidden="true" className="h-3.5 w-3.5" />{t('Attachments ({count})', { count: files })}</span>}
+              </div>
               <ComposeBodyEditor compose={compose} editorId="compose-body-inline" editorRef={compose.inlineComposeEditorRef} editorClassName="h-[220px] min-h-[180px]"
                 attachments={fill ? <ToolbarAttachments compose={compose} inputId="compose-attachments-inline" /> : undefined} />
             </div>
@@ -1198,7 +1210,7 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
               </DialogDescription>
             </div>
           </DialogHeader>
-          <form onSubmit={compose.handleSendEmail} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <form className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* The scroller is a size container, so the message can be as tall as it (100cqh). */}
             <div ref={attachScroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [container-type:size]">
               <PhoneComposeHeader compose={compose} from={from(INLINE_SELECT)}
@@ -1217,7 +1229,7 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
               {status ?? t('Compose email message')}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={compose.handleSendEmail} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <form className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <div className="shrink-0 space-y-4 px-5 py-3">
               <div className="space-y-2">
                 <Label>{t('From')}</Label>
@@ -1259,7 +1271,8 @@ export function MailComposeDialogs({ compose }: { compose: MailCompose }) {
         <AlertDialogHeader>
           <AlertDialogTitle>{t('Save this draft?')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t('This message has unsaved changes. Save it as a draft, discard it, or keep editing.')}
+            {compose.isOpenedDraft ? t('You changed this draft since you opened it. Discard drops only these changes: the draft stays as you had saved it.')
+              : t('This message has unsaved changes. Save it as a draft, discard it, or keep editing.')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

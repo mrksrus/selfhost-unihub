@@ -47,16 +47,32 @@ function hiddenStyle(style: CSSStyleDeclaration) {
     || ['width', 'height', 'max-width', 'max-height'].some(property => tiny(style.getPropertyValue(property)));
 }
 
+/** Style sheet text without its comments; one that is never closed stays. */
+function withoutComments(css: string) {
+  let result = '';
+  let at = 0;
+  for (;;) {
+    const start = css.indexOf('/*', at);
+    const end = start < 0 ? -1 : css.indexOf('*/', start + 2);
+    if (end < 0) return result + css.slice(at);
+    result += css.slice(at, start);
+    at = end + 2;
+  }
+}
+
 function hiddenSelectors(content: DocumentFragment) {
   const selectors: string[] = [];
   // Classification only: never attach a stylesheet to a live document. This is a
   // conservative heuristic, not a complete CSS cascade implementation.
   for (const sheet of content.querySelectorAll('style')) {
-    const css = (sheet.textContent || '').replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    // Split instead of matched by a pattern: the time must grow only with the length of the sheet.
+    for (const rule of withoutComments(sheet.textContent || '').split('}').slice(0, -1)) {
+      const open = rule.lastIndexOf('{');
+      const selector = open > 0 ? rule.slice(rule.lastIndexOf('{', open - 1) + 1, open) : '';
+      if (!selector) continue;
       const probe = document.createElement('span');
-      probe.style.cssText = match[2];
-      if (hiddenStyle(probe.style)) selectors.push(match[1].trim());
+      probe.style.cssText = rule.slice(open + 1);
+      if (hiddenStyle(probe.style)) selectors.push(selector.trim());
     }
   }
   return selectors;
@@ -85,6 +101,15 @@ function imageSource(value: string) {
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
     return { source: url.href, remote: true };
   } catch { return null; }
+}
+
+/** Where a link in a message leads: web, phone and email addresses only, an email link to UniHub's composer when `composeLink` gives its page; null for any other. */
+export function messageLink(href: string | null | undefined, composeLink?: EmailPrivacyOptions['composeLink']) {
+  const link = href?.trim();
+  if (!link || !/^(?:https?:\/\/|mailto:|tel:)/i.test(link)) return null;
+  // Only a mailto link becomes UniHub's own composer page; every other link stays as the sender wrote it.
+  const compose = /^mailto:/i.test(link) ? composeLink?.(link) : null;
+  return compose ? new URL(compose, window.location.origin).href : link;
 }
 
 /** Display-only projection. Parsing inside a template cannot load resources. */
@@ -120,16 +145,14 @@ export function prepareEmailHtml(html: string, options: EmailPrivacyOptions) {
       continue;
     }
     const style = safeInlineStyle(element as HTMLElement);
-    const href = element.localName === 'a' ? element.getAttribute('href')?.trim() : null;
+    const href = element.localName === 'a' ? messageLink(element.getAttribute('href'), options.composeLink) : null;
     for (const attribute of Array.from(element.attributes)) {
       if (!safeAttributes.has(attribute.name)) element.removeAttribute(attribute.name);
     }
     if (style) element.setAttribute('style', style);
     if (element.localName === 'img' && sources.has(element)) element.setAttribute('src', sources.get(element)!);
-    if (element.localName === 'a' && href && /^(?:https?:\/\/|mailto:|tel:)/i.test(href)) {
-      // Only a mailto link becomes UniHub's own composer page; every other link stays as the sender wrote it.
-      const compose = /^mailto:/i.test(href) ? options.composeLink?.(href) : null;
-      element.setAttribute('href', compose ? new URL(compose, window.location.origin).href : href);
+    if (href) {
+      element.setAttribute('href', href);
       element.setAttribute('target', '_blank');
       element.setAttribute('rel', 'noopener noreferrer');
     }

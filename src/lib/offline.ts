@@ -2,6 +2,7 @@ import { defaultPages, knownModules, knownPages, legacyOfflineModules, moduleFor
 import type { User } from '@/contexts/auth-context';
 import { emitAppEvent } from '@/lib/app-events';
 import { DEFAULT_USER_SETTINGS, defaultsResolved } from '@/lib/settings-defaults';
+import { wordsOf } from '@/lib/html-text';
 import { t } from '@/i18n';
 
 type Row = Record<string, unknown>;
@@ -307,8 +308,15 @@ const viewAccount = (row: Row) => truthy(row.is_legacy) ? 'legacy' : filingAccou
 const presentMail = (row: Row) => ({ ...row, source_mail_account_id: Object.prototype.hasOwnProperty.call(row, 'source_mail_account_id') ? row.source_mail_account_id : row.mail_account_id,
   mail_account_id: filingAccount(row), is_legacy: truthy(row.is_legacy), remote_missing: truthy(row.remote_missing) });
 const newestFirst = (a: Row, b: Row) => Date.parse(text(b.received_at)) - Date.parse(text(a.received_at)) || text(b.id).localeCompare(text(a.id));
+// Enough of a text part that holds HTML to reach its words behind a long style sheet.
+const HTML_PREVIEW_LENGTH = 32_000;
+const preview = (body: unknown) => {
+  if (typeof body !== 'string') return body;
+  const words = wordsOf(body.length > HTML_PREVIEW_LENGTH ? body.slice(0, HTML_PREVIEW_LENGTH) : body);
+  return words.length > 240 ? words.slice(0, 240) + '...' : words;
+};
 // A message as the mail list shows it: a short text preview, no HTML.
-const listRow = (row: Row) => ({...presentMail(row),body_html:null,body_text:typeof row.body_text==='string'&&row.body_text.length>240?row.body_text.slice(0,240)+'...':row.body_text});
+const listRow = (row: Row) => ({ ...presentMail(row), body_html: null, body_text: preview(row.body_text) });
 // Snoozed messages show only in the Snoozed view and in search, as online,
 // unless the user keeps them in the lists.
 const isSnoozed = (row: Row) => Date.parse(text(row.snoozed_until)) > Date.now();

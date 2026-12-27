@@ -16,12 +16,13 @@ UniHub hat keinen Postausgang. Eine E-Mail geht hinaus, wenn du auf **Senden** t
 
 **Die Zeile unter „E-Mail konnte nicht gesendet werden“**
 
-- Sie wiederholt nur **E-Mail konnte nicht gesendet werden**: Das Konto ist vielleicht getrennt oder hat kein Passwort. Öffne **E-Mail** und tippe auf den Stift des Kontos. Gib das Passwort ein und tippe auf **Änderungen speichern**, oder tippe auf **Erneut anmelden**, wenn es dort steht. Lies [Herausfinden, warum keine E-Mails ankommen](help:mail-not-arriving).
+- **Das E-Mail-Konto ist inaktiv oder getrennt** oder **Für dieses Konto ist kein Passwort hinterlegt**: Öffne **E-Mail** und tippe auf den Stift des Kontos. Gib das Passwort ein und tippe auf **Änderungen speichern**, oder tippe auf **Erneut anmelden**, wenn es dort steht.
+- Sie wiederholt nur **E-Mail konnte nicht gesendet werden**: Dein E-Mail-Dienst hat die E-Mail abgelehnt oder nicht geantwortet. Prüfe die Adressen und versuche es noch einmal. Lies [Herausfinden, warum keine E-Mails ankommen](help:mail-not-arriving).
 - Sie beginnt mit **Microsoft hat das Senden** oder **Google hat das Senden**: Bei Microsoft oder Google muss etwas eingeschaltet werden. Zeige die ganze Meldung der Person, die diese Konten betreut.
 
 **Eine E-Mail, die du für später geplant hast**
 
-Sie wartet bis zum gewählten Zeitpunkt in den **Entwürfen**. Steht dort **Nicht gesendet** oder **Vielleicht gesendet: Sieh unter Gesendet nach**, lies [Eine E-Mail später senden](help:mail-send-later).
+Sie wartet bis zum gewählten Zeitpunkt in den **Entwürfen**. Steht dort **Nicht gesendet**, findest du den Grund darunter. Was dann und bei **Vielleicht gesendet: Sieh unter Gesendet nach** zu tun ist, steht in [Eine E-Mail später senden](help:mail-send-later).
 
 ### Wenn es nicht klappt
 
@@ -43,7 +44,8 @@ Jedes Senden ist eine einzige Anfrage an den Server. Einen Postausgang gibt es n
 
 ### Wenn es fehlschlägt
 
-- „E-Mail konnte nicht gesendet werden“ (8 s) mit demselben Text darunter: Der Server gibt den Grund nicht weiter. Mögliche Ursachen: Das Konto ist inaktiv oder getrennt, oder es ist kein Passwort hinterlegt. Die Person verbindet das Konto in seinem Bearbeiten-Dialog erneut.
+- „E-Mail konnte nicht gesendet werden“ (8 s) mit „Das E-Mail-Konto ist inaktiv oder getrennt“ oder „Für dieses Konto ist kein Passwort hinterlegt“: Die Person verbindet das Konto in seinem Bearbeiten-Dialog erneut.
+- „E-Mail konnte nicht gesendet werden“ mit demselben Text darunter: Der E-Mail-Server hat die Nachricht abgelehnt oder war nicht erreichbar. Seine Antwort wird nicht gezeigt, weil sie Empfänger nennen kann.
 - „E-Mail konnte nicht gesendet werden“ mit „Microsoft hat das Senden aus diesem Postfach abgelehnt. ‚Authentifiziertes SMTP‘ muss dafür bei Microsoft eingeschaltet werden (Microsoft 365 Admin Center, E-Mail, E-Mail-Apps verwalten).“
 - „E-Mail konnte nicht gesendet werden“ mit „Google hat das Senden aus diesem Postfach abgelehnt. In einer Organisation müssen IMAP und SMTP dafür erlaubt sein.“
 - „Die E-Mail wurde vielleicht gesendet“ (20 s, mit **Erneut senden**) und „Die Verbindung zum E-Mail-Server ging verloren, nachdem die Nachricht übergeben war; sie wurde also vielleicht gesendet. Sieh unter Gesendet nach oder frag einen Empfänger, bevor du sie erneut sendest.“

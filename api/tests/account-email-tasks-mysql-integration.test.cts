@@ -31,10 +31,11 @@ test('real MySQL: a task made from an email keeps the email, both sides show the
   const owner = randomUUID(), stranger = randomUUID(), account = randomUUID(), email = randomUUID();
   await pool.execute<ResultSetHeader>("INSERT INTO users (id,email,password_hash) VALUES (?,'tasks@example.test','test'),(?,'other@example.test','test')", [owner, stranger]);
   await pool.execute<ResultSetHeader>("INSERT INTO mail_accounts (id,user_id,email_address,provider,sync_mode,is_active) VALUES (?,?,'alex@example.test','custom','download',TRUE)", [account, owner]);
-  await pool.execute<ResultSetHeader>(`INSERT INTO emails (id,user_id,mail_account_id,subject,from_address,from_name,to_addresses,folder,received_at,has_attachments)
-    VALUES (?,?,?,'Re: Invoice 4711','billing@power.example','Power Co','[]','inbox','2026-10-10 08:00:00',TRUE)`, [email, owner, account]);
-  for (const name of ['invoice-4711.pdf', 'terms.pdf']) await pool.execute<ResultSetHeader>(`INSERT INTO email_attachments (id,email_id,user_id,filename,content_type,size_bytes,storage_path)
-    VALUES (?,?,?,?,'application/pdf',10,?)`, [randomUUID(), email, owner, name, `/tmp/${name}`]);
+  await pool.execute<ResultSetHeader>(`INSERT INTO emails (id,user_id,mail_account_id,subject,from_address,from_name,to_addresses,folder,received_at,has_attachments,body_html)
+    VALUES (?,?,?,'Re: Invoice 4711','billing@power.example','Power Co','[]','inbox','2026-10-10 08:00:00',TRUE,?)`, [email, owner, account, `<img alt="Logo" src="data:image/png;base64,${Buffer.alloc(10).toString('base64')}">`]);
+  // Some mail programs give every file a Content-ID, not only the picture the message shows.
+  for (const name of ['invoice-4711.pdf', 'terms.pdf']) await pool.execute<ResultSetHeader>(`INSERT INTO email_attachments (id,email_id,user_id,filename,content_type,size_bytes,storage_path,content_id)
+    VALUES (?,?,?,?,'application/pdf',10,?,?)`, [randomUUID(), email, owner, name, `/tmp/${name}`, name === 'terms.pdf' ? 'terms@power.example' : null]);
   await pool.execute<ResultSetHeader>(`INSERT INTO email_attachments (id,email_id,user_id,filename,content_type,size_bytes,storage_path,content_id)
     VALUES (?,?,?,'logo.png','image/png',10,'/tmp/logo.png','cid-logo')`, [randomUUID(), email, owner]);
 

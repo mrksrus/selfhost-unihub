@@ -133,7 +133,7 @@ describe('pre-save impact for an existing account', () => {
     expect(saveButton(dialog)).toBeEnabled();
     chooseWindow(dialog, 'Keep mail from the last', '3 months');
     expect(saveButton(dialog)).toBeDisabled();
-    expect(await within(dialog).findByTestId('mail-mode-impact-total')).toHaveTextContent('1,234 emails will be removed from UniHub. They stay on the server.');
+    expect(await within(dialog).findByTestId('mail-mode-impact-total')).toHaveTextContent(/^1,234 emails will be removed from UniHub\.$/);
     expect(impactCalls()).toEqual(['/mail/accounts/a1/mode-impact?mode=sync&sync_window_days=90&trash_window_days=30']);
     expect(within(dialog).getByText('older than the mail window')).toBeInTheDocument();
     expect(within(dialog).getByText('Starred mail is kept.')).toBeInTheDocument();
@@ -180,6 +180,15 @@ describe('pre-save impact for an existing account', () => {
     expect(saveButton(dialog)).toBeEnabled();
   });
 
+  it('never says that nothing is lost by switching to Sync: mail another app deleted on the server is not in the count', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: impact({}) });
+    const dialog = mountEditor(downloadAccount);
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Sync — works like a mail client/ }));
+    expect(await within(dialog).findByTestId('mail-mode-impact-total')).toHaveTextContent('UniHub knows of no email that would be removed.');
+    expect(within(dialog).getByText(/cannot be brought back\. This includes mail another app deleted there; UniHub cannot count it before you save\./)).toBeInTheDocument();
+    expect(within(dialog).queryByText('Nothing will be removed from UniHub.')).not.toBeInTheDocument();
+  });
+
   it('switches Download to Sync with counts, an export first and the typed address', async () => {
     vi.mocked(api.get).mockResolvedValue({ data: impact({ local_only: 7, gmail_duplicates: 3, total_removals: 10 }) });
     const dialog = mountEditor(downloadAccount);
@@ -187,7 +196,7 @@ describe('pre-save impact for an existing account', () => {
     expect(within(dialog).getByText(/Sync makes the server the source of truth/)).toBeInTheDocument();
     expect(await within(dialog).findByTestId('mail-mode-impact-total')).toHaveTextContent('10 emails will be removed from UniHub.');
     expect(impactCalls()).toEqual(['/mail/accounts/a2/mode-impact?mode=sync&sync_window_days=&trash_window_days=30']);
-    expect(within(dialog).getByText('no longer on the server')).toBeInTheDocument();
+    expect(within(dialog).getByText('no longer on the server: UniHub has the only copy')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Export my mail first' })).toHaveAttribute('href', '/settings?section=export');
 
     expect(saveButton(dialog)).toBeDisabled();
@@ -259,13 +268,14 @@ describe('sync policy upgrade gate', () => {
     const panel = await screen.findByRole('dialog');
     const notices = within(panel).getAllByRole('group');
     expect(notices).toHaveLength(2);
-    expect(notices[0]).toHaveTextContent('Turn on mail-client behavior for old@example.test: 5 emails that are no longer on the server will be removed from UniHub.');
+    expect(notices[0]).toHaveTextContent('Turn on mail-client behavior for old@example.test: 5 emails will be removed from UniHub.');
     expect(notices[1]).toHaveTextContent('Turn on mail-client behavior for empty@example.test: nothing is removed now');
     expect(within(notices[0]).getByRole('link', { name: 'Export first' })).toHaveAttribute('href', '/settings?section=export');
     await waitFor(() => expect(within(panel).getAllByText(/Turn on mail-client behavior for/)[0].closest('p')).toHaveFocus());
 
     fireEvent.click(within(notices[0]).getByRole('button', { name: 'Confirm…' }));
     const confirmDialog = await screen.findByRole('dialog', { name: 'Turn on mail-client behavior' });
+    expect(confirmDialog).toHaveTextContent(/5 emails will be removed.*This can be mail that is no longer on the server, of which UniHub has the only copy, mail older than the mail window, and extra copies/);
     const submit = within(confirmDialog).getByRole('button', { name: 'Turn on and remove 5 emails' });
     expect(submit).toBeDisabled();
     fireEvent.change(within(confirmDialog).getByLabelText(/to confirm/), { target: { value: 'other@example.test' } });

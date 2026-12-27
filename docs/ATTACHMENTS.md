@@ -52,7 +52,7 @@ Table: `email_attachments`
 | `content_type` | MIME type from parser/send payload |
 | `size_bytes` | Stored file size |
 | `storage_path` | Absolute path under attachment root |
-| `content_id` | CID for inline attachments, null for regular files |
+| `content_id` | The part's Content-ID, if any; many mail programs give one to ordinary files too |
 | `created_at` | Insert timestamp |
 
 ## IMAP Sync Processing
@@ -85,8 +85,9 @@ Behavior:
    `.txt` file name sets its own type.
 
 The request handler sets `Content-Disposition: attachment` for raw attachment
-responses. Inline images still load through the authenticated endpoint because
-their `cid:` references are replaced before rendering.
+responses. The reader's sandboxed frame has no session to load a file with, so
+a message's own pictures are written into its HTML as data when it is imported
+(PNG, JPEG, GIF, WebP, AVIF and BMP show; an SVG does not).
 
 ## Frontend Rendering
 
@@ -103,7 +104,12 @@ selected email. Dark mode first offers a plain-text reading view extracted in
 an inert template; the original HTML view is an explicit option. When HTML is
 unavailable, the component renders the plain-text body.
 
-Regular attachments are listed below the email body. Clicking one opens the
+The files the HTML does not show are listed below the email body: every one
+without a Content-ID, and one with a Content-ID unless the HTML shows it as a
+picture (`filesNotShown` in `api/src/services/mail-attachments.ts`). The server
+decides this when a message is read, so it holds for older mail; a forward, the
+offline copy, a task made from the email and AI assistants get the same files.
+Clicking one opens the
 attachment viewer (`src/components/mail/AttachmentViewer.tsx`), which fetches
 it with `api.getBlob('/mail/attachments/<id>')` and cookie credentials and
 previews images, PDFs (drawn with pdf.js), text, HTML (the same inert
@@ -122,6 +128,13 @@ from a data URL instead of a blob URL.
   "contentType": "application/pdf",
   "dataBase64": "..."
 }
+```
+
+Or, for a file of one of the person's own stored messages (a forward), the
+server copies it; a file of somebody else or one that is gone is refused:
+
+```json
+{ "filename": "report.pdf", "attachment_id": "..." }
 ```
 
 Limits enforced by the backend:

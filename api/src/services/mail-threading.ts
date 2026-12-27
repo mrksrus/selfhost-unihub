@@ -190,13 +190,13 @@ async function adoptReplies(executor: SqlExecutor, { userId, messageId, threadKe
 }
 
 /**
- * In-Reply-To and References from the header part of a stored raw message,
- * reading at most HEADER_READ_MAX_BYTES. Both raw formats (exact octets and
- * legacy normalized text) are RFC 822 files. Null when the file is missing or
- * lies outside the owner's directory; a read error other than a missing file
- * is thrown so the caller can try again later.
+ * The header part of a stored raw message as latin1 text, reading at most
+ * HEADER_READ_MAX_BYTES. Both raw formats (exact octets and legacy normalized
+ * text) are RFC 822 files. Null when the file is missing or lies outside the
+ * owner's directory; a read error other than a missing file is thrown so the
+ * caller can try again later.
  */
-async function readRawThreadHeaders(storedPath: unknown, userId: string): Promise<ThreadHeaders | null> {
+async function readRawHeaders(storedPath: unknown, userId: string): Promise<string | null> {
   const resolved = typeof storedPath === 'string' ? ownedMailPath('raw', storedPath, userId) : null;
   if (!resolved) return null;
   let handle: fs.FileHandle | null = null;
@@ -213,7 +213,7 @@ async function readRawThreadHeaders(storedPath: unknown, userId: string): Promis
       total += bytesRead;
       if (/\r?\n\r?\n/.test(buffer.subarray(0, bytesRead).toString('latin1'))) break;
     }
-    return parseThreadHeaders(Buffer.concat(chunks).toString('latin1'));
+    return Buffer.concat(chunks).toString('latin1');
   } catch (error) {
     if (['ENOENT', 'ELOOP', 'EISDIR', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code || '')) return null;
     throw error;
@@ -222,15 +222,22 @@ async function readRawThreadHeaders(storedPath: unknown, userId: string): Promis
   }
 }
 
-/** In-Reply-To and References of a raw header block (the text before the first empty line). */
-function parseThreadHeaders(text: string): ThreadHeaders {
+/** A header's first value in a raw header block (the text before the first empty line), unfolded; null when absent. */
+function rawHeader(text: string, name: string) {
   const end = text.search(/\r?\n\r?\n/);
   const block = (end === -1 ? text : text.slice(0, end)).replace(/\r?\n[ \t]+/g, ' ');
-  const header = (name: string) => {
-    const match = new RegExp(`^${name}:(.*)$`, 'im').exec(block);
-    return match ? match[1] : null;
-  };
-  return threadHeaders({ inReplyTo: header('In-Reply-To'), references: header('References') });
+  return new RegExp(`^${name}:(.*)$`, 'im').exec(block)?.[1] ?? null;
+}
+
+/** In-Reply-To and References of a raw header block. */
+function parseThreadHeaders(text: string): ThreadHeaders {
+  return threadHeaders({ inReplyTo: rawHeader(text, 'In-Reply-To'), references: rawHeader(text, 'References') });
+}
+
+/** In-Reply-To and References from a stored raw message (readRawHeaders). */
+async function readRawThreadHeaders(storedPath: unknown, userId: string): Promise<ThreadHeaders | null> {
+  const text = await readRawHeaders(storedPath, userId);
+  return text === null ? null : parseThreadHeaders(text);
 }
 
 export {
@@ -248,6 +255,8 @@ export {
   addressesOf,
   resolveThreadKey,
   adoptReplies,
+  rawHeader,
+  readRawHeaders,
   readRawThreadHeaders,
   parseThreadHeaders,
 };

@@ -158,6 +158,8 @@ export interface Email {
   cc_addresses?: string[];
   /** Detail only; set on your own sent copies and drafts. */
   bcc_addresses?: string[];
+  /** Detail only: where the sender asks for answers (Reply-To), when that is not their own address. */
+  reply_to_addresses?: string[];
   body_text: string | null;
   body_html: string | null;
   /** Detail only (bodyPending). */
@@ -183,6 +185,7 @@ export interface Email {
   snooze_returned_at?: string | null;
   scheduled_send_at?: string | null;
   scheduled_send_status?: MailListRow['scheduled_send_status'];
+  scheduled_send_error?: string | null;
   /** S/MIME (contracts/smime.ts): the signature's state, 'locked' for encrypted mail, and the detail answer's signer and hint. */
   smime_signature?: string | null;
   smime_encryption?: string | null;

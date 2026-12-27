@@ -52,7 +52,7 @@ describe('Manage folders', () => {
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/mail/folders/bills', { name: undefined, parent_id: null }));
   });
 
-  it('Cancel and Save hand the focus back to the button that opened the row, and offline neither Rename nor Move can be pressed', async () => {
+  it('Cancel and Save hand the focus back to the button that opened the row, and offline neither Rename nor Move nor Delete can be pressed', async () => {
     vi.mocked(api.put).mockResolvedValue({ data: { folders: [] } });
     show();
     fireEvent.click(button('Rename Clients'));
@@ -66,7 +66,7 @@ describe('Manage folders', () => {
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/mail/folders/acme', { name: undefined, parent_id: null }));
 
     act(() => setOfflineMode(true));
-    for (const name of ['Rename Clients', 'Move Clients › Acme']) {
+    for (const name of ['Rename Clients', 'Move Clients › Acme', 'Delete Clients']) {
       expect(button(name)).toBeDisabled();
       expect(button(name)).toHaveAttribute('title', 'Not available offline');
     }

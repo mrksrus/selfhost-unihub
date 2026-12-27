@@ -8,11 +8,6 @@ import type { ClearTarget } from '../services/data-clear';
 import type { PolicyKey } from '../contracts/policies';
 import { confirmPasswordHash, OWN_CODES } from '../security/reauthentication';
 import { asCaller } from '../services/caller-proof';
-import {
-  loadActiveMailSenderRules,
-  pickBestMailSenderRuleMatch,
-  normalizeSenderDomain,
-} from '../services/mail';
 import { deleteUser } from '../services/user-lifecycle';
 import { getScopedSettings, getSettings, getUserPreferences, setUserPreferences, updateSettings } from '../services/settings';
 import { changeUserSettings } from '../services/bin';
@@ -217,30 +212,9 @@ export = defineRoutes({
         senderParams
       );
 
-      const activeRules = await loadActiveMailSenderRules(userId, accountId || null, db);
-      const domainRows = (domains || []).map((domainRow) => {
-        const normalizedDomain = String(domainRow.domain || '').trim().toLowerCase();
-        const rule = pickBestMailSenderRuleMatch(activeRules, accountId || null, '', normalizedDomain);
-        return {
-          ...domainRow,
-          has_rule: rule ? 1 : 0,
-          matching_rule: rule || null,
-        };
-      });
-      const senderRows = (senders || []).map((senderRow) => {
-        const normalizedSenderEmail = String(senderRow.sender_email || '').trim().toLowerCase();
-        const normalizedSenderDomain = normalizeSenderDomain(normalizedSenderEmail);
-        const rule = pickBestMailSenderRuleMatch(activeRules, accountId || null, normalizedSenderEmail, normalizedSenderDomain);
-        return {
-          ...senderRow,
-          has_rule: rule ? 1 : 0,
-          matching_rule: rule || null,
-        };
-      });
-
       return {
-        domains: domainRows,
-        senders: senderRows,
+        domains,
+        senders,
         meta: {
           domain_limit: domainLimit,
           sender_limit: senderLimit,

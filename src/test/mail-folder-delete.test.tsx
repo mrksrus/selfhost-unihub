@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import type { MailAccount, MailFolder } from '@/lib/mail-api';
@@ -38,6 +38,17 @@ async function deleteOnServer(name: string) {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('deleting a mail folder', () => {
+  it('confirmed as the connection goes, the delete fails at once instead of running when it returns', async () => {
+    vi.mocked(api.delete).mockResolvedValue({ status: 0, error: 'No connection' });
+    show();
+    try {
+      onlineManager.setOnline(false);
+      await deleteOnServer('Projects');
+      await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Folder not deleted', description: 'No connection' })));
+    } finally { onlineManager.setOnline(true); }
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(api.delete).toHaveBeenCalledTimes(1);
+  });
 
   it('a folder on two servers names both copies with their generations', async () => {
     vi.mocked(api.delete).mockResolvedValue({ data: { deletedMessages: 5, movedMessages: 0 } });

@@ -226,6 +226,37 @@ test('imported mail keeps In-Reply-To and References and joins its conversation,
   const z = await byId('<z@example.test>');
   assert.equal(z.in_reply_to, '<c@example.test>');
   assert.equal(z.thread_key, conversation);
+
+  // Where the sender asks for answers comes from the message's raw source, names kept: several addresses and
+  // groups, nobody twice, nothing unusable, and nothing when it only names the sender.
+  const messages = require('../dist/src/routes/mail-messages') as FixtureValue;
+  const replyTo = async (header: string) => {
+    const id = `<${crypto.randomUUID()}@example.test>`;
+    peer.arrive('owner', rawMessage({ id, subject: 'Form', from: 'Forms <forms@example.test>', extra: header }));
+    await importNew('owner');
+    return (await messages['GET /api/mail/emails/:id']({ params: { id: (await byId(id)).id }, headers: {} }, owner)).email.reply_to_addresses;
+  };
+  assert.deepEqual(await replyTo('Reply-To: =?utf-8?Q?J=C3=B6rg_Example?= <jorg@example.test>,\r\n Team: Bo <bo@example.test>, JORG@example.test;'),
+    ['"J\u00f6rg Example" <jorg@example.test>', 'Bo <bo@example.test>']);
+  for (const header of ['Reply-To: Forms <Forms@example.test>', 'Reply-To: nobody', 'Reply-To: "a, b" <not an address>', 'X-Other: 1']) assert.deepEqual(await replyTo(header), [], header);
+  assert.deepEqual(await replyTo('Reply-To: =?utf-8?Q?Al=0D=0AEve?= <alex@example.test>'), ['Al Eve <alex@example.test>'], 'a name on one line, as a recipient field takes it');
+
+  // Every file the message does not show is listed, also one with a Content-ID, online and offline alike.
+  const part = (type: string, name: string, content: string, cid = '') => ['--b', `Content-Type: ${type}; name="${name}"`, `Content-Disposition: attachment; filename="${name}"`,
+    ...cid ? [`Content-ID: <${cid}@example.test>`] : [], 'Content-Transfer-Encoding: base64', '', Buffer.from(content).toString('base64')];
+  peer.arrive('owner', ['Message-ID: <files@example.test>', 'From: Alice <alice@example.test>', 'To: owner@example.test', 'Subject: Files', 'Content-Type: multipart/related; boundary=b', '',
+    '--b', 'Content-Type: text/html', '', '<p>See below</p><img src="cid:shown@example.test"><IMG alt="Plan" SRC=\'cid:photo@example.test\'><img src="cid:drawing@example.test"><i style="background:url(\'cid:backdrop@example.test\')">x</i>',
+    ...part('image/png', 'shown.png', 'one', 'shown'), ...part('image/jpeg', 'photo.jpg', 'four', 'photo'), ...part('image/png', 'unused.png', 'three', 'unused'),
+    ...part('image/png', 'backdrop.png', 'backdrop', 'backdrop'), ...part('image/svg+xml', 'drawing.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>', 'drawing'),
+    ...part('application/pdf', 'invoice.pdf', 'pdf', 'invoice'), ...part('text/plain', 'notes.txt', 'notes'), '--b--', ''].join('\r\n'));
+  await importNew('owner');
+  const { id: withFiles } = await byId('<files@example.test>');
+  const { email: opened } = await messages['GET /api/mail/emails/:id']({ params: { id: withFiles }, headers: {} }, owner);
+  assert.deepEqual(opened.attachments.map((file: FixtureValue) => file.filename), ['backdrop.png', 'drawing.svg', 'invoice.pdf', 'notes.txt', 'unused.png']);
+  const { createOfflineSnapshot } = require('../dist/src/services/offline') as typeof import('../src/services/offline');
+  const offline = (await createOfflineSnapshot(owner)).emails.find((email: FixtureValue) => email.id === withFiles) as FixtureValue;
+  assert.deepEqual(offline.attachments.sort((a: FixtureValue, b: FixtureValue) => a.filename.localeCompare(b.filename)),
+    opened.attachments.map((file: FixtureValue) => ({ ...file, email_id: withFiles, offline_available: false })));
   assert.deepEqual(peer.errors, []);
 });
 
@@ -262,6 +293,16 @@ test('a Sent copy and a reply draft keep the conversation of the message they an
     drafts[key]({ url: `/api/mail/drafts/${params.id ?? ''}`, params, headers: {} }, userId, body);
   const row = async (id: string) => (await pool.execute<RowDataPacket[]>('SELECT in_reply_to, references_header, thread_key FROM emails WHERE id = ?', [id]))[0][0];
   const chain = '<root@example.test> <mid@example.test> <p@example.test>';
+  // "Mark messages as read: On reply" marks the message answered, not its copies in another account.
+  await (require('../dist/src/services/settings') as typeof import('../src/services/settings')).updateSettings('user', owner, owner, { values: { mail_mark_read: 'reply' } });
+  const elsewhereAccount = crypto.randomUUID(), copies = [crypto.randomUUID(), crypto.randomUUID()];
+  await pool.execute("INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode, is_active) VALUES (?, ?, 'second@example.test', 'custom', 'download', TRUE)", [elsewhereAccount, owner]);
+  for (const id of copies) await pool.execute(`INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, to_addresses, folder)
+    VALUES (?, ?, ?, '<p@example.test>', 'Plan', 'alice@example.test', '["second@example.test"]', 'inbox')`, [id, owner, elsewhereAccount]);
+  const read = async () => {
+    const [rows] = await pool.query<RowDataPacket[]>('SELECT id FROM emails WHERE id IN (?) AND is_read = TRUE', [[parent, ...copies]]);
+    return rows.map(item => item.id);
+  };
 
   // A reply draft keeps the reply link; editing it later (opened from Drafts, without the link) keeps it.
   const created = await call('POST /api/mail/drafts', {}, owner, { account_id: account, to: 'alice@example.test', subject: 'Re: Plan',
@@ -272,6 +313,11 @@ test('a Sent copy and a reply draft keep the conversation of the message they an
   const edited = await call('PUT /api/mail/drafts/:id', { id: draftId }, owner, { body: '<p>Final answer</p>' });
   assert.equal(edited.error, undefined, edited.error);
   assert.deepEqual(await row(draftId), { in_reply_to: '<p@example.test>', references_header: chain, thread_key: conversation });
+
+  // Pictures in the text beyond what the database takes in one piece: refused with the reason, and the draft stays as it was.
+  const large = await call('PUT /api/mail/drafts/:id', { id: draftId }, owner, { body: `<img src="data:image/png;base64,${'A'.repeat(17_500_000)}">` });
+  assert.deepEqual(large, { status: 413, code: 'DRAFT_TOO_LARGE', error: 'The text with its pictures is too large for a draft. Take some pictures out.' });
+  assert.equal((await pool.execute<RowDataPacket[]>('SELECT body_html FROM emails WHERE id = ?', [draftId]))[0][0].body_html, '<p>Final answer</p>');
 
   // Another person cannot link a draft to the owner's message.
   const foreign = await call('POST /api/mail/drafts', {}, stranger, { account_id: strangerAccount, to: 'x@example.test', subject: 'Plan', body: '<p>x</p>', in_reply_to_email_id: parent });
@@ -285,11 +331,22 @@ test('a Sent copy and a reply draft keep the conversation of the message they an
   const [[copy]] = await pool.execute<RowDataPacket[]>("SELECT id, in_reply_to, references_header, thread_key FROM emails WHERE user_id = ? AND folder = 'sent'", [owner]);
   assert.deepEqual({ ...copy, id: undefined }, { id: undefined, in_reply_to: '<p@example.test>', references_header: chain, thread_key: conversation });
 
+  assert.deepEqual(await read(), [parent], 'the draft\'s account holds the message answered');
+  await pool.execute('UPDATE emails SET is_read = FALSE WHERE id = ?', [parent]);
+
   // A direct reply does the same; a new message starts its own conversation.
   const direct = await drafts['POST /api/mail/send']({ url: '/api/mail/send', params: {}, headers: {} }, owner,
     { account_id: account, to: 'alice@example.test', subject: 'Re: Plan', body: 'Agreed', in_reply_to_email_id: parent });
   assert.equal(direct.success, true, direct.error);
   assert.deepEqual(await row(direct.sent_copy_id), { in_reply_to: '<p@example.test>', references_header: chain, thread_key: conversation });
+  assert.deepEqual(await read(), [parent]);
+  // Answered from another account than the one that holds it: still that one message.
+  await pool.execute('UPDATE emails SET is_read = FALSE WHERE id = ?', [parent]);
+  const elsewhere = await drafts['POST /api/mail/send']({ url: '/api/mail/send', params: {}, headers: {} }, owner,
+    { account_id: account, to: 'alice@example.test', subject: 'Re: Plan', body: 'Agreed', in_reply_to_email_id: copies[0] });
+  assert.equal(elsewhere.success, true, elsewhere.error);
+  assert.deepEqual(await read(), [copies[0]]);
+  messages.pop();
   const fresh = await drafts['POST /api/mail/send']({ url: '/api/mail/send', params: {}, headers: {} }, owner,
     { account_id: account, to: 'alice@example.test', subject: 'Lunch', body: 'Tomorrow?' });
   const [[freshCopy]] = await pool.execute<RowDataPacket[]>('SELECT message_id, in_reply_to, thread_key FROM emails WHERE id = ?', [fresh.sent_copy_id]);
@@ -300,6 +357,36 @@ test('a Sent copy and a reply draft keep the conversation of the message they an
   const second = await call('POST /api/mail/drafts', {}, owner, { account_id: account, to: 'alice@example.test', subject: 'Re: Plan', body: '<p>x</p>', in_reply_to_email_id: parent });
   await call('PUT /api/mail/drafts/:id', { id: second.draft.id }, owner, { in_reply_to_email_id: null, subject: 'Another topic' });
   assert.deepEqual(await row(second.draft.id), { in_reply_to: null, references_header: null, thread_key: sha(`<draft-${second.draft.id}@unihub.local>`) });
+
+  // A forward names the original's files; the server copies them into the draft, and only the person's own.
+  const root = path.join(process.env.MAIL_ATTACHMENT_UPLOAD_ROOT!, owner), original = path.join(root, 'original.pdf'), fileId = crypto.randomUUID();
+  await fs.mkdir(root, { recursive: true });
+  await fs.writeFile(original, 'synthetic invoice');
+  await pool.execute("INSERT INTO email_attachments (id, email_id, user_id, filename, content_type, size_bytes, storage_path) VALUES (?, ?, ?, 'invoice.pdf', 'application/pdf', 17, ?)", [fileId, parent, owner, original]);
+  const taken = [{ attachment_id: fileId, filename: 'invoice.pdf', client_id: 'c-1' }];
+  const refused = await call('POST /api/mail/drafts', {}, stranger, { account_id: strangerAccount, to: 'x@example.test', subject: 'Fwd: Plan', body: '<p>x</p>', attachments: taken });
+  assert.equal(refused.status, 400);
+  assert.match(String(refused.error), /"invoice\.pdf" is no longer in UniHub/);
+  const tooMany = await call('POST /api/mail/drafts', {}, owner, { account_id: account, to: 'x@example.test', subject: 'Fwd: Plan', body: '<p>x</p>', attachments: Array(21).fill(taken[0]) });
+  assert.equal(tooMany.error, 'Too many attachments (max 20)');
+
+  const picture = Buffer.from('synthetic picture').toString('base64');
+  const forward = await call('POST /api/mail/drafts', {}, owner, { account_id: account, to: 'x@example.test', subject: 'Fwd: Plan',
+    body: `<p>See</p><blockquote><img alt="Logo" src="data:image/png;base64,${picture}"></blockquote>`, attachments: taken });
+  assert.equal(forward.error, undefined, forward.error);
+  const [[copied]] = await pool.execute<RowDataPacket[]>('SELECT id, storage_path, filename, content_type FROM email_attachments WHERE email_id = ?', [forward.draft.id]);
+  assert.deepEqual(forward.uploaded, [{ client_id: 'c-1', id: copied.id }]);
+  assert.notEqual(copied.storage_path, original);
+  assert.equal(await fs.readFile(copied.storage_path, 'utf8'), 'synthetic invoice');
+  // The original can go: the draft holds its own copy. The quoted picture leaves as a part of its own.
+  await fs.rm(original);
+  assert.equal((await call('POST /api/mail/drafts/:id/send', { id: forward.draft.id }, owner, undefined)).success, true);
+  const wire = await (require('mailparser') as typeof import('mailparser')).simpleParser(messages.at(-1)!, { keepCidLinks: true });
+  const cid = /<img alt="Logo" src="cid:([^"]+)">/.exec(wire.html || '')?.[1];
+  assert.deepEqual(wire.attachments.map(part => [part.contentType, part.cid, part.content.toString()]).sort(),
+    [['application/pdf', undefined, 'synthetic invoice'], ['image/png', cid, 'synthetic picture']]);
+  const again = await call('POST /api/mail/drafts', {}, owner, { account_id: account, to: 'x@example.test', subject: 'Fwd: Plan', body: '<p>x</p>', attachments: taken });
+  assert.match(String(again.error), /"invoice\.pdf" is no longer in UniHub/);
 });
 
 test('the backfill threads older mail from the header part of its raw files, resumes in slices, waits for restores and changes nothing on a second run', {
@@ -567,5 +654,15 @@ test('the message list pages by one row past the page and counts only when asked
   assert.deepEqual(await list({ search: 'invoice', limit: '2' }), { rows: 2, hasMore: true, total: null });
   assert.deepEqual(await list({ is_read: 'false', limit: '3' }), { rows: 3, hasMore: false, total: null });
   assert.deepEqual(await list({ is_read: 'false', limit: '2' }), { rows: 2, hasMore: true, total: null });
-});
 
+  // A text part that holds HTML is previewed as its text, also behind a long style sheet; text that names a tag stays as written.
+  const preview = async (text: string) => {
+    await pool.execute("UPDATE emails SET body_text = ? WHERE user_id = ? AND subject = 'Invoice 0'", [text, ownerId]);
+    const reply = await owner.request('GET', '/api/mail/emails?folder=inbox&search=invoice%200');
+    return (reply.body as unknown as List).emails[0].body_text;
+  };
+  assert.equal(await preview(`\r\n<!DOCTYPE html><html><head><style>${'p{color:red}'.repeat(200)}</style></head><body><p>Hello&nbsp;Alice,</p><b>your</b> order</body></html>`), 'Hello Alice,\nyour order');
+  assert.equal(await preview(`<p>${'x'.repeat(900)}</p>`), `${'x'.repeat(700)}...`);
+  assert.equal(await preview('<alice@example.test> wrote: use <b> for bold'), '<alice@example.test> wrote: use <b> for bold');
+  assert.equal(await preview('y'.repeat(900)), `${'y'.repeat(700)}...`);
+});

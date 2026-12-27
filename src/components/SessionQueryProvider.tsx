@@ -35,7 +35,8 @@ function seed(client: QueryClient, start: StartResponse) {
  */
 export function SessionQueryProvider({ children, liveUpdates = false, privateSession = false, start = null }: { children: ReactNode; liveUpdates?: boolean; privateSession?: boolean; start?: StartResponse | null }) {
   const [client] = useState(() => {
-    const created = new QueryClient();
+    // Offline mode is read-only: a change fails at once with that reason (lib/api.ts). The default would hold it and run it when the connection returns.
+    const created = new QueryClient({ defaultOptions: { mutations: { networkMode: 'always' } } });
     // A first-screen list (the kept view's) stays for the whole session, so a return shows it at once; the rest goes 5 minutes after its page.
     const defaults = created.defaultQueryOptions.bind(created);
     created.defaultQueryOptions = (options => {

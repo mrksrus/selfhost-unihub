@@ -5,14 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import type { Email, MailAccount } from '@/lib/mail-api';
 import { userSettingsQueryOptions, type UserSettingValues } from '@/lib/settings-api';
-import { composeBody, htmlToPlainText, responseRecipients, responseSubject } from '@/lib/compose-body';
+import { composeBody, quoteOf, responseRecipients, responseSubject, type ResponseMode } from '@/lib/compose-body';
+import { htmlToPlainText } from '@/lib/html-text';
 import { useMailCompose } from '@/hooks/use-mail-compose';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
 import { MailComposeDialog, MailComposeDialogs, MailInlineCompose } from '@/components/mail/MailCompose';
 import { SessionScopeContext } from '@/lib/session-scope';
+import { handShared } from '@/lib/share';
 import { userSettingsAnswer } from './settings-fixtures';
 
-const state = vi.hoisted(() => ({ toast: vi.fn(), settings: {} as Partial<UserSettingValues>, mailBackground: true }));
+const state = vi.hoisted(() => ({ toast: vi.fn(), settings: {} as Partial<UserSettingValues>, mailBackground: true, message: null as Email | null }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: state.toast }) }));
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
@@ -37,6 +39,7 @@ function Host() {
       <p>{loaded} accounts{settingsLoaded ? ', settings' : ''}</p>
       <button type="button" onClick={compose.openCompose}>New message</button>
       <button type="button" onClick={() => compose.startResponse(received, 'replyAll')}>Reply all</button>
+      <button type="button" onClick={() => compose.startResponse(state.message!, 'forward')}>Forward</button>
       <button type="button" onClick={() => compose.setFromAccount('acc-b')}>Send from work</button>
       <button type="button" onClick={() => compose.applyTemplate({ id: 't-1', name: 'Report', subject: 'Weekly report', body_html: '<p>Numbers attached.</p>', body_text: 'Numbers attached.', updated_at: '' })}>Use template</button>
       <MailComposeDialog compose={compose} accounts={accounts} isMobile={false} />
@@ -72,6 +75,20 @@ describe('reply all', () => {
     expect(responseRecipients(received, 'reply', 'alex@example.test')).toEqual({ to: 'sparks@example.test', cc: '' });
   });
 
+  it('answers where the message asks (Reply-To), naming nobody twice and never leaving To empty', () => {
+    const own = 'alex@example.test';
+    const list = { ...received, reply_to_addresses: ['"Example, List" <list@example.test>', 'Bo <bo@example.test>'], cc_addresses: ['LIST@example.test', 'cy@example.test'] };
+    expect(responseRecipients(list, 'reply', own)).toEqual({ to: '"Example, List" <list@example.test>, Bo <bo@example.test>', cc: '' });
+    expect(responseRecipients(list, 'replyAll', own)).toEqual({ to: '"Example, List" <list@example.test>, Bo <bo@example.test>', cc: 'cy@example.test' });
+    // One's own sent message goes to its recipients again; a note to oneself to oneself.
+    expect(responseRecipients({ ...received, from_address: own }, 'replyAll', own)).toEqual({ to: 'Bo <bo@example.test>', cc: 'cy@example.test' });
+    expect(responseRecipients({ ...received, from_address: own, to_addresses: [own], cc_addresses: [] }, 'replyAll', own)).toEqual({ to: own, cc: '' });
+  });
+
+  it('the quote names the date day first, with a 24-hour clock, in the person\'s time zone', () => {
+    expect(quoteOf(received, 'reply', 'Asia/Tokyo').text).toContain('\nDate: 10 Oct 2026, 17:00\n');
+  });
+
   it('a new message without a signature starts empty, so the editor shows its placeholder', () => {
     expect(composeBody('rich', '')).toBe('');
     expect(composeBody('plain', '')).toBe('');
@@ -84,6 +101,67 @@ describe('reply all', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reply all' }));
     expect(await screen.findByLabelText('To')).toHaveValue('sparks@example.test, Bo <bo@example.test>');
     expect(screen.getByLabelText('Cc')).toHaveValue('cy@example.test');
+  });
+});
+
+describe('a forward and its quote', () => {
+  const picture = 'data:image/png;base64,iVBORw0KGgo=';
+  const formatted = { ...received, body_html: `<style>.x{color:red}</style><p onclick="steal()">Total <b>due</b></p><script>steal()</script>
+    <table><tr><td>Net</td><td>100</td></tr></table><img src="${picture}" alt="Logo"><img src="https://sender.example/pixel.gif?open=1" width="1"><img src="https://sender.example/banner.png" alt="Banner"><img src="/api/mail/attachments/other">`,
+    attachments: [{ id: 'att-1', filename: 'invoice.pdf', content_type: 'application/pdf', size_bytes: 2048 }, { id: 'att-2', filename: 'film.mov', content_type: 'video/quicktime', size_bytes: 16 * 1024 * 1024 }] } as Email;
+
+  it('keeps the message\'s formatting and its own pictures, cleaned as the reader cleans it, and no remote image', () => {
+    const quote = quoteOf(formatted, 'forward', null);
+    const { content } = Object.assign(document.createElement('template'), { innerHTML: quote.html });
+    expect(content.querySelector('blockquote b')?.textContent).toBe('due');
+    expect(Array.from(content.querySelectorAll('img'), image => image.getAttribute('src'))).toEqual([picture]);
+    expect(quote.html).toContain('Banner');
+    expect(quote.html).not.toMatch(/sender\.example|steal|\/api\/mail\/attachments/);
+    // Plain text is quoted as text.
+    expect(quote.text).toMatch(/> Here is the quote$/);
+  });
+
+  it('a reply leaves the message\'s own pictures out when they are more than 1 MB together, a forward keeps them', () => {
+    const photos = (kilobytes: number) => ({ ...received, body_html: ['Harbour', 'Bridge'].map(alt => `<p><img src="data:image/jpeg;base64,${'AAAA'.repeat(kilobytes * 1024 / 3 / 2)}" alt="${alt}"></p>`).join('') }) as Email;
+    const pictures = (kilobytes: number, mode: ResponseMode) => {
+      const { content } = Object.assign(document.createElement('template'), { innerHTML: quoteOf(photos(kilobytes), mode, null).html });
+      return [content.querySelectorAll('img').length, content.querySelector('blockquote')!.textContent];
+    };
+    expect(pictures(12, 'reply')).toEqual([2, '']);
+    expect(pictures(1032, 'replyAll')).toEqual([0, 'HarbourBridge']);
+    expect(pictures(1032, 'forward')).toEqual([2, '']);
+  }, 30_000);
+
+  it('quotes the words of a text part that holds HTML, not its tags', () => {
+    const quote = quoteOf({ ...received, body_html: null, body_text: '<html><head><style>p{color:red}</style></head><body><p>Dear Sam,</p><p>1 &lt; 2</p></body></html>' } as Email, 'reply', null);
+    expect(quote.text).toMatch(/\n\n> Dear Sam,\n> 1 < 2$/);
+    expect(quote.html).toMatch(/<blockquote><p>Dear Sam,<br>1 &lt; 2<\/p><\/blockquote>$/);
+  });
+
+  it('in the plain-text version every paragraph and every quote keeps its own line', () => {
+    expect(htmlToPlainText('<p>Fine.</p><hr><blockquote>\n  <p>One\n  line</p>\n  <p>Two</p>\n  <blockquote><div>Older</div></blockquote>\n <table>\n<tr>\n<td>Net</td>\n<td>100</td></tr></table></blockquote>'))
+      .toBe('Fine.\n\n--------\n\n> One line\n> Two\n> \n> > Older\n> Net  100');
+  });
+
+  it('takes the files along, shown and removable, names one that does not fit, and leaves the copying to the server', async () => {
+    state.message = formatted;
+    wrap();
+    await screen.findByText('2 accounts, settings');
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    expect(await screen.findByText('invoice.pdf')).toBeInTheDocument();
+    expect(screen.queryByText('film.mov')).not.toBeInTheDocument();
+    expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Attachment not added', description: 'film.mov: Larger than the 15 MB attachment limit.' }));
+    // Untouched, it closes without a question and leaves no draft.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('invoice.pdf')).not.toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    fireEvent.change(await screen.findByLabelText('To'), { target: { value: 'cy@example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/mail/send', expect.objectContaining({ subject: 'Fwd: Quote',
+      attachments: [expect.objectContaining({ filename: 'invoice.pdf', attachment_id: 'att-1' })] }), expect.anything()));
+    expect(vi.mocked(api.post).mock.calls[0][1]).not.toHaveProperty('in_reply_to_email_id');
   });
 });
 
@@ -197,6 +275,30 @@ describe('compose format', () => {
     expect(screen.getAllByRole('button', { name: /Natalie/ })).toHaveLength(7);
   });
 
+  it('what was shared goes into a message started while the settings load, without the one file that is too large', async () => {
+    let answerSettings!: () => void;
+    const settingsAnswered = new Promise<void>(resolve => { answerSettings = resolve; });
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path.startsWith('/mail/accounts')) return { data: { accounts } };
+      if (path === '/settings/values') { await settingsAnswered; return userSettingsAnswer(state.settings); }
+      return { data: { contacts: [] } };
+    });
+    const film = Object.defineProperty(new File(['x'], 'film.mov'), 'size', { value: 16 * 1024 * 1024 });
+    handShared({ title: 'Shared page', text: 'https://example.org/page', files: [new File(['a'], 'a.pdf'), film, new File(['b'], 'b.pdf')], refused: [] });
+    window.history.replaceState({}, '', '/mail?action=compose&shared=1');
+    wrap();
+    await screen.findByText('2 accounts');
+    fireEvent.click(screen.getByRole('button', { name: 'New message' }));
+    fireEvent.change(await screen.findByLabelText('Subject'), { target: { value: 'My own' } });
+    await act(async () => { answerSettings(); });
+    expect(await screen.findByText('b.pdf')).toBeInTheDocument();
+    expect(screen.getByText('a.pdf')).toBeInTheDocument();
+    expect(screen.queryByText('film.mov')).not.toBeInTheDocument();
+    expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Attachment not added', description: 'film.mov: Larger than the 15 MB attachment limit.' }));
+    expect(document.getElementById('compose-body')!).toHaveTextContent('https://example.org/page');
+    expect(screen.getByLabelText('Subject')).toHaveValue('My own');
+  });
+
   it('a compose link waiting for slow settings does not replace a message started meanwhile', async () => {
     let answerSettings!: () => void;
     const settingsAnswered = new Promise<void>(resolve => { answerSettings = resolve; });
@@ -247,6 +349,33 @@ describe('attachments in the wide composer', () => {
     const last = await screen.findByText('b.pdf');
     await waitFor(() => expect(scrolled.mock.contexts).toContain(last.parentElement?.parentElement));
     expect(scrolled).toHaveBeenLastCalledWith({ block: 'nearest' });
+  });
+});
+
+describe('Send while the draft saves itself', () => {
+  it('waits for that save and then sends the message once', async () => {
+    const calls: string[] = [];
+    let finishSave!: () => void;
+    const draft = { id: 'd-1', mail_account_id: 'acc-a', subject: 'Minutes', to_addresses: ['sparks@example.test'], attachments: [] };
+    vi.mocked(api.post).mockImplementation(async (path: string) => {
+      calls.push(`POST ${path}`);
+      if (path === '/mail/drafts') await new Promise<void>(resolve => { finishSave = resolve; });
+      return { data: { draft, uploaded: [] } };
+    });
+    vi.mocked(api.put).mockImplementation(async (path: string) => { calls.push(`PUT ${path}`); return { data: { draft, uploaded: [] } }; });
+    wrap();
+    await screen.findByText('2 accounts, settings');
+    fireEvent.click(screen.getByRole('button', { name: 'New message' }));
+    fireEvent.change(await screen.findByLabelText('To'), { target: { value: 'sparks@example.test' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Minutes' } });
+    await waitFor(() => expect(calls).toEqual(['POST /mail/drafts']), { timeout: 3000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    const sending = await screen.findByRole('button', { name: 'Sending...' });
+    expect(sending).toBeDisabled();
+    fireEvent.click(sending);
+    await act(async () => { finishSave(); });
+    await waitFor(() => expect(screen.queryByLabelText('To')).not.toBeInTheDocument());
+    expect(calls).toEqual(['POST /mail/drafts', 'PUT /mail/drafts/d-1', 'POST /mail/drafts/d-1/send']);
   });
 });
 
@@ -335,6 +464,8 @@ describe('optional compose features', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(posts.filter(path => path === '/mail/drafts/d-1/schedule')).toHaveLength(2));
+    // The server counts the delay: this device's clock can be wrong.
+    expect(vi.mocked(api.post).mock.calls.at(-1)?.[1]).toEqual({ delay_seconds: 30 });
     // Signed out or switched account before the answer: no "Sending in" notice with its Undo.
     scope.ended = true;
     await act(async () => { answer(undefined); });

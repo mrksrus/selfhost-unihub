@@ -25,7 +25,7 @@ Dann sendet UniHub sofort. So lässt du jede E-Mail künftig warten:
 
 ![In der geöffneten Liste „Sendeverzögerung“ steht ein Häkchen neben „30 Sekunden“.](img:mail-stop-sending-delay)
 
-Jede E-Mail wartet jetzt nach **Senden** so lange. Der Hinweis mit **Rückgängig** bleibt höchstens 60 Sekunden. Soll eine einzelne E-Mail sofort raus, tippe auf den Pfeil neben **Senden** und wähle **Jetzt senden**.
+Jede E-Mail wartet jetzt nach **Senden** so lange. Der Hinweis mit **Rückgängig** bleibt höchstens 60 Sekunden, auch wenn darunter ein anderer Hinweis erscheint. Soll eine einzelne E-Mail sofort raus, tippe auf den Pfeil neben **Senden** und wähle **Jetzt senden**.
 
 ### Wenn es nicht klappt
 

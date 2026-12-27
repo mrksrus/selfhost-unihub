@@ -266,4 +266,22 @@ test('real MySQL folder views preserve Gmail memberships, distinct items, intent
     const [[unchanged]] = await pool.execute<RowDataPacket[]>('SELECT folder FROM emails WHERE id=?',[item]);
     assert.equal(unchanged.folder,'inbox');
   });
+  await t.test('the rule list holds paused rules and those for one account, and a second rule for the same sender and account is refused', async () => {
+    const rules = async (user = owner) => (await routes['GET /api/mail/sender-rules']({url:'/api/mail/sender-rules',headers:{host:'localhost'}} as FixtureValue,user)).rules as FixtureValue[];
+    const add = (body: FixtureValue, user = owner) => routes['POST /api/mail/sender-rules']({} as FixtureValue,user,{match_type:'email',match_value:'news@example.org',target_folder:'inbox',...body}) as FixtureValue;
+    const change = (id: string, body: FixtureValue) => routes['PUT /api/mail/sender-rules/:id']({params:{id}} as FixtureValue,owner,body) as FixtureValue;
+    const refused = {error:'There is already a rule for this sender.',status:409};
+    const everywhere = (await add({is_active:false})).rule, inOne = (await add({mail_account_id:account})).rule;
+    assert.deepEqual((await rules()).map(rule => [rule.id,!!rule.is_active,rule.account_email]).sort(),
+      [[everywhere.id,false,null],[inOne.id,true,'mail@example.test']].sort());
+    assert.deepEqual(await add({match_value:' News@Example.org '}),refused);
+    assert.deepEqual(await add({mail_account_id:account}),refused);
+    assert.deepEqual(await change(inOne.id,{mail_account_id:null}),refused);
+    assert.equal((await add({match_type:'domain',match_value:'example.org'})).error,undefined,'its domain is another rule');
+    assert.equal((await add({},stranger)).error,undefined,'another person has their own');
+    assert.equal((await rules(stranger)).length,1);
+    // Two that were the same before this was refused can still be paused.
+    await pool.execute<ResultSetHeader>("INSERT INTO mail_sender_rules (id,user_id,match_type,match_value,target_folder) VALUES (?,?,'email','news@example.org','inbox')",[randomUUID(),owner]);
+    assert.equal((await change(everywhere.id,{is_active:true})).error,undefined);
+  });
 });
