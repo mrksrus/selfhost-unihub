@@ -62,6 +62,12 @@ const groupWork = (list: CalendarCalendar | undefined) => !!list?.group?.member 
 /** Starting it gives it to the person: an open item nobody holds on the task list of a group the person is in. */
 export const startTakes = (list: CalendarCalendar | undefined, item: { assignee?: unknown }, state: TaskState, me: string | undefined) =>
   !!me && !item.assignee && state === 'open' && groupWork(list);
+/** Why the person cannot take a task to its next state, as its greyed mark says it; undefined when they edit its list, hold it or may take it. */
+export const tickRefusal = (task: CalendarEvent, list: CalendarCalendar | undefined, me: string | undefined) => {
+  const level = list?.permission;
+  return !level || level === 'edit' || level === 'manage' || (!!me && task.assignee?.id === me && !list.archived) || startTakes(list, task, taskState(task), me)
+    ? undefined : t('Only people who can edit this list, or the person a task is given to, tick it');
+};
 /** Moving it from In progress back to To do frees it: the person holds it on such a list. A done item opened again stays theirs. */
 export const backFrees = (list: CalendarCalendar | undefined, item: { assignee?: { id: string } | null }, from: TaskState, to: TaskState, me: string | undefined) =>
   !!me && item.assignee?.id === me && from === 'in_progress' && to === 'open' && groupWork(list);

@@ -7,7 +7,7 @@ import { ok, pageApi, signIn, type ApiCall } from '../support/api.ts';
 import { dbRead } from '../support/db.ts';
 import { centreOf, longPressDrag, mouseDrag, onlyOn } from '../support/ui.ts';
 import { createGroup, seededId, sweep } from '../organisation/organisation-helpers.ts';
-import { makeCalendar, removeCalendars, removeSharedCalendars } from '../calendar/shared-helpers.ts';
+import { makeCalendar, removeCalendars, removeSharedCalendars, share } from '../calendar/shared-helpers.ts';
 import { secondBrowser, shows } from '../chat/chat-helpers.ts';
 
 // Team tasks: a task or subtask is given to a colleague, who finds it under
@@ -182,6 +182,36 @@ test('[39.1-05] on a group\'s task list a click on a free item\'s circle takes i
     await expect.poll(async () => { const task = await taskOf(alex, leaflet.id); return [task?.todo_status ?? null, task?.assignee?.id]; }, { timeout: 15_000 }).toEqual([null, blairId]);
   } finally {
     await other.browser.close();
+    await clean();
+  }
+});
+
+// Below "Can edit" the server takes only a start that takes the task, so Today's circle has to send what ToDo's does.
+test('on Today the circle takes a free task of the group\'s list, and is greyed with the reason on a list the person only reads', { session: 'alex', timeout: 240_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop', 'phone');
+  const alex: ApiCall = await signIn('alex'), blair: ApiCall = await signIn('blair'), admin: ApiCall = await signIn('admin');
+  const clean = async () => { await removeCalendars(blair); await removeSharedCalendars(); await sweep(); };
+  await clean();
+  try {
+    const run = runId();
+    const alexId = await seededId('alex');
+    const group = await createGroup('Garden', [alexId, await seededId('blair')]);
+    const { calendar: rota } = ok(await admin<{ calendar: { id: string } }>('POST', '/api/calendar/shared-calendars', { name: `e2e Garden ${run}`, group_id: group.id, group_tasks: true }), 'the group\'s task list');
+    await share(admin, rota.id, { kind: 'group', id: group.id }, 'contribute');
+    const own = await makeCalendar(blair, `e2e Blair's ${run}`);
+    await share(blair, own.id, { kind: 'user', id: alexId }, 'read');
+    // Long overdue, so both stand among the six tasks Today shows.
+    const old = { start_time: '2020-01-01T09:00:00.000Z', end_time: '2020-01-01T10:00:00.000Z', reminders: null };
+    const water = ok(await admin<{ event: Task }>('POST', '/api/calendar/events', { ...old, calendar_id: rota.id, title: `Water the plants ${run}` }), 'a free task').event;
+    const taxes = ok(await blair<{ event: Task }>('POST', '/api/calendar/events', { ...old, calendar_id: own.id, title: `File taxes ${run}` }), 'a task only read').event;
+
+    await app.open('/dashboard');
+    await expect(screen.getByRole('button', `Start ${taxes.title}`)).toBeDisabled();
+    await expect(screen.getByRole('button', `Start ${taxes.title}`)).toHaveAttribute('title', 'Only people who can edit this list, or the person a task is given to, tick it');
+    await screen.getByRole('button', `Start ${water.title}`).tap();
+    await expect(screen.getByRole('button', `Mark ${water.title} done`)).toBeVisible();
+    await expect.poll(async () => { const task = await taskOf(alex, water.id); return [task?.todo_status, task?.assignee?.id]; }, { timeout: 15_000 }).toEqual(['in_progress', alexId]);
+  } finally {
     await clean();
   }
 });

@@ -41,6 +41,9 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   device with notifications on.
 - A done or cancelled task stays done or cancelled when you edit it, with the
   time it was done, and its reminders stay quiet.
+- The circle of a task on **Today** does what it does in ToDo: it takes a free
+  task of your group's list, and is greyed with the reason where you may not
+  change the task.
 
 ## 0.49.1 Mail
 
