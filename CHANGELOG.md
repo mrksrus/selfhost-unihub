@@ -27,6 +27,8 @@ Fixes for accounts, groups and Admin.
 - In a chat, "former colleague" stays on a deleted person's messages after a
   reload, and appears or goes at once when a colleague is deactivated or
   activated.
+- A directory entry you are typing keeps your text when the entry changes on
+  the server meanwhile.
 - **Admin › S/MIME** opens on Safari before 16.4.
 - The notice about changed rules no longer says that a rule for one group
   applies to everyone on the server.
