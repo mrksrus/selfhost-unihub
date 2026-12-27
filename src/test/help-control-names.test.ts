@@ -53,7 +53,9 @@ const partOf = (language: 'en' | 'de', name: string) => {
   const part = new RegExp(long ? `(^|[^\\p{L}])${pieces}($|[^\\p{L}])` : `^${pieces.replace(/(\\?[:.*\s])+$/, '')}\\s*[–—:]`, 'u');
   return [...known[language]].some(text => part.test(text));
 };
-const isText = (language: 'en' | 'de', name: string) => known[language].has(name) || SYMBOL.test(name) || elsewhere.some(entry => entry.name === name)
+// German may give a name its case ending: "in den Entwürfen" for the folder "Entwürfe".
+const bare = (name: string) => name.replace(/n$/, '');
+const isText = (language: 'en' | 'de', name: string) => known[language].has(name) || (language === 'de' && known.de.has(bare(name))) || SYMBOL.test(name) || elsewhere.some(entry => entry.name === name)
   || shaped[language].some(pattern => pattern.test(name)) || partOf(language, name);
 
 // A paragraph that is only bold is a sub-heading, not a control.
@@ -73,7 +75,7 @@ describe('control names in Help', () => {
       // The German of the name, or of a longer text that begins with it ("Download" of "Download — keep a local copy").
       const germanOf = (name: string) => [...texts].filter(([key]) => key === name || (key.startsWith(name) && /^[^\p{L}]/u.test(key.slice(name.length)))).flatMap(([, set]) => [...set]);
       // A name the app does not translate (names-elsewhere.json) stands in the German article as it is.
-      return controls(raw).filter(name => texts.get(name)?.size && !(twin.includes(name) && elsewhere.some(entry => entry.name === name)) && !germanOf(name).some(text => twin.some(bold => text === bold || (text.startsWith(bold) && /^[^\p{L}]/u.test(text.slice(bold.length))))))
+      return controls(raw).filter(name => texts.get(name)?.size && !(twin.includes(name) && elsewhere.some(entry => entry.name === name)) && !germanOf(name).some(text => twin.some(bold => text === bold || text === bare(bold) || (text.startsWith(bold) && /^[^\p{L}]/u.test(text.slice(bold.length))))))
         .map(name => `${file.replace(/^.*\//, 'de/')}: **${name}** is "${[...texts.get(name)!].join('" or "')}" in the German app`);
     });
     expect(misses).toEqual([]);
