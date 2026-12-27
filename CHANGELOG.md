@@ -6,6 +6,37 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.49.0 Security
+
+Fixes from a security check of the whole app: mail, AI access, two-factor
+sign-in, the bin and backups. No database upgrade.
+
+- Mail: very large or oddly built emails, contact files and calendar files
+  no longer hold up the server for everyone while it reads them.
+- Mail: an inline picture whose name starts like another's shows its own
+  picture.
+- Mail: remote images load only from the web ports 80 and 443.
+- Calendar: a synced event whose description contains the words of a
+  reminder is recognised as a meeting.
+- Two-factor sign-in: where it is required and the days to set it up are
+  over, downloads already started and remote images stop as well until the
+  person has set it up.
+- Two-factor sign-in: the code that turned it on cannot be used to sign in.
+- AI access: a draft or an email an AI app writes contains no images; the app
+  is told to leave them out, and you can add them yourself.
+- AI access: line breaks and characters that change the writing direction are
+  removed from the name an app gives itself.
+- AI access: a sign-in code an app uses twice at the same moment ends the
+  connection, as it did when the second use came later.
+- AI access: an app connected as Administration cannot end a security
+  finding about the administrator it acts for.
+- Bin: deleting for good from the bin of a calendar someone shared with you
+  also needs the rules for that calendar's owner to allow it.
+- Contacts and Calendar: deleting a contact or an event that is not there
+  answers "not found" instead of success.
+- Backups: a restore stops and removes what it wrote when the backup file was
+  replaced by another one while it ran.
+
 ## 0.48.0 Help
 
 UniHub explains itself: a Help page inside the app, in English and German.
