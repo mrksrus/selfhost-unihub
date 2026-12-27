@@ -48,6 +48,9 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
   it was deleted.
 - With a send delay, the notice with **Undo** stays until its time when another
   notice comes, for example after deleting an email.
+- Without a connection, **Manage folders** offers no **Add** and no **Delete**,
+  as it already offered no **Rename** and **Move**. A folder change confirmed
+  while the connection goes fails and says so; it no longer runs by itself later.
 
 ## 0.49.0 Security
 

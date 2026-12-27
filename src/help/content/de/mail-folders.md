@@ -40,6 +40,7 @@ Bei einem Ordner, den es nur in UniHub gibt, tippst du auf **Ordner löschen**. 
 ### Wenn es nicht klappt
 
 - **Hinzufügen** ist grau: Du bist in **Alle Konten**. Tippe zuerst auf ein Konto.
+- Alles ist grau: Es gibt keine Verbindung. Ordner lassen sich nur online ändern.
 - Ein Symbol ist grau: **Posteingang**, **Gesendet** und die anderen Ordner, die UniHub mitbringt, lassen sich nicht umbenennen, verschieben oder löschen.
 
 Verwandt: [Eine E-Mail verschieben, archivieren oder löschen](help:mail-move-delete) · [E-Mails eines Absenders in einen Ordner sortieren](help:mail-sender-rules) · [Mehrere E-Mail-Konten nutzen](help:mail-accounts)
