@@ -28,6 +28,7 @@ test('large content of any shape is read within two seconds', async () => {
   await quickly('a folder name of underscores', () => normalizeMailFolderSlug(`a${filled('_')}b`));
   await quickly('a web address of slashes', () => valueKey('url', `https://example.test${filled('/')}x`));
   await quickly('a description of reminder words', () => assert.equal(isMeeting(`\nDESCRIPTION:${filled('BEGIN:VALARM')}\nATTENDEE:mailto:a@example.test`), true));
+  for (const line of ['\nBEGIN:VALARM', '\nBEGIN:VALARM\nEND: VALARM']) await quickly('reminders without an end', () => assert.equal(isMeeting(`x${filled(line)}\nATTENDEE:mailto:a@example.test`), true));
   await quickly('a calendar file of unfinished time zones', () => assert.rejects(
     importCalendar('person', { ics: `BEGIN:VCALENDAR\n${filled('BEGIN:VTIMEZONE\n', MB / 2 - 100)}` }), { code: 'CALENDAR_FILE_INVALID' }));
   const images = Array.from({ length: 1000 }, (_, index) => ({ id: `stored-${index}`, content_id: `<picture${index}@example.test>` }));

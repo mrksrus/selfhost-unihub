@@ -1408,9 +1408,10 @@ function isRecurringIcs(ics: unknown) {
 // A meeting (an attendee in its stored object, not one of an email reminder)
 // is shown and never changed from UniHub: a provider tells every attendee of
 // a change. The same test as meetingSql (calendar.ts). A reminder starts and
-// ends at the start of a line; the words inside a description are text.
+// ends at the start of a line; the words inside a description are text. A
+// reminder without an end stops at the next one, or reading many takes minutes.
 function isMeeting(ics: unknown) {
-  return /\nATTENDEE/i.test(String(ics || '').replace(/\nBEGIN:VALARM[\s\S]*?\nEND:VALARM/gi, ''));
+  return /\nATTENDEE/i.test(String(ics || '').replace(/\nBEGIN:VALARM[^\n]*(?:\n(?!BEGIN:VALARM|END:VALARM)[^\n]*)*\nEND:VALARM/gi, ''));
 }
 
 function assertNotMeeting(account: Pick<Account, 'provider' | 'base_url'>, ics: unknown) {
