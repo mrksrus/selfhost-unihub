@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type
 import { useDndContext, useDroppable } from '@dnd-kit/core';
 import { eachDayOfInterval, isSameDay, isWeekend } from 'date-fns';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { eventTimeRange, formatEventTime, zonedDayTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
+import { eventDays, eventTimeRange, formatEventTime, zonedDayTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
 import type { CalendarView } from '@/hooks/use-calendar-view';
 import { useMediaQuery } from '@/hooks/use-mobile';
 import { layoutStrips, placeBlocks, STRIP, type Block, type DayPart, type HoursStrip, type StripLayout } from '@/lib/calendar-strips';
@@ -40,11 +40,12 @@ function splitByDay(events: readonly CalendarEvent[], days: Date[], timezone: st
   const spans = events.map(event => {
     const start = wallHours(event.start_time, timezone);
     // An event without length still stands at its time.
-    return { event, start, end: Math.max(wallHours(event.end_time, timezone), start + 1 / 60) };
+    return { event, ...eventDays(event, timezone), start, end: Math.max(wallHours(event.end_time, timezone), start + 1 / 60) };
   }).sort((a, b) => a.start - b.start);
   return days.map(date => {
     const at = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / HOUR_MS;
-    const here = spans.filter(span => span.start < at + 24 && span.end > at);
+    const key = formatPattern(date, 'yyyy-MM-dd');
+    const here = spans.filter(span => span.first <= key && key <= span.last);
     const whole = (span: typeof spans[number]) => span.event.all_day || span.end - span.start >= 24;
     return {
       date, at, allDay: here.filter(whole).map(span => span.event),

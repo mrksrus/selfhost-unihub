@@ -236,6 +236,8 @@ database is created; other users when the calendar routes first need them.
 - Datetime strings without an explicit timezone are interpreted as UTC.
 - Serialized API responses convert `Date` instances to ISO strings.
 - All-day events are stored as datetimes with `all_day = true`.
+- Every view puts an event on each day it covers, by one helper (`eventDays` in
+  `src/lib/calendar-api.ts`); one that ends at midnight does not reach that day.
 
 ### The week with hours
 

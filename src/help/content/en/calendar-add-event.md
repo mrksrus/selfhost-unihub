@@ -32,7 +32,6 @@ UniHub sends no invitation to the addresses under **Attendees**. To invite guest
 
 ### If it does not work
 
-- An event over several days shows only on its first day: choose **Week** on a wider screen.
 - **You can read this calendar, not change it.**: ask the calendar's owner to let you edit it.
 - You can tick only one reminder: calendars from Microsoft 365 and Exchange keep one.
 

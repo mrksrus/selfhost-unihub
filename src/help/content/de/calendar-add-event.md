@@ -32,7 +32,6 @@ An die Adressen unter **Teilnehmende** sendet UniHub keine Einladung. Wie du Gä
 
 ### Wenn es nicht klappt
 
-- Ein Termin über mehrere Tage steht nur an seinem ersten Tag: Wähle auf einem breiteren Bildschirm **Woche**.
 - **Du kannst diesen Kalender lesen, aber nicht ändern.**: Frage die Person, der er gehört, ob sie dir das Bearbeiten erlaubt.
 - Du kannst nur eine Erinnerung anhaken: Kalender von Microsoft 365 und Exchange behalten nur eine.
 

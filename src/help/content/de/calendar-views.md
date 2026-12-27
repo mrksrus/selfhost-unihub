@@ -17,7 +17,7 @@ search: Agenda, Layout, Ansicht wechseln, Tagesansicht, Wochenansicht, Monatsans
 
 **Ein Termin über mehrere Tage**
 
-**Monat**, **Tag** und **Woche** auf dem Telefon zeigen ihn nur an dem Tag, an dem er beginnt. Hat er vor dem Tag oder Monat begonnen, den du ansiehst, steht er dort gar nicht. **Woche** und **Arbeitswoche** zeigen ihn auf einem breiteren Bildschirm an jedem Tag.
+Er steht in jeder Ansicht an jedem Tag, den er umfasst. In einer Liste steht bei einem Beginn oder Ende an einem anderen Tag der Wochentag dabei.
 
 **Womit der Kalender öffnet**
 

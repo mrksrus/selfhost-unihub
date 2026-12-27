@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { eachDayOfInterval, isSameDay, isSameMonth } from 'date-fns';
 import { CheckCircle2, MapPin, Plus, Repeat } from 'lucide-react';
-import { eventTimeRange, formatEventTime, zonedDay, zonedDayTime, type CalendarEvent } from '@/lib/calendar-api';
+import { eventDays, eventTimeRange, formatEventTime, zonedDay, type CalendarEvent } from '@/lib/calendar-api';
 import type { CalendarView } from '@/hooks/use-calendar-view';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -13,38 +13,42 @@ import { WEEKDAYS_SHORT, dayWithEvents } from '@/components/calendar/repeat';
 
 const dayKey = (date: Date) => formatPattern(date, 'yyyy-MM-dd');
 
+/** An event on one of the days it covers; `day`, `first` and `last` are day keys. */
+interface DayEvent { event: CalendarEvent; day: string; first: string; last: string }
+
 // Days are the person's zone's days (Settings), as the week's hours are, not this device's.
-function groupByDay(events: CalendarEvent[], timezone: string | null) {
-  const map = new Map<string, CalendarEvent[]>();
-  for (const event of events) {
-    const key = zonedDayTime(event.start_time, timezone).day;
-    map.set(key, [...(map.get(key) || []), event]);
-  }
-  for (const list of map.values()) list.sort((a, b) => Number(b.all_day) - Number(a.all_day) || a.start_time.localeCompare(b.start_time));
-  return map;
+function eventsByDay(events: CalendarEvent[], timezone: string | null) {
+  const spans = events.map(event => ({ event, ...eventDays(event, timezone) }))
+    .sort(({ event: a }, { event: b }) => Number(b.all_day) - Number(a.all_day) || a.start_time.localeCompare(b.start_time));
+  return (date: Date): DayEvent[] => {
+    const day = dayKey(date);
+    return spans.filter(({ first, last }) => first <= day && day <= last).map(span => ({ ...span, day }));
+  };
 }
 
 /** A small colored pill inside a month cell. */
-function Pill({ event, timezone, onOpen }: { event: CalendarEvent; timezone: string | null; onOpen: (event: CalendarEvent) => void }) {
+function Pill({ event, day, first, timezone, onOpen }: DayEvent & { timezone: string | null; onOpen: (event: CalendarEvent) => void }) {
   return (
     <button type="button" onClick={(click) => { click.stopPropagation(); onOpen(event); }}
       title={`${event.title}, ${eventTimeRange(event, timezone)}`}
       className="flex w-full min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[11px] leading-4 hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       style={{ backgroundColor: `${event.color}26`, boxShadow: `inset 2px 0 0 ${event.color}` }}>
-      {!event.all_day && <span className="shrink-0 tabular-nums text-muted-foreground">{formatEventTime(event.start_time, 'HH:mm', timezone)}</span>}
+      {!event.all_day && day === first && <span className="shrink-0 tabular-nums text-muted-foreground">{formatEventTime(event.start_time, 'HH:mm', timezone)}</span>}
       <span className={cn('min-w-0 truncate', event.todo_status === 'done' && 'line-through opacity-70')}>{event.title}</span>
     </button>
   );
 }
 
 /** One event as a row: used for the selected day and the day view. */
-export function EventLine({ event, timezone, onOpen }: { event: CalendarEvent; timezone: string | null; onOpen: (event: CalendarEvent) => void }) {
+function EventLine({ event, day, first, last, timezone, onOpen }: DayEvent & { timezone: string | null; onOpen: (event: CalendarEvent) => void }) {
+  // A start or an end on another day names it.
+  const time = (instant: string, its: string) => formatEventTime(instant, its === day ? 'HH:mm' : 'EEE HH:mm', timezone);
   return (
     <li>
       <button type="button" onClick={() => onOpen(event)}
         className="grid w-full grid-cols-[5.5rem_3px_1fr] items-stretch gap-3 rounded-row px-3 py-2.5 text-left touch:py-3 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <span className="pt-0.5 text-sm tabular-nums text-muted-foreground">
-          {event.all_day ? t('All day') : <>{formatEventTime(event.start_time, 'HH:mm', timezone)}<span className="block text-xs">{formatEventTime(event.end_time, 'HH:mm', timezone)}</span></>}
+          {event.all_day ? t('All day') : <>{time(event.start_time, first)}<span className="block text-xs">{time(event.end_time, last)}</span></>}
         </span>
         <span aria-hidden="true" className="rounded-full" style={{ backgroundColor: event.color }} />
         <span className="min-w-0">
@@ -70,15 +74,15 @@ interface GridProps {
 
 /** The period: a month of days, one day as a list, or on a phone the week as its days under each other. */
 export function CalendarGrid({ view, events, timezone, onOpen, onNew }: GridProps) {
-  const byDay = useMemo(() => groupByDay(events, timezone), [events, timezone]);
+  const byDay = useMemo(() => eventsByDay(events, timezone), [events, timezone]);
   const today = zonedDay(new Date(), timezone);
   const { viewMode, currentDate, selectedDate, selectDay, weekStartsOn } = view;
 
   if (viewMode === 'day') {
-    const list = byDay.get(dayKey(selectedDate)) || [];
+    const list = byDay(selectedDate);
     return list.length === 0
       ? <DayEmpty date={selectedDate} onNew={onNew} />
-      : <ul className="rounded-card bg-card p-1.5">{list.map(event => <EventLine key={event.id} event={event} timezone={timezone} onOpen={onOpen} />)}</ul>;
+      : <ul className="rounded-card bg-card p-1.5">{list.map(entry => <EventLine key={entry.event.id} {...entry} timezone={timezone} onOpen={onOpen} />)}</ul>;
   }
 
   const days = eachDayOfInterval(view.range);
@@ -97,7 +101,7 @@ export function CalendarGrid({ view, events, timezone, onOpen, onNew }: GridProp
       </div>
       <div className="grid grid-cols-7">
         {days.map((day, index) => {
-          const list = byDay.get(dayKey(day)) || [];
+          const list = byDay(day);
           const selected = isSameDay(day, selectedDate);
           const outside = !isSameMonth(day, currentDate);
           return (
@@ -115,11 +119,11 @@ export function CalendarGrid({ view, events, timezone, onOpen, onNew }: GridProp
               {/* Phones show dots in the month; the selected day lists its events below. */}
               {list.length > 0 && (
                 <span aria-hidden="true" className="flex flex-wrap gap-0.5 px-1 md:hidden">
-                  {list.slice(0, 4).map(event => <span key={event.id} className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: event.color }} />)}
+                  {list.slice(0, 4).map(({ event }) => <span key={event.id} className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: event.color }} />)}
                 </span>
               )}
               <div className="hidden min-w-0 space-y-0.5 md:block">
-                {list.slice(0, limit).map(event => <Pill key={event.id} event={event} timezone={timezone} onOpen={onOpen} />)}
+                {list.slice(0, limit).map(entry => <Pill key={entry.event.id} {...entry} timezone={timezone} onOpen={onOpen} />)}
                 {list.length > limit && <span className="block px-1.5 text-[11px] text-muted-foreground">{t('{count} more', { count: list.length - limit })}</span>}
               </div>
             </div>
@@ -141,14 +145,14 @@ function DayEmpty({ date, onNew }: { date: Date; onNew: (date: Date) => void }) 
 
 /** The events of the selected day, shown next to (or below) the month and week. */
 export function SelectedDay({ date, events, timezone, onOpen, onNew }: { date: Date; events: CalendarEvent[]; timezone: string | null; onOpen: (event: CalendarEvent) => void; onNew: (date: Date) => void }) {
-  const list = useMemo(() => groupByDay(events, timezone).get(dayKey(date)) || [], [events, date, timezone]);
+  const list = useMemo(() => eventsByDay(events, timezone)(date), [events, date, timezone]);
   return (
     <SectionCard label={formatPattern(date, 'EEEE d MMMM')} className="self-start"
       title={<>{isSameDay(date, zonedDay(new Date(), timezone)) ? t('Today') : formatPattern(date, 'EEEE')}<span className="ml-1.5 font-normal text-muted-foreground">{formatPattern(date, 'd MMMM')}</span></>}
       action={<Button variant="ghost" size="sm" className="-mr-1.5 h-8" onClick={() => onNew(date)}><Plus aria-hidden="true" />{t('Add')}</Button>}>
       {list.length === 0
         ? <p className="px-3 py-2.5 text-sm text-muted-foreground">{t('Nothing scheduled.')}</p>
-        : <ul>{list.map(event => <EventLine key={event.id} event={event} timezone={timezone} onOpen={onOpen} />)}</ul>}
+        : <ul>{list.map(entry => <EventLine key={entry.event.id} {...entry} timezone={timezone} onOpen={onOpen} />)}</ul>}
     </SectionCard>
   );
 }

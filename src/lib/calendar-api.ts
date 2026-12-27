@@ -676,9 +676,22 @@ export function localDatetimeToIso(localValue: string, timeZone?: string | null)
   return new Date(localValue).toISOString();
 }
 
-/** When an event is, in words: "All day" or "09:00 to 10:00". */
-export const eventTimeRange = (event: Pick<CalendarEvent, 'all_day' | 'start_time' | 'end_time'>, timeZone?: string | null) => event.all_day ? t('All day')
-  : t('{start} to {end}', { start: formatEventTime(event.start_time, 'HH:mm', timeZone), end: formatEventTime(event.end_time, 'HH:mm', timeZone) });
+type EventTimes = Pick<CalendarEvent, 'all_day' | 'start_time' | 'end_time'>;
+
+/** The first and the last day an event stands on ('yyyy-MM-dd'), in the person's zone; one that ends at midnight does not reach that day. */
+export function eventDays(event: EventTimes, timeZone?: string | null): { first: string; last: string } {
+  const first = zonedDayTime(event.start_time, timeZone).day;
+  const last = zonedDayTime(new Date(new Date(event.end_time).getTime() - 1), timeZone).day;
+  return { first, last: last > first ? last : first };
+}
+
+/** When an event is, in words: "All day", "09:00 to 10:00", or with its days when it runs over several. */
+export function eventTimeRange(event: EventTimes, timeZone?: string | null) {
+  if (event.all_day) return t('All day');
+  const { first, last } = eventDays(event, timeZone);
+  const pattern = first === last ? 'HH:mm' : 'EEE d MMM HH:mm';
+  return t('{start} to {end}', { start: formatEventTime(event.start_time, pattern, timeZone), end: formatEventTime(event.end_time, pattern, timeZone) });
+}
 
 /**
  * Format a UTC ISO string for display, in the page's language. Uses timeZone if set, otherwise device local.

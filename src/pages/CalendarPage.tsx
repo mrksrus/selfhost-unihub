@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { isWithinInterval } from 'date-fns';
+import { isWithinInterval, parseISO } from 'date-fns';
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { useNotificationEventLink } from '@/hooks/use-notification-event-link';
@@ -11,7 +11,7 @@ import { useCalendarAccounts } from '@/hooks/use-calendar-accounts';
 import { useCalendarLayout } from '@/hooks/use-calendar-layout';
 import { useSetCalendarView } from '@/hooks/use-calendar-shares';
 import { useEventActions } from '@/hooks/use-event-actions';
-import { calendarApi, calendarQueryKeys, localDatetimeToIso, zonedDay, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
+import { calendarApi, calendarQueryKeys, eventDays, localDatetimeToIso, zonedDay, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
 import { placeCalendar, shownStrips, tickCalendar } from '@/lib/calendar-strips';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -119,7 +119,7 @@ const CalendarPage = () => {
     setTickWhenKnown(null);
   }, [tickWhenKnown, calendarsKnown, updateLayout]);
   useNotificationEventLink((event) => {
-    view.selectDay(zonedDay(event.start_time, timezone));
+    view.selectDay(parseISO(eventDays(event, timezone).first));
     if (event.calendar_id) setTickWhenKnown(event.calendar_id);
     setDialog({ kind: 'edit', event });
   });
