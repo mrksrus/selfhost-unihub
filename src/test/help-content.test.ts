@@ -11,7 +11,7 @@ import { LINKED_ARTICLES } from '@/help/use-help';
 // exists. A list of misses names the article and what it lacks.
 
 // German pictures fall back to English until they are recorded; add 'de' then.
-const PICTURE_LANGUAGES = ['en'];
+const PICTURE_LANGUAGES = ['en', 'de'];
 
 const read = (files: Record<string, string>) => Object.entries(files).map(([file, raw]) => ({ file: file.replace(/^.*\/(\w+\/[^/]+)$/, '$1'), article: parseArticle(raw) }));
 const articles = { en: read(english), de: read(german) };
