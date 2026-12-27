@@ -754,9 +754,10 @@ For each selected folder:
 4. The `body` jobs fetch queued messages newest first, independently of
    discovery ([One job runner](#one-job-runner)).
 5. Fetch each queued message on its own and parse complete RFC 822 messages with
-   `mailparser`. An HTML part over 2 Mi characters is stored and shown, but
-   not converted to the plain text that search and previews use (the
-   conversion blocks the API process). If an incomplete message is absent from
+   `mailparser`. Without a text part, the plain text that search and
+   previews use comes from the HTML: from `mailparser` up to 128 Ki characters,
+   above that from one pass that only drops the tags, and over 2 Mi characters
+   there is none (the conversion blocks the API process). If an incomplete message is absent from
    the provider, its guarded local `.eml` archive can supply the content for
    repair. A whole message signed with S/MIME is checked here and stores the
    verified content with its signature state; a failed check never fails the

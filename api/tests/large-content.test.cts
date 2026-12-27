@@ -7,6 +7,7 @@ const { rewriteInlineAttachments } = require('../dist/src/services/mail-attachme
 const { normalizeMailFolderSlug } = require('../dist/src/services/mail-folders') as typeof import('../src/services/mail-folders');
 const { valueKey } = require('../dist/src/services/contact-keys') as typeof import('../src/services/contact-keys');
 const { importCalendar } = require('../dist/src/services/calendar-import') as typeof import('../src/services/calendar-import');
+const { parseMessage } = require('../dist/src/services/mail-engine/content') as typeof import('../src/services/mail-engine/content');
 const { isMeeting } = require('../dist/src/services/calendar-sync') as typeof import('../src/services/calendar-sync');
 
 // One process answers everybody, so mail and imported files of any shape are read
@@ -31,6 +32,9 @@ test('large content of any shape is read within two seconds', async () => {
     importCalendar('person', { ics: `BEGIN:VCALENDAR\n${filled('BEGIN:VTIMEZONE\n', MB / 2 - 100)}` }), { code: 'CALENDAR_FILE_INVALID' }));
   const images = Array.from({ length: 1000 }, (_, index) => ({ id: `stored-${index}`, content_id: `<picture${index}@example.test>` }));
   await quickly('a message with a thousand inline images', () => rewriteInlineAttachments(filled('cid:picture'), images));
+  const lengths = Array.from({ length: 255 }, (_, index) => ({ id: `stored-${index}`, content_id: 'x'.repeat(index + 1) }));
+  for (const text of ['cid:=', `cid:${'y'.repeat(255)}`]) await quickly(`inline images of every id length, ${text.length}`, () => rewriteInlineAttachments(filled(text), lengths));
+  await quickly('HTML of one long word', () => parseMessage(Buffer.from(`Content-Type: text/html\r\n\r\n${filled('synthetic<td>')}`)));
 });
 
 test('mail HTML becomes its visible text, and each inline image its own attachment', () => {

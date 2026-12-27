@@ -55,6 +55,9 @@ test('an oversized HTML-only message keeps its HTML but is not converted to text
     'MIME-Version: 1.0', 'Content-Type: text/html; charset=utf-8', '', html].join('\r\n'));
   const small = await parseMessage(message('<p>Quarterly <b>notes</b></p>'));
   assert.match(String(small.text), /Quarterly notes/);
+  // Above mailparser's share the text is made in one pass; it is still what a person reads.
+  const long = await parseMessage(message(`<style>p{color:red}</style>${'<p>Paid &amp; <b>booked</b></p>'.repeat(10_000)}<p>Total: 12</p>`));
+  assert.match(String(long.text), /^Paid & booked ?\nPaid & booked[\s\S]*\nTotal: 12$/);
   const cell = '<td><a href="https://example.test/x">cell</a></td>';
   const big = `<table><tr>${cell.repeat(Math.ceil((MAX_HTML_TO_TEXT_CHARS + 1024 * 1024) / cell.length))}</tr></table>`;
   const started = Date.now();

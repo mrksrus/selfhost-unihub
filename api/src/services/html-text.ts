@@ -8,4 +8,9 @@ const withoutStyles = (html: string) => html.replace(/<(style|script)(?=[\s/>])[
 /** Every tag becomes a space; a "<" that no ">" follows is text. */
 const withoutTags = (html: string) => html.replace(/<[^>]+(>|$)/g, (text, end: string) => (end ? ' ' : text));
 
-export { withoutStyles, withoutTags };
+/** The text a person sees in HTML; blocks and line breaks end a line. */
+const textOf = (html: unknown) => withoutTags(withoutStyles(String(html ?? '')).replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d)>/gi, '\n'))
+  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+  .replace(/[ \t]+/g, ' ').replace(/(?<!\s)\s*\n\s*/g, '\n').trim();
+
+export { withoutStyles, withoutTags, textOf };

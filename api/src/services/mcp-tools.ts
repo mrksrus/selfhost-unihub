@@ -9,7 +9,7 @@ import { DEFAULT_BODY_LIMIT, routePolicies } from '../http/route';
 import { badRequest, forbidden } from '../http/errors';
 import { assertAllowed, policyForEveryone } from './settings';
 import { ensureDefaultLocalCalendarForUser, listCalendars } from './calendar';
-import { withoutStyles, withoutTags } from './html-text';
+import { textOf } from './html-text';
 import { getRecordingForUser, serializeRecording } from './recordings';
 
 // The personal tools of /api/mcp (services/mcp.ts registers them). Each tool
@@ -64,9 +64,6 @@ const TASK_STATUSES = ['todo', 'in_progress', 'done', 'cancelled'];
 
 // --- Shaping answers: what an agent needs, never the app's internal fields --------------------
 const pick = (row: unknown, keys: readonly string[]) => Object.fromEntries(keys.filter(key => (row as Json)?.[key] !== undefined).map(key => [key, (row as Json)[key]]));
-const textOf = (html: unknown) => withoutTags(withoutStyles(String(html ?? '')).replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d)>/gi, '\n'))
-  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
-  .replace(/[ \t]+/g, ' ').replace(/(?<!\s)\s*\n\s*/g, '\n').trim();
 const capped = (text: string) => (text.length > MAX_TEXT ? { text: text.slice(0, MAX_TEXT), truncated: true } : { text });
 const LISTED_MAIL = ['id', 'mail_account_id', 'folder', 'subject', 'from_name', 'from_address', 'to_addresses', 'received_at', 'is_read', 'is_starred', 'is_draft', 'has_attachments'];
 const ITEM = ['id', 'calendar_id', 'title', 'description', 'location', 'start_time', 'end_time', 'all_day', 'is_todo_only', 'todo_status', 'assignee_id', 'series_id', 'recurrence', 'reminders', 'source_email_id'];

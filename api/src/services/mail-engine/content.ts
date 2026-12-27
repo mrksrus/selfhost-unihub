@@ -8,6 +8,7 @@ import type { ProtocolConnection } from '../../types/imap-protocol';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { textOf } from '../html-text';
 import { rawRoot } from '../mail-storage';
 
 interface RawArchiveRow {
@@ -49,10 +50,14 @@ const BODY_DEADLINE_CODES = new Set(['MAIL_BODY_TIMEOUT', 'MAIL_IMAP_TIMEOUT']);
 // plain text that search and previews read: the conversion runs synchronously
 // on the process that serves every request, and a message may be 50 MiB.
 const MAX_HTML_TO_TEXT_CHARS = 2 * 1024 * 1024;
+// Up to here mailparser makes the text; its time can grow with the square of the size. Above, textOf does, in one pass.
+const MAX_PARSER_TEXT_CHARS = 128 * 1024;
 
 async function parseMessage(raw: Buffer) {
   const { simpleParser } = require('mailparser') as typeof import('mailparser');
-  return simpleParser(raw, { maxHtmlLengthToParse: MAX_HTML_TO_TEXT_CHARS });
+  const parsed = await simpleParser(raw, { maxHtmlLengthToParse: MAX_PARSER_TEXT_CHARS });
+  if (parsed.html && !parsed.text && parsed.html.length > MAX_PARSER_TEXT_CHARS && parsed.html.length <= MAX_HTML_TO_TEXT_CHARS) parsed.text = textOf(parsed.html);
+  return parsed;
 }
 // A server-side SQL error carries a SQLSTATE (mysql2); a lost connection, a
 // local or a filesystem error does not. Deadlocks and lock waits are transient.

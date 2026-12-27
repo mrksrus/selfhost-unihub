@@ -90,8 +90,9 @@ function rewriteInlineAttachments(html: string | false | null | undefined, stage
   const longestFirst = [...lengths].sort((a, b) => b - a);
   // One pass whatever the number of attachments; a content id has at most 255 characters (mail-import.ts COLUMN_LENGTHS).
   return html ? html.replace(/cid:((?:(?!cid:)[^"<>]){1,255})/gi, (text, rest: string) => {
-    const length = longestFirst.find(size => ids.has(rest.slice(0, size).toLowerCase()));
-    return length ? `/api/mail/attachments/${ids.get(rest.slice(0, length).toLowerCase())}${rest.slice(length)}` : text;
+    const lower = rest.toLowerCase();
+    const length = longestFirst.find(size => size <= lower.length && ids.has(lower.slice(0, size)));
+    return length ? `/api/mail/attachments/${ids.get(lower.slice(0, length))}${rest.slice(length)}` : text;
   }) : null;
 }
 
