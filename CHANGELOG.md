@@ -67,6 +67,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   when a link opened that list.
 - In German the week shows the whole word **Ganztägig** beside the all-day events
   instead of cutting off its start.
+- The bin names the first five items deleted together, such as with a calendar,
+  and counts the rest ("and 195 more") instead of listing every title.
 
 ## 0.49.1 Mail
 

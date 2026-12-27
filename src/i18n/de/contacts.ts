@@ -381,7 +381,6 @@ export default {
   'Your own stay as they are; the copies are not linked to them.': 'Deine eigenen bleiben, wie sie sind; die Kopien sind nicht mit ihnen verknüpft.',
   'address': 'Adresse',
   'address {number}': 'Adresse {number}',
-  'and {count} more': 'und {count} weitere',
   'contacts [count]': 'Kontakte',
   'copy result': 'Ergebnis des Kopierens',
   'deleted [count]': 'gelöscht',

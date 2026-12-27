@@ -656,6 +656,7 @@ export default {
   'an event': 'Termin',
   'an event [bin]': 'Termin ohne Titel',
   'an item': 'Eintrag',
+  'and {count} more': 'und {count} weitere',
   'back from snooze': 'nach dem Zurückstellen wieder da',
   'from a backup': 'aus einem Backup',
   'from {from}': 'aus {from}',

@@ -65,7 +65,7 @@ function itemMeta(lead: BinItem, group: BinItem[]) {
   const lines: string[] = [];
   const when = t('Deleted {day}', { day: formatDay(lead.deleted_at) });
   lines.push(lead.purge_after ? t('{when} · gone for good {day}', { when, day: formatDay(lead.purge_after) }) : t('{when} · kept until you restore or delete it', { when }));
-  const kinds = group.length > 1 ? tn('With {count} item: {titles}', 'With {count} items: {titles}', group.length - 1, { titles: group.slice(1).map(item => item.title).join(', ') }) : null;
+  const kinds = group.length > 1 ? tn('With {count} item: {titles}', 'With {count} items: {titles}', group.length - 1, { titles: [group.slice(1, 6).map(item => item.title).join(', '), group.length > 6 && t('and {count} more', { count: group.length - 6 })].filter(Boolean).join(' ') }) : null;
   if (kinds) lines.push(kinds);
   const where = [lead.reason === 'merged' ? t('Merged into another contact') : lead.reason === 'calendar_deleted' && lead.item_type !== 'calendar' ? t('Deleted with its calendar') : null, lead.origin]
     .filter(Boolean).join(' · ');
