@@ -23,6 +23,7 @@ Auf einmal lassen sich höchstens 20 Dateien mit zusammen 64 MB teilen. Eine E-
 ### Wenn es nicht klappt
 
 - **Es wurde nichts geteilt**: Teile es erneut aus der anderen App. Etwas Geteiltes öffnet sich nur einmal, in der Web-App nur innerhalb von zehn Minuten.
+- **Melde dich an und teile es dann noch einmal**: In der Web-App war niemand angemeldet, deshalb wurde nichts behalten. Melde dich an und teile es dann erneut aus der anderen App.
 - **Das lässt sich nicht mit UniHub teilen**: Die Zeile darunter sagt, was fehlt. Schalte es mit **Moduleinstellungen** ein, oder füge in **E-Mail** ein E-Mail-Konto hinzu. Teile es dann noch einmal.
 - **Nicht übernommen: …**: Diese Dateien lagen über den Grenzen, oder UniHub kann sie nicht lesen.
 

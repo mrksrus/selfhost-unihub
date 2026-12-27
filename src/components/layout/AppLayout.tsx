@@ -102,15 +102,16 @@ const AppLayout = () => {
   useEffect(() => { if (!pathname.startsWith('/chat')) beforeChat.path = pathname + search; }, [pathname, search]);
 
   // Help is read without signing in, and without the server: alone, without the shell.
-  const helpAlone = !user && /^\/help(\/|$)/.test(pathname);
+  // So is the notice that a share came while nobody was signed in (workers/sw-custom.ts).
+  const alone = !user && (/^\/help(\/|$)/.test(pathname) || (pathname === '/share' && new URLSearchParams(search).has('signed-out')));
 
-  if (!user && serverUnavailable && !helpAlone) {
+  if (!user && serverUnavailable && !alone) {
     return <ServerUnavailable onRetry={retrySession} retrying={loading} />;
   }
 
   if (loading) return <StartingScreen />;
 
-  if (helpAlone) return <div className="h-dvh overflow-hidden bg-background pt-[env(safe-area-inset-top,0px)]"><Outlet /></div>;
+  if (alone) return <div className="h-dvh overflow-hidden bg-background pt-[env(safe-area-inset-top,0px)]"><Outlet /></div>;
 
   if (!user) {
     // An email link's composer and a waiting share (src/pages/SharePage.tsx) open once signed in.

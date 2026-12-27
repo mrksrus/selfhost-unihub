@@ -29,8 +29,7 @@ const turnedOff = (module: 'mail' | 'calendar' | 'contacts') => ({
  * calendar or contact file to its import first. Nothing is sent or written
  * before the person chooses, and the import keeps its own review.
  */
-export default function SharePage() {
-  const { user } = useAuth();
+function ReceivedShare({ userId }: { userId: string }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const { toast } = useToast();
@@ -42,12 +41,12 @@ export default function SharePage() {
   const started = useRef(false);
 
   useEffect(() => {
-    if (started.current || !user) return;
+    if (started.current) return;
     started.current = true;
-    void receiveShared(user.id)
+    void receiveShared(userId)
       .then(async items => setReceived(items && (items.files.length || items.text.trim() || items.title.trim()) ? { kind: await shareKind(items), items } : (items?.refused.length ? { kind: 'mail', items } : null)))
       .catch(caught => { setError(caught); setReceived(null); });
-  }, [user]);
+  }, [userId]);
 
   const importCalendar = useSessionMutation({
     mutationFn: async (file: File) => {
@@ -135,10 +134,19 @@ export default function SharePage() {
     );
   };
 
+  return body();
+}
+
+export default function SharePage() {
+  const { user } = useAuth();
   return (
     <PageShell>
       <PageHeader title={t('Shared with UniHub')} hideSearch />
-      <PageBody width="reading">{body()}</PageBody>
+      <PageBody width="reading">
+        {user ? <ReceivedShare userId={user.id} /> : <EmptyState icon={Share2} title={t('Sign in, then share again')}
+          description={t('Nobody was signed in to UniHub here, so nothing was kept.')}
+          action={<Button asChild><Link to="/auth">{t('Sign in')}</Link></Button>} />}
+      </PageBody>
     </PageShell>
   );
 }

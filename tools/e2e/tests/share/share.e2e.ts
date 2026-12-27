@@ -1,5 +1,5 @@
 import { test } from '@e2e-dev/web';
-import { expect } from 'e2e';
+import { expect, credentials } from 'e2e';
 import { runId } from '../support/env.ts';
 import { attachedFile, composeDialog, messageBody, onlyOn } from '../support/ui.ts';
 
@@ -15,21 +15,23 @@ async function share(app: { open: (path?: string) => Promise<unknown> }, browser
   const page = browser as Page;
   const controlled = () => page.evaluate(() => !!navigator.serviceWorker.controller, null);
   // The worker the first visit installs controls the pages loaded after it activated.
-  await app.open('/dashboard');
+  await app.open('/help');
   await expect.poll(async () => {
     if (await controlled()) return true;
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true), null);
-    await app.open('/dashboard');
+    await app.open('/help');
     return controlled();
   }, { timeout: 90_000 }).toBe(true);
-  const status = await page.evaluate(async (items: Shared) => {
+  const { status, next } = await page.evaluate(async (items: Shared) => {
     const form = new FormData();
     for (const field of ['title', 'text', 'url'] as const) if (items[field]) form.set(field, items[field]!);
     for (const file of items.files) form.append('files', new File([file.body], file.name, { type: file.type }));
-    return (await fetch('/share', { method: 'POST', body: form })).status;
+    const response = await fetch('/share', { method: 'POST', body: form });
+    const { pathname, search } = new URL(response.url);
+    return { status: response.status, next: pathname + search };
   }, shared);
   expect(status, 'the redirect to /share was followed').toBe(200);
-  await app.open('/share');
+  await app.open(next);
 }
 
 test('a link with a file shared to the installed app opens a new email holding both, and sends nothing', { session: 'admin' }, async ({ app, screen, browser }) => {
@@ -66,4 +68,19 @@ test('a calendar file and a contact file shared to the installed app go to their
   await expect(dialog.getByRole('button', 'Import 1 contact')).toBeVisible({ timeout: 60_000 });
   await dialog.getByRole('button', 'Import 1 contact').tap();
   await expect(dialog.getByText('Added', { exact: true })).toBeVisible({ timeout: 120_000 });
+});
+
+test('nothing shared while nobody is signed in is kept for the next person', async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop');
+  const run = runId();
+  await share(app, browser, { title: `Shared signed out ${run}`, text: `Not for the next person ${run}`, files: [] });
+  await expect(screen.getByText('Sign in, then share again')).toBeVisible({ timeout: 30_000 });
+  await screen.getByRole('link', 'Sign in').tap();
+  const blair = credentials.user('blair');
+  await screen.getByLabel('Email').fill(blair.username);
+  await screen.getByLabel('Password').fill(blair.password);
+  await screen.getByRole('button', 'Sign in').tap();
+  await expect(browser).not.toHaveURL(/\/auth/);
+  await app.open('/share');
+  await expect(screen.getByText('Nothing was shared')).toBeVisible({ timeout: 30_000 });
 });

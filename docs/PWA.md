@@ -78,9 +78,10 @@ it in Cache Storage (`unihub-share`) with the time and the account signed in
 then, and opens `/share`. The page takes it once and deletes it at once. It
 drops a share that is older than ten minutes or was made while another
 account was signed in, and the end of a signed-in session (signing out, the
-session ending, another account) deletes one that still waits. A share made
-while signed out waits through signing in, for the person who signs in
-next. At most 20 files and 64 MB in all are kept; the page names the files
+session ending, another account) deletes one that still waits. While nobody
+is signed in the service worker keeps nothing, and the page says "Sign in,
+then share again". When the server gives no answer (offline), it cannot tell
+who is signed in: the share then waits, also through signing in. At most 20 files and 64 MB in all are kept; the page names the files
 that were not. Without the service worker (a browser that dropped it) the
 post is answered with the page, which says that nothing was shared.
 

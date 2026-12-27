@@ -23,6 +23,7 @@ One share brings in at most 20 files and 64 MB in all. An email takes at most 15
 ### If it does not work
 
 - **Nothing was shared**: share it again from the other app. A share opens only once, and in the web app only within ten minutes.
+- **Sign in, then share again**: nobody was signed in to the web app, so it kept nothing. Sign in, then share it again from the other app.
 - **This cannot be shared to UniHub**: the line below says what is missing. Turn it on with **Module settings**, or add a mail account in **Mail**. Then share again.
 - **Not taken: …**: those files were over the limits, or UniHub cannot read them.
 
