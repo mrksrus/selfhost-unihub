@@ -81,13 +81,17 @@ function withOwnPictures(html: string, attachments: readonly Attachment[]) {
 
 async function parseMessage(raw: Buffer) {
   const { simpleParser } = require('mailparser') as typeof import('mailparser');
-  const parse = (limit: number) => simpleParser(raw, { maxHtmlLengthToParse: limit, keepCidLinks: true });
-  let parsed = await parse(MAX_PARSER_TEXT_CHARS);
+  const parse = (message: Buffer, limit = MAX_HTML_TO_TEXT_CHARS) => simpleParser(message, { maxHtmlLengthToParse: limit, keepCidLinks: true });
+  let parsed = await parse(raw, MAX_PARSER_TEXT_CHARS);
   if (!parsed.html) return parsed;
-  if (parsed.textConversionError && parsed.html.length <= MAX_HTML_TO_TEXT_CHARS) {
+  // mailparser makes text of HTML only when that is the whole message, not beside a file or a picture.
+  const noText = !parsed.text?.trim() && !parsed.textConversionError;
+  if ((noText || parsed.textConversionError) && parsed.html.length <= MAX_HTML_TO_TEXT_CHARS) {
     // Larger HTML gets mailparser's text too, unless it has such a word: then the tags are dropped in one pass.
-    if (hasLongWord(parsed.html)) parsed.text = textOf(parsed.html, (require('he') as { decode(text: string): string }).decode);
-    else parsed = await parse(MAX_HTML_TO_TEXT_CHARS);
+    if (parsed.html.length > MAX_PARSER_TEXT_CHARS && hasLongWord(parsed.html)) parsed.text = textOf(parsed.html, (require('he') as { decode(text: string): string }).decode);
+    // The HTML alone goes through it again, without the addresses of its own pictures.
+    else if (noText) parsed.text = (await parse(Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${parsed.html.replace(/\bcid:[^'"\s>]*/gi, '')}`))).text;
+    else parsed = await parse(raw);
   }
   parsed.html = withOwnPictures(parsed.html || '', parsed.attachments);
   return parsed;

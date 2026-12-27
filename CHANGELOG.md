@@ -10,6 +10,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 Fixes for reading, answering, writing and sending mail. No database upgrade.
 
+- A formatted message with an attachment and no plain-text version has its
+  text in the list, in the search and in a reply or forward. This holds for
+  mail that arrives from now on.
 - A picture inside a message shows when the message writes its name with
   percent codes. An SVG inside a message stays left out: a small one can
   freeze the page.
