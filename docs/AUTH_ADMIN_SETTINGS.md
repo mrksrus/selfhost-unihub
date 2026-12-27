@@ -208,7 +208,8 @@ session insertion commit together; errors roll them back. Concurrent reuse of
 one challenge creates at most one session. Cookies are sent only after commit.
 An authenticator code works once: a code from a time step at or before the
 last one accepted for that person is refused, here and when turning 2FA off or
-replacing recovery codes (`users.two_factor_last_step`).
+replacing recovery codes (`users.two_factor_last_step`). The code that
+confirms the set-up counts as used too.
 
 ## Two-Factor Authentication
 

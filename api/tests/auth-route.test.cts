@@ -51,7 +51,7 @@ test('public signup mode endpoint defaults to disabled, with no data rules while
   });
   setRequireStub(twoFactorPath, {
     generateTwoFactorSecret: () => 'SECRET',
-    verifyTotp: () => true,
+    totpStep: () => 1,
     getOtpAuthUri: () => 'otpauth://test',
     getTwoFactorStatus: async () => ({ enabled: false, recoveryCodesRemaining: 0 }),
     enableTwoFactor: async () => [],

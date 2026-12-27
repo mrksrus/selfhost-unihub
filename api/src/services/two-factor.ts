@@ -113,10 +113,6 @@ function totpStep(secret: string, code: unknown, window = 1) {
   return null;
 }
 
-function verifyTotp(secret: string, code: unknown, window = 1) {
-  return totpStep(secret, code, window) !== null;
-}
-
 function getOtpAuthUri({ email, secret, issuer = 'UniHub' }: { email: string; secret: string; issuer?: string }) {
   const label = encodeURIComponent(`${issuer}:${email}`);
   const issuerParam = encodeURIComponent(issuer);
@@ -189,16 +185,18 @@ async function createRecoveryCodes() {
   return { codes, hashes: await hashRecoveryCodes(codes) };
 }
 
-// Turning it on ends a grace the 2FA rule started (users.two_factor_required_since).
-async function enableTwoFactor(userId: string, secret: string, recoveryHashes: readonly string[], connection: SqlExecutor = db) {
+// Turning it on ends a grace the 2FA rule started (users.two_factor_required_since). `usedStep`: the time step of the
+// code that confirmed the set-up, which signs nobody in afterwards.
+async function enableTwoFactor(userId: string, secret: string, recoveryHashes: readonly string[], usedStep: number | null = null, connection: SqlExecutor = db) {
   await connection.execute(
     `UPDATE users
      SET two_factor_enabled = TRUE,
          encrypted_two_factor_secret = ?,
          two_factor_recovery_codes = ?,
+         two_factor_last_step = ?,
          two_factor_required_since = NULL
      WHERE id = ?`,
-    [encrypt(secret), JSON.stringify(recoveryHashes), userId]
+    [encrypt(secret), JSON.stringify(recoveryHashes), usedStep, userId]
   );
 }
 
@@ -304,7 +302,7 @@ async function deleteTwoFactorLoginChallenge(token: string, connection: SqlExecu
 
 export {
   generateTwoFactorSecret,
-  verifyTotp,
+  totpStep,
   getOtpAuthUri,
   generateRecoveryCodes,
   hashRecoveryCodes,
