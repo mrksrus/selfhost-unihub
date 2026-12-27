@@ -845,6 +845,7 @@ export default {
   'Write your message...': 'Schreib deine Nachricht…',
   'Wrong password': 'Falsches Passwort',
   'You are offline. Sync status and actions return when you reconnect.': 'Du bist offline. Abgleichsstand und Aktionen kommen zurück, sobald du wieder verbunden bist.',
+  'You changed this draft since you opened it. Discard drops only these changes: the draft stays as you had saved it.': 'Du hast diesen Entwurf geändert, seit du ihn geöffnet hast. „Verwerfen“ verwirft nur diese Änderungen: Der Entwurf bleibt, wie du ihn gespeichert hattest.',
   'You can attach at most {mailAttachmentMaxCount} files.': 'Du kannst höchstens {mailAttachmentMaxCount} Dateien anhängen.',
   'You can still save after confirming below, or try again.': 'Du kannst nach der Bestätigung unten trotzdem speichern oder es erneut versuchen.',
   'You may need an App Password for Yahoo Mail': 'Für Yahoo Mail brauchst du vielleicht ein App-Passwort',

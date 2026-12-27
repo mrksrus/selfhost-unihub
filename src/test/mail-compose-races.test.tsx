@@ -11,7 +11,7 @@ import { userSettingsAnswer } from './settings-fixtures';
 // are read: the late result belongs to that message only.
 const state = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: state.toast }) }));
-vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
+vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), getBlob: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
 const account = { id: 'account-a', email_address: 'alex@example.test', display_name: 'Alex', provider: 'custom', is_active: true, last_synced_at: null } as MailAccount;
 const draft = { id: 'draft-a', mail_account_id: account.id, folder: 'drafts', is_draft: true, subject: 'A', from_address: account.email_address,
@@ -34,7 +34,8 @@ function pendingReads() {
 }
 
 beforeEach(() => {
-  vi.mocked(api.get).mockImplementation(async path => ({ data: path.startsWith('/mail/accounts') ? { accounts: [account] } : path === '/settings/values' ? userSettingsAnswer().data : { contacts: [] } }));
+  vi.mocked(api.getBlob).mockResolvedValue({ blob: new Blob(['A']) });
+  vi.mocked(api.get).mockImplementation(async path => ({ data: path === '/mail/emails/draft-a' ? { email: draft } : path.startsWith('/mail/accounts') ? { accounts: [account] } : path === '/settings/values' ? userSettingsAnswer().data : { contacts: [] } }));
   vi.mocked(api.post).mockResolvedValue({ data: { message: 'sent' } });
   vi.mocked(api.put).mockResolvedValue({ data: { draft } });
   vi.mocked(api.delete).mockResolvedValue({ data: {} });
@@ -63,9 +64,7 @@ describe('a send or save that ends after its message was closed', () => {
       .toEqual({ subject: 'Unsaved B', draftId: null, attachments: ['b.txt'], dirty: true });
   });
 
-  it('Discard stops a draft send at once, even while the draft is still being deleted', async () => {
-    const deletion = deferred<Awaited<ReturnType<typeof api.delete>>>();
-    vi.mocked(api.delete).mockReturnValueOnce(deletion.promise);
+  it('Discard stops the send of a draft opened from Drafts, and the draft stays', async () => {
     const reads = pendingReads();
     const hook = mount();
     act(() => hook.result.current.openDraftForCompose(draft));
@@ -74,24 +73,24 @@ describe('a send or save that ends after its message was closed', () => {
     expect(reads).toHaveLength(1);
     let discarding!: Promise<void>;
     act(() => { discarding = hook.result.current.discardCurrentCompose(); });
-    expect(api.delete).toHaveBeenCalledWith('/mail/drafts/draft-a');
-    // The attachment is read before the deletion answers.
-    await act(async () => reads[0]());
-    await act(async () => { deletion.resolve({ data: {} }); await discarding; });
+    await act(async () => { reads[0](); await discarding; });
     expect(vi.mocked(api.post).mock.calls.filter(([path]) => path.endsWith('/send'))).toHaveLength(0);
     expect(api.put).not.toHaveBeenCalled();
+    expect(api.delete).not.toHaveBeenCalled();
+    expect(hook.result.current.isComposeOpen).toBe(false);
   });
 
   it('a Discard that fails leaves the message usable once its autosave ends', async () => {
     const save = deferred<Awaited<ReturnType<typeof api.put>>>();
-    vi.mocked(api.put).mockReturnValueOnce(save.promise);
-    vi.mocked(api.delete).mockResolvedValueOnce({ error: 'Temporary outage', status: 503 });
+    vi.mocked(api.put).mockReturnValueOnce(save.promise).mockResolvedValueOnce({ error: 'Temporary outage', status: 503 });
     const hook = mount();
     act(() => hook.result.current.openDraftForCompose(draft));
     act(() => hook.result.current.updateComposeForm({ subject: 'A edited' }));
     await waitFor(() => expect(api.put).toHaveBeenCalled(), { timeout: 2500 });
-    await act(async () => hook.result.current.discardCurrentCompose());
-    await act(async () => save.resolve({ data: { draft } }));
+    let discarding!: Promise<void>;
+    act(() => { discarding = hook.result.current.discardCurrentCompose(); });
+    await act(async () => { save.resolve({ data: { draft } }); await discarding; });
+    expect(api.put).toHaveBeenCalledTimes(2);
     expect(hook.result.current.isComposeOpen).toBe(true);
     expect(hook.result.current.isDraftSaving).toBe(false);
   });
@@ -99,8 +98,11 @@ describe('a send or save that ends after its message was closed', () => {
   it('a Discard that answers after the message was saved and closed leaves the next message open', async () => {
     const deletion = deferred<Awaited<ReturnType<typeof api.delete>>>();
     vi.mocked(api.delete).mockReturnValueOnce(deletion.promise);
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { draft: { ...draft, id: 'draft-new' }, uploaded: [] } });
     const hook = mount();
-    act(() => hook.result.current.openDraftForCompose(draft));
+    act(() => hook.result.current.openCompose());
+    act(() => hook.result.current.updateComposeForm({ to: 'a@example.test', subject: 'A' }));
+    await act(async () => { await hook.result.current.saveCurrentDraft(); });
     act(() => hook.result.current.updateComposeForm({ subject: 'A edited' }));
     act(() => hook.result.current.closeComposeFlow());
     let discarding!: Promise<void>;
@@ -362,30 +364,27 @@ describe('a save queued behind a slow one', () => {
     act(() => hook.result.current.updateComposeForm({ subject: 'A second edit' }));
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 1650)); });
     expect(api.put).toHaveBeenCalledTimes(1);
-    await act(async () => { await hook.result.current.discardCurrentCompose(); });
-    expect(api.delete).toHaveBeenCalledWith('/mail/drafts/draft-a');
+    // The draft is put back as it was opened once the slow save has ended; the queued one saves nothing.
+    await act(async () => { const discarding = hook.result.current.discardCurrentCompose(); first.resolve({ data: { draft, uploaded: [] } }); await discarding; });
+    expect(vi.mocked(api.put).mock.calls.map(([path, body]) => [path, (body as { subject: string }).subject]))
+      .toEqual([['/mail/drafts/draft-a', 'A first edit'], ['/mail/drafts/draft-a', 'A']]);
     act(() => hook.result.current.openCompose());
     act(() => hook.result.current.updateComposeForm({ to: 'b@example.test', subject: 'B unsaved', body: '<p>B</p>' }));
-    await act(async () => { first.resolve({ data: { draft, uploaded: [] } }); });
     expect(api.post).not.toHaveBeenCalled();
-    expect(api.put).toHaveBeenCalledTimes(1);
     expect({ draftId: hook.result.current.activeDraftId, dirty: hook.result.current.isDirty }).toEqual({ draftId: null, dirty: true });
   });
 
   it('after a Discard that failed, still saves its own message', async () => {
     const first = deferred<Awaited<ReturnType<typeof api.put>>>();
-    vi.mocked(api.put).mockReturnValueOnce(first.promise);
-    vi.mocked(api.delete).mockResolvedValueOnce({ error: 'Temporary outage', status: 503 });
+    vi.mocked(api.put).mockReturnValueOnce(first.promise).mockResolvedValueOnce({ error: 'Temporary outage', status: 503 });
     const hook = mount();
     act(() => hook.result.current.openDraftForCompose(draft));
     act(() => hook.result.current.updateComposeForm({ subject: 'A first edit' }));
     await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1), { timeout: 2500 });
     act(() => hook.result.current.updateComposeForm({ subject: 'A second edit' }));
-    await act(async () => { await hook.result.current.discardCurrentCompose(); });
+    await act(async () => { const discarding = hook.result.current.discardCurrentCompose(); first.resolve({ data: { draft, uploaded: [] } }); await discarding; });
     expect(hook.result.current.isComposeOpen).toBe(true);
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1650)); });
-    await act(async () => { first.resolve({ data: { draft, uploaded: [] } }); });
-    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
-    expect(vi.mocked(api.put).mock.calls[1]).toEqual(['/mail/drafts/draft-a', expect.objectContaining({ subject: 'A second edit' })]);
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(3), { timeout: 2500 });
+    expect(vi.mocked(api.put).mock.calls[2]).toEqual(['/mail/drafts/draft-a', expect.objectContaining({ subject: 'A second edit' })]);
   });
 });

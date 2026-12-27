@@ -63,3 +63,6 @@ export async function saveDraft(draftId: string | null, draft: DraftInput) {
 export async function deleteDraft(draftId: string) {
   unwrap(await api.delete(`/mail/drafts/${draftId}`));
 }
+
+/** The content of a stored attachment. */
+export const fetchAttachment = async (attachmentId: string) => (await api.getBlob(`/mail/attachments/${attachmentId}`)).blob;

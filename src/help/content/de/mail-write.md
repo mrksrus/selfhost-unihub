@@ -20,9 +20,12 @@ Der Hinweis **✓ E-Mail gesendet** erscheint, und die E-Mail steht unter **Gese
 
 Tippe auf **Entwurf speichern**. Die E-Mail wartet in den **Entwürfen**; tippe dort darauf, um weiterzuschreiben. UniHub speichert auch von selbst, kurz nachdem du aufhörst zu tippen.
 
-**Verwerfen löscht den ganzen Entwurf**
+**Was Verwerfen macht**
 
-Schließt du eine E-Mail mit ungespeicherten Änderungen, fragt UniHub **Diesen Entwurf speichern?**. **Verwerfen** löscht den ganzen Entwurf samt Anhängen, auch einen, den du früher gespeichert hattest. Es verwirft nicht nur deine letzten Änderungen. Tippe auf **Entwurf speichern** oder **Weiter bearbeiten**, um den Entwurf zu behalten.
+Schließt du eine E-Mail mit ungespeicherten Änderungen, fragt UniHub **Diesen Entwurf speichern?**.
+
+- Bei einer neuen E-Mail löscht **Verwerfen** den ganzen Entwurf samt Anhängen. Tippe auf **Entwurf speichern** oder **Weiter bearbeiten**, um ihn zu behalten.
+- Bei einem Entwurf, den du aus **Entwürfe** geöffnet hast, verwirft **Verwerfen** nur, was du seitdem geändert hast. Der Entwurf bleibt mit seinen Dateien, wie du ihn gespeichert hattest.
 
 ![Die Frage „Diesen Entwurf speichern?“ mit „Weiter bearbeiten“, „Verwerfen“ und „Entwurf speichern“.](img:mail-write-save-draft)
 

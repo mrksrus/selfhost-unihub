@@ -20,9 +20,12 @@ The notice **✓ Email sent successfully** appears and the email is in **Sent**.
 
 Press **Save draft**. The email waits in **Drafts**; press it there to go on writing. UniHub also saves by itself a moment after you stop typing.
 
-**Discard deletes the whole draft**
+**What Discard does**
 
-When you close an email with unsaved changes, UniHub asks **Save this draft?**. **Discard** deletes the whole draft with its attachments, also a draft you had saved before. It does not only drop your latest changes. To keep the draft, press **Save draft** or **Keep editing**.
+When you close an email with unsaved changes, UniHub asks **Save this draft?**.
+
+- For a new email, **Discard** deletes the whole draft with its attachments. To keep it, press **Save draft** or **Keep editing**.
+- For a draft you opened from **Drafts**, **Discard** drops only what you changed since you opened it. The draft stays as you had saved it, with its files.
 
 ![The question Save this draft? with Keep editing, Discard and Save draft.](img:mail-write-save-draft)
 

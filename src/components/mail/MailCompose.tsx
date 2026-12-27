@@ -1265,7 +1265,8 @@ export function MailComposeDialogs({ compose }: { compose: MailCompose }) {
         <AlertDialogHeader>
           <AlertDialogTitle>{t('Save this draft?')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t('This message has unsaved changes. Save it as a draft, discard it, or keep editing.')}
+            {compose.isOpenedDraft ? t('You changed this draft since you opened it. Discard drops only these changes: the draft stays as you had saved it.')
+              : t('This message has unsaved changes. Save it as a draft, discard it, or keep editing.')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

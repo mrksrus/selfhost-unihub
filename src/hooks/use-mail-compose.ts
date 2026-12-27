@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { flushSync } from 'react-dom';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { deleteDraft, saveDraft, sendDraft, sendMessage, type AttachmentPayload, type DraftInput, type OutgoingMessage, type ReplyThreading } from '@/lib/mail-compose-api';
+import { deleteDraft, fetchAttachment, saveDraft, sendDraft, sendMessage, type AttachmentPayload, type DraftInput, type OutgoingMessage, type ReplyThreading } from '@/lib/mail-compose-api';
 import { fetchMailDetail, invalidateMailQueries, type Email, type EmailAttachment } from '@/lib/mail-api';
 import { ApiError } from '@/lib/api-error';
 import { cancelMailSchedule, createMailTemplate, mailTemplatesKey, scheduleMailDraft, type MailTemplate } from '@/lib/mail-essentials-api';
@@ -192,8 +192,12 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   // (by client id) with the attachment each became, kept by id and never
   // uploaded again. A save that ends after Discard or Send started still
   // records the draft it made in the record of its own message.
-  const draftRef = useRef<{ composition: number; id: string | null; uploaded: Map<string, string>; created?: boolean }>(
-    { composition: 0, id: null, uploaded: new Map() });
+  // For a draft opened from Drafts it keeps the draft as it was then, whether a
+  // save may have changed it since, and the content of files taken out of it: a
+  // save deletes them on the server, and Discard puts them back.
+  const draftRef = useRef<{ composition: number; id: string | null; uploaded: Map<string, string>; created?: boolean;
+    opened?: Email; changed?: boolean; removed: Map<string, Promise<Blob>> }>(
+    { composition: 0, id: null, uploaded: new Map(), removed: new Map() });
   // A message's saves run one at a time, each from the message as it is when
   // it starts, so two saves never race over the same draft or upload.
   const savesRef = useRef<Promise<unknown>>(Promise.resolve());
@@ -201,7 +205,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   const newComposition = () => {
     compositionRef.current += 1;
     sendKeyRef.current = null;
-    draftRef.current = { composition: compositionRef.current, id: null, uploaded: new Map() };
+    draftRef.current = { composition: compositionRef.current, id: null, uploaded: new Map(), removed: new Map() };
     setAttachmentUploads({});
   };
   // Counts the edits of the open message: a save marks it saved only when
@@ -298,6 +302,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   const openDraftForCompose = useCallback((draft: Email) => {
     newComposition();
     draftRef.current.id = draft.id;
+    draftRef.current.opened = draft;
     setComposeMode('new');
     setReplyToEmailId(null);
     setActiveDraftId(draft.id);
@@ -376,6 +381,9 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   };
 
   const removeExistingDraftAttachment = (attachmentId: string) => {
+    const content = fetchAttachment(attachmentId);
+    content.catch(() => {}); // Said by Discard, when the file is needed.
+    draftRef.current.removed.set(attachmentId, content);
     setExistingDraftAttachments(prev => prev.filter(att => att.id !== attachmentId));
     markChanged({ attachments: true });
   };
@@ -696,9 +704,11 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         uploading = toUpload.map(attachment => attachment.id);
         markUploads(uploading, 'uploading');
         payload.attachments = await buildAttachmentPayload(toUpload);
+        await Promise.allSettled(owner.removed.values());
         if (composition !== compositionRef.current) return null;
       }
 
+      owner.changed = true;
       const { draft: savedDraft, uploaded } = await saveDraft(owner.id, payload);
       owner.id = savedDraft.id;
       for (const { client_id, id } of uploaded) owner.uploaded.set(client_id, id);
@@ -783,6 +793,33 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     void invalidateMailQueries(queryClient);
   };
 
+  /** Puts a draft opened from Drafts back as it was then: the autosave has written the changes into it. */
+  const restoreOpenedDraft = async ({ changed, removed }: typeof draftRef.current, opened: Email) => {
+    if (!changed) return;
+    const files = opened.attachments ?? [];
+    const stored = new Set((await fetchMailDetail(opened.id)).attachments?.map(file => file.id));
+    const gone = await Promise.all(files.filter(file => !stored.has(file.id)).map(async file => {
+      const content = await removed.get(file.id);
+      if (!content) throw new Error(t('Failed to read {name}', { name: file.filename }));
+      return { id: file.id, file: new File([content], file.filename, { type: file.content_type }) };
+    }));
+    await saveDraft(opened.id, {
+      account_id: opened.mail_account_id,
+      to: opened.to_addresses?.join(', ') ?? '',
+      cc: opened.cc_addresses?.join(', ') ?? '',
+      bcc: opened.bcc_addresses?.join(', ') ?? '',
+      subject: opened.subject ?? '',
+      body: opened.body_html ?? opened.body_text ?? '',
+      isHtml: !!opened.body_html,
+      text: opened.body_text ?? '',
+      smime: { sign: opened.smime_signature === 'requested', encrypt: opened.smime_encryption === 'requested' },
+      existing_attachment_ids: files.map(file => file.id),
+      attachments: await buildAttachmentPayload(gone),
+    });
+    void invalidateMailQueries(queryClient);
+  };
+
+  /** Discard: a new message goes with its draft; a draft opened from Drafts stays as it was when it was opened. */
   const discardCurrentCompose = async () => {
     // A send still preparing (saving the draft, reading attachments) stops
     // now, before the draft is deleted; the key stays for this message. A
@@ -791,9 +828,10 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     const owner = draftRef.current;
     const composition = ++compositionRef.current;
     try {
-      // A first save still running may be creating the draft.
-      if (!owner.id && pendingSavesRef.current) await savesRef.current.catch(() => {});
-      if (owner.id) await deleteDraftById(owner.id);
+      // A save still running may be creating the draft, or changing the one opened.
+      if ((!owner.id || owner.opened) && pendingSavesRef.current) await savesRef.current.catch(() => {});
+      if (owner.opened) await restoreOpenedDraft(owner, owner.opened);
+      else if (owner.id) await deleteDraftById(owner.id);
       if (composition !== compositionRef.current) return;
       setComposeClosePromptOpen(false);
       closeComposeFlow({ force: true });
@@ -1049,6 +1087,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     isSending: sending,
     openDraftForCompose, startResponse, resetComposeState, closeComposeFlow, saveCurrentDraft,
     composeClosePromptOpen, setComposeClosePromptOpen, discardCurrentCompose, saveAndClose,
+    /** The open message is a draft opened from Drafts: Discard drops the changes since then, not the draft. */
+    isOpenedDraft: !!draftRef.current.opened,
     draftToDelete, setDraftToDelete, confirmDeleteDraft,
   };
 }

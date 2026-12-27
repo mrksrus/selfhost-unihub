@@ -43,6 +43,9 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
 - **Send** pressed while the draft saves itself is no longer lost: it waits for
   the save and then sends.
 - A reopened draft that holds only a file, without a text, can be sent.
+- **Discard** on a draft opened from **Drafts** drops only what was changed
+  since it was opened. The draft stays as it was saved, with its files; before,
+  it was deleted.
 
 ## 0.49.0 Security
 
