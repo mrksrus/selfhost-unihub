@@ -535,8 +535,8 @@ Safety checks:
   `403 PASSWORD_CHANGED`, and nothing changes
 - admins cannot reset their own 2FA through the admin endpoint
 - deactivating a user deletes their sessions, so every device of theirs is
-  signed out; their data, groups and manager roles stay, and activating them
-  gives everything back
+  signed out; their data, groups and manager roles stay and are back when they
+  are activated, except calendars handed over or binned while deactivating
 - deleting a user removes their rows and their files (mail attachments, raw
   mail, recordings, exports) through the same
   `services/user-lifecycle.ts` as self-deletion
@@ -630,7 +630,9 @@ later; no change is forced. Adding a person works whatever the sign-up mode.
 ### Deactivate, delete and devices
 
 Deactivating keeps the person's data, groups and manager roles and ends all
-their sessions; activating them gives everything back. Deleting removes them
+their sessions; activating them gives that back. A calendar handed over, made
+an organisation calendar or deleted to their bin while deactivating stays so:
+activating undoes none of it. Deleting removes them
 and their data ([Admin Endpoints](#admin-endpoints)). Both dialogs first name
 the shared address books the person manages: the books stay, and
 administrators keep managing them.

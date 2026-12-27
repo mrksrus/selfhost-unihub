@@ -19,6 +19,8 @@ Fixes for accounts, groups and Admin.
 - **Delete group** says what the members lose, the group's calendars and lists
   and what is shared with it, and where an administrator finds its calendars
   afterwards.
+- **Deactivate** no longer promises that activating brings everything back: a
+  calendar handed over or deleted while deactivating stays so.
 
 ## 0.49.2 Calendar and ToDo
 

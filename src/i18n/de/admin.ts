@@ -700,7 +700,7 @@ export default {
   'Signed out a device': 'Ein Gerät abgemeldet',
   'Signed out another device': 'Ein anderes Gerät abgemeldet',
   'Signed out every device': 'Alle Geräte abgemeldet',
-  'Signs them out everywhere and stops sign-in. Their data, groups and manager roles stay, so activating brings everything back.': 'Meldet die Person überall ab und verhindert die Anmeldung. Ihre Daten, Gruppen und Leitungsrollen bleiben, das Aktivieren bringt also alles zurück.',
+  'Signs them out everywhere and stops sign-in. Activating brings back their data, groups and manager roles, but not a calendar you hand over or delete while deactivating.': 'Meldet die Person überall ab und verhindert die Anmeldung. Das Aktivieren bringt ihre Daten, Gruppen und Leitungsrollen zurück, aber keinen Kalender, den du beim Deaktivieren übergibst oder löschst.',
   'Signup settings updated': 'Einstellungen zur Registrierung aktualisiert',
   'Stands in the mail as you write it, above the link. The mail goes to their sign-in address.': 'Steht in der E-Mail, wie du sie schreibst, über dem Link. Die E-Mail geht an die Anmeldeadresse der Person.',
   'Started an instance backup': 'Backup der Installation gestartet',
