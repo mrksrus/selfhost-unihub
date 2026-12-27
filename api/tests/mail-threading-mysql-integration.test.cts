@@ -276,6 +276,16 @@ test('a Sent copy and a reply draft keep the conversation of the message they an
     drafts[key]({ url: `/api/mail/drafts/${params.id ?? ''}`, params, headers: {} }, userId, body);
   const row = async (id: string) => (await pool.execute<RowDataPacket[]>('SELECT in_reply_to, references_header, thread_key FROM emails WHERE id = ?', [id]))[0][0];
   const chain = '<root@example.test> <mid@example.test> <p@example.test>';
+  // "Mark messages as read: On reply" marks the message answered, not its copies in another account.
+  await (require('../dist/src/services/settings') as typeof import('../src/services/settings')).updateSettings('user', owner, owner, { values: { mail_mark_read: 'reply' } });
+  const elsewhereAccount = crypto.randomUUID(), copies = [crypto.randomUUID(), crypto.randomUUID()];
+  await pool.execute("INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode, is_active) VALUES (?, ?, 'second@example.test', 'custom', 'download', TRUE)", [elsewhereAccount, owner]);
+  for (const id of copies) await pool.execute(`INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, to_addresses, folder)
+    VALUES (?, ?, ?, '<p@example.test>', 'Plan', 'alice@example.test', '["second@example.test"]', 'inbox')`, [id, owner, elsewhereAccount]);
+  const read = async () => {
+    const [rows] = await pool.query<RowDataPacket[]>('SELECT id FROM emails WHERE id IN (?) AND is_read = TRUE', [[parent, ...copies]]);
+    return rows.map(item => item.id);
+  };
 
   // A reply draft keeps the reply link; editing it later (opened from Drafts, without the link) keeps it.
   const created = await call('POST /api/mail/drafts', {}, owner, { account_id: account, to: 'alice@example.test', subject: 'Re: Plan',
@@ -299,11 +309,22 @@ test('a Sent copy and a reply draft keep the conversation of the message they an
   const [[copy]] = await pool.execute<RowDataPacket[]>("SELECT id, in_reply_to, references_header, thread_key FROM emails WHERE user_id = ? AND folder = 'sent'", [owner]);
   assert.deepEqual({ ...copy, id: undefined }, { id: undefined, in_reply_to: '<p@example.test>', references_header: chain, thread_key: conversation });
 
+  assert.deepEqual(await read(), [parent], 'the draft\'s account holds the message answered');
+  await pool.execute('UPDATE emails SET is_read = FALSE WHERE id = ?', [parent]);
+
   // A direct reply does the same; a new message starts its own conversation.
   const direct = await drafts['POST /api/mail/send']({ url: '/api/mail/send', params: {}, headers: {} }, owner,
     { account_id: account, to: 'alice@example.test', subject: 'Re: Plan', body: 'Agreed', in_reply_to_email_id: parent });
   assert.equal(direct.success, true, direct.error);
   assert.deepEqual(await row(direct.sent_copy_id), { in_reply_to: '<p@example.test>', references_header: chain, thread_key: conversation });
+  assert.deepEqual(await read(), [parent]);
+  // Answered from another account than the one that holds it: still that one message.
+  await pool.execute('UPDATE emails SET is_read = FALSE WHERE id = ?', [parent]);
+  const elsewhere = await drafts['POST /api/mail/send']({ url: '/api/mail/send', params: {}, headers: {} }, owner,
+    { account_id: account, to: 'alice@example.test', subject: 'Re: Plan', body: 'Agreed', in_reply_to_email_id: copies[0] });
+  assert.equal(elsewhere.success, true, elsewhere.error);
+  assert.deepEqual(await read(), [copies[0]]);
+  messages.pop();
   const fresh = await drafts['POST /api/mail/send']({ url: '/api/mail/send', params: {}, headers: {} }, owner,
     { account_id: account, to: 'alice@example.test', subject: 'Lunch', body: 'Tomorrow?' });
   const [[freshCopy]] = await pool.execute<RowDataPacket[]>('SELECT message_id, in_reply_to, thread_key FROM emails WHERE id = ?', [fresh.sent_copy_id]);

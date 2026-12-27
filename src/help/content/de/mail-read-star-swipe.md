@@ -38,7 +38,7 @@ Wann eine Nachricht als gelesen gilt, wählt jede Person selbst: Einstellungen �
 ### So funktioniert es
 
 - **Beim Öffnen** (Standard): Das Öffnen markiert eine Nachricht als gelesen, auch aus einer Benachrichtigung heraus oder aufgeklappt in einer Unterhaltung.
-- **Beim Antworten**: Das Öffnen markiert nichts. Sobald eine Antwort oder eine Antwort an alle gesendet ist, markiert der Server die ungelesenen Kopien der beantworteten Nachricht bei der Person als gelesen, auf demselben Weg wie **Gelesen**. Das gilt für sofortiges, verzögertes und geplantes Senden. Weiterleiten zählt nicht. Schlägt das Markieren fehl, bleibt die Nachricht ungelesen.
+- **Beim Antworten**: Das Öffnen markiert nichts. Sobald eine Antwort oder eine Antwort an alle gesendet ist, markiert der Server die beantwortete Nachricht als gelesen, nicht aber ihre Kopien in anderen Konten, auf demselben Weg wie **Gelesen**. Das gilt für sofortiges, verzögertes und geplantes Senden. Weiterleiten zählt nicht. Schlägt das Markieren fehl, bleibt die Nachricht ungelesen.
 - **Nur von Hand**: Nichts wird von selbst markiert. Die Person nimmt **Gelesen**, das Symbol in einer geöffneten E-Mail oder das Wischen, wenn es auf **Gelesen oder ungelesen** steht.
 - Im Abgleich-Modus wird eine Markierung zum Anbieter geschrieben, im Download-Modus bleibt sie in UniHub. Ein kleiner hohler Punkt heißt, dass der Anbieter eine Änderung noch nicht bestätigt hat.
 

@@ -952,8 +952,8 @@ The person's `mail_mark_read` (Settings › Mail › Reading) decides when an
 unread message becomes read ([User scope](AUTH_ADMIN_SETTINGS.md#user-scope)).
 `open`, the default, is the page's: opening a message, also from a
 notification or unfolded in a conversation, sends `PUT …/read`. With `reply`
-the page sends nothing on open; the server marks the person's unread copies
-of the message answered read once a reply or reply to all is delivered
+the page sends nothing on open; the server marks the message answered read
+(not its copies in other accounts) once a reply or reply to all is delivered
 (`services/mail-send.ts`, immediate, delayed and scheduled sends alike), through
 the same writeback as the Read action, so it reaches the provider. A forward
 does not count, and a failure there only leaves the message unread. With

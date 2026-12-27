@@ -10,6 +10,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 Fixes for reading, answering, writing and sending mail. No database upgrade.
 
+- **Mark messages as read: On reply** marks only the email you answered, not
+  copies of it in your other accounts.
 - The send delay counts from the moment the server takes the email: a device
   whose clock is wrong no longer sends late or is refused.
 - Scheduled and delayed mail: a mail server that does not answer holds back

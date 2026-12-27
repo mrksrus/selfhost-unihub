@@ -38,7 +38,7 @@ When a message counts as read is each person's choice: Settings › Mail and rul
 ### How it works
 
 - **On open** (default): opening a message marks it read, also from a notification or unfolded in a conversation.
-- **On reply**: opening marks nothing. Once a reply or reply-to-all has been sent, the server marks the person's unread copies of the answered message read, through the same writeback as **Read**. This holds for immediate, delayed and scheduled sends. A forward does not count. If the marking fails, the message stays unread.
+- **On reply**: opening marks nothing. Once a reply or reply-to-all has been sent, the server marks the answered message read, not its copies in other accounts, through the same writeback as **Read**. This holds for immediate, delayed and scheduled sends. A forward does not count. If the marking fails, the message stays unread.
 - **Manual only**: nothing is marked by itself. The person uses **Read**, the icon in an open email or the read swipe.
 - In Sync mode a mark is written to the provider; in Download mode it stays in UniHub. A small hollow dot means the provider has not confirmed a change yet.
 

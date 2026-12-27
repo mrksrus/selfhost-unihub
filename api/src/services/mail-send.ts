@@ -50,12 +50,14 @@ interface OutgoingEmail {
   references?: string[];
   /** The conversation of the message answered; the Sent copy joins it. */
   threadKey?: string | null;
+  /** The UniHub id of the message answered, when the request named it. */
+  answeredId?: string | null;
   /** Sign with the account's S/MIME certificate, and encrypt; refused, never sent unsigned or unencrypted, when it cannot. */
   smime?: { sign: boolean; encrypt?: boolean };
 }
 
 /** What a reply carries: the threading headers it sends and the conversation its Sent copy joins. */
-interface ReplyThreading { inReplyTo: string; references: string[]; threadKey: string | null }
+interface ReplyThreading { inReplyTo: string; references: string[]; threadKey: string | null; answeredId?: string }
 
 const storedRecipients = (recipients: string[]) => recipients.length ? JSON.stringify(recipients) : null;
 
@@ -75,7 +77,7 @@ async function replyThreading(userId: string, emailId: unknown): Promise<ReplyTh
   if (!messageId) return null;
   const earlier = messageIds(parent.references_header);
   const chain = (earlier.length ? earlier : messageIds(parent.in_reply_to).slice(0, 1)).filter(id => id !== messageId);
-  return { inReplyTo: messageId, references: boundReferences([...chain, messageId]),
+  return { inReplyTo: messageId, answeredId: emailId, references: boundReferences([...chain, messageId]),
     threadKey: typeof parent.thread_key === 'string' && /^[0-9a-f]{64}$/.test(parent.thread_key) ? parent.thread_key : null };
 }
 
@@ -125,7 +127,7 @@ function dataPhaseWatcher() {
 
 // The account is looked up with its owner: a stored reference (a draft's
 // account) cannot send from another user's account.
-async function sendEmail({ userId, accountId }: { userId: string; accountId: string }, { subject, body, isHtml = false, text = null, attachments = [], inReplyTo = null, references = [], threadKey = null, smime, ...recipients }: OutgoingEmail) {
+async function sendEmail({ userId, accountId }: { userId: string; accountId: string }, { subject, body, isHtml = false, text = null, attachments = [], inReplyTo = null, references = [], threadKey = null, answeredId = null, smime, ...recipients }: OutgoingEmail) {
   // SMTP and the Sent copy get the same parsed recipients, names kept, whichever route sent.
   const to = normalizeRecipients(recipients.to);
   const cc = normalizeRecipients(recipients.cc);
@@ -270,7 +272,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       console.error('Sent message delivered but local Sent copy failed:', sentCopyError);
     }
 
-    if (inReplyTo) await markAnsweredRead(account.user_id, inReplyTo);
+    if (inReplyTo) await markAnsweredRead(account.user_id, accountId, inReplyTo, answeredId);
     // The Sent copy's id; a scheduled send runs in the worker, with no request, as a job.
     await recordActivity({ module: 'mail', action: 'sent', itemType: 'email', ownerId: account.user_id, itemId: sentCopyId, details: { account: accountId } });
     return { success: true, sent: true, messageId: signed?.messageId || info.messageId,
@@ -283,14 +285,18 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
   }
 }
 
-// "Mark messages as read: On reply": the person's unread copies of the
-// message answered, through the same writeback as the Read action. The
-// message is already sent, so a failure here only leaves them unread.
-async function markAnsweredRead(userId: string, messageId: string) {
+// "Mark messages as read: On reply": the message answered, through the same
+// writeback as the Read action; its copies in other accounts keep their state.
+// A reply sent from Drafts knows the message only by its Message-ID: that is
+// the copy in the account it is sent from, or the person's only one. The reply
+// is already out, so a failure here only leaves the message unread.
+async function markAnsweredRead(userId: string, accountId: string, messageId: string, answeredId: string | null) {
   try {
     const { settingValues } = require('./settings') as typeof import('./settings');
     if ((await settingValues('user', userId, userId)).mail_mark_read !== 'reply') return;
-    const [rows] = await db.execute<RowDataPacket[]>('SELECT id FROM emails WHERE user_id = ? AND message_id = ? AND is_read = FALSE AND is_draft = FALSE LIMIT 500', [userId, messageId]);
+    const [copies] = await db.execute<RowDataPacket[]>('SELECT id, mail_account_id, is_read FROM emails WHERE user_id = ? AND message_id = ? AND is_draft = FALSE LIMIT 500', [userId, messageId]);
+    const here = copies.filter(row => answeredId ? row.id === answeredId : row.mail_account_id === accountId);
+    const rows = (here.length || copies.length > 1 ? here : copies).filter(row => !toBooleanFlag(row.is_read));
     if (rows.length) await (require('./mail-writebacks') as typeof import('./mail-writebacks')).mutateMessages(userId, rows.map(row => String(row.id)), { read: 1 });
   } catch (error) {
     log.warn('mail', 'a replied message could not be marked read', { user_id: userId, code: (error as NodeJS.ErrnoException)?.code || (error as Error)?.name || 'Error' });
