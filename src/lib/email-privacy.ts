@@ -87,6 +87,15 @@ function imageSource(value: string) {
   } catch { return null; }
 }
 
+/** Where a link in a message leads: web, phone and email addresses only, an email link to UniHub's composer when `composeLink` gives its page; null for any other. */
+export function messageLink(href: string | null | undefined, composeLink?: EmailPrivacyOptions['composeLink']) {
+  const link = href?.trim();
+  if (!link || !/^(?:https?:\/\/|mailto:|tel:)/i.test(link)) return null;
+  // Only a mailto link becomes UniHub's own composer page; every other link stays as the sender wrote it.
+  const compose = /^mailto:/i.test(link) ? composeLink?.(link) : null;
+  return compose ? new URL(compose, window.location.origin).href : link;
+}
+
 /** Display-only projection. Parsing inside a template cannot load resources. */
 export function prepareEmailHtml(html: string, options: EmailPrivacyOptions) {
   const template = document.createElement('template');
@@ -120,16 +129,14 @@ export function prepareEmailHtml(html: string, options: EmailPrivacyOptions) {
       continue;
     }
     const style = safeInlineStyle(element as HTMLElement);
-    const href = element.localName === 'a' ? element.getAttribute('href')?.trim() : null;
+    const href = element.localName === 'a' ? messageLink(element.getAttribute('href'), options.composeLink) : null;
     for (const attribute of Array.from(element.attributes)) {
       if (!safeAttributes.has(attribute.name)) element.removeAttribute(attribute.name);
     }
     if (style) element.setAttribute('style', style);
     if (element.localName === 'img' && sources.has(element)) element.setAttribute('src', sources.get(element)!);
-    if (element.localName === 'a' && href && /^(?:https?:\/\/|mailto:|tel:)/i.test(href)) {
-      // Only a mailto link becomes UniHub's own composer page; every other link stays as the sender wrote it.
-      const compose = /^mailto:/i.test(href) ? options.composeLink?.(href) : null;
-      element.setAttribute('href', compose ? new URL(compose, window.location.origin).href : href);
+    if (href) {
+      element.setAttribute('href', href);
       element.setAttribute('target', '_blank');
       element.setAttribute('rel', 'noopener noreferrer');
     }

@@ -29,7 +29,7 @@ Open **Settings** › **Mail and rules** and look under **Reading**.
 
 **Links**
 
-In the original appearance, a web link opens in a new tab. UniHub does not warn you when it leads somewhere other than its text says. In the reading view, a link cannot be pressed; its address follows its text.
+A web link opens in a new tab. UniHub does not warn you when it leads somewhere other than its text says. In the reading view, the address of a link follows its text, so you see where it leads before you press it.
 
 ### If it does not work
 
@@ -45,7 +45,7 @@ There is no server setting and no rule for any of this. Each person chooses unde
 ### How it works
 
 - Removed from every message: scripts, styles, frames, objects, embeds, SVG, forms and form fields, `<link>`, `<meta>`, `<base>`, audio and video. Only formatting attributes and formatting CSS stay, and no CSS that loads anything.
-- The reading view shows text only, with a link's address written after its text. The original appearance shows the HTML in a sealed frame.
+- The reading view shows text only, with its web, email and phone links working and each link's address written after its text. The original appearance shows the HTML in a sealed frame.
 - **Remote images**: **Load, except trackers** (default), **Load all** or **Block**. The setting is the person's own, not per mail account.
 - Remote images show only in the original appearance. UniHub's server fetches each one when the message is shown; nothing is fetched when mail arrives, and nothing is kept. The sender's server never sees the reader's address, device or cookies, but can tell that the message was opened, and when.
 - The fetch: http and https only, on ports 80 and 443; never a private address, also after a redirect, at most 3 redirects; 10 s and 5 MB per image; PNG, JPEG, GIF, WebP, AVIF and BMP only; 4 at a time per person; no cookies, no Referer. Each image needs a 30-minute ticket for the session and message. The frame's Content-Security-Policy allows images only from UniHub's attachment and remote-image addresses, and inline `data:` images.

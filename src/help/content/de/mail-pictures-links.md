@@ -29,7 +29,7 @@ Was du in einer E-Mail antippst, gilt, bis du sie verlässt.
 
 **Links**
 
-Im ursprünglichen Aussehen öffnet sich ein Weblink in einem neuen Tab. UniHub warnt nicht, wenn er woandershin führt, als sein Text sagt. In der Leseansicht lässt sich ein Link nicht antippen; seine Adresse steht hinter seinem Text.
+Ein Weblink öffnet sich in einem neuen Tab. UniHub warnt nicht, wenn er woandershin führt, als sein Text sagt. In der Leseansicht steht die Adresse eines Links hinter seinem Text, sodass du vor dem Antippen siehst, wohin er führt.
 
 ### Wenn es nicht klappt
 
@@ -45,7 +45,7 @@ Eine Servereinstellung oder Regel gibt es für nichts davon. Jede Person wählt 
 ### So funktioniert es
 
 - Aus jeder Nachricht entfernt: Skripte, Styles, Frames, Objekte, Embeds, SVG, Formulare und Formularfelder, `<link>`, `<meta>`, `<base>`, Audio und Video. Es bleiben nur Formatierungsattribute und Formatierungs-CSS, und kein CSS, das etwas lädt.
-- Die Leseansicht zeigt nur Text; die Adresse eines Links steht hinter seinem Text. Das ursprüngliche Aussehen zeigt das HTML in einem abgeschotteten Frame.
+- Die Leseansicht zeigt nur Text; Web-, E-Mail- und Telefonlinks funktionieren darin, und die Adresse eines Links steht hinter seinem Text. Das ursprüngliche Aussehen zeigt das HTML in einem abgeschotteten Frame.
 - **Externe Bilder**: **Laden, außer Tracker** (Standard), **Alle laden** oder **Blockieren**. Die Einstellung gehört der Person und gilt nicht je E-Mail-Konto.
 - Externe Bilder erscheinen nur im ursprünglichen Aussehen. Der Server von UniHub ruft jedes ab, wenn die Nachricht angezeigt wird; beim Eintreffen einer E-Mail wird nichts abgerufen, und nichts wird aufbewahrt. Der Server des Absenders sieht weder Adresse noch Gerät noch Cookies der lesenden Person, kann aber erkennen, dass und wann die Nachricht geöffnet wurde.
 - Der Abruf: nur http und https, auf den Ports 80 und 443; nie eine private Adresse, auch nicht nach einer Weiterleitung, höchstens 3 Weiterleitungen; 10 s und 5 MB je Bild; nur PNG, JPEG, GIF, WebP, AVIF und BMP; 4 gleichzeitig je Person; keine Cookies, kein Referer. Jedes Bild braucht ein Ticket für Sitzung und Nachricht, das 30 Minuten gilt. Die Content-Security-Policy des Frames erlaubt Bilder nur von UniHubs Adressen für Anhänge und externe Bilder sowie eingebettete `data:`-Bilder.

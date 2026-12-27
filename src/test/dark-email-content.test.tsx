@@ -40,7 +40,23 @@ describe('Dark email reading', () => {
 
   it('keeps a link\'s address in the reading view', () => {
     render(<SafeEmailContent emailId="a" bodyHtml={'<p><a href="https://example.com/reset">Reset password</a></p>'} bodyText="Reset: https://example.com/reset" />);
-    expect(screen.getByText('Reset password (https://example.com/reset)')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Reset password (https://example.com/reset)' })).toHaveAttribute('href', 'https://example.com/reset');
+  });
+
+  it('keeps web and email links working in the reading view, and nothing else of the HTML', () => {
+    const compose = (link: string) => `/mail?action=compose&link=${encodeURIComponent(link)}`;
+    const body = `<p>Write to <a href="mailto:ada@example.test?subject=Hi" onclick="alert(1)">Ada</a> or <a href=" mailto:bo@example.test">bo@example.test</a>, call <a href="tel:+15550100">us</a>.</p>
+      <p><a href="javascript:alert(1)">Run</a> <a href="/admin">Here</a></p>`;
+    const view = render(<SafeEmailContent emailId="a" bodyHtml={body} bodyText={null} composeLink={compose} />);
+    const links = () => screen.getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')]);
+    const phone = ['us (+15550100)', 'tel:+15550100'];
+    expect(links()).toEqual([['Ada (ada@example.test)', `${window.location.origin}${compose('mailto:ada@example.test?subject=Hi')}`],
+      ['bo@example.test', `${window.location.origin}${compose('mailto:bo@example.test')}`], phone]);
+    for (const link of screen.getAllByRole('link')) expect(link.getAttributeNames().sort()).toEqual(['class', 'href', 'rel', 'target']);
+    expect(screen.getByText(/Run Here/)).toHaveTextContent('Write to Ada (ada@example.test) or bo@example.test, call us (+15550100). Run Here');
+    // Without a composer to write in, the link is the device's.
+    view.rerender(<SafeEmailContent emailId="a" bodyHtml={body} bodyText={null} composeLink={null} />);
+    expect(links()[0]).toEqual(['Ada (ada@example.test)', 'mailto:ada@example.test?subject=Hi']);
   });
 
   it('keeps original appearance and remote content choices scoped to one message', () => {
