@@ -66,6 +66,7 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
               </Button>
             )}
           </div>
+          {!!email.reply_to_addresses?.length && <div className="break-words"><span className="font-medium text-foreground">{t('Reply to:')}</span> {email.reply_to_addresses.join(', ')}</div>}
           <div><span className="font-medium text-foreground">{t('To:')}</span> {email.to_addresses?.join(', ') || t('N/A')}</div>
           {!!email.cc_addresses?.length && <div><span className="font-medium text-foreground">{t('Cc:')}</span> {email.cc_addresses.join(', ')}</div>}
           {!!email.bcc_addresses?.length && <div><span className="font-medium text-foreground">{t('Bcc:')}</span> {email.bcc_addresses.join(', ')}</div>}

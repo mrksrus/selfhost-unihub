@@ -87,9 +87,10 @@ export function quoteOf(email: Email, mode: ResponseMode) {
 
 const addressOf = (recipient: string) => (/<([^<>]+)>\s*$/.exec(recipient)?.[1] ?? recipient).trim().toLowerCase();
 /**
- * Recipients of a reply: the sender; with Reply all also everyone on To and
- * Cc. The sending account's own address is never among them, and nobody is
- * named twice.
+ * Recipients of a reply: the sender, or the addresses the message asks to
+ * answer instead (Reply-To); with Reply all also everyone on To and Cc. The
+ * sending account's own address is left out of Reply all unless To would be
+ * empty, and nobody is named twice.
  */
 export function responseRecipients(email: Email, mode: ResponseMode, ownAddress: string | null | undefined) {
   if (mode === 'forward') return { to: '', cc: '' };
@@ -101,12 +102,12 @@ export function responseRecipients(email: Email, mode: ResponseMode, ownAddress:
     seen.add(address);
     return true;
   };
-  // As a reply always did: the sender's address (imported To/Cc are bare addresses too).
-  const sender = email.from_address;
-  if (mode === 'reply') return { to: sender, cc: '' };
-  const to = [sender, ...(email.to_addresses || [])].filter(keep);
+  // Imported From, To and Cc are bare addresses.
+  const answer = email.reply_to_addresses?.length ? email.reply_to_addresses : [email.from_address];
+  if (mode === 'reply') return { to: answer.join(', '), cc: '' };
+  const to = [...answer, ...(email.to_addresses || [])].filter(keep);
   const cc = (email.cc_addresses || []).filter(keep);
-  return { to: to.join(', '), cc: cc.join(', ') };
+  return { to: (to.length ? to : answer).join(', '), cc: cc.join(', ') };
 }
 
 // An empty first paragraph: the room to write above the signature or quote.

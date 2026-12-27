@@ -1172,6 +1172,13 @@ conversation. Another user's message, or one without a usable
 [Conversations](#conversations)), so a reply finished later from Drafts goes out
 with the same headers.
 
+The email detail returns `reply_to_addresses`: the addresses of the message's
+`Reply-To`, read from the header part of its raw source on each opening, so mail
+imported at any time has them and nothing is stored twice. Names are kept,
+unusable addresses are left out, and the list is empty when the header is
+missing or names only the sender. A reply goes to these addresses instead of
+`from_address`; the AI access tool that reads a message lists them too.
+
 Send and draft requests take `to`, `cc` and `bcc` as comma-separated strings;
 at least one of them needs a recipient. The Sent copy and drafts keep all three
 (`to_addresses`, `cc_addresses`, `bcc_addresses`), and the email detail returns

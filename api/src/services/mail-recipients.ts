@@ -1,4 +1,5 @@
 import addressparser from 'nodemailer/lib/addressparser';
+import { rawHeader, readRawHeaders } from './mail-threading';
 
 /** 'Jane Doe <jane@example.com>'; a name with anything beyond letters, digits, spaces and apostrophes is quoted. */
 function formatRecipient({ name, address }: { name: string; address: string }): string {
@@ -25,4 +26,24 @@ function parseStoredRecipients(value: unknown): string[] {
   return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
 }
 
-export { normalizeRecipients, parseStoredRecipients };
+/**
+ * Where a received message asks its answers to go (Reply-To), names kept, read
+ * from the raw source every imported message keeps. Empty without one, when it
+ * holds no usable address, and when it names only the sender.
+ */
+async function replyToRecipients(rawStoragePath: unknown, userId: string, fromAddress: unknown): Promise<string[]> {
+  const value = rawHeader(await readRawHeaders(rawStoragePath, userId).catch(() => null) ?? '', 'Reply-To');
+  if (!value?.trim()) return [];
+  // The mail parser reads encoded names and groups as it does for From and To.
+  const { simpleParser } = require('mailparser') as typeof import('mailparser');
+  const parsed = await simpleParser(Buffer.from(`Reply-To: ${value}\r\n\r\n`, 'latin1'));
+  const recipients = new Map<string, string>();
+  for (const { name, address } of [parsed.replyTo ?? []].flat().flatMap(field => field.value).flatMap(entry => entry.group ?? [entry])) {
+    if (!address || !/^[^\s@<>()[\],;:"\\]+@[^\s@<>()[\],;:"\\]+$/.test(address) || recipients.has(address.toLowerCase())) continue;
+    // eslint-disable-next-line no-control-regex -- an encoded name can hold line breaks, which no recipient field takes
+    recipients.set(address.toLowerCase(), formatRecipient({ name: (name || '').replace(/[\s\x00-\x1f\x7f]+/g, ' ').trim(), address }));
+  }
+  return recipients.size === 1 && recipients.has(String(fromAddress ?? '').toLowerCase()) ? [] : [...recipients.values()];
+}
+
+export { normalizeRecipients, parseStoredRecipients, replyToRecipients };

@@ -562,6 +562,7 @@ export default {
   'Replace this calendar with the {calendars} calendar?': 'Diesen Kalender durch den {calendars}-Kalender ersetzen?',
   'Reply all': 'Allen antworten',
   'Reply in progress': 'Antwort in Arbeit',
+  'Reply to:': 'Antwort an:',
   'Requesting mail sync': 'E-Mail-Abgleich wird angefordert',
   'Requesting…': 'Wird angefordert…',
   'Reschedule': 'Neu planen',

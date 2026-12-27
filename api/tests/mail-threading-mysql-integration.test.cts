@@ -226,6 +226,20 @@ test('imported mail keeps In-Reply-To and References and joins its conversation,
   const z = await byId('<z@example.test>');
   assert.equal(z.in_reply_to, '<c@example.test>');
   assert.equal(z.thread_key, conversation);
+
+  // Where the sender asks for answers comes from the message's raw source, names kept: several addresses and
+  // groups, nobody twice, nothing unusable, and nothing when it only names the sender.
+  const messages = require('../dist/src/routes/mail-messages') as FixtureValue;
+  const replyTo = async (header: string) => {
+    const id = `<${crypto.randomUUID()}@example.test>`;
+    peer.arrive('owner', rawMessage({ id, subject: 'Form', from: 'Forms <forms@example.test>', extra: header }));
+    await importNew('owner');
+    return (await messages['GET /api/mail/emails/:id']({ params: { id: (await byId(id)).id }, headers: {} }, owner)).email.reply_to_addresses;
+  };
+  assert.deepEqual(await replyTo('Reply-To: =?utf-8?Q?J=C3=B6rg_Example?= <jorg@example.test>,\r\n Team: Bo <bo@example.test>, JORG@example.test;'),
+    ['"J\u00f6rg Example" <jorg@example.test>', 'Bo <bo@example.test>']);
+  for (const header of ['Reply-To: Forms <Forms@example.test>', 'Reply-To: nobody', 'Reply-To: "a, b" <not an address>', 'X-Other: 1']) assert.deepEqual(await replyTo(header), [], header);
+  assert.deepEqual(await replyTo('Reply-To: =?utf-8?Q?Al=0D=0AEve?= <alex@example.test>'), ['Al Eve <alex@example.test>'], 'a name on one line, as a recipient field takes it');
   assert.deepEqual(peer.errors, []);
 });
 

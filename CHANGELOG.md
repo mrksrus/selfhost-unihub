@@ -10,6 +10,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 Fixes for reading, answering, writing and sending mail. No database upgrade.
 
+- **Reply** and **Reply all** go to the address a message asks to be answered
+  at (its Reply-To), and the open message shows that address when it is not
+  the sender's. This holds for older mail too, and for AI assistants.
 - A formatted message with an attachment and no plain-text version has its
   text in the list, in the search and in a reply or forward. This holds for
   mail that arrives from now on.

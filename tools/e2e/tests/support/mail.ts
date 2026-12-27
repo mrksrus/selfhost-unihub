@@ -111,6 +111,7 @@ export interface OutgoingMail {
   from: string;
   to: string[];
   cc?: string[];
+  replyTo?: string;
   subject: string;
   text?: string;
   html?: string;
@@ -135,7 +136,7 @@ export async function sendMail(message: OutgoingMail): Promise<string> {
   });
   try {
     const info = await transport.sendMail({
-      from: message.from, to: message.to, cc: message.cc, subject: message.subject,
+      from: message.from, to: message.to, cc: message.cc, replyTo: message.replyTo, subject: message.subject,
       text: message.text ?? 'Synthetic test message.', html: message.html,
       inReplyTo: message.inReplyTo, references: message.references,
       attachments: message.attachments, date: message.date,

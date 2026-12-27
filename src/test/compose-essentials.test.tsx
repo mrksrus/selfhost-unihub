@@ -72,6 +72,16 @@ describe('reply all', () => {
     expect(responseRecipients(received, 'reply', 'alex@example.test')).toEqual({ to: 'sparks@example.test', cc: '' });
   });
 
+  it('answers where the message asks (Reply-To), naming nobody twice and never leaving To empty', () => {
+    const own = 'alex@example.test';
+    const list = { ...received, reply_to_addresses: ['"Example, List" <list@example.test>', 'Bo <bo@example.test>'], cc_addresses: ['LIST@example.test', 'cy@example.test'] };
+    expect(responseRecipients(list, 'reply', own)).toEqual({ to: '"Example, List" <list@example.test>, Bo <bo@example.test>', cc: '' });
+    expect(responseRecipients(list, 'replyAll', own)).toEqual({ to: '"Example, List" <list@example.test>, Bo <bo@example.test>', cc: 'cy@example.test' });
+    // One's own sent message goes to its recipients again; a note to oneself to oneself.
+    expect(responseRecipients({ ...received, from_address: own }, 'replyAll', own)).toEqual({ to: 'Bo <bo@example.test>', cc: 'cy@example.test' });
+    expect(responseRecipients({ ...received, from_address: own, to_addresses: [own], cc_addresses: [] }, 'replyAll', own)).toEqual({ to: own, cc: '' });
+  });
+
   it('a new message without a signature starts empty, so the editor shows its placeholder', () => {
     expect(composeBody('rich', '')).toBe('');
     expect(composeBody('plain', '')).toBe('');

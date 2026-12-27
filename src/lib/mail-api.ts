@@ -158,6 +158,8 @@ export interface Email {
   cc_addresses?: string[];
   /** Detail only; set on your own sent copies and drafts. */
   bcc_addresses?: string[];
+  /** Detail only: where the sender asks for answers (Reply-To), when that is not their own address. */
+  reply_to_addresses?: string[];
   body_text: string | null;
   body_html: string | null;
   /** Detail only (bodyPending). */

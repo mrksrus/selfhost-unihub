@@ -12,10 +12,10 @@ search: beantworten, zurückschreiben, weitergeben, weiterschicken, umleiten, An
 1. Öffne die E-Mail.
 2. Tippe auf **Antworten**, **Allen antworten** oder **Weiterleiten**.
 3. Gib beim **Weiterleiten** die Adresse unter **An** ein.
-4. Prüfe bei einer Antwort **An**. Dort steht die Adresse, von der die E-Mail kam, auch wenn der Absender für Antworten eine andere genannt hat.
+4. Prüfe bei einer Antwort **An**. Dort steht die Adresse, von der die E-Mail kam, oder die, die der Absender für Antworten genannt hat. In der geöffneten E-Mail steht sie dann bei **Antwort an:**.
 5. Schreibe deinen Text und tippe auf **Senden**.
 
-- **Antworten** geht nur an den Absender. **Allen antworten** geht auch an alle unter **An** und **Cc**, außer an dich.
+- **Antworten** geht nur an den Absender oder an die Adresse bei **Antwort an:**. **Allen antworten** geht auch an alle unter **An** und **Cc**, außer an dich.
 - Die frühere E-Mail steht als Nur-Text unter **Ursprüngliche Nachricht** oder **Weitergeleitete Nachricht**.
 - Eine Antwort geht von dem Konto aus, das die E-Mail empfangen hat. Auf dem Telefon kannst du **Von** ändern.
 - Steht **Nachrichten als gelesen markieren** auf **Beim Antworten**, gilt die E-Mail als gelesen, sobald deine Antwort verschickt ist. Weiterleiten zählt nicht.

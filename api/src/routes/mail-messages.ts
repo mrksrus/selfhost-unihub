@@ -3,7 +3,7 @@ import type { RouteRequest, ApiError } from '../types';
 import { presentMailFiling } from '../services/mail-filing';
 import { mailListColumns, mailListView, presentMailListRow } from '../services/mail-list';
 import { keepsSnoozedInLists } from '../services/mail-snooze';
-import { parseStoredRecipients } from '../services/mail-recipients';
+import { parseStoredRecipients, replyToRecipients } from '../services/mail-recipients';
 import { db } from '../state';
 import { attachmentFileForUser } from '../services/mail-attachments';
 import { tasksForEmail } from '../services/email-tasks';
@@ -99,6 +99,7 @@ export = {
         to_addresses: parseStoredRecipients(email.to_addresses),
         cc_addresses: parseStoredRecipients(email.cc_addresses),
         bcc_addresses: parseStoredRecipients(email.bcc_addresses),
+        reply_to_addresses: await replyToRecipients(email.raw_storage_path, userId, email.from_address),
         is_read: toBooleanFlag(effective_is_read),
         is_starred: toBooleanFlag(effective_is_starred),
         read_sync_pending: !!email.read_sync_pending,
