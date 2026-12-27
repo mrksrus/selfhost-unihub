@@ -31,7 +31,7 @@ Das Konto besteht sofort; du kannst es also in Gruppen aufnehmen und seine E-Mai
 - Nur der Inhaber vergibt und entzieht Administratorrechte, übergibt die Inhaberschaft und ändert Anmeldung oder Daten anderer Personen mit Administratorrechten. Mitglieder haben keine Verwaltungsrechte.
 - Das Menü in der Zeile einer Person und ihre Seite haben außerdem **Neuer Einrichtungslink**, **Passwort setzen** (später **Neues Passwort setzen**), **2FA zurücksetzen**, **Zur Administration hinzufügen** (nur der Inhaber), **Deaktivieren** und **Person löschen**.
 - **Deaktivieren** meldet die Geräte der Person ab. Ihre Daten, ihre Gruppen und ihre Rolle als Leitung einer Gruppe bleiben. **Person löschen** entfernt die Person und ihre Daten.
-- Vor dem Deaktivieren oder Löschen entscheidest du für jeden Kalender, den die Person teilt, ob du ihn unverändert lässt, in einen Kalender der Organisation umwandelst, jemandem übergibst oder löschst.
+- Vor dem Deaktivieren oder Löschen entscheidest du für jeden Kalender, den die Person teilt, ob du ihn in einen Kalender der Organisation umwandelst, jemandem übergibst oder löschst; vor dem Deaktivieren kannst du ihn auch unverändert lassen.
 - UniHub verschickt pro Stunde höchstens 6 E-Mails mit Einrichtungslink an dieselbe Adresse.
 
 ### Wenn es fehlschlägt

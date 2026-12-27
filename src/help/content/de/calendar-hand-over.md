@@ -37,7 +37,7 @@ Verwandt: [Einen Kalender teilen](help:calendar-share) · [Einen Kalender hinzuf
 
 ## admin
 
-Inhaber: Kalender › Einstellungen des Kalenders › Inhaber › **Übergeben…** › **Anbieten**. Leitung einer Gruppe, mit der der Kalender geteilt ist: derselbe Dialog, zusätzlich mit **Jetzt übergeben**. Du: Verwaltung › Kalender, sofort, an eine Person, an die Organisation oder in den Papierkorb des Inhabers.
+Inhaber: Kalender › Einstellungen des Kalenders › Inhaber › **Übergeben…** › **Anbieten**. Leitung einer Gruppe, mit der der Kalender geteilt ist: derselbe Dialog, zusätzlich mit **Jetzt übergeben**. Du: Verwaltung › Kalender, sofort, an eine Person oder an die Organisation.
 
 ### So funktioniert es
 

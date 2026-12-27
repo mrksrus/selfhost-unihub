@@ -26,7 +26,7 @@ On the group's page:
 Deleting cannot be undone. With the group go:
 
 - its rules and memberships. Its members keep only the rules for everyone and of their other groups, which may be looser.
-- every share given to the group. The page says "Nobody's account or data is deleted." A group calendar or group ToDo list does become an organisation calendar with all its events, but its former members no longer see it. Share it again under Admin › Calendars.
+- every share given to the group. The page says "Nobody's account or data is deleted." A group calendar or group ToDo list does become an organisation calendar with all its events, but its former members lose the group's share of it. Share it again under Admin › Calendars.
 - the tie to a group chat. The chat keeps its people, each as an ordinary member.
 
 1. On the group's page, press **Delete group** in the row **Delete this group**.

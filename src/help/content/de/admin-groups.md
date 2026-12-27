@@ -26,7 +26,7 @@ Auf der Seite der Gruppe:
 Das Löschen lässt sich nicht rückgängig machen. Mit der Gruppe verschwinden:
 
 - ihre Regeln und Mitgliedschaften. Für die Mitglieder gelten nur noch die Regeln für alle und die ihrer anderen Gruppen; das kann lockerer sein.
-- jede Freigabe an die Gruppe. Auf der Seite steht „Niemandes Konto oder Daten werden gelöscht.“ Ein Gruppenkalender oder eine Aufgabenliste der Gruppe wird tatsächlich zu einem Kalender der Organisation mit allen Terminen, aber die früheren Mitglieder sehen ihn nicht mehr. Teile ihn unter Verwaltung › Kalender neu.
+- jede Freigabe an die Gruppe. Auf der Seite steht „Niemandes Konto oder Daten werden gelöscht.“ Ein Gruppenkalender oder eine Aufgabenliste der Gruppe wird tatsächlich zu einem Kalender der Organisation mit allen Terminen, aber die früheren Mitglieder verlieren die Freigabe der Gruppe. Teile ihn unter Verwaltung › Kalender neu.
 - die Verbindung zu einem Gruppenchat. Alle bleiben als einfache Mitglieder im Chat.
 
 1. Wähle auf der Seite der Gruppe in der Zeile **Diese Gruppe löschen** die Schaltfläche **Gruppe löschen**.

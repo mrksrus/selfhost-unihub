@@ -37,7 +37,7 @@ Related: [Share a calendar](help:calendar-share) · [Add, colour, hide or delete
 
 ## admin
 
-The owner: Calendar › the calendar's settings › Owner › **Hand over…** › **Offer**. A manager of a group the calendar is shared with: the same dialog, with **Hand over now** as well. You: Admin › Calendars, at once, to a person, to the organisation or into the owner's bin.
+The owner: Calendar › the calendar's settings › Owner › **Hand over…** › **Offer**. A manager of a group the calendar is shared with: the same dialog, with **Hand over now** as well. You: Admin › Calendars, at once, to a person or to the organisation.
 
 ### How it works
 

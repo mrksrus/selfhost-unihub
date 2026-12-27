@@ -31,7 +31,7 @@ The account exists at once, so you can put it in groups and set up its mail befo
 - Only the owner gives or removes administrator rights, hands over ownership, or changes another administrator's sign-in or data. Members have no administrative rights.
 - A person's row menu, and their page, also have **New setup link**, **Set a password** (later **Set a new password**), **Reset 2FA**, **Make administrator** (owner only), **Deactivate** and **Delete person**.
 - **Deactivate** signs the person's devices out. Their data, their groups and their role as a group's manager stay. **Delete person** removes the person and their data.
-- Before either, you decide for each calendar the person shares: leave it, make it an organisation calendar, hand it to someone, or delete it.
+- Before either, you decide for each calendar the person shares: make it an organisation calendar, hand it to someone, or delete it; before deactivating, also leave it.
 - UniHub sends at most 6 setup mails an hour to one address.
 
 ### When it fails

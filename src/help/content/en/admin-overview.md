@@ -13,7 +13,7 @@ Only administrators see **Admin**. Ask yours when something has to change there.
 
 **Admin** in the sidebar, or More › **Admin** on a phone. It opens People.
 
-The pages: People ([add a person](help:admin-add-person); [sign out, deactivate or delete](help:admin-person)), [Groups](help:admin-groups), [Policies](help:admin-rules), [Shared books](help:contacts-shared-books), Calendars, [Server settings](help:admin-server-settings), [Backups](help:admin-backups), [Security](help:admin-security) and [Logs](help:admin-logs).
+The pages: People ([add a person](help:admin-add-person); [sign out, deactivate or delete](help:admin-person)), [Groups](help:admin-groups), [Policies](help:admin-rules), [Shared books](help:contacts-shared-books), [Calendars](help:admin-calendars), [Server settings](help:admin-server-settings), [Backups](help:admin-backups), [Security](help:admin-security) and [Logs](help:admin-logs).
 
 In a narrow window or on a phone, the list of pages is a sheet: press the grey pill under the page's name. The yellow strip at the top of the list names what waits for you, each with a button: **Open**, or **Review** for security findings. The bell shows the same items except the calls warning.
 

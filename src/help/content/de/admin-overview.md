@@ -13,7 +13,7 @@ search: Adminbereich, Admin-Bereich, Admin-Panel, Administrationsoberfläche, Ko
 
 **Verwaltung** in der Seitenleiste, auf dem Telefon Mehr › **Verwaltung**. Es öffnet sich die Seite Personen.
 
-Die Seiten: Personen ([eine Person hinzufügen](help:admin-add-person); [abmelden, deaktivieren oder löschen](help:admin-person)), [Gruppen](help:admin-groups), [Richtlinien](help:admin-rules), [Geteilte Adressbücher](help:contacts-shared-books), Kalender, [Servereinstellungen](help:admin-server-settings), [Backups](help:admin-backups), [Sicherheit](help:admin-security) und [Protokolle](help:admin-logs).
+Die Seiten: Personen ([eine Person hinzufügen](help:admin-add-person); [abmelden, deaktivieren oder löschen](help:admin-person)), [Gruppen](help:admin-groups), [Richtlinien](help:admin-rules), [Geteilte Adressbücher](help:contacts-shared-books), [Kalender](help:admin-calendars), [Servereinstellungen](help:admin-server-settings), [Backups](help:admin-backups), [Sicherheit](help:admin-security) und [Protokolle](help:admin-logs).
 
 In einem schmalen Fenster oder auf dem Telefon ist die Liste der Seiten eingeklappt: Tippe auf die graue Schaltfläche unter dem Namen der Seite. Der gelbe Streifen oben in der Liste nennt, was auf dich wartet, jeweils mit einer Schaltfläche: **Öffnen**, bei Auffälligkeiten **Prüfen**. Die Glocke zeigt dieselben Einträge, außer der Warnung zu Anrufen.
 
