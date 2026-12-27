@@ -1,6 +1,6 @@
 import type { FileHandle } from 'node:fs/promises';
 import type { Pool, RowDataPacket } from 'mysql2/promise';
-import type { AddressObject, EmailAddress } from 'mailparser';
+import type { AddressObject, Attachment, EmailAddress } from 'mailparser';
 import type { StoredFlag } from '../../types';
 import type { ClaimedJob } from '../../types/mail-engine';
 import type { ProtocolConnection } from '../../types/imap-protocol';
@@ -53,13 +53,43 @@ const MAX_HTML_TO_TEXT_CHARS = 2 * 1024 * 1024;
 // Up to here mailparser's worst case, a word joined from many pieces, stays under a second; its time grows with the square of the size.
 const MAX_PARSER_TEXT_CHARS = 128 * 1024;
 
+// All pictures written into one message's HTML together, as base64 text.
+const MAX_OWN_PICTURES_CHARS = 20 * 1024 * 1024;
+
+const percentDecoded = (value: string) => { try { return decodeURIComponent(value); } catch { return value; } };
+
+/**
+ * A message's own pictures written into its HTML: the reader's sandboxed frame
+ * has no session to load them with. A `cid:` address may spell the picture's id
+ * with percent codes (RFC 2392). An SVG is left out: a few nested elements in
+ * one can freeze the page that shows it.
+ */
+function withOwnPictures(html: string, attachments: readonly Attachment[]) {
+  const pictures = new Map<string, Attachment>();
+  for (const attachment of attachments) {
+    if (attachment.cid && /^image\/\w+$/i.test(attachment.contentType) && !pictures.has(attachment.cid)) pictures.set(attachment.cid, attachment);
+  }
+  let room = MAX_OWN_PICTURES_CHARS;
+  return html.replace(/\bcid:([^'"\s]{1,256})/g, (link, id: string) => {
+    const picture = pictures.get(id) ?? pictures.get(percentDecoded(id));
+    const size = picture ? Math.ceil(picture.content.length / 3) * 4 : 0;
+    if (!picture || size > room) return link;
+    room -= size;
+    return `data:${picture.contentType};base64,${picture.content.toString('base64')}`;
+  });
+}
+
 async function parseMessage(raw: Buffer) {
   const { simpleParser } = require('mailparser') as typeof import('mailparser');
-  const parsed = await simpleParser(raw, { maxHtmlLengthToParse: MAX_PARSER_TEXT_CHARS });
-  if (!parsed.textConversionError || !parsed.html || parsed.html.length > MAX_HTML_TO_TEXT_CHARS) return parsed;
-  // Larger HTML gets mailparser's text too, unless it has such a word: then the tags are dropped in one pass.
-  if (!hasLongWord(parsed.html)) return simpleParser(raw, { maxHtmlLengthToParse: MAX_HTML_TO_TEXT_CHARS });
-  parsed.text = textOf(parsed.html, (require('he') as { decode(text: string): string }).decode);
+  const parse = (limit: number) => simpleParser(raw, { maxHtmlLengthToParse: limit, keepCidLinks: true });
+  let parsed = await parse(MAX_PARSER_TEXT_CHARS);
+  if (!parsed.html) return parsed;
+  if (parsed.textConversionError && parsed.html.length <= MAX_HTML_TO_TEXT_CHARS) {
+    // Larger HTML gets mailparser's text too, unless it has such a word: then the tags are dropped in one pass.
+    if (hasLongWord(parsed.html)) parsed.text = textOf(parsed.html, (require('he') as { decode(text: string): string }).decode);
+    else parsed = await parse(MAX_HTML_TO_TEXT_CHARS);
+  }
+  parsed.html = withOwnPictures(parsed.html || '', parsed.attachments);
   return parsed;
 }
 // A server-side SQL error carries a SQLSTATE (mysql2); a lost connection, a

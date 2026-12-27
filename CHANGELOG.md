@@ -6,6 +6,14 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.49.1 Mail
+
+Fixes for reading, answering, writing and sending mail. No database upgrade.
+
+- A picture inside a message shows when the message writes its name with
+  percent codes. An SVG inside a message stays left out: a small one can
+  freeze the page.
+
 ## 0.49.0 Security
 
 Fixes from a security check of the whole app: signing out, sharing, mail,

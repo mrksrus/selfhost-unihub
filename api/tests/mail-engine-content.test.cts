@@ -72,3 +72,15 @@ test('an oversized HTML-only message keeps its HTML but is not converted to text
   assert.equal(parsed.text || '', '');
   assert.equal(String(parsed.html).length, big.length);
 });
+
+test('a message\'s own pictures are written into its HTML, whichever way the address spells their id; an SVG is not', async () => {
+  const part = (type: string, id: string, bytes: string) => ['--b', `Content-Type: ${type}`, `Content-ID: <${id}>`,
+    'Content-Disposition: inline', 'Content-Transfer-Encoding: base64', '', Buffer.from(bytes).toString('base64')];
+  const parsed = await parseMessage(Buffer.from(['From: sender@example.test', 'MIME-Version: 1.0', 'Content-Type: multipart/related; boundary=b', '',
+    '--b', 'Content-Type: text/html; charset=utf-8', '',
+    '<img src="cid:plain@example.test"><img src="cid:logo%244@example.test"><img src="cid:100%@example.test"><img src="cid:drawing@example.test">',
+    ...part('image/png', 'plain@example.test', 'one'), ...part('image/png', 'logo$4@example.test', 'two'),
+    ...part('image/png', '100%@example.test', 'three'), ...part('image/svg+xml', 'drawing@example.test', '<svg/>'), '--b--', ''].join('\r\n')));
+  const picture = (bytes: string) => `<img src="data:image/png;base64,${Buffer.from(bytes).toString('base64')}">`;
+  assert.equal(String(parsed.html).trim(), `${picture('one')}${picture('two')}${picture('three')}<img src="cid:drawing@example.test">`);
+});
