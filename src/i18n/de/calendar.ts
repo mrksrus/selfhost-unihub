@@ -456,6 +456,7 @@ export default {
   'You only see when this calendar is busy.': 'Du siehst nur, wann dieser Kalender beschäftigt ist.',
   'You only see when {owner} is busy.': 'Du siehst nur, wann {owner} beschäftigt ist.',
   'Your colour for it': 'Deine Farbe dafür',
+  'Your only local account.': 'Dein einziges lokales Konto.',
   'Your reminders (up to 3)': 'Deine Erinnerungen (bis zu 3)',
   'Your response goes to the organizer through {provider}.': 'Deine Antwort geht mit {provider} an die einladende Person.',
   'a subscription has no colour of its own': 'Ein Abonnement hat keine eigene Farbe',

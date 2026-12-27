@@ -13,7 +13,7 @@ search: zweiter Kalender, neuer Kalender, Kalender anlegen, Namen ändern, einbl
 1. Öffne **Kalender**. Auf dem Telefon tippst du zuerst auf **Alle Kalender** oder die Kalenderanzahl unter dem Seitentitel.
 2. Tippe neben **Local Calendar** auf **⋯** und wähle **Kalender hinzufügen**.
 
-![Im Menü „⋯“ neben „Local Calendar“ steht „Kalender hinzufügen“ über „Konto löschen“.](img:calendar-your-calendars-menu)
+![Im Menü „⋯“ neben „Local Calendar“ steht „Kalender hinzufügen“ über „Konto löschen“, das beim einzigen Konto ausgegraut ist.](img:calendar-your-calendars-menu)
 
 3. Gib unter **Name** einen Namen ein. Später kannst du ihn nicht mehr ändern.
 4. Wähle eine **Farbe** und tippe auf **Kalender erstellen**.
@@ -35,7 +35,7 @@ Tippe auf die zwei Schieberegler, dann auf **Kalender löschen** und noch einmal
 ### Wenn es nicht klappt
 
 - Du möchtest einen anderen Namen: Einen eigenen Kalender kannst du nicht umbenennen, dein erster heißt also weiter **Default**. Füge einen Kalender mit dem gewünschten Namen hinzu.
-- **Der letzte Kalender dieses Kontos kann nicht gelöscht werden. Lösche stattdessen das Konto.**: Entferne den Haken vor dem Kalender, um ihn auszublenden. Bei deinem einzigen lokalen Konto wird auch **Konto löschen** abgelehnt, mit **Das letzte lokale Kalenderkonto kann nicht gelöscht werden**. Hast du ein weiteres lokales Konto, werden das Konto, seine Kalender und deren Termine endgültig gelöscht.
+- **Der letzte Kalender dieses Kontos kann nicht gelöscht werden. Lösche stattdessen das Konto.**: Entferne den Haken vor dem Kalender, um ihn auszublenden. Bei deinem einzigen lokalen Konto ist auch **Konto löschen** ausgegraut. Hast du ein weiteres lokales Konto, werden das Konto, seine Kalender und deren Termine endgültig gelöscht.
 - **Kalender löschen** fehlt: Einen Kalender von außerhalb, zum Beispiel von Google, löschst du bei diesem Dienst.
 
 Verwandt: [Einen Termin hinzufügen, ändern oder löschen](help:calendar-add-event) · [Einen Kalender teilen](help:calendar-share) · [Etwas Gelöschtes zurückholen](help:account-bin)
@@ -57,6 +57,6 @@ Kalender › **⋯** neben dem Konto › **Kalender hinzufügen**. Einstellungen
 
 - Der eigene Kalender einer Person lässt sich nicht umbenennen: Seine Einstellungen haben kein Namensfeld, der erste bleibt also „Default“. Kalender einer Gruppe oder der Organisation benennst du auf der Seite der Gruppe oder unter Verwaltung › Kalender um, in **Name und Farbe von <Name>**.
 - Der letzte Kalender eines Kontos: „Der letzte Kalender dieses Kontos kann nicht gelöscht werden. Lösche stattdessen das Konto.“
-- **Konto löschen** steht bei jedem UniHub-Konto, mit „Alle seine Kalender und ihre Termine werden gelöscht. Das lässt sich nicht rückgängig machen.“ Das letzte lokale Konto lehnt der Server ab: „Konto konnte nicht entfernt werden“ / „Das letzte lokale Kalenderkonto kann nicht gelöscht werden“. Die meisten Personen haben ein lokales Konto; ihr letzter eigener Kalender lässt sich also nicht löschen.
-- Bei jedem weiteren lokalen Konto tut **Konto löschen**, was sein Text sagt.
+- **Konto löschen** ist beim einzigen lokalen Konto einer Person ausgegraut: „Dein einziges lokales Konto.“ Die meisten Personen haben nur dieses eine; ihr letzter eigener Kalender lässt sich also nicht löschen.
+- Bei jedem weiteren lokalen Konto fragt **Konto löschen** nach: „Alle seine Kalender und ihre Termine werden gelöscht. Das lässt sich nicht rückgängig machen.“ und löscht es dann.
 - Ein Kalender von einem Server: „Die Kalender dieses Kontos kommen von seinem Server. Lösche den Kalender dort oder entferne hier das ganze Konto.“

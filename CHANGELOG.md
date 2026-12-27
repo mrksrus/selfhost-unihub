@@ -31,6 +31,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   window headed "Event", no longer "Busy".
 - The person a calendar or a shared address book belongs to is no longer
   offered among the people to share it with.
+- **Delete account** on your only local calendar account is greyed out with
+  the reason, instead of asking and then failing.
 - A reminder an hour or more ahead reads in hours or names the day and time
   ("Event starts tomorrow at 09:00") instead of "in 1470 minutes", in your
   language and time zone. An all-day event names its day.

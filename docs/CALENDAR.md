@@ -925,7 +925,8 @@ All endpoints require an authenticated session. Write endpoints require
 | GET | `/api/mail/accounts/:id/calendar` | Calendar of a mail account: status, server, calendars, event count |
 | PUT | `/api/mail/accounts/:id/calendar` | `enabled` turns it on or off; `caldav_url` sets the address (`''` finds it again, omitted keeps it). For a Microsoft 365 mail account it connects the `graph` account, for a Google mail account a `caldav` account at Google's CalDAV with the mailbox's sign-in; either replaces another calendar the account had. `ews_url` (in place of `caldav_url`) connects an `ews` account at that Exchange address and `shared` sets its colleagues' calendars ([Exchange on-premises](EXCHANGE.md#what-is-stored)) |
 
-The backend refuses to delete the last local calendar account for a user.
+The backend refuses to delete the last local calendar account for a user; the
+account's menu greys **Delete account** out with the reason.
 Calendars of server accounts are created at their server through UniHub;
 they are not renamed or deleted in UniHub.
 
