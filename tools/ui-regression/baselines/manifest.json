@@ -911,36 +911,36 @@
       "bytes": 36641
     },
     "mail-conversation-wide-dark.png": {
-      "sha256": "2b60ac7c4b2411f3d6d231827b37a702db63e3f3ede62208c26fc95e9429d8fc",
-      "bytes": 229638
+      "sha256": "2b69928610ce7ac9a4b05d880335ad59ee0a28d32cd3db384e5f338d88533f74",
+      "bytes": 228773
     },
     "mail-conversation-wide-light.png": {
-      "sha256": "cb1a8c3ed636ba8da98c75f385fd7e7f455bcfc33f4db11813d81261bb0d11ee",
-      "bytes": 234027
+      "sha256": "91c1e7992b5567070472c5b6e2872987b0caa221314f81820ad2a8b2a800f797",
+      "bytes": 233201
     },
     "mail-encrypted-locked-phone-dark.png": {
-      "sha256": "3e11ecb6ca5f9bfaa85dd0c96eb8f0f6c7cf7acccaab0d0f5aaa1863ba75429c",
-      "bytes": 53845
+      "sha256": "2cd2d534f85b8bb810113f52c9b7c81fbd88733a02158059a670c47371922bf6",
+      "bytes": 53430
     },
     "mail-encrypted-locked-phone-light.png": {
-      "sha256": "ad88a4ffedaa56e2f7be5851c291246cb67e358647ad3e52163718549582e3b1",
-      "bytes": 58721
+      "sha256": "5f844cce1b5069d3a298b8d4ac03b6f677099b078d8493b189b8c4437fdfa928",
+      "bytes": 58257
     },
     "mail-encrypted-unsigned-phone-dark.png": {
-      "sha256": "b66ffe0b3796f62fe63aaa3bbb4be9c0192d1fd5f8080fd669ee3794b30be25e",
-      "bytes": 77781
+      "sha256": "64af7a7e47129f701957ea3e98a1be040df7506eb0fd0560d0e248484363754f",
+      "bytes": 77442
     },
     "mail-encrypted-unsigned-phone-light.png": {
-      "sha256": "02cda06b058f8648f9b8a78b857c9a6a43a26673cb6b2d529d07a0b64588c867",
-      "bytes": 81477
+      "sha256": "325d2ce0d98a0b8573d23ac7fa348743015a3a66d61de19de8cc877d0e38edc3",
+      "bytes": 81045
     },
     "mail-encrypted-wide-dark.png": {
-      "sha256": "24411f6d00af12be3a698e6a69212f5238648be4e848d509920aae79908002e3",
-      "bytes": 239597
+      "sha256": "fb1394c7bfefb9cda8fe6a202fec08f56371b4e1931388be096c90c047812a0f",
+      "bytes": 238710
     },
     "mail-encrypted-wide-light.png": {
-      "sha256": "4fbe26b0c611fddd8b5afb2daaaabbdbf5c57f41722771462f0522311e006314",
-      "bytes": 242743
+      "sha256": "7c3e08d6b38d25cd62ccc25c681ccd5bf5e60bcc8a2ca3608bc6c4cff7a7f510",
+      "bytes": 241962
     },
     "mail-exchange-account-phone-dark.png": {
       "sha256": "eab6113435c304bae720eb1c4902eda381dd00939139193dc7c2c20062fe6f53",
@@ -1039,28 +1039,28 @@
       "bytes": 109911
     },
     "mail-reader-wide-dark.png": {
-      "sha256": "399d18b30f3f949958f8487cd6172f32225d134fac50cf60ca3f342ec6ac9998",
-      "bytes": 213819
+      "sha256": "8a6b8cd56ce8221aaf98b32a3b0e84eef52bf1b369a06634677b8ddd4c020557",
+      "bytes": 212936
     },
     "mail-reader-wide-light.png": {
-      "sha256": "97d5f2e513c9a570b02ea3a6d359e1a2bac232c4da3313d02480a168c5c974ff",
-      "bytes": 216338
+      "sha256": "29e496e58594818a5bcf1c9ce27dc630f3532fc96fb5d92451077964f0ff7c88",
+      "bytes": 215560
     },
     "mail-signed-phone-dark.png": {
-      "sha256": "8178daf805b640c7cd7cb4fef4a4c8ff307976c116bfb84195310a182b4bf5c9",
-      "bytes": 86597
+      "sha256": "0c355c871d5775c97800bdbf4ba0840a2fc79b5c6fab4fc7d3d421e50cc03a0a",
+      "bytes": 86247
     },
     "mail-signed-phone-light.png": {
-      "sha256": "98f8c966140afa317d1a6b29e0480a0d20f2b647a1afcf60a146968160ec1bca",
-      "bytes": 94010
+      "sha256": "c229463fb07ae7f6f4e2388f8abcb1dbbae6b4631e90ffada12795b8c7d3e842",
+      "bytes": 93598
     },
     "mail-signed-wide-dark.png": {
-      "sha256": "857a44509f169db9065ec2da6cf1338a066b1bdd22156542ac6a3c4514c184bf",
-      "bytes": 238476
+      "sha256": "45f413b0e9551dcb56d428168086d019fe48692cf5f597929205f0a4785ba2f6",
+      "bytes": 237648
     },
     "mail-signed-wide-light.png": {
-      "sha256": "e37dce57366b883b9969f411149d7a42d97cd89612e8a66fe23543a11cada800",
-      "bytes": 241475
+      "sha256": "8a9d05c96bcd377bf85cdc2cc21b9add33ff9f905938f7a623741a53b809d8d2",
+      "bytes": 240717
     },
     "mail-subfolders-phone-dark.png": {
       "sha256": "1c2e02443e17ecc6c2a4197f50e3acb65cb8af523344b42ac7963ed63bc72777",
@@ -7248,6 +7248,58 @@
         "first-run-phone-light.png",
         "first-run-wide-dark.png",
         "first-run-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-27T13:55:11.276Z",
+      "reason": "The Date line of an open message reads day first with a 24-hour clock, as the rest of the app (issue 453). Reviewed by the builder; the 14 pictures that show the line changed, and nothing else in them.",
+      "source": {
+        "commit": "ee98d0664cbbd04ca75d71b3bb22232289fc2441",
+        "branch": "fix/0.49.1-mail",
+        "dirty": false,
+        "digest": "4b90c9e43c0ac35d3cad75416d805b46acda5357df394890f739f8bf922270cb"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "mail-conversation-wide-dark.png",
+        "mail-conversation-wide-light.png",
+        "mail-encrypted-locked-phone-dark.png",
+        "mail-encrypted-locked-phone-light.png",
+        "mail-encrypted-unsigned-phone-dark.png",
+        "mail-encrypted-unsigned-phone-light.png",
+        "mail-encrypted-wide-dark.png",
+        "mail-encrypted-wide-light.png",
+        "mail-reader-wide-dark.png",
+        "mail-reader-wide-light.png",
+        "mail-signed-phone-dark.png",
+        "mail-signed-phone-light.png",
+        "mail-signed-wide-dark.png",
+        "mail-signed-wide-light.png"
       ],
       "removed": []
     }
