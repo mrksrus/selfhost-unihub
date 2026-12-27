@@ -1781,9 +1781,12 @@ only to a person who may share the list: UniHub asks, then shares it at
 "Can add subtasks" and assigns in one step; anyone else is told to ask the
 list's owner. The person an item is given to moves it between To do, In
 progress and Done, also where they only read the list, and changes nothing
-else. The screens no longer offer "Hand back" (maintainer, 2026-12-11, for
-0.40.16): whoever may assign picks "Nobody", anyone else asks; the server
-still lets an assignee clear their own assignment. They are told when it is given to them, and
+else. On a person's list the screens offer no "Hand back" (maintainer,
+2026-12-11, for 0.40.16): whoever may assign picks "Nobody", anyone else
+asks; the server still lets an assignee clear their own assignment. On a
+group's ToDo list "Hand back task" is in the menu of a task one holds, beside
+"Take task" for a free one (maintainer, 2026-12-27): it lets go of a task and
+leaves it in progress. They are told when it is given to them, and
 whoever gave it is told when someone else finishes it or it is handed back;
 nobody below "Can edit" takes an unassigned task, except a member on their group's task list (a contributor may give their own subtask to themselves). A project is simply a task
 with subtasks: its subtasks get an assignee, a state and a due day, and
@@ -2105,8 +2108,8 @@ date it was superseded and a pointer to the replacement.
   place of a board; a click on a task's mark ticked it done at once.
 
 - **P-68 as accepted 2026-12-02: "Hand back" in the menus.** Superseded
-  2026-12-11 by the maintainer's choice to take it out of the screens
-  ([P-68](#p-68-team-tasks)). The old sentence: "The person an item is given
+  2026-12-11 by the maintainer's choice to take it out of the screens; since
+  2026-12-27 it stays on group lists ([P-68](#p-68-team-tasks)). The old sentence: "The person an item is given
   to moves it between To do, In progress and Done and may hand it back, also
   where they only read the list, and changes nothing else."
 

@@ -861,7 +861,9 @@ acted:
 - "Task for you" to the person an item is given to;
 - "Task done" to whoever gave it, when someone else sets it done;
 - "Task handed back" to whoever gave it, when its assignee hands it back.
-  The screens no longer offer "Hand back"; the server keeps the ability.
+  On a group's ToDo list the menu of a task one holds offers "Hand back task",
+  beside "Take task" for a free one; on a person's list the screens offer
+  none, though the server lets an assignee clear their own assignment.
 
 Taking an item from someone tells them nothing; the new assignee is told. A notice is delivered only
 while its recipient still reads the list (and, for "Task for you", is still
