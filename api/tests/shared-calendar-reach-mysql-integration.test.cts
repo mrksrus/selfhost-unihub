@@ -16,7 +16,7 @@ const { seedPeople } = require('./helpers/people.cts') as import('./helpers/peop
 // tasks; each person keeps their own order of a shared list.
 test('shared calendars beyond the page: reminders, change notifications, revocation, offline, search and order', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const pool = await withTestDatabase(t);
-  const { ids, clients } = await seedPeople(t, pool);
+  const { ids, groups, clients } = await seedPeople(t, pool);
   const { manager: alex, member: blair, stranger: casey } = clients;
   type Client = typeof alex;
   const notifications = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
@@ -111,6 +111,17 @@ test('shared calendars beyond the page: reminders, change notifications, revocat
     snapshot.calendars.map((calendar: FixtureValue) => [calendar.name, online.get(calendar.id)]), 'the board takes assignees offline as online');
   const found = (await call(alex, 'GET', '/api/search?q=Planning')).results.map((result: FixtureValue) => result.title).sort();
   assert.deepEqual(found, ['Planning retro', 'Planning review', 'Planning standup 3'], 'search leaves free/busy and unshared calendars out');
+  // A result opens its item: a task in ToDo, also with a date; an event, and a cancelled task ToDo does not list, in Calendar.
+  const rota = (await call(alex, 'POST', '/api/calendar/shared-calendars', { name: 'Rota', group_id: groups.support, group_tasks: true })).calendar;
+  const errand = (calendarId: string, title: string, extra: Record<string, unknown> = {}) => add(calendarId, `Errand ${title}`, { reminders: null, ...extra });
+  const errands = { event: await errand(unshared.id, 'event'), undated: await errand(unshared.id, 'undated', { is_todo_only: true }), started: await errand(unshared.id, 'started'), cancelled: await errand(unshared.id, 'cancelled'), rota: await errand(rota.id, 'rota') };
+  await call(blair, 'PUT', `/api/calendar/events/${errands.started.id}/todo-status`, { todo_status: 'in_progress' });
+  await call(blair, 'PUT', `/api/calendar/events/${errands.cancelled.id}/todo-status`, { todo_status: 'cancelled' });
+  const results = new Map<string, FixtureValue>((await call(blair, 'GET', '/api/search?q=Errand')).results.map((result: FixtureValue) => [result.entity_id, result]));
+  assert.deepEqual(Object.entries(errands).map(([name, item]) => [name, results.get(item.id).type, results.get(item.id).href]), [
+    ['event', 'calendar', `/calendar?event=${errands.event.id}`], ['undated', 'todo', `/todo?task=${errands.undated.id}`], ['started', 'todo', `/todo?task=${errands.started.id}`],
+    ['cancelled', 'todo', `/calendar?event=${errands.cancelled.id}`], ['rota', 'todo', `/todo?task=${errands.rota.id}`]]);
+  for (const item of Object.values(errands)) await call(blair, 'DELETE', `/api/calendar/events/${item.id}`);
   const todo = (await call(alex, 'GET', '/api/calendar/events?include_todos=true&respect_auto_todo=true')).events;
   assert.ok(!todo.some((event: FixtureValue) => event.calendar_id === busy.id), 'ToDo shows no task of a free/busy calendar');
   await share(busy.id, null);

@@ -73,6 +73,21 @@ describe('ToDo', () => {
     expect(screen.getByRole('radio', { name: 'All lists' })).toBeChecked();
   });
 
+  it('scrolls to the task a link names, and to the next date of a repeating task for one of its later dates', async () => {
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function () { scrolled.push((this as Element).id); };
+    try {
+      const watering = (id: string, days: number) => task(id, { series_key: 'watering', start_time: iso(days * 24 * hour), end_time: iso(days * 24 * hour + hour) });
+      vi.mocked(api.get).mockImplementation(async (path: string) => path.startsWith('/calendar/events') ? { data: { events: [...tasks, watering('week-1', 7), watering('week-2', 14)] } } : { data: { calendars: [], modules: [] } });
+      mount('/todo?task=Plan holiday');
+      await waitFor(() => expect(scrolled).toEqual(['task-Plan holiday']));
+      cleanup();
+      mount('/todo?task=week-2');
+      await waitFor(() => expect(scrolled).toEqual(['task-Plan holiday', 'task-week-1']));
+    } finally { Element.prototype.scrollIntoView = original; }
+  });
+
   // Coming back to the window asks for the list again, as a return to the page does.
   const askAgain = () => act(() => { focusManager.setFocused(false); focusManager.setFocused(true); });
   const eventsAnswer = (answer: () => Promise<{ data: unknown }>) => vi.mocked(api.get).mockImplementation(async (path: string) =>

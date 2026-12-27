@@ -17,7 +17,7 @@ search: look up, command palette, quick search, global search, spotlight, jump t
 
 ![The search for “garden” shows three results, with the task highlighted.](img:start-search-results)
 
-An email opens. For a contact or a recording, its page opens and shows what matches your words. An event or a task with a date opens **Calendar**, a task without a date **ToDo**. Look for it there.
+An email opens. For a contact or a recording, its page opens and shows what matches your words. An event opens in **Calendar**, a task in **ToDo**, where the list moves to it. A task with a date that nobody has started or been given opens in **Calendar** too.
 
 Search looks through your email, contacts, events, tasks and recordings. It does not look through Chat, files attached to emails or the Bin. To find a chat message, search inside **Chat**.
 
@@ -42,7 +42,7 @@ Related: [Find your way around](help:start-pages) · [Read without a connection]
 - Mail: subject, sender name, sender address and body text, in all folders and accounts, newest first.
 - Events and tasks: title, description and location, the person's own and those of calendars they can read. Calendars they see only as free/busy or "Times and titles" are left out.
 - Recordings: title, description, file name and chords.
-- A mail result opens the message. A contact or recording opens its page searched for the typed words. An event, or a task with a date, opens the Calendar page; a task without a date opens the ToDo page. Never the item itself.
+- A mail result opens the message. A contact or recording opens its page searched for the typed words. An event opens in Calendar, a task in ToDo. An item with a date counts as a task when it has a state (started, done, changed or moved in ToDo), is given to someone or is in a group ToDo list; otherwise it opens in Calendar, as a cancelled task does.
 
 ### Limits
 

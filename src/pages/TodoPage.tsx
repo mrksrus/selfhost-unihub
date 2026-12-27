@@ -89,9 +89,9 @@ const TodoPage = () => {
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
   const [moving, setMoving] = useState<CalendarEvent | null>(null);
   const [movingList, setMovingList] = useState<CalendarEvent | null>(null);
-  // A task linked from an email that ToDo does not list: its list is hidden from ToDo.
+  // A linked task that ToDo does not list: its list is hidden from ToDo.
   const [hiddenTask, setHiddenTask] = useState<string | null>(null);
-  // A task linked from an email, scrolled to once its row is on the page.
+  // A linked task, scrolled to once its row is on the page.
   const [linkedTask, setLinkedTask] = useState<string | null>(null);
   const actions = useTaskActions();
 
@@ -121,7 +121,7 @@ const TodoPage = () => {
     next.delete('action');
     setParams(next, { replace: true });
   }, [params, setParams]);
-  // An email's task list links here; the task opens in the view it belongs to.
+  // The search and an email's task list link here; the task opens in the view it belongs to.
   const { data: taskList, error: tasksError, isFetching: tasksFetching, isFetchedAfterMount: tasksFresh, refetch: refetchTasks } = tasksQuery;
   useEffect(() => {
     const taskId = params.get('task');
@@ -138,11 +138,13 @@ const TodoPage = () => {
       // A notice of a task given to the person opens it in "Assigned to me".
       if (linked.todo_status === 'done') next.set('view', 'done'); else if (view !== 'assigned') next.delete('view');
       next.delete('list');
-      setLinkedTask(taskId);
+      // A later date of a repeating task has no row of its own: its next date stands for it.
+      const rows = onceInLater(taskList, timezone);
+      setLinkedTask((rows.includes(linked) ? linked : rows.find(task => task.calendar_id === linked.calendar_id && task.series_key === linked.series_key && active(task) && taskSection(task, timezone) === 'later'))?.id ?? null);
     }
     setHiddenTask(linked ? null : taskId);
     setParams(next, { replace: true });
-  }, [params, setParams, view, taskList, tasksError, tasksFetching, tasksFresh, refetchTasks]);
+  }, [params, setParams, view, taskList, tasksError, tasksFetching, tasksFresh, refetchTasks, timezone]);
   const [allRows, setAllRows] = useState(false);
   const hasTasks = !!taskList;
   useEffect(() => {

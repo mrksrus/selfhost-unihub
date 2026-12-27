@@ -61,11 +61,13 @@ export = defineRoutes({
       const lang = await currentLanguage();
       const read = modules.get('calendar') ? [...await reachedCalendars(userId)].filter(([, level]) => level !== 'freebusy' && level !== 'titles').map(([id]) => id) : [];
       const [events] = await queryModule('calendar',
-        `SELECT id, title, description, start_time, is_todo_only, todo_status
-         FROM calendar_events
-         WHERE (user_id = ?${read.length ? ` OR calendar_id IN (${read.map(() => '?').join(', ')})` : ''})
-           AND (title LIKE ? OR description LIKE ? OR location LIKE ?)
-         ORDER BY start_time ASC
+        // ToDo shows the events of its lists too, so a dated item is a task only when something says so: a state, a person it is given to, a group's task list.
+        `SELECT e.id, e.title, e.start_time, e.is_todo_only, e.todo_status,
+           (e.is_todo_only OR (COALESCE(c.auto_todo_enabled, TRUE) AND (e.todo_status IS NOT NULL OR e.assignee_id IS NOT NULL OR c.group_id IS NOT NULL))) AS is_task
+         FROM calendar_events e LEFT JOIN calendar_calendars c ON c.id = e.calendar_id
+         WHERE (e.user_id = ?${read.length ? ` OR e.calendar_id IN (${read.map(() => '?').join(', ')})` : ''})
+           AND (e.title LIKE ? OR e.description LIKE ? OR e.location LIKE ?)
+         ORDER BY e.start_time ASC
          LIMIT ${perTypeLimit}`,
         [userId, ...read, like, like, like]
       );
@@ -117,10 +119,11 @@ export = defineRoutes({
         })),
         ...events.map((event) => ({
           id: `calendar:${event.id}`,
-          type: event.is_todo_only ? 'todo' : 'calendar',
+          type: Number(event.is_task) ? 'todo' : 'calendar',
           title: event.title,
           subtitle: event.is_todo_only ? 'ToDo' : isoDate(event.start_time),
-          href: event.is_todo_only ? '/todo' : '/calendar',
+          // ToDo lists no cancelled task; Calendar opens any item.
+          href: Number(event.is_task) && event.todo_status !== 'cancelled' ? `/todo?task=${encodeURIComponent(event.id)}` : `/calendar?event=${encodeURIComponent(event.id)}`,
           entity_id: event.id,
           date: isoDate(event.start_time),
           status: event.todo_status || null,

@@ -46,6 +46,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   change the task.
 - A subtask of a done or cancelled task can no longer be taken; open the task
   again first.
+- A search result for an event opens that event in Calendar, and one for a task
+  shows that task in ToDo, instead of only opening the page.
 
 ## 0.49.1 Mail
 

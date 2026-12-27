@@ -17,7 +17,7 @@ search: nachschlagen, Befehlspalette, Schnellsuche, globale Suche, Spotlight, sp
 
 ![Die Suche nach „garten“ zeigt drei Ergebnisse, die Aufgabe ist hervorgehoben.](img:start-search-results)
 
-Eine E-Mail öffnet sich. Bei einem Kontakt oder einer Aufnahme öffnet sich die zugehörige Seite und zeigt, was zu deiner Eingabe passt. Bei einem Termin oder einer Aufgabe mit Datum öffnet sich **Kalender**, bei einer Aufgabe ohne Datum **Aufgaben**. Suche den Eintrag dort.
+Eine E-Mail öffnet sich. Bei einem Kontakt oder einer Aufnahme öffnet sich die zugehörige Seite und zeigt, was zu deiner Eingabe passt. Ein Termin öffnet sich im **Kalender**, eine Aufgabe in **Aufgaben**; die Liste springt zu ihr. Eine Aufgabe mit Datum, die noch niemand gestartet oder bekommen hat, öffnet sich ebenfalls im **Kalender**.
 
 Die Suche durchsucht deine E-Mails, Kontakte, Termine, Aufgaben und Aufnahmen. Den Chat, Dateien an E-Mails und den Papierkorb durchsucht sie nicht. Eine Chat-Nachricht suchst du direkt im **Chat**.
 
@@ -42,7 +42,7 @@ Verwandt: [In UniHub zurechtfinden](help:start-pages) · [Ohne Verbindung lesen]
 - E-Mails: Betreff, Name und Adresse des Absenders und der Text, in allen Ordnern und Konten, die neuesten zuerst.
 - Termine und Aufgaben: Titel, Beschreibung und Ort, die eigenen und die aus Kalendern, die die Person lesen darf. Kalender, von denen sie nur die Verfügbarkeit oder „Zeiten und Titel“ sieht, bleiben außen vor.
 - Aufnahmen: Titel, Beschreibung, Dateiname und Akkorde.
-- Ein E-Mail-Ergebnis öffnet die Nachricht. Ein Kontakt oder eine Aufnahme öffnet die jeweilige Seite, durchsucht nach den eingegebenen Wörtern. Ein Termin oder eine Aufgabe mit Datum öffnet die Seite Kalender, eine Aufgabe ohne Datum die Seite Aufgaben, nie den Eintrag selbst.
+- Ein E-Mail-Ergebnis öffnet die Nachricht. Ein Kontakt oder eine Aufnahme öffnet die jeweilige Seite, durchsucht nach den eingegebenen Wörtern. Ein Termin öffnet sich im Kalender, eine Aufgabe in Aufgaben. Ein Eintrag mit Datum gilt als Aufgabe, wenn er einen Status hat (in Aufgaben gestartet, erledigt, geändert oder verschoben), jemandem zugewiesen ist oder in der Aufgabenliste einer Gruppe steht; sonst öffnet er sich im Kalender, ebenso eine gestrichene Aufgabe.
 
 ### Grenzen
 
