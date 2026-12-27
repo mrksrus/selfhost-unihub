@@ -420,6 +420,7 @@ export default {
   'Leave empty for a relay that takes mail from this server without a sign-in.': 'Leer lassen für ein Relay, das E-Mails von diesem Server ohne Anmeldung annimmt.',
   'Leave empty to use the address.': 'Leer lassen, um die Adresse zu verwenden.',
   'Leave it as it is': 'So lassen, wie er ist',
+  'Left a shared calendar to the organisation': 'Geteilten Kalender der Organisation überlassen',
   'Loading devices…': 'Geräte werden geladen…',
   'Loading people…': 'Personen werden geladen…',
   'Loading server mail…': 'E-Mail-Versand wird geladen…',

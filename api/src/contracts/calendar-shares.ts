@@ -73,6 +73,8 @@ export interface CalendarAccessFields {
   archived: boolean;
   view: CalendarView;
   offer: CalendarOffer | null;
+  /** The caller's own calendars: with how many people and groups each is shared. */
+  own_shares?: number;
 }
 
 // --- Events ---------------------------------------------------------------------

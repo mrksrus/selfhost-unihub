@@ -653,6 +653,14 @@ Deactivating withdraws the pending offers to the person, by them and of
 their calendars. Deleting a person also removes every share of their
 calendars that go with them.
 
+A person who deletes their own account (Settings › Delete data) is not asked:
+every UniHub calendar and task list of theirs that is shared by the time the
+deletion runs becomes an organisation calendar with its shares, by the same
+hand-over and in the transaction that deletes the person
+(`calendar.handed_over` in the security log). The dialog names them first and
+can be confirmed only once it has them. Calendars synced from a provider go
+from UniHub alone; the dialog says so when there are any.
+
 An administrator sees a person's devices (`GET /api/admin/users/:id/devices`)
 and signs one or all of them out with their password. Live connections
 close, the Android app finds itself signed out at its next request, and the
@@ -1265,7 +1273,7 @@ These routes are for the current user and require CSRF:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| DELETE | `/api/settings/account` | Delete current user and associated uploaded files; needs `{ "current_password": "..." }` (`account.delete`) |
+| DELETE | `/api/settings/account` | Delete current user and associated uploaded files; their shared UniHub calendars go to the organisation; needs `{ "current_password": "..." }` (`account.delete`) |
 | POST | `/api/settings/clear-contacts` | Delete all contacts in the list; contacts in the bin stay until it is emptied (`data.clear`) |
 | POST | `/api/settings/clear-calendar` | Delete calendar/to-do data and recreate default local calendar; events and tasks in the bin stay until it is emptied (`data.clear`, `accounts.remove`) |
 | POST | `/api/settings/clear-mail-accounts` | Delete all mail accounts with their attachment files and stored raw messages (`data.clear`, `accounts.remove`, `accounts.reset`); `409 MAIL_OPERATIONS_UNRESOLVED` while a provider change has an unresolved outcome; with calendars connected from mail, also Calendar's module switch |

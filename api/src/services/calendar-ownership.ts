@@ -289,6 +289,26 @@ async function sharedCalendarsOf(userId: string): Promise<SharedCalendarRef[]> {
   }));
 }
 
+/**
+ * In the transaction in which a person deletes their own account: each
+ * UniHub calendar of theirs shared with anyone by now goes to the
+ * organisation, so whoever it is shared with keeps it. Answers their ids.
+ */
+async function leaveSharedCalendars(cx: SqlExecutor, userId: string, req: AuthRequest | null): Promise<string[]> {
+  // A share is given under its calendar's lock: with these held, a locking read sees every one.
+  const [own] = await cx.execute<RowDataPacket[]>('SELECT id FROM calendar_calendars WHERE user_id = ? ORDER BY id FOR UPDATE', [userId]);
+  const kept: string[] = [];
+  for (const { id } of own) {
+    const row = await lockCalendar(cx, String(id));
+    const [shares] = await cx.execute<RowDataPacket[]>("SELECT 1 FROM grants WHERE resource_kind = 'calendar' AND resource_id = ? LIMIT 1 LOCK IN SHARE MODE", [id]);
+    if (!row?.local || !shares.length) continue;
+    await handOver(cx, row, null, userId, null);
+    await recordAudit({ action: 'calendar.handed_over', actorId: userId, targetUserId: userId, req, details: { calendar: row.id, to: 'organisation' } }, cx);
+    kept.push(row.id);
+  }
+  return kept;
+}
+
 /** In the transaction that deactivates a person: the offers to them, by them and of their calendars end. */
 async function withdrawOffersOf(cx: SqlExecutor, userId: string) {
   await cx.execute(`UPDATE calendar_calendars SET offer_to = NULL, offer_by = NULL
@@ -304,4 +324,4 @@ async function ownershipNotice(userId: string, calendarId: string, connection: S
   return { calendar_id: calendarId, name: String(row.name), other: row.other == null ? msg`the organisation` : String(row.other), notice };
 }
 
-export { offerCalendar, acceptOffer, withdrawOffer, adminHandOver, archiveCalendar, sharedCalendarsOf, withdrawOffersOf, ownershipNotice };
+export { offerCalendar, acceptOffer, withdrawOffer, adminHandOver, archiveCalendar, sharedCalendarsOf, leaveSharedCalendars, withdrawOffersOf, ownershipNotice };

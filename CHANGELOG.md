@@ -6,6 +6,15 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.49.3 People, administration, backups and AI access
+
+Fixes for accounts, groups and Admin.
+
+- When you delete your own account, the UniHub calendars and task lists you
+  share stay with the people you share them with, as organisation calendars.
+  The window names them before you confirm, and says that calendars from
+  Google, Microsoft 365 or another server are only removed from UniHub.
+
 ## 0.49.2 Calendar and ToDo
 
 Fixes for the calendar, tasks and their reminders. The first start runs a

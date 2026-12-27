@@ -343,6 +343,8 @@ export function auditActionLabel(entry: Pick<AuditEntry, 'action' | 'details'>) 
   if (entry.action === 'ai.connection_changed' && connection) return t('Changed what the AI connection {connection} may do', { connection });
   if (entry.action === 'ai.connection_revoked') return AI_ENDED[String(entry.details?.reason)] ?? (connection ? t('Revoked the AI connection {connection}', { connection }) : label);
   if (entry.action === 'ai.connection_refused') return AI_REFUSED[String(entry.details?.reason)] ?? label;
+  // Who deletes their own account leaves the calendars they share to the organisation.
+  if (entry.action === 'calendar.handed_over' && entry.details?.to === 'organisation') return t('Left a shared calendar to the organisation');
   if (entry.action === 'admin.data_cleared' && entry.details?.module) return `${label}: ${entry.details.module}`;
   if (entry.action === 'admin.invitation_mailed' && entry.details?.sent === false) return t('Could not mail a setup link');
   return label;

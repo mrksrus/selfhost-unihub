@@ -12,7 +12,8 @@ const { seedPeople } = require('./helpers/people.cts') as import('./helpers/peop
 // accepts; Alex as manager of Support hands over at once only a calendar
 // Support reads; administrators hand over and archive (an administrator's
 // calendar only the installation owner); and the deprovision choices
-// before Deactivate and Delete, each one call of the administrator's route.
+// before Deactivate and Delete, each one call of the administrator's route;
+// and who deletes their own account leaves what they share to the organisation.
 test('calendar ownership: offers, a manager\'s hand-over, the administrator\'s hand-over and archive, deprovision', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const pool = await withTestDatabase(t);
   const { ids, groups, clients, api, password } = await seedPeople(t, pool);
@@ -237,6 +238,26 @@ test('calendar ownership: offers, a manager\'s hand-over, the administrator\'s h
     'the colleague\'s and the organisation calendars stay whole');
   assert.ok((await call(alex, 'GET', '/api/calendar/events')).events.some((found: FixtureValue) => found.id === toOrganisation.event));
   for (const gone of [goes.id, leave.id]) assert.deepEqual([await row('SELECT 1 FROM calendar_calendars WHERE id = ?', [gone]), await grants(gone)], [undefined, []]);
+
+  // ── Ari deletes their own account: what is shared by then stays with the others, the rest goes ──
+  const late = await newCalendar(ari, ariAccount, 'Shared late');
+  const unshared = await newCalendar(ari, ariAccount, 'Not shared');
+  const caldavAccount = crypto.randomUUID(), caldavCalendar = crypto.randomUUID();
+  await pool.execute("INSERT INTO calendar_accounts (id, user_id, provider, account_email) VALUES (?, ?, 'caldav', 'ari@provider.example')", [caldavAccount, ariId]);
+  await pool.execute("INSERT INTO calendar_calendars (id, user_id, account_id, name) VALUES (?, ?, ?, 'At the provider')", [caldavCalendar, ariId, caldavAccount]);
+  const counts = async () => Object.fromEntries((await call(ari, 'GET', '/api/calendar/calendars')).calendars.filter((found: FixtureValue) => found.user_id === ariId)
+    .map((found: FixtureValue) => [found.id, found.own_shares]));
+  const shownToAri = await counts();
+  assert.deepEqual([ariCalendar.id, late.id, unshared.id, caldavCalendar].map(id => shownToAri[id]), [1, 0, 0, 0]);
+  // A share given after the dialog listed them.
+  await call(ari, 'PUT', `/api/calendar/calendars/${late.id}/shares`, { principal: { kind: 'user', id: ids.stranger }, permission: 'read' });
+  await call(ari, 'DELETE', '/api/settings/account', { current_password: password });
+  assert.deepEqual([await owners(ariCalendar.id), await owners(late.id)], [[null], [null]]);
+  assert.deepEqual([await grants(ariCalendar.id), await grants(late.id)], [[[groups.support, 'edit']], [[ids.stranger, 'only:read']]]);
+  assert.ok((await call(casey, 'GET', '/api/calendar/events')).events.some((found: FixtureValue) => found.id === late.event), 'Casey still reads it');
+  for (const gone of [unshared.id, caldavCalendar]) assert.equal(await row('SELECT 1 FROM calendar_calendars WHERE id = ?', [gone]), undefined);
+  assert.deepEqual((await rows("SELECT details FROM audit_log WHERE action = 'calendar.handed_over' AND actor_id = ?", [ariId]))
+    .map(found => (typeof found.details === 'string' ? JSON.parse(found.details) : found.details).to), ['organisation', 'organisation']);
 
   async function audits() {
     return (await rows("SELECT action, target_user_id FROM audit_log WHERE action IN ('admin.calendar_binned', 'admin.calendar_handed_over') AND target_user_id = ? GROUP BY action, target_user_id ORDER BY action",

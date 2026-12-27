@@ -25,7 +25,8 @@ import { twoFactorRequirement } from './sign-in-policies';
 import { lastActiveByUser } from './devices';
 import { endUserSessions } from './sessions';
 import { hintEveryone } from './address-books';
-import { withdrawOffersOf } from './calendar-ownership';
+import { leaveSharedCalendars, withdrawOffersOf } from './calendar-ownership';
+import { hintCalendarReach } from './calendar-shares';
 import { recordAudit, recordAuditAfter } from './audit';
 import { utcIso as iso } from './sql';
 import { msg, s } from '../i18n';
@@ -89,7 +90,7 @@ async function deleteUserNow(userId: string, { actor, actorId = null, req = null
   const mail = require('./mail') as typeof import('./mail');
   const [accounts] = await db.execute<(RowDataPacket & { id: string })[]>('SELECT id FROM mail_accounts WHERE user_id = ?', [userId]);
   const pauses: Awaited<ReturnType<typeof mail.stopOwnedMailAccountWork>>[] = [];
-  let removed: { deleted: boolean; files: Set<string>; recordingPaths: string[] };
+  let removed: { deleted: boolean; files: Set<string>; recordingPaths: string[]; keptCalendars: string[] };
   try {
     for (const account of accounts) pauses.push(await mail.stopOwnedMailAccountWork(account.id, actor === 'admin' ? 'Account deleted by an administrator' : 'Account deleted'));
     removed = await removeRows(userId, { actor, actorId, req });
@@ -100,6 +101,7 @@ async function deleteUserNow(userId: string, { actor, actorId = null, req = null
   // The person's accounts and jobs are gone, and with them their turns.
   for (const pause of pauses) await mail.endOwnedMailAccountStop(pause);
   if (!removed.deleted) throw notFound('USER_NOT_FOUND', 'User not found');
+  for (const calendarId of removed.keptCalendars) await hintCalendarReach(calendarId).catch(() => undefined);
 
   // The rows are gone; while an instance backup copies files, they go after it.
   const removal = await fileRemovalGate.run(() => removeUserFiles(userId, removed.files, removed.recordingPaths));
@@ -134,17 +136,19 @@ async function removeRows(userId: string, { actor, actorId, req }: { actor: Dele
   }
   const recordingPaths = recordings.map(row => row.storage_path).filter((value): value is string => Boolean(value));
 
-  const deleted = await withTransaction(async connection => {
+  const { deleted, keptCalendars } = await withTransaction(async connection => {
     // Under the person's row, the final check (final-step.ts): their own
     // request still allowed (account.delete), and no restore of theirs
     // admitted meanwhile.
     // An administrator's account, also their own, never the last one.
     await assertKeepsAnAdmin(connection, userId, 'delete');
     const [[person]] = await connection.execute<RowDataPacket[]>('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
-    if (!person) return false;
+    if (!person) return { deleted: false, keptCalendars: [] };
     await assertNotOwner(connection, userId, 'delete');
     if (actor === 'admin' && actorId) await assertMayChangeAdmin(connection, userId, actorId);
     await assertFinalStep(connection, { userId, policies: actor === 'self' ? ['account.delete'] : [] });
+    // An administrator chose for each before; who deletes their own account takes no shared calendar away from the others.
+    const keptCalendars = actor === 'self' ? await leaveSharedCalendars(connection, userId, req) : [];
     // Their grants go with them, and so do those on their calendars; the books they created stay, managed by administrators.
     const access = require('./access') as typeof import('./access');
     await access.removeGrantsOf(connection, { kind: 'user', id: userId });
@@ -153,9 +157,9 @@ async function removeRows(userId: string, { actor, actorId, req }: { actor: Dele
     if (result.affectedRows > 0) {
       await recordAudit({ action: actor === 'admin' ? 'admin.user_deleted' : 'auth.account_deleted', actorId, targetUserId: userId, req }, connection);
     }
-    return result.affectedRows > 0;
+    return { deleted: result.affectedRows > 0, keptCalendars };
   });
-  return { deleted, files, recordingPaths };
+  return { deleted, files, recordingPaths, keptCalendars };
 }
 
 // Never throws: the rows are gone, so a file that stays behind is reported in

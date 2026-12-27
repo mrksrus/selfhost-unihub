@@ -24,11 +24,11 @@ Ein Hinweis wie **Alle Kontakte gelöscht** erscheint.
 
 **Dein Konto**
 
-Das löscht dein Konto mit allen E-Mail-Kopien, Kontakten, Kalendern, Aufgaben und Aufnahmen. Auch Kalender, die du mit anderen teilst, werden gelöscht.
+Das löscht dein Konto mit allen E-Mail-Kopien, Kontakten, Kalendern, Aufgaben und Aufnahmen. UniHub-Kalender und Listen, die du mit anderen teilst, bleiben ihnen erhalten. Kalender von Google, Microsoft 365 oder einem anderen Server werden nur aus UniHub entfernt.
 
 1. Öffne **Einstellungen** und wähle **Daten löschen**.
 2. Tippe unter **Konto** auf **Konto löschen**.
-3. Gib dein Passwort ein und tippe auf **Konto löschen**.
+3. Das Fenster zeigt, welche Kalender und Listen du teilst. Gib dein Passwort ein und tippe auf **Konto löschen**.
 
 UniHub zeigt danach die Anmeldeseite.
 
@@ -50,7 +50,7 @@ Personen löschen ihre eigenen Daten unter Einstellungen › Daten löschen: **A
 - **Alles löschen** bei Kalender und Aufgaben löscht Termine und Aufgaben samt den Kalendern und Kalenderkonten der Person und hinterlässt einen neuen, leeren UniHub-Kalender.
 - **Alles löschen** bei E-Mail-Konten entfernt jedes E-Mail-Konto und die Kopie seiner E-Mails in UniHub. Die E-Mails auf den Servern der Anbieter bleiben unberührt.
 - **Konto löschen** verlangt das Passwort. Es löscht den Datensatz der Person und mit ihm ihre Datensätze in allen anderen Tabellen; danach die Dateien: E-Mail-Anhänge, E-Mails im Originalformat, Aufnahmen und Exporte.
-- Wer das eigene Konto löscht, übergibt nichts: Kalender, die die Person mit anderen teilt, verschwinden mit ihr, und ihr Dialog sagt das nicht. Löschst du eine Person, fragt der Dialog für jeden geteilten Kalender: jemandem übergeben, zu einem Kalender der Organisation machen oder löschen.
+- Löscht eine Person ihr eigenes Konto, wird jeder UniHub-Kalender und jede Liste, die sie teilt, zu einem Kalender der Organisation; die Freigaben bleiben, und du findest ihn unter Verwaltung › Kalender. Ihr Dialog zählt sie vorher auf. Löschst du eine Person, fragt der Dialog für jeden geteilten Kalender: jemandem übergeben, zu einem Kalender der Organisation machen oder löschen.
 - Geteilte Adressbücher, die die Person verwaltet hat, bleiben; sie gehören der Organisation.
 - Ist irgendeine App-Sperre eingeschaltet, verlangt der Abschnitt zuerst das Entsperren.
 

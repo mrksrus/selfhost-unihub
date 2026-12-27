@@ -24,11 +24,11 @@ A notice such as **All contacts deleted** appears.
 
 **Your account**
 
-This deletes your account with all its email copies, contacts, calendars, tasks and recordings. Calendars you share with others are deleted too.
+This deletes your account with all its email copies, contacts, calendars, tasks and recordings. UniHub calendars and lists you share with others stay with them. Calendars from Google, Microsoft 365 or another server are only removed from UniHub.
 
 1. Open **Settings** and choose **Delete data**.
 2. Under **Account**, press **Delete account**.
-3. Enter your password and press **Delete account**.
+3. The window lists the calendars and lists you share. Enter your password and press **Delete account**.
 
 UniHub then shows the sign-in page.
 
@@ -50,7 +50,7 @@ People delete their own data under Settings › Delete data: **Delete all** per 
 - Clearing Calendar and ToDo deletes events and tasks with the person's calendars and calendar accounts, and leaves one new, empty UniHub calendar.
 - Clearing Mail removes every mail account and UniHub's copy of its mail. Mail on the providers' servers is not touched.
 - **Delete account** asks for the password. It deletes the person's row and, with it, their rows in every other table; then the files: mail attachments, raw mail, recordings and exports.
-- A person who deletes their own account hands nothing over: calendars they share with others go with them, and their dialog does not say so. When you delete a person, the dialog asks for each shared calendar: hand it to someone, make it an organisation calendar, or delete it.
+- When people delete their own account, every UniHub calendar or list they share becomes an organisation calendar; it keeps its shares, and you find it under Admin › Calendars. Their dialog lists them first. When you delete a person, the dialog asks for each shared calendar: hand it to someone, make it an organisation calendar, or delete it.
 - Shared address books the person managed stay; they belong to the organisation.
 - With any app lock on, the section asks for the unlock first.
 

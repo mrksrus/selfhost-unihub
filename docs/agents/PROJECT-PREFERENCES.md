@@ -1377,8 +1377,12 @@ installation owner acts on administrators' calendars. Before a person is
 deactivated or deleted, an administrator decides for each of their shared
 calendars: leave it (only when deactivating, the default), hand it to a
 colleague, make it an organisation calendar (the default when deleting) or
-delete it to the bin. Administrators see other people's calendars only by
-name and counts.
+delete it to the bin. When people delete their own account, their shared
+UniHub calendars and task lists become organisation calendars too, and the
+dialog names them first; calendars from Google, Microsoft 365 or another
+server are only removed from UniHub and stay at their provider as they are
+(maintainer, 2026-12-27, for 0.49.3). Administrators see other people's
+calendars only by name and counts.
 
 Events in UniHub's own calendars can repeat (daily, weekly, monthly, yearly,
 with an interval and an end), keep their own time zone, and are changed or
