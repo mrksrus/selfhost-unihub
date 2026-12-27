@@ -1,7 +1,7 @@
 import type { Email, MailAccount } from '@/lib/mail-api';
 import { escapeHtml, plainTextToHtml, sanitizeComposeHtml } from '@/lib/mail-compose';
 import { t } from '@/i18n';
-import { formatPattern } from '@/i18n/format';
+import { messageDate } from '@/lib/mail-times';
 
 // What a new message, reply or forward starts with: an optional template, the
 // sending account's signature and the quoted message, in rich text or plain
@@ -73,10 +73,10 @@ export function responseSubject(mode: ResponseMode, subject: string | null | und
 }
 
 /** The quoted message for a reply or forward, in both formats. */
-export function quoteOf(email: Email, mode: ResponseMode) {
+export function quoteOf(email: Email, mode: ResponseMode, timeZone: string | null) {
   const label = mode === 'forward' ? t('Forwarded Message') : t('Original Message');
   const sender = email.from_name || email.from_address;
-  const date = formatPattern(new Date(email.received_at), 'PPpp');
+  const date = messageDate(email.received_at, timeZone);
   const body = email.body_text || '';
   return {
     // i18n-skip: markup around the words

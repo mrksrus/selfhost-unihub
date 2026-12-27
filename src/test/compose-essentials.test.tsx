@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import type { Email, MailAccount } from '@/lib/mail-api';
 import { userSettingsQueryOptions, type UserSettingValues } from '@/lib/settings-api';
-import { composeBody, htmlToPlainText, responseRecipients, responseSubject } from '@/lib/compose-body';
+import { composeBody, htmlToPlainText, quoteOf, responseRecipients, responseSubject } from '@/lib/compose-body';
 import { useMailCompose } from '@/hooks/use-mail-compose';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
 import { MailComposeDialog, MailComposeDialogs, MailInlineCompose } from '@/components/mail/MailCompose';
@@ -80,6 +80,10 @@ describe('reply all', () => {
     // One's own sent message goes to its recipients again; a note to oneself to oneself.
     expect(responseRecipients({ ...received, from_address: own }, 'replyAll', own)).toEqual({ to: 'Bo <bo@example.test>', cc: 'cy@example.test' });
     expect(responseRecipients({ ...received, from_address: own, to_addresses: [own], cc_addresses: [] }, 'replyAll', own)).toEqual({ to: own, cc: '' });
+  });
+
+  it('the quote names the date day first, with a 24-hour clock, in the person\'s time zone', () => {
+    expect(quoteOf(received, 'reply', 'Asia/Tokyo').text).toContain('\nDate: 10 Oct 2026, 17:00\n');
   });
 
   it('a new message without a signature starts empty, so the editor shows its placeholder', () => {

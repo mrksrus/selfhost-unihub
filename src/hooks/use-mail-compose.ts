@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { sendFailureToast } from '@/components/mail/send-failure-toast';
 import { scheduledSendToast, sendDelayToast } from '@/components/mail/scheduled-send-toast';
 import { useSessionScope } from '@/lib/session-scope';
+import { useUserTimezone } from '@/contexts/useAuth';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
 import { takeShared } from '@/lib/share';
 import { mailAccountSettingsQueryOptions, selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
@@ -109,6 +110,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   const modules = useQuery<ModulePreference[]>({ queryKey: ['modules'], queryFn: skipToken }).data;
   if (!modules?.some(module => module.id === 'mail' && module.background)) features.sendDelay = 0;
   const scope = useSessionScope();
+  const timezone = useUserTimezone();
   const [chosenAccountId, setChosenAccountId] = useState<string | null>(null);
   const connected = (id: string | null | undefined) => !!id && accounts.some(account => account.id === id && account.is_active && !account.disconnected_at);
   const fromAccountId = chosenAccountId ?? activeMailAccountId
@@ -508,7 +510,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       ...EMPTY_COMPOSE_FORM,
       ...recipients,
       subject: responseSubject(mode, email.subject),
-      body: startingBody(email.mail_account_id, defaultFormat, { quote: quoteOf(email, mode) }),
+      body: startingBody(email.mail_account_id, defaultFormat, { quote: quoteOf(email, mode, timezone) }),
     });
     if (isMobile) {
       setIsComposeOpen(true);

@@ -48,6 +48,7 @@ describe('the email peek', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show email' }));
     const peek = await screen.findByRole('dialog', { name: 'Email' });
     expect(await within(peek).findByText('IBAN DE12 3456 7890, 84.20 EUR')).toBeInTheDocument();
+    expect(within(peek).getByText('Date:').parentElement).toHaveTextContent(/^Date: 10 Oct 2026, 08:00$/);
     // The page stays where it is and readable.
     expect(screen.getByText('Task notes: pay by Friday')).toBeInTheDocument();
     expect(screen.getByTestId('where')).toHaveTextContent('/todo');

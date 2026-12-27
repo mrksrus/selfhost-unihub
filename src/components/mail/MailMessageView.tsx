@@ -14,7 +14,7 @@ import { AttachmentViewer } from '@/components/mail/AttachmentViewer';
 import { SmimeBadge } from '@/components/mail/SmimeBadge';
 import { deriveContactNameFromEmail } from '@/components/mail/mail-page-model';
 import { t } from '@/i18n';
-import { formatPattern } from '@/i18n/format';
+import { messageDate } from '@/lib/mail-times';
 
 interface Props {
   email: Email;
@@ -70,7 +70,7 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
           <div><span className="font-medium text-foreground">{t('To:')}</span> {email.to_addresses?.join(', ') || t('N/A')}</div>
           {!!email.cc_addresses?.length && <div><span className="font-medium text-foreground">{t('Cc:')}</span> {email.cc_addresses.join(', ')}</div>}
           {!!email.bcc_addresses?.length && <div><span className="font-medium text-foreground">{t('Bcc:')}</span> {email.bcc_addresses.join(', ')}</div>}
-          <div><span className="font-medium text-foreground">{t('Date:')}</span> {formatPattern(new Date(email.received_at), 'PPpp')}</div>
+          <div><span className="font-medium text-foreground">{t('Date:')}</span> {messageDate(email.received_at, timezone)}</div>
           <SmimeBadge email={email} />
         </div>
       </div>

@@ -10,6 +10,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 Fixes for reading, answering, writing and sending mail. No database upgrade.
 
+- The date in an open message and in the header of a quote reads like the
+  rest of the app: day first, 24-hour clock, in your language and time zone.
 - **Mark messages as read: On reply** marks only the email you answered, not
   copies of it in your other accounts.
 - The send delay counts from the moment the server takes the email: a device
