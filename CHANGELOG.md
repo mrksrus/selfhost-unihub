@@ -53,6 +53,9 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
 - **Discard** on a draft opened from **Drafts** drops only what was changed
   since it was opened. The draft stays as it was saved, with its files; before,
   it was deleted.
+- **Discard** pressed twice no longer leaves a new message open with "Draft
+  not found", and the question **Save this draft?** closes when its message
+  was sent meanwhile.
 - With a send delay, the notice with **Undo** stays until its time when another
   notice comes, for example after deleting an email.
 - Without a connection, **Manage folders** offers no **Add** and no **Delete**,

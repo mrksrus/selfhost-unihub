@@ -116,6 +116,19 @@ describe('a send or save that ends after its message was closed', () => {
     expect(hook.result.current.isComposeOpen).toBe(true);
     expect(hook.result.current.composeForm.subject).toBe('Unsaved B');
   });
+
+  it('Discard pressed twice closes a new message, and the second press finds its draft gone without an error', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { draft: { ...draft, id: 'draft-new' }, uploaded: [] } });
+    vi.mocked(api.delete).mockResolvedValueOnce({ data: {} }).mockResolvedValueOnce({ error: 'Draft not found', status: 404 });
+    const hook = mount();
+    act(() => hook.result.current.openCompose());
+    act(() => hook.result.current.updateComposeForm({ to: 'a@example.test', subject: 'A' }));
+    await act(async () => { await hook.result.current.saveCurrentDraft({ quiet: true }); });
+    await act(async () => { await Promise.all([hook.result.current.discardCurrentCompose(), hook.result.current.discardCurrentCompose()]); });
+    expect(api.delete).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.isComposeOpen).toBe(false);
+    expect(state.toast).not.toHaveBeenCalled();
+  });
 });
 
 // Send with a delay and Send later schedule the stored draft; Discard then keeps the draft as it was opened, so nothing may go out.
@@ -175,12 +188,17 @@ describe('Discard after the opened draft was scheduled here', () => {
     const hook = scheduled(draft);
     send(hook);
     await waitFor(() => expect(writes()).toEqual([save, 'POST /mail/drafts/draft-a/send']));
+    // Written on and closed: the question is open when the send ends.
+    act(() => hook.result.current.updateComposeForm({ subject: 'A written on' }));
+    act(() => hook.result.current.closeComposeFlow());
+    expect(hook.result.current.composeClosePromptOpen).toBe(true);
     let discarding!: Promise<void>;
     act(() => { discarding = hook.result.current.discardCurrentCompose(); });
     await act(async () => { answer.resolve({ data: { message: 'sent' } }); await discarding; });
     expect(writes()).toHaveLength(2);
     expect(state.toast.mock.calls).toEqual([[{ title: '✓ Email sent successfully' }]]);
     expect(hook.result.current.isComposeOpen).toBe(false);
+    expect(hook.result.current.composeClosePromptOpen).toBe(false);
   });
 
   it.each(['Keep editing', 'Save draft'])('%s takes back a Discard that waits for a send: nothing is restored or deleted, and what is written since is saved', async choice => {

@@ -506,6 +506,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     // Emptied again, a message leaves no draft behind of what it held before.
     if (!options.force && draftRef.current.created && !hasMeaningfulContent()) { void discardCurrentCompose(); return; }
     const target = composeReturnTo;
+    // Nothing is left to ask about, also when the message was sent while the question stood open.
+    setComposeClosePromptOpen(false);
     setIsComposeOpen(false);
     resetComposeState();
     setComposeReturnTo(null);
@@ -884,9 +886,9 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
           void invalidateMailQueries(queryClient);
         });
       }
-      else if (owner.id) await deleteDraftById(owner.id);
+      // Gone already (Discard pressed twice) is discarded too.
+      else if (owner.id) await deleteDraftById(owner.id).catch(error => { if (!(error instanceof ApiError) || error.status !== 404) throw error; });
       if (draftRef.current !== owner) return;
-      setComposeClosePromptOpen(false);
       closeComposeFlow({ force: true });
     } catch (error) {
       // Still open: its next saves go on with the same draft.
@@ -915,7 +917,6 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       .then(() => {
         // Edited again meanwhile ("Keep editing"): the newer text is not saved yet.
         if (composition !== compositionRef.current || revision !== revisionRef.current) return;
-        setComposeClosePromptOpen(false);
         closeComposeFlow({ force: true });
       })
       .catch(() => {});
