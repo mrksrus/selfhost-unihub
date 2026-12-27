@@ -84,7 +84,7 @@ export default {
   'Change a message between formatted and plain text while writing.': 'Wechselt beim Schreiben zwischen formatiertem Text und Nur-Text.',
   'Change password': 'Passwort ändern',
   'Change the UniHub PIN': 'UniHub-PIN ändern',
-  'Change the permissions of {client_name}': 'Berechtigungen von {client_name} ändern',
+  'Change the permissions of <name>{name}</name>': 'Berechtigungen von <name>{name}</name> ändern',
   'Change {client_name}': '{client_name} ändern',
   'Changing it signs out every device.': 'Eine Änderung meldet alle Geräte ab.',
   'Chat': 'Chat',

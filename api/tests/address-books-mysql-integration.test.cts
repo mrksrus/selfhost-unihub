@@ -126,7 +126,7 @@ test('shared address books: access, reach, isolation from personal contacts, cop
   assert.deepEqual(await refused(alex, 'PUT', `/api/contacts/${contact.id}`, { name: { given: 'Taken' }, version: contact.version }), [404, 'CONTACT_NOT_FOUND']);
   assert.deepEqual(await refused(alex, 'GET', `/api/contacts/${contact.id}/photo`), [404, 'PHOTO_NOT_FOUND']);
   await call(alex, 'POST', '/api/contacts/bulk-delete', { ids: [contact.id] });
-  await call(alex, 'DELETE', `/api/contacts/${contact.id}`);
+  assert.deepEqual(await refused(alex, 'DELETE', `/api/contacts/${contact.id}`), [404, 'CONTACT_NOT_FOUND']);
   assert.deepEqual(await refused(alex, 'GET', `${book}/contacts/${own.id}`), [404, 'CONTACT_NOT_FOUND']);
   assert.deepEqual(await refused(alex, 'PUT', `${book}/contacts/${own.id}`, { name: { given: 'Taken' }, version: own.version }), [404, 'CONTACT_NOT_FOUND']);
   assert.equal((await call(alex, 'GET', `${book}/contacts/${contact.id}`)).contact.name.given, 'Sam', 'the personal routes changed nothing in the book');

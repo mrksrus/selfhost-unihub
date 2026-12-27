@@ -629,8 +629,9 @@ the owner's own bin, under the owner's retention. Everyone who may edit the
 calendar lists it (`GET /api/bin?calendar=<id>`; `403` below edit), restores
 items into that calendar under the same checks as a write, deletes them for
 good and empties it (`POST /api/bin/empty` with `{ "calendar": "<id>" }`),
-each under their own Calendar switch and `bin.delete` rule. A
-calendar nobody owns keeps its items as a book's bin does (above).
+each under their own Calendar switch and `bin.delete` rule. Deleting for good
+and emptying need the owner's `bin.delete` rule as well: the stricter of the
+two holds (`403 POLICY_FORBIDS`). A calendar nobody owns keeps its items as a book's bin does (above).
 
 A restored event comes back with its row, subtasks, attendees and the
 owner's ToDo order. What other people kept for themselves is not kept:
@@ -955,7 +956,7 @@ These routes need the Calendar module, except the administrator's.
 | PUT | `/api/calendar/events/:id/todo-status` | Update `todo_status`, optionally moving time; below edit, the task's assignee ([Team tasks](#team-tasks-assigning-projects-and-boards)) |
 | PUT | `/api/calendar/events/:id/assignee` | Give, change or clear the task's assignee ([Team tasks](#team-tasks-assigning-projects-and-boards)) |
 | PUT | `/api/calendar/events/:id/rsvp` | Check a connected invitation with `preview: true` or respond as the verified invited mailbox. An arbitrary attendee email is refused |
-| DELETE | `/api/calendar/events/:id` | Move the event or task to the bin (`bin_item_id` in the answer); a synced one is deleted at its server first. `?scope=occurrence\|series` for recurring server events and UniHub series |
+| DELETE | `/api/calendar/events/:id` | Move the event or task to the bin (`bin_item_id` in the answer); a synced one is deleted at its server first. `?scope=occurrence\|series` for recurring server events and UniHub series. `404` when the person does not reach it; sent again while it is in the bin, it answers the same item |
 
 Event query parameters:
 

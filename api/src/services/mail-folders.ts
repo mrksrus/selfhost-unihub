@@ -58,7 +58,7 @@ function normalizeMailFolderSlug(value: unknown) {
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '_')
-    .replace(/^_+|_+$/g, '')
+    .replace(/^_+|(?<!_)_+$/g, '')
     .slice(0, MAIL_FOLDER_SLUG_MAX_LENGTH);
 }
 

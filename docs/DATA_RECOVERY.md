@@ -273,7 +273,8 @@ restart policy (Compose's `restart: unless-stopped`),
 and copy the `.uhib` file into its backup folder, readable by uid 10001. Its
 first administrator signs in and sees "Set up this installation" instead of
 the app: **Start with an empty installation**, or **Restore from a backup**,
-which lists the backups in the folder (date, version, size, the key's
+which says that a backup file brings its own owner account, people and rules,
+so only a file you trust should be restored, and lists the backups in the folder (date, version, size, the key's
 fingerprint; one from a newer UniHub is listed but cannot be chosen) and asks
 for the backup key and the administrator's password.
 

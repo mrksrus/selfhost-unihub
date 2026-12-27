@@ -300,6 +300,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     }
   });
 
+  let later = '';
   let first: { file: string; manifest: import('../src/services/instance-backup-format').InstanceBackupManifest };
   await t.test('a run: dump and files, removals after the dump wait at the gate, verified before it counts', async () => {
     await new Promise(resolve => setTimeout(resolve, 1100));
@@ -1011,6 +1012,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     const ticket = await download(admin, password);
     assert.equal(ticket.status, 200, JSON.stringify(ticket.body));
     assert.deepEqual([ticket.body.filename, ticket.body.size], [run.file_name, fs.statSync(file).size]);
+    later = file;
     const [[entry]] = await pool.query<RowDataPacket[]>("SELECT actor_id, details FROM audit_log WHERE action = 'admin.instance_backup_downloaded'");
     assert.deepEqual([entry.actor_id, typeof entry.details === 'string' ? JSON.parse(entry.details) : entry.details], [users.admin, { run: run.id, file: run.file_name, bytes: fs.statSync(file).size }]);
     const whole = await admin.request('GET', String(ticket.body.url));
@@ -1039,6 +1041,13 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     write(path.join(rootDirs['mail-raw'], 'stray.eml'), 'not empty');
     await assert.rejects(restoreInstanceBackup({ file: first.file, key, database }), /holds files/);
     assert.equal((await pool.query<RowDataPacket[]>('SHOW TABLES'))[0].length, 0, 'a refusal writes nothing');
+    fs.rmSync(uploads, { recursive: true, force: true });
+    // Another backup under the same name once the first is checked: nothing of it stays.
+    const swapped = path.join(scratch, 'swapped.uhib');
+    fs.copyFileSync(first.file, swapped);
+    await assert.rejects(restoreInstanceBackup({ file: swapped, key, database, print: line => { if (line.startsWith('Restoring ')) fs.copyFileSync(later, swapped); } }),
+      /changed between the check and the restore/);
+    assert.equal((await pool.query<RowDataPacket[]>('SHOW TABLES'))[0].length, 0);
     fs.rmSync(uploads, { recursive: true, force: true });
 
     const lines: string[] = [];

@@ -131,9 +131,8 @@ test('a forbidding installation policy refuses every declared route before any s
   await pool.execute("INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES ('installation', '', 'user.week_start', 'sunday', 1)");
 
   // No data-safety policy: the routes behave as before, the owner scope included.
-  // (Deleting a contact answers the same whether it was there; only the owner's goes.)
   const again = (await call(alex, 'POST', '/api/contacts', { name: { given: 'Again' } })).contact.id as string;
-  await call(blair, 'DELETE', `/api/contacts/${again}`);
+  await call(blair, 'DELETE', `/api/contacts/${again}`, undefined, 404);
   const count = async (sql: string, id: string) => Number(((await pool.query<RowDataPacket[]>(sql, [id]))[0][0]).count);
   assert.equal(await count('SELECT COUNT(*) AS count FROM contacts WHERE id = ?', again), 1, 'another user cannot delete it');
   await call(alex, 'DELETE', `/api/contacts/${again}`);

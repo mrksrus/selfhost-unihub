@@ -333,7 +333,7 @@ async function restoreInstanceBackup({ file, key, database, verifyOnly = false, 
       client.child.stdin!.end();
       await client.exited;
     };
-    await scanInstanceBackup(file, key, INSTANCE_BACKUP_ROOTS, {
+    const restored = await scanInstanceBackup(file, key, INSTANCE_BACKUP_ROOTS, {
       skip: checked.changed,
       onDatabase: async buffer => {
         const { child, exited } = startLoad();
@@ -360,7 +360,7 @@ async function restoreInstanceBackup({ file, key, database, verifyOnly = false, 
         };
       },
     });
-    if (checked.header.backup_id !== manifest.backup_id) throw new Error('The file changed between the check and the restore.');
+    if (restored.header.backup_id !== checked.header.backup_id) throw new Error('The file changed between the check and the restore.');
 
     if (manifest.scope?.synced_mail === false) await repairScopedRestore(connection, print);
     const ring = checked.keys ? await storeRestoredKeys(connection, checked.keys) : 0;

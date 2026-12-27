@@ -27,7 +27,7 @@ export function TargetLine({ target }: { target: string }) {
  * records the action.
  */
 export function PasswordConfirmDialog({ open, onClose, title, description, target, children, actionLabel, destructive = false, pending, confirmDisabled = false, onConfirm, className, onCloseAutoFocus }: {
-  open: boolean; onClose: () => void; title: string; description: ReactNode; actionLabel: string;
+  open: boolean; onClose: () => void; title: ReactNode; description: ReactNode; actionLabel: string;
   /** The person the action concerns, shown as its own line ("For Alex Example (alex@example.com)"). */
   target?: string;
   /** More to read or choose before the password, for example the fields of a schedule. */

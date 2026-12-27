@@ -57,6 +57,14 @@ describe('offline cold-start and authentication boundaries', () => {
     expect(screen.queryByText('Alice saved contact')).not.toBeInTheDocument();
     expect(await loadOfflineSession()).toBeNull();
   });
+  it('opens no saved copy while a sign-out waits for the server, and removes it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    localStorage.setItem('unihub:sign-out-pending', '1');
+    start();
+    await screen.findByText('Signed out');
+    expect(await loadOfflineSession()).toBeNull();
+    expect(localStorage.getItem('unihub:sign-out-pending')).not.toBeNull();
+  });
   it('removes offline identity and private cached content after confirmed session expiry', async () => {
     const fetchMock = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
     vi.stubGlobal('fetch', fetchMock);

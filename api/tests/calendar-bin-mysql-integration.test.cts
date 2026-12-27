@@ -12,7 +12,8 @@ const { seedPeople } = require('./helpers/people.cts') as import('./helpers/peop
 // and comes back into her calendar; in an organisation calendar the items
 // have no owner, a reader and outsiders reach none, bin.delete and the bin
 // minimum hold for the purge, and a deleted organisation calendar is purged
-// with its events, bin and shares after the shared retention.
+// with its events, bin and shares after the shared retention. Deleting for
+// good from Blair's calendar needs her rule as well as the editor's.
 test('a calendar\'s bin: editors restore, the owner sees the same item, readers none, bin.delete and the minimum hold, a deleted calendar is purged', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const pool = await withTestDatabase(t);
   const { purgeBin } = require('../dist/src/services/bin') as typeof import('../src/services/bin');
@@ -59,6 +60,26 @@ test('a calendar\'s bin: editors restore, the owner sees the same item, readers 
   assert.deepEqual([restored.calendar_id, restored.user_id, restored.subtasks.map((point: FixtureValue) => point.title)], [team.id, ids.member, ['Bring numbers']]);
   assert.deepEqual([restored.todo_status, restored.assignee?.id, restored.assigned_by_name, restored.subtasks.map((point: FixtureValue) => [point.state, point.due_date, point.assignee, point.assigned_by_name])],
     ['in_progress', ids.manager, 'Blair Member', [['in_progress', '2031-05-03', null, null]]]);
+
+  // ── Deleting for good from Blair's calendar needs Blair's rule too: the stricter of hers and Alex's holds ──
+  const deleteFrom = async (client: Client, title: string) => (await call(client, 'DELETE', `/api/calendar/events/${(await event(blair, team.id, title)).id}`)).bin_item_ids[0];
+  const [firstItem, secondItem] = [await deleteFrom(alex, 'First'), await deleteFrom(alex, 'Second')];
+  await policy('bin.delete', 'forbidden');
+  await call(blair, 'DELETE', `/api/bin/${firstItem}`, undefined, 403);
+  await clearPolicies();
+  // Blair's group forbids it; Alex is in none of its groups.
+  await pool.execute('DELETE FROM org_group_members WHERE user_id = ? AND group_id = ?', [ids.manager, groups.support]);
+  await policy('bin.delete', 'forbidden', groups.support);
+  for (const [method, url, body] of [['DELETE', `/api/bin/${firstItem}`, undefined], ['POST', '/api/bin/empty', { calendar: team.id }]] as const) {
+    const refused = await call(alex, method, url, body, 403);
+    assert.deepEqual([refused.code, refused.error], ['POLICY_FORBIDS', 'The rules for this calendar\'s owner do not allow deleting its items for good.']);
+  }
+  await call(casey, 'DELETE', `/api/bin/${firstItem}`, undefined, 404);
+  assert.equal((await binOf(alex, team.id)).items.length, 2, 'both stay, and can be restored');
+  await clearPolicies();
+  assert.equal((await call(alex, 'DELETE', `/api/bin/${firstItem}`)).deleted, 1);
+  assert.equal((await call(alex, 'POST', '/api/bin/empty', { calendar: team.id })).deleted, 1);
+  assert.equal(await count('SELECT COUNT(*) AS n FROM bin_items WHERE id = ?', [secondItem]), 0);
 
   // ── An organisation calendar: items without an owner, editors only ──
   const company = (await call(admin, 'POST', '/api/calendar/shared-calendars', { name: 'Company' })).calendar;

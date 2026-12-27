@@ -69,7 +69,8 @@ export function useEventActions() {
       if (binItemIds.length) bin.movedToBin(which === 'series' ? t('The series') : t('1 event'), binItemIds);
       else if (!scope.ended) toast({ title: which === 'occurrence' ? t('Occurrence deleted') : t('Event deleted'), description: t('It was deleted for good; nothing went to the bin.') });
     },
-    onError: failed(t('Could not delete the event')),
+    // It may be gone already: the list then shows so.
+    onError: error => { refresh(); failed(t('Could not delete the event'))(error); },
   });
 
   // Cancels a move whose new copy is not confirmed yet (the event stays in

@@ -559,8 +559,8 @@ Tickets work like this:
 - `GET /api/files/tickets/<token>` needs no cookie; its first use must come
   within 60 seconds of issue. Each request checks again that the session is live, the
   user active, the module on, the device of the session
-  not short of the app lock the person's policies require, and the file the
-  user's, then streams it as `attachment` with `nosniff`, a sandbox CSP and
+  not short of the app lock and the person not short of the two-factor
+  sign-in their policies require, and the file the user's, then streams it as `attachment` with `nosniff`, a sandbox CSP and
   `no-store`.
 - A `mail-attachment` ticket answers once: the row is deleted before the file
   is sent, so a second request, even during the first, gets 410, and no byte

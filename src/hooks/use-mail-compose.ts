@@ -34,6 +34,8 @@ type RecipientField = 'to' | 'cc' | 'bcc';
 const EMPTY_COMPOSE_FORM: ComposeForm = { to: '', cc: '', bcc: '', subject: '', body: '' };
 /** A recipients field as it is sent: without empty entries and names typed without an address. */
 const sendable = (value: string) => addressedRecipients(value).join(', ');
+/** A link's recipients as bare addresses: a name the link brings could pass itself off as the address. */
+const linkRecipients = (value: string | null) => addressedRecipients(value ?? '').map(recipientAddress).join(', ');
 
 const fileToBase64 = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -248,9 +250,9 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     partsRef.current = linkBody ? { intro: { html: null, text: linkBody } } : {};
     setComposeForm({
       ...EMPTY_COMPOSE_FORM,
-      to: params.get('to') || '',
-      cc: params.get('cc') || '',
-      bcc: params.get('bcc') || '',
+      to: linkRecipients(params.get('to')),
+      cc: linkRecipients(params.get('cc')),
+      bcc: linkRecipients(params.get('bcc')),
       subject: (shared ? shared.title.replace(/\s*[\r\n]+\s*/g, ' ') : params.get('subject')) || '',
       body: linkBody ? (defaultFormat === 'plain' ? linkBody : plainTextToHtml(linkBody)) : '',
     });

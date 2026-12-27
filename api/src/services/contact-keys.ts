@@ -28,7 +28,7 @@ const emailKey = (value: string) => bounded(fullEmailKey(value));
 
 // A web address without its scheme and trailing slash, so http/https and
 // "example.org/" compare equal.
-const fullUrlKey = (value: string) => value.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/\/+$/, '');
+const fullUrlKey = (value: string) => value.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/(?<!\/)\/+$/, '');
 
 const fullTextKey = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
 

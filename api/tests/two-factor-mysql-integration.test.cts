@@ -119,11 +119,17 @@ test('2FA setup signs out other devices, an unreadable secret keeps recovery cod
       assert.equal(((await authRoutes['GET /api/auth/2fa/status'].handler(request('person-current') as FixtureValue, person)) as FixtureValue).enabled, false);
       assert.deepEqual(await sessions(person), ['person-current', 'person-laptop']);
     }
-    const enabled = await confirm({ code: otp(setup.secret), current_password: 'synthetic-person-password' });
+    const setupCode = otp(setup.secret);
+    const enabled = await confirm({ code: setupCode, current_password: 'synthetic-person-password' });
     assert.equal((enabled as With<typeof enabled, 'enabled'>).enabled, true);
     assert.equal((enabled as With<typeof enabled, 'recoveryCodes'>).recoveryCodes.length, 10);
     assert.deepEqual(await sessions(person), ['person-current']);
     assert.deepEqual(await authRoutes['GET /api/auth/2fa/status'].handler(request('person-current') as FixtureValue, person), { enabled: true, recoveryCodesRemaining: 10, secretReadable: true });
+
+    // The code that confirmed the set-up is used: it signs nobody in.
+    const withSetupCode = await authRoutes['POST /api/auth/2fa/login'].handler(request() as FixtureValue, null,
+      { challenge_token: await createTwoFactorLoginChallenge(person, request() as FixtureValue), code: setupCode } as FixtureValue, response() as FixtureValue);
+    assert.deepEqual([(withSetupCode as FixtureValue).status, await sessions(person)], [401, ['person-current']]);
 
     // A secret stored under another ENCRYPTION_KEY cannot be read. Status says so,
     // regenerating refuses without using up the recovery code, and sign-in with one still works.

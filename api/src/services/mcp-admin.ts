@@ -247,9 +247,13 @@ function buildAdminServer(caller: AiCaller) {
     description: 'Reviews an open finding: fine (the person\'s next sign-in from that network is quiet) or end (the device it names is signed out). Ask the administrator first.',
     inputSchema: input<{ finding_id: string; decision: 'fine' | 'end' }>({ finding_id: ID, decision: { type: 'string', enum: ['fine', 'end'] } }, ['finding_id', 'decision']),
     annotations: CHANGE(true),
-  }, async ({ finding_id, decision }) => run(caller, 'users.manage', async () => ({
-    finding: decision === 'fine' ? await markFine(caller.userId, finding_id, null) : await endFinding(caller.userId, finding_id, null),
-  })));
+  }, async ({ finding_id, decision }) => {
+    // Ending a finding signs a device out, so one about the connection's own person is theirs to end.
+    const [own] = await db.execute<RowDataPacket[]>('SELECT user_id FROM security_findings WHERE id = ? AND user_id = ?', [finding_id, caller.userId]);
+    return (decision === 'end' ? selfRefusal(caller, own.map(row => String(row.user_id))) : null) ?? run(caller, 'users.manage', async () => ({
+      finding: decision === 'fine' ? await markFine(caller.userId, finding_id, null) : await endFinding(caller.userId, finding_id, null),
+    }));
+  });
 
   server.registerTool('admin_replace_network_label', {
     title: 'Replace a network label',

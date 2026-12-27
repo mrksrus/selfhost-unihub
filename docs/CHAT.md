@@ -65,8 +65,11 @@ around UniHub, and why, is one table in
 **That rests on the passphrase.** The key backup is in the database. Someone
 with a copy of the database or a backup can try passphrases offline, as fast
 as their hardware allows: 600,000 rounds slow each guess but do not limit how
-many. Chat accepts any passphrase of 12 characters, a weak one too, so choose
-a long one of several unrelated words.
+many. A new passphrase has at least 12 characters and is refused while it is
+rated weak (one kind of character below 16, or hardly any different ones).
+That is a rough check, so choose a long one of several unrelated words. A weak
+passphrase chosen before 0.49.0 still opens the chats; replace it under
+Settings › Chat.
 
 **It does not protect** against a server that someone has changed to attack
 its users. Every UniHub client runs code the server hands it: the browser

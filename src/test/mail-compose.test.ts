@@ -6,7 +6,7 @@ describe('mail compose boundaries', () => {
     expect(plainTextToHtml('<script>alert(1)</script>\n\nhello & goodbye')).toBe('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p><p>hello &amp; goodbye</p>');
   });
   it('never navigates the composer return link to another site or login', () => {
-    for (const href of ['//evil.test', 'https://evil.test', '/auth', '/auth?next=/mail']) expect(sanitizeReturnTo(href)).toBeNull();
+    for (const href of ['//evil.test', '/\\evil.test', '/\t/evil.test', 'https://evil.test', '/auth', '/auth?next=/mail']) expect(sanitizeReturnTo(href)).toBeNull();
     expect(sanitizeReturnTo('/contacts?search=alice')).toBe('/contacts?search=alice');
   });
   it('opens a stored draft as inert HTML while keeping everything the toolbar writes', () => {

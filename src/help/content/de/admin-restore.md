@@ -15,6 +15,8 @@ Wiederhergestellt wird in eine neue, leere Installation mit eigenen Volumes; ein
 
 Chat-Nachrichten, die neuer sind als das Backup, gehen verloren, auch auf den Geräten, die sie hatten.
 
+Eine Backup-Datei bringt ihr eigenes Inhaberkonto, ihre Personen und ihre Regeln mit. Stelle nur eine Datei wieder her, der du vertraust.
+
 Die Schritte auf der Seite, mit der `.uhib`-Datei und ihrem Backup-Schlüssel, stehen in [Backups und Wiederherstellung](help:admin-backups).
 
 **Per Befehl**

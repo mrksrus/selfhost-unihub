@@ -216,6 +216,14 @@ test('file tickets: one use without a cookie, owner-bound, refused when expired,
     const resumedWithCookie = await fetchTicket(backupTicket.url, { Range: 'bytes=0-9', 'If-Range': etag!, Cookie: owner.cookie() });
     assert.equal(resumedWithCookie.status, 206);
     assert.ok(resumedWithCookie.body.equals(whole.body.subarray(0, 10)));
+    // Two-factor sign-in required, the days to set it up over: an open download stops too.
+    await pool.execute(`INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked)
+      VALUES ('installation', '', 'policy.auth.two_factor', 'required', 0)`);
+    await pool.execute('UPDATE users SET two_factor_required_since = UTC_TIMESTAMP() - INTERVAL 8 DAY WHERE id = ?', [ids.owner]);
+    const withoutTwoFactor = await fetchTicket(backupTicket.url, { Range: 'bytes=0-9', 'If-Range': etag! });
+    assert.deepEqual([withoutTwoFactor.status, JSON.parse(withoutTwoFactor.body.toString()).code], [403, 'TWO_FACTOR_REQUIRED']);
+    await pool.execute("DELETE FROM setting_policies WHERE setting_key = 'policy.auth.two_factor'");
+    await pool.execute('UPDATE users SET two_factor_required_since = NULL WHERE id = ?', [ids.owner]);
     assert.notEqual((await pool.query<RowDataPacket[]>('SELECT downloaded_at FROM data_export_jobs WHERE id = ?', [backupId]))[0][0].downloaded_at, null);
     // The grant is for this archive and this session only, and ends with it.
     const strangerJob = crypto.randomUUID();

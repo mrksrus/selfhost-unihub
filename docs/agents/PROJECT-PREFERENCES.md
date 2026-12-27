@@ -1134,7 +1134,8 @@ applies. Where a rule has no order (the mode of new mail accounts, deleting at
 the provider), a group's value holds only when the person's groups agree;
 otherwise Everyone's value holds and the Policies page flags the disagreement.
 The changed-rules notice reaches only the people whose own rules changed.
-Relaxing a rule for one group stays a parking-lot idea.
+Deleting for good from the bin of another person's calendar needs the owner's
+rule as well as the acting person's (2026-12-27, for 0.49.0). Relaxing a rule for one group stays a parking-lot idea.
 
 #### P-37 One owner, who alone manages the administrators
 
@@ -1415,6 +1416,9 @@ Devices that were in Chat before the rule stay in their chats. "Start a new
 key" is refused while another device of the person is in Chat and signed in;
 it asks for the account password only, never around two-factor sign-in (the
 session needed it), and an administrator can sign a lost device out.
+
+A new chat passphrase rated "Weak" is refused; one chosen earlier still opens
+the chats (maintainer, 2026-12-27, for 0.49.0).
 
 #### P-48 Calls are internal and can be answered while UniHub is locked
 

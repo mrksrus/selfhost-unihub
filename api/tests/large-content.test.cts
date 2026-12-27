@@ -1,0 +1,48 @@
+import type { FixtureValue } from './helpers/test-types.cts';
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const { withoutStyles, withoutTags } = require('../dist/src/services/html-text') as typeof import('../src/services/html-text');
+const { addressesOf } = require('../dist/src/services/mail-threading') as typeof import('../src/services/mail-threading');
+const { rewriteInlineAttachments } = require('../dist/src/services/mail-attachments') as typeof import('../src/services/mail-attachments');
+const { normalizeMailFolderSlug } = require('../dist/src/services/mail-folders') as typeof import('../src/services/mail-folders');
+const { valueKey } = require('../dist/src/services/contact-keys') as typeof import('../src/services/contact-keys');
+const { importCalendar } = require('../dist/src/services/calendar-import') as typeof import('../src/services/calendar-import');
+const { parseMessage } = require('../dist/src/services/mail-engine/content') as typeof import('../src/services/mail-engine/content');
+const { isMeeting } = require('../dist/src/services/calendar-sync') as typeof import('../src/services/calendar-sync');
+
+// One process answers everybody, so mail and imported files of any shape are read
+// in time that grows with their size, not with its square (minutes for these inputs).
+const MB = 1024 * 1024;
+const filled = (text: string, size = MB) => text.repeat(Math.floor(size / text.length));
+async function quickly<T>(name: string, work: () => T | Promise<T>) {
+  const started = performance.now();
+  const result = await work();
+  const took = performance.now() - started;
+  assert.ok(took < 2000, `${name} took ${Math.round(took)} ms`);
+  return result;
+}
+
+test('large content of any shape is read within two seconds', async () => {
+  for (const text of ['<style', '<style>', '<script ', '</style', '<', '<a ']) await quickly(`HTML of ${text}`, () => withoutTags(withoutStyles(filled(text))));
+  await quickly('a recipient of @ signs', () => addressesOf([`<${filled('a@')}`]));
+  await quickly('a folder name of underscores', () => normalizeMailFolderSlug(`a${filled('_')}b`));
+  await quickly('a web address of slashes', () => valueKey('url', `https://example.test${filled('/')}x`));
+  await quickly('a description of reminder words', () => assert.equal(isMeeting(`\nDESCRIPTION:${filled('BEGIN:VALARM')}\nATTENDEE:mailto:a@example.test`), true));
+  await quickly('a calendar file of unfinished time zones', () => assert.rejects(
+    importCalendar('person', { ics: `BEGIN:VCALENDAR\n${filled('BEGIN:VTIMEZONE\n', MB / 2 - 100)}` }), { code: 'CALENDAR_FILE_INVALID' }));
+  const images = Array.from({ length: 1000 }, (_, index) => ({ id: `stored-${index}`, content_id: `<picture${index}@example.test>` }));
+  await quickly('a message with a thousand inline images', () => rewriteInlineAttachments(filled('cid:picture'), images));
+  const lengths = Array.from({ length: 255 }, (_, index) => ({ id: `stored-${index}`, content_id: 'x'.repeat(index + 1) }));
+  for (const text of ['cid:=', `cid:${'y'.repeat(255)}`]) await quickly(`inline images of every id length, ${text.length}`, () => rewriteInlineAttachments(filled(text), lengths));
+  await quickly('HTML of one long word', () => parseMessage(Buffer.from(`Content-Type: text/html\r\n\r\n${filled('synthetic<td>')}`)));
+});
+
+test('mail HTML becomes its visible text, and each inline image its own attachment', () => {
+  const text = (html: string) => withoutTags(withoutStyles(html)).replace(/\s+/g, ' ').trim();
+  assert.equal(text('<style>p{color:red}</style><p>Hello <b class="x">you</b></p><script src="a.js">run()</script > 5 < 6'), 'Hello you 5 < 6');
+  assert.equal(text('<p>Seen</p><style>p{} <p>never closed'), 'Seen');
+  const stored = (html: string) => rewriteInlineAttachments(html, [{ id: 'one', content_id: '<img1>' }, { id: 'ten', content_id: '<img10>' }, { id: 'none', content_id: null }] as FixtureValue);
+  assert.equal(stored('<img src="cid:img10"><i style="background:url(cid:IMG1) url(cid:img10)"><img src="cid:other">'),
+    '<img src="/api/mail/attachments/ten"><i style="background:url(/api/mail/attachments/one) url(/api/mail/attachments/ten)"><img src="cid:other">');
+  assert.equal(stored(''), null);
+});

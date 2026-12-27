@@ -64,8 +64,8 @@ Settings › AI access shows: `https://<UniHub's address>/api/mcp`. Then:
    **Connect** page. Someone not signed in signs in first, with
    two-factor authentication, and comes back to the request (in the same
    tab, within ten minutes).
-2. The page names the app as it calls itself and the address it returns to,
-   warns about what connecting means, and offers **What it may do**: each
+2. The page names the app as it calls itself, shows the address it returns
+   to on a line of its own, warns about what connecting means, and offers **What it may do**: each
    module Off, Read or Read and write, Read until the person chooses, levels
    above the administrator's greyed with the reason. An administrator with
    Administrator AI access on chooses between their own data and
@@ -86,8 +86,8 @@ there is no outside identity service and no pasted token.
 | Step | |
 | --- | --- |
 | Discovery | `/api/mcp` answers 401 with `WWW-Authenticate: Bearer resource_metadata=…`; `/.well-known/oauth-protected-resource` (also `…/api/mcp`, RFC 9728) and `/.well-known/oauth-authorization-server` (RFC 8414). All of them answer 404 while AI access is off. |
-| Registration | Dynamic client registration only (RFC 7591) at `/api/ai/oauth/register`: a public client with one to five redirect addresses, https or http on a loopback address. A client that only offers a Client ID Metadata Document, possibly Claude Code, may not connect. |
-| Authorisation | The authorisation code flow with PKCE S256 and the `resource` parameter; the answer carries `state` and `iss`. A code lasts 60 seconds and works once; used again, the connection it made is revoked. |
+| Registration | Dynamic client registration only (RFC 7591) at `/api/ai/oauth/register`: a public client with one to five redirect addresses, https or http on a loopback address. Its name is kept without control and direction characters, at most 100 characters. A client that only offers a Client ID Metadata Document, possibly Claude Code, may not connect. |
+| Authorisation | The authorisation code flow with PKCE S256 and the `resource` parameter; the answer carries `state` and `iss`. A code lasts 60 seconds and works once; used again, the connection it made is revoked, also when the first use was still being saved. |
 | Tokens | `/api/ai/oauth/token` (form-encoded): an opaque access token for one hour and a refresh token that rotates with each use. The previous refresh token works for 60 seconds more (a lost answer); used later, the connection is revoked. `/api/ai/oauth/revoke` (RFC 7009) ends the connection. UniHub stores only hashes. |
 | MCP | `POST /api/mcp` with `Authorization: Bearer …`, one request and one plain JSON answer, no streams and no sessions (the 2026-07-28 revision and the 2025 ones). GET and DELETE answer 405. |
 
@@ -134,6 +134,9 @@ A draft the person opens and sends in UniHub is the person's message and
 carries no notice, whoever wrote it. The notice is plain text at the top:
 the plain-text part always carries it, but styling in HTML the assistant
 writes itself can hide it in the HTML part.
+
+HTML an assistant writes, in a draft or a message, may not contain images.
+The assistant is told to leave them out; the person can add pictures.
 
 Choosing to send without the notice is an ordinary policy save with the
 administrator's password; the security log records who saved it. Whether
@@ -221,8 +224,8 @@ recorded as the AI's:
 
 It never deletes, never changes roles, backups, policies, sign-in methods or
 invites, and never reaches chat. It cannot act on its own person
-(deactivate, sign out, change their groups), so it cannot lift its own
-limits. Text from logs and people comes back as data fields cut to length.
+(deactivate, sign out, also by ending a finding about them, change their
+groups), so it cannot lift its own limits. Text from logs and people comes back as data fields cut to length.
 
 ## Prompt injection
 

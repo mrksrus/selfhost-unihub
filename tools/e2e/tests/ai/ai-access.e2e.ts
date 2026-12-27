@@ -120,8 +120,8 @@ test('[43-01] a person connects an AI client through sign-in with two-factor aut
   }), 'add the mail account');
   const accountId = account.account?.id ?? account.id!;
   const { secret } = ok(await own<{ secret: string }>('POST', '/api/auth/2fa/setup/start', {}), 'start two-factor set-up');
-  const code = authenticator(secret);
   ok(await own('POST', '/api/auth/2fa/setup/confirm', { secret, code: authenticatorCode(secret), current_password: signInPassword }), 'turn two-factor authentication on');
+  const code = authenticator(secret);
   const subject = `For the assistant ${runId()}`;
   await sendMail({ from: outside.sam, to: [mailbox], subject, text: 'Please answer Sam about the synthetic report.' });
   const confirmRules = async () => {
@@ -162,7 +162,8 @@ test('[43-01] a person connects an AI client through sign-in with two-factor aut
     await screen.getByLabel('Authentication code').fill(await code());
     await screen.getByRole('button', 'Verify and sign in').tap();
     await expect(screen.getByRole('heading', 'Connect an AI app')).toBeVisible();
-    await expect(screen.getByText(/^This app calls itself Synthetic Agent \(127\.0\.0\.1:\d+\)\./)).toBeVisible();
+    await expect(screen.getByText(/^This app calls itself Synthetic Agent\./)).toBeVisible();
+    await expect(screen.getByText(/^127\.0\.0\.1:\d+$/)).toBeVisible();
     await expect(screen.getByText(person.email, { exact: false })).toBeVisible();
 
     // Mail to read only; nothing else.

@@ -1,11 +1,12 @@
 import type { RouteRequest } from '../types';
 import type { ContactListResponse, ContactResponse } from '../contracts/contacts';
-import { clientError } from '../http/errors';
+import { clientError, notFound } from '../http/errors';
 import { defineRoutes } from '../http/route';
 import { log } from '../log';
 import {
   listContacts, getContact, createContact, updateContact, setFavorite, bulkUpdateContacts,
 } from '../services/contacts';
+import { alreadyBinned } from '../services/bin';
 import { moveContactsToBin } from '../services/contact-merge';
 import { withAlsoIn } from '../services/address-books';
 import { msg, type Msg } from '../i18n';
@@ -81,8 +82,10 @@ export = defineRoutes({
   // deleting them for good is the bin's (bin.delete, F13).
   'DELETE /api/contacts/:id': { ...contactRoute, gates: 'background-sync', handler: async (req: Request, userId: string) => {
     try {
-      const { binItemIds } = await moveContactsToBin(userId, [req.params.id]);
-      return { message: 'Contact moved to the bin', bin_item_ids: binItemIds };
+      const { deleted, binItemIds } = await moveContactsToBin(userId, [req.params.id]);
+      const ids = deleted ? binItemIds : await alreadyBinned(userId, ['contact'], req.params.id);
+      if (!ids) throw notFound('CONTACT_NOT_FOUND', 'Contact not found');
+      return { message: 'Contact moved to the bin', bin_item_ids: ids };
     } catch (error) { return failed(error, 'Failed to delete contact'); }
   } },
 

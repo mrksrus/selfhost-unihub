@@ -91,6 +91,9 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.equal(registered.status, 201);
   assert.equal(registered.body.token_endpoint_auth_method, 'none');
   const clientId = registered.body.client_id as string;
+  // A name keeps no line break and no character that turns the text around it; without a visible one it is a missing name.
+  const named = async (client_name: string) => (await register({ client_name, redirect_uris: ['https://agent.example.test/cb'] })).body.client_name;
+  assert.deepEqual([await named('Claude\u202e\n'), await named(`${'\u200b'.repeat(99)}Claude`), await named('\u2066\u200b')], ['Claude', 'Claude', 'AI client']);
   // A client that never connected stays 30 days, like a connection.
   const idle = (await register({ client_name: 'Idle Agent', redirect_uris: ['https://idle.example.test/cb'] })).body.client_id;
   const kept = async (age: number) => {
@@ -155,6 +158,15 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   const now = Date.now;
   Date.now = () => now() + 61000;
   try { assert.equal((await exchange(late)).body.error, 'invalid_grant', 'expired'); } finally { Date.now = now; }
+  // Used again while the first use is still being saved (it waits for the person's row): the connection it makes ends too.
+  const raced = codeOf(await approve(casey, ids.stranger, verifier, { levels: { calendar: 'read' } }));
+  const holder = await pool.getConnection();
+  await holder.beginTransaction();
+  await holder.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [ids.stranger]);
+  const uses = [exchange(raced), exchange(raced)];
+  try { assert.equal((await Promise.race(uses)).body.error, 'invalid_grant'); } finally { await holder.rollback(); holder.release(); }
+  assert.deepEqual((await Promise.all(uses)).map(reply => reply.body.error), ['invalid_grant', 'invalid_grant']);
+  assert.equal((await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS live FROM ai_connections WHERE user_id = ? AND revoked_at IS NULL', [ids.stranger]))[0][0].live, 0);
   const good = codeOf(await approve(blair, ids.member, verifier, { levels: { calendar: 'read', mail: 'read' } }));
   const tokens = await exchange(good);
   assert.equal(tokens.status, 200);
@@ -354,6 +366,17 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.equal(refusalOf(await tool('admin_set_person_active', { person_id: ids.revoked, active: true })), null);
   assert.equal(refusalOf(await tool('admin_add_group_members', { group_id: finance, person_ids: [ids.revoked] })), null);
   assert.equal(refusalOf(await tool('admin_remove_group_member', { group_id: finance, person_id: bootstrap.id.toUpperCase() })), 'AI_SELF_UNREACHABLE', 'its own groups set its own AI limits');
+  // Ending a finding signs its device out: refused for the connection's own administrator, done for anyone else.
+  const finding = async (userId: string) => {
+    const device = crypto.randomUUID(), findingId = crypto.randomUUID();
+    await pool.execute("INSERT INTO devices (id, user_id, kind) VALUES (?, ?, 'web')", [device, userId]);
+    await pool.execute("INSERT INTO sessions (user_id, token, device_id, expires_at) VALUES (?, ?, ?, UTC_TIMESTAMP() + INTERVAL 1 DAY)", [userId, crypto.randomBytes(32).toString('hex'), device]);
+    await pool.execute("INSERT INTO security_findings (id, rule, dedupe_key, user_id, device_id, details) VALUES (?, 'new-device', ?, ?, ?, '{}')", [findingId, findingId, userId, device]);
+    return { findingId, signedIn: async () => (await pool.query<RowDataPacket[]>('SELECT id FROM sessions WHERE device_id = ?', [device]))[0].length === 1 };
+  };
+  const [ownFinding, otherFinding] = [await finding(bootstrap.id), await finding(ids.revoked)];
+  assert.deepEqual([refusalOf(await tool('admin_review_finding', { finding_id: ownFinding.findingId, decision: 'end' })), await ownFinding.signedIn()], ['AI_SELF_UNREACHABLE', true]);
+  assert.deepEqual([refusalOf(await tool('admin_review_finding', { finding_id: otherFinding.findingId, decision: 'end' })), await otherFinding.signedIn()], [null, false]);
   for (const action of ['admin.user_deactivated', 'admin.user_activated', 'group.member_added']) {
     const entry = (await audit(action)).find(row => row.source === 'ai')!;
     assert.deepEqual([entry.actor_id, entry.target_user_id, entry.source, detailsOf(entry).connection], [bootstrap.id, ids.revoked, 'ai', adminConnection.id], action);
@@ -496,6 +519,12 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
 
   // The person's own data; another person's is not found, read or written.
   assert.equal((await tool(mine, 'mail_read_message', { id: blairMail })).text, 'Synthetic body text');
+  // A large message without a text part is turned into text without holding up the server.
+  const largeMail = await message(ids.member, account, 'Large');
+  await pool.execute("UPDATE emails SET body_text = NULL, folder = 'archive', body_html = CONCAT('<style>p{}</style><p>Large text</p>', REPEAT(?, 200000)) WHERE id = ?", ['\u00a0<style', largeMail]);
+  const readingSince = performance.now();
+  assert.match((await tool(mine, 'mail_read_message', { id: largeMail })).text, /^Large text/);
+  assert.ok(performance.now() - readingSince < 2000, `took ${Math.round(performance.now() - readingSince)} ms`);
   assert.deepEqual((await tool(mine, 'mail_search_messages', { folder: 'inbox' })).messages.map((row: FixtureValue) => row.id), [blairMail]);
   assert.equal((await tool(mine, 'contacts_get', { id: blairContact })).contact.name.given, 'Robin');
   assert.equal((await tool(mine, 'calendar_get_item', { id: blairEvent.id })).item.title, 'Blair review');
@@ -510,8 +539,7 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     ['mail_move_to_trash', { ids: [caseyMail] }], ['contacts_move_to_bin', { id: caseyContact }], ['calendar_update_item', { id: caseyEvent.id, title: 'Taken' }],
     ['calendar_move_to_bin', { id: caseyEvent.id }], ['recordings_update', { id: caseyMemo.id, title: 'Taken' }], ['recordings_move_to_bin', { id: caseyMemo.id }]] as const) {
     const answer = await tool(mine, name, args);
-    // A bin answers an id it does not reach as the app does: nothing moved.
-    assert.ok(answer.refused || (Array.isArray(answer.bin_item_ids) && !answer.bin_item_ids.length), `${name}: ${JSON.stringify(answer).slice(0, 200)}`);
+    assert.ok(answer.refused, `${name}: ${JSON.stringify(answer).slice(0, 200)}`);
   }
   assert.deepEqual((await query('SELECT folder, is_starred FROM emails WHERE id = ?', [caseyMail]))[0], { folder: 'inbox', is_starred: 0 });
   assert.equal((await query('SELECT title FROM calendar_events WHERE id = ?', [caseyEvent.id]))[0].title, 'Casey review');
@@ -593,6 +621,11 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.equal((await send()).refused, 'AI_DRAFTS_ONLY');
   const second = await tool(mine, 'mail_save_draft', { account_id: account, to: 'friend@example.test', subject: 'Second', body: 'Kept as a draft' });
   assert.equal((await tool(mine, 'mail_send_draft', { id: second.draft.id })).refused, 'AI_DRAFTS_ONLY');
+  // The composer would load a picture's address when the person opens the draft: no draft of an AI's holds one.
+  for (const picture of ['<img src="https://pictures.example.test/a.png">', '<IMAGE src="//pictures.example.test/a.png">']) {
+    assert.equal((await tool(mine, 'mail_save_draft', { account_id: account, subject: 'With a picture', body: 'Text', body_html: `<p>Text</p>${picture}` })).refused, 'AI_IMAGE_REFUSED');
+  }
+  assert.equal((await query("SELECT COUNT(*) AS n FROM emails WHERE subject = 'With a picture'"))[0].n, 0);
   assert.equal(messages.length, before);
   // A draft the person scheduled goes out later without the AI's origin, so the AI cannot change it.
   const scheduled = await blair.request('POST', `/api/mail/drafts/${second.draft.id}/schedule`, { send_at: new Date(Date.now() + 3600_000).toISOString() });

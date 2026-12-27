@@ -9,6 +9,7 @@ import { DEFAULT_BODY_LIMIT, routePolicies } from '../http/route';
 import { badRequest, forbidden } from '../http/errors';
 import { assertAllowed, policyForEveryone } from './settings';
 import { ensureDefaultLocalCalendarForUser, listCalendars } from './calendar';
+import { textOf } from './html-text';
 import { getRecordingForUser, serializeRecording } from './recordings';
 
 // The personal tools of /api/mcp (services/mcp.ts registers them). Each tool
@@ -56,16 +57,13 @@ const RECIPIENTS = {
   bcc: str('Blind copy recipients, comma separated.', { maxLength: 10000 }),
   subject: str('The subject.', { maxLength: 998 }),
   body: str('The message as plain text.', { maxLength: 500_000 }),
-  body_html: str('Optional: the same message as HTML; the plain text goes with it as its plain part.', { maxLength: 500_000 }),
+  body_html: str('Optional: the same message as HTML, without images; the plain text goes with it as its plain part.', { maxLength: 500_000 }),
   in_reply_to_email_id: id('message this answers (its threading is kept)'),
 };
 const TASK_STATUSES = ['todo', 'in_progress', 'done', 'cancelled'];
 
 // --- Shaping answers: what an agent needs, never the app's internal fields --------------------
 const pick = (row: unknown, keys: readonly string[]) => Object.fromEntries(keys.filter(key => (row as Json)?.[key] !== undefined).map(key => [key, (row as Json)[key]]));
-const textOf = (html: unknown) => String(html ?? '').replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d)>/gi, '\n')
-  .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
-  .replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
 const capped = (text: string) => (text.length > MAX_TEXT ? { text: text.slice(0, MAX_TEXT), truncated: true } : { text });
 const LISTED_MAIL = ['id', 'mail_account_id', 'folder', 'subject', 'from_name', 'from_address', 'to_addresses', 'received_at', 'is_read', 'is_starred', 'is_draft', 'has_attachments'];
 const ITEM = ['id', 'calendar_id', 'title', 'description', 'location', 'start_time', 'end_time', 'all_day', 'is_todo_only', 'todo_status', 'assignee_id', 'series_id', 'recurrence', 'reminders', 'source_email_id'];
@@ -90,8 +88,15 @@ async function assertCanSend() {
     throw forbidden('AI_DRAFTS_ONLY', 'Your administrator allows AI assistants only to prepare drafts. Save a draft with mail_save_draft; the person sends it from UniHub.');
   }
 }
-const draftBody = (args: Args): Json => ({ ...pick(args, ['account_id', 'to', 'cc', 'bcc', 'subject', 'in_reply_to_email_id']),
-  ...(typeof args.body_html === 'string' ? { isHtml: true, body: args.body_html, text: args.body ?? '' } : { isHtml: false, body: args.body ?? '' }) });
+function draftBody(args: Args): Json {
+  // The composer loads a draft's pictures from their own addresses as soon as it opens, before the person sends anything. Browsers read <image> as <img>.
+  if (typeof args.body_html === 'string' && /<im(g|age)\b/i.test(args.body_html)) {
+    // i18n-skip: only an AI client's call reaches it, and the model reads it
+    throw badRequest('AI_IMAGE_REFUSED', 'body_html may not contain images. Leave out every <img> and <image> tag and send the message again; the person can add pictures in UniHub.');
+  }
+  return { ...pick(args, ['account_id', 'to', 'cc', 'bcc', 'subject', 'in_reply_to_email_id']),
+    ...(typeof args.body_html === 'string' ? { isHtml: true, body: args.body_html, text: args.body ?? '' } : { isHtml: false, body: args.body ?? '' }) };
+}
 const bookPath = (args: Args) => (typeof args.book_id === 'string' && args.book_id ? args.book_id : null);
 
 const TOOLS: Tool[] = [

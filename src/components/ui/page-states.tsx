@@ -11,7 +11,7 @@ type IconType = ComponentType<{ className?: string; 'aria-hidden'?: boolean | 't
 
 type LoadingStateProps = {
   /** Visible and announced text, for example "Loading contacts…". */
-  label?: string;
+  label?: ReactNode;
   /** Use less vertical space inside cards and side panels. */
   compact?: boolean;
   className?: string;

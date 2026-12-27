@@ -17,7 +17,7 @@ function normalizeSignature(input: { html?: unknown; text?: unknown }): Signatur
   if (typeof html !== 'string' || typeof text !== 'string') throw badRequest('SIGNATURE_INVALID', 'A signature is text');
   if (html.length > SIGNATURE_HTML_LIMIT || text.length > SIGNATURE_TEXT_LIMIT) throw badRequest('SIGNATURE_TOO_LONG', 'The signature is too long');
   // Without visible text the rich version is empty too (an editor leaves <p><br></p>).
-  const plain = text.replace(/\r\n?/g, '\n').replace(/\s+$/, '');
+  const plain = text.replace(/\r\n?/g, '\n').trimEnd();
   return plain.trim() ? { html: html.trim() || null, text: plain } : { html: null, text: null };
 }
 

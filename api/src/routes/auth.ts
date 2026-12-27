@@ -23,7 +23,7 @@ import { passwordResetOffered } from '../services/password-reset';
 import { endLiveLink } from '../services/invites';
 import {
   generateTwoFactorSecret,
-  verifyTotp,
+  totpStep,
   getOtpAuthUri,
   getTwoFactorStatus,
   createRecoveryCodes,
@@ -391,7 +391,8 @@ export = defineRoutes({
     if (!secret || !code) return { error: 'Secret and authentication code are required', status: 400 };
     // Enabling signs out every other device, so a stolen session alone must not be enough.
     if (!currentPassword) return { error: 'Current password is required', status: 400 };
-    if (!verifyTotp(secret, code)) return { error: 'Invalid authentication code', status: 400 };
+    const step = totpStep(secret, code);
+    if (step === null) return { error: 'Invalid authentication code', status: 400 };
 
     const currentToken = getAuthTokenFromRequest(req) || '';
     let connection;
@@ -420,7 +421,7 @@ export = defineRoutes({
       }
       // Locking the session row also holds back a sign-out of it until this commits.
       if (!await lockOwnSession(userId, currentToken, connection)) { await connection.rollback(); return { error: 'Unauthorized', status: 401 }; }
-      await enableTwoFactor(userId, secret, recovery.hashes, connection);
+      await enableTwoFactor(userId, secret, recovery.hashes, step, connection);
       // Sessions on other devices were opened with the password alone.
       await endOtherSessions(userId, currentToken, connection);
       await recordAudit({ action: 'auth.two_factor_enabled', actorId: userId, targetUserId: userId, req }, connection);

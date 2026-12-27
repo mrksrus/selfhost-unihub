@@ -754,11 +754,16 @@ For each selected folder:
 4. The `body` jobs fetch queued messages newest first, independently of
    discovery ([One job runner](#one-job-runner)).
 5. Fetch each queued message on its own and parse complete RFC 822 messages with
-   `mailparser`. An HTML part over 2 Mi characters is stored and shown, but
-   not converted to the plain text that search and previews use (the
-   conversion blocks the API process). If an incomplete message is absent from
-   the provider, its guarded local `.eml` archive can supply the content for
-   repair. A whole message signed with S/MIME is checked here and stores the
+   `mailparser`. HTML without a text alternative also becomes the plain text
+   that search, previews and quotes use, up to 2 Mi characters of HTML in a
+   message; above that there is none (the conversion blocks the API process).
+   `mailparser` makes this text, except for HTML over 128 Ki characters that
+   shows one word of more than 4,000 characters, such as a table written
+   without a space: joining such a word takes it time that grows with the
+   square of the size, so there one pass drops the tags and decodes the
+   entities, and the text has no link addresses. If an incomplete message is
+   absent from the provider, its guarded local `.eml` archive can supply the
+   content for repair. A whole message signed with S/MIME is checked here and stores the
    verified content with its signature state; a failed check never fails the
    import ([S/MIME](SMIME.md#received-mail)).
 6. Preserve existing local folder/read/star choices when repairing a message.

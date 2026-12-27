@@ -270,7 +270,7 @@ All endpoints require authentication. Write endpoints require CSRF.
 | GET | `/api/recordings/uploads/:id` | Upload progress |
 | POST | `/api/recordings/uploads/:id/chunk` | Append base64 chunk |
 | POST | `/api/recordings/uploads/:id/complete` | Finalize upload (repeatable) |
-| DELETE | `/api/recordings/uploads/:id` | Cancel upload and remove its temp file |
+| DELETE | `/api/recordings/uploads/:id` | Cancel upload and remove its temp file. `deleted: false` when no such upload of the person is open: it never started, expired or was completed |
 | GET | `/api/recordings/:id/file` | Stream audio file |
 | PUT | `/api/recordings/:id` | Update title/description/tags |
 | DELETE | `/api/recordings/:id` | Move the recording and its file to the bin |

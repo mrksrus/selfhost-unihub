@@ -125,7 +125,7 @@ test('contacts API: vCard model, input contract, flat bodies refused, versions, 
   const ownerBefore = (await call(owner, 'GET', `/api/contacts/${ann.id}`)).contact;
   await call(stranger, 'GET', `/api/contacts/${ann.id}`, undefined, 404);
   await call(stranger, 'PUT', `/api/contacts/${ann.id}`, { name: { given: 'Taken' }, version: ownerBefore.version }, 404);
-  await call(stranger, 'DELETE', `/api/contacts/${ann.id}`);
+  await call(stranger, 'DELETE', `/api/contacts/${ann.id}`, undefined, 404);
   await call(stranger, 'PUT', `/api/contacts/${ann.id}/favorite`, { is_favorite: true }, 404);
   assert.equal((await call(stranger, 'POST', '/api/contacts/bulk-delete', { ids: [ann.id, bea.id] })).deleted, 0);
   assert.equal((await call(stranger, 'POST', '/api/contacts/bulk-update', { ids: [ann.id], contact: { company: 'Taken' } })).updated, 0);

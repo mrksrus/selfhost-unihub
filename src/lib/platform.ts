@@ -430,8 +430,9 @@ export const SHARE_CACHE = 'unihub-share';
 export const SHARE_MAX_BYTES = 64 * 1024 * 1024;
 const SHARE_KEPT_MS = 10 * 60_000;
 
-export interface SharedItems { title: string; text: string; files: File[]; refused: string[] }
-interface StashedShare { at?: unknown; owner?: unknown; title?: unknown; text?: unknown; url?: unknown; files?: unknown; refused?: unknown }
+/** `ask`: the browser did not say where it comes from, so the person confirms before it goes anywhere. */
+export interface SharedItems { title: string; text: string; files: File[]; refused: string[]; ask?: boolean }
+interface StashedShare { at?: unknown; owner?: unknown; ask?: unknown; title?: unknown; text?: unknown; url?: unknown; files?: unknown; refused?: unknown }
 
 const shareText = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '');
 const shareNames = (value: unknown) => (Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string').slice(0, 50) : []);
@@ -457,7 +458,7 @@ export async function receiveShared(userId: string): Promise<SharedItems | null>
     const text = shareText(stash.text, 100_000);
     const url = shareText(stash.url, 8_000);
     return { title: shareText(stash.title, 1_000), text: url && !text.includes(url) ? [text, url].filter(Boolean).join('\n') : text,
-      files: files.filter((file): file is File => !!file), refused: shareNames(stash.refused) };
+      files: files.filter((file): file is File => !!file), refused: shareNames(stash.refused), ask: stash.ask === true };
   } finally {
     await caches.delete(SHARE_CACHE);
   }

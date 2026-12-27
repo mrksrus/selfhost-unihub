@@ -19,7 +19,8 @@ const addresses = (text: string) => text.split(',').map(address => address.trim(
 /** The link's fields, or null when it is not a mailto link. */
 export function parseMailto(link: string): MailtoFields | null {
   if (!/^mailto:/i.test(link)) return null;
-  const rest = link.slice('mailto:'.length).split('#')[0];
+  // Half of a surrogate pair cannot be encoded again: composePath would throw.
+  const rest = link.replace(/\p{Cs}/gu, '\ufffd').slice('mailto:'.length).split('#')[0];
   const query = rest.indexOf('?');
   const mail: MailtoFields = { to: addresses(decode(query < 0 ? rest : rest.slice(0, query))), cc: [], bcc: [], subject: '', body: '' };
   for (const pair of query < 0 ? [] : rest.slice(query + 1).split('&')) {

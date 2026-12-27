@@ -68,7 +68,7 @@ need `X-CSRF-Token`. Another person's contact, photo, merge or import answers
 | GET | `/api/contacts/:id` | One contact with its kept properties listed (`properties`) |
 | POST | `/api/contacts` | Create |
 | PUT | `/api/contacts/:id` | Replace (full body) |
-| DELETE | `/api/contacts/:id` | Move to the bin |
+| DELETE | `/api/contacts/:id` | Move to the bin; `404` when it is not the person's. Sent again while the contact is in the bin, it answers the same item |
 | PUT | `/api/contacts/:id/favorite` | Favourite on or off |
 | POST | `/api/contacts/bulk-delete` | Move up to 5,000 to the bin, as one group |
 | POST | `/api/contacts/bulk-update` | Set `company`, `department` or `job_title` on many; `null` clears |
