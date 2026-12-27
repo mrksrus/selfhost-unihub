@@ -222,10 +222,11 @@ async function setShare(userId: string, bookId: string, input: unknown): Promise
   }).then(async shares => { publishBooksChanged(await peopleOf([principal]).catch(() => [])); return shares; });
 }
 
-/** GET /api/address-books/:id/share-candidates?q= (manage): people and groups within the caller's reach. */
+/** GET /api/address-books/:id/share-candidates?q= (manage): people and groups within the caller's reach, without the person who manages the book. */
 async function shareCandidates(userId: string, bookId: string, query: string): Promise<ShareCandidatesResponse> {
   await assertBook(userId, bookId, 'manage');
-  return reachCandidates(userId, query, 'contacts.books.manage');
+  const manager = (await grantsOn(book(bookId))).find(grant => grant.permission === 'manage')?.principal;
+  return reachCandidates(userId, query, 'contacts.books.manage', { except: manager?.kind === 'user' ? manager.id : undefined });
 }
 
 /** The live books the person created and manages, for the administrator's view of them. */

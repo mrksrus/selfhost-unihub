@@ -29,6 +29,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   really passes, and the second 02:30 of the autumn night is kept.
 - An event in a calendar shared with you at **Times and titles** opens in a
   window headed "Event", no longer "Busy".
+- The person a calendar or a shared address book belongs to is no longer
+  offered among the people to share it with.
 - A reminder an hour or more ahead reads in hours or names the day and time
   ("Event starts tomorrow at 09:00") instead of "in 1470 minutes", in your
   language and time zone. An all-day event names its day.

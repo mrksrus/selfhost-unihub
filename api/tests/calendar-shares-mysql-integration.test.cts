@@ -65,7 +65,7 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
   assert.deepEqual(await refused(blair, 'PUT', `${cal}/shares`, { principal: user(ids.manager), permission: 'own' }), [400, 'SHARE_INVALID']);
   const candidates = await call(blair, 'GET', `${cal}/share-candidates?q=`);
   assert.deepEqual([candidates.people.map((person: FixtureValue) => person.email).sort(), candidates.groups.map((item: FixtureValue) => item.name), candidates.everyone],
-    [['alex@example.test', 'blair@example.test'], ['Support'], false]);
+    [['alex@example.test'], ['Support'], false]);
 
   // ── (1) Alex walks every level on Blair's calendar; outsiders and the administrator reach nothing ──
   const routes: [string, string, unknown?][] = [

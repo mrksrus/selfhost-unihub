@@ -274,7 +274,7 @@ async function assigneeCandidates(userId: string, calendarId: string, query: str
   if (!needle) return { people };
   const seen = new Set(people.map(person => person.id));
   const offer = level === 'manage' ? 'share' : 'ask_owner';
-  for (const person of (await reachCandidates(userId, query, 'calendars.manage', await reachesAnyone(userId))).people) {
+  for (const person of (await reachCandidates(userId, query, 'calendars.manage', { wide: await reachesAnyone(userId) })).people) {
     if (!seen.has(person.id) && person.id !== userId && await isModuleEnabled(person.id, 'calendar') && !await seesList(person.id, calendarId)) people.push({ ...person, sees: false, offer });
   }
   return { people };

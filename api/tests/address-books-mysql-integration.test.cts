@@ -65,7 +65,7 @@ test('shared address books: access, reach, isolation from personal contacts, cop
   await call(blair, 'PUT', `${book}/shares`, { principal: user(ids.manager), permission: 'read' });
   const candidates = await call(blair, 'GET', `${book}/share-candidates?q=`);
   assert.deepEqual([candidates.people.map((person: FixtureValue) => person.email).sort(), candidates.groups.map((item: FixtureValue) => item.name), candidates.everyone],
-    [['alex@example.test', 'blair@example.test'], ['Support'], false]);
+    [['alex@example.test'], ['Support'], false]);
   // The administrator shares with anyone; Blair may then lower or remove that share, never raise it.
   await call(admin, 'PUT', `${book}/shares`, { principal: user(ids.stranger), permission: 'read' });
   assert.deepEqual(await refused(blair, 'PUT', `${book}/shares`, { principal: user(ids.stranger), permission: 'edit' }), [403, 'SHARE_OUT_OF_REACH']);

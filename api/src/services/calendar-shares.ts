@@ -231,10 +231,10 @@ async function setCalendarShare(userId: string, calendarId: string, input: unkno
   return shares;
 }
 
-/** GET /api/calendar/calendars/:id/share-candidates?q= (manage): people and groups within the caller's reach. */
+/** GET /api/calendar/calendars/:id/share-candidates?q= (manage): people and groups within the caller's reach, without the calendar's owner. */
 async function calendarShareCandidates(userId: string, calendarId: string, query: string): Promise<CalendarShareCandidatesResponse> {
-  await assertShareable(userId, calendarId);
-  return reachCandidates(userId, query, 'calendars.manage', await reachesAnyone(userId));
+  const { userId: owner } = await assertShareable(userId, calendarId);
+  return reachCandidates(userId, query, 'calendars.manage', { wide: await reachesAnyone(userId), except: owner ?? undefined });
 }
 
 // --- A person's view -------------------------------------------------------------

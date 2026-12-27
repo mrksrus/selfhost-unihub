@@ -949,7 +949,7 @@ These routes need the Calendar module, except the administrator's.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET, PUT | `/api/calendar/calendars/:id/shares` | The shares; give, change or (`permission: null`) remove one (manage) |
-| GET | `/api/calendar/calendars/:id/share-candidates?q=` | People and groups within the caller's reach, at most 20 each (manage) |
+| GET | `/api/calendar/calendars/:id/share-candidates?q=` | People and groups within the caller's reach without the calendar's owner, at most 20 each (manage) |
 | GET | `/api/calendar/calendars/:id/assignees?q=` | Who its tasks can be given to ([Team tasks](#team-tasks-assigning-projects-and-boards); contribute) |
 | PUT | `/api/calendar/calendars/:id/view` | The caller's own on/off, colour (`null`: the calendar's) and `notify_changes` (any level; for the owner only `notify_changes`) |
 | POST | `/api/calendar/shared-calendars` | An organisation calendar (`calendars.manage`), or with `group_id` a group calendar (`calendars.manage` or a manager of that group) |
