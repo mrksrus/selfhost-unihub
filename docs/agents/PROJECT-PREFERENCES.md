@@ -289,7 +289,8 @@ yet runtime-tested.
 Event lengths are quick buttons under the date fields: 15 min, 30 min, 1 h,
 2 h, All day; the chosen one filled; a typed value clears it. Default length
 is a per-person setting in minutes (default 60); all day per event. The All
-day button replaced the All day switch.
+day button replaced the All day switch. The End follows the Start and keeps the
+length, until the person types an End (maintainer, 2026-12-27, for 0.49.2).
 
 Evidence: `src/components/calendar/EventDialog.tsx`,
 `src/components/settings/CalendarSettings.tsx`, `src/lib/calendar-api.ts`

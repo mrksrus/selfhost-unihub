@@ -10,7 +10,7 @@ search: Termin anlegen, Termin erstellen, Termin eintragen, Meeting, Besprechung
 1. Öffne **Kalender** und tippe auf **Neuer Termin**. Auf dem Telefon oder in einem schmalen Fenster ist es das **+** oben.
 2. Gib einen **Titel** ein.
 3. Wähle unter **Kalender** den Kalender, in den der Termin kommt.
-4. Wähle den **Beginn** und dann eine Dauer wie **1 Std.**, oder stelle das **Ende** ein. Für einen Termin ohne Uhrzeit wähle **Ganztägig**.
+4. Wähle den **Beginn** und dann eine Dauer wie **1 Std.**, oder stelle das **Ende** ein. Änderst du den **Beginn** später, behält der Termin seine Dauer, bis du das **Ende** selbst einstellst. Für einen Termin ohne Uhrzeit wähle **Ganztägig**: **Beginn** und **Ende** sind dann nur noch Tage.
 
 ![Der Termin dauert von 09:00 bis 10:00 Uhr, „1 Std.“ ist ausgewählt und ganz rechts steht „Ganztägig“.](img:calendar-add-event-length)
 

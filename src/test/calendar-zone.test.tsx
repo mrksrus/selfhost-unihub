@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterAll, beforeEach, expect, it, vi } from 'vitest';
+import { EventDialog } from '@/components/calendar/EventDialog';
 import CalendarPage from '@/pages/CalendarPage';
 import Dashboard from '@/pages/Dashboard';
 import { api } from '@/lib/api';
@@ -88,4 +89,31 @@ it('lists an all-day event on Today only on its own date, also when its midnight
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('on a night the clocks change, a length button sets that much time, shows itself as chosen and is saved so', () => {
+  const update = vi.fn();
+  const actions = { create: {}, update: { mutate: update }, remove: {}, invite: {}, cancelMove: {} } as never;
+  const open = (start: string, end: string) => {
+    const { unmount } = render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
+      <EventDialog target={{ kind: 'edit', event: event('night', 'Night shift', start, end, false) as never }} onClose={() => {}} calendars={[calendar] as never} accounts={[account] as never} actions={actions} timezone="Europe/Berlin" />
+    </MemoryRouter></QueryClientProvider>);
+    return unmount;
+  };
+  // 01:30 in winter time; 02:00 to 03:00 does not exist that night.
+  let close = open('2027-03-28T00:30:00.000Z', '2027-03-28T00:45:00.000Z');
+  fireEvent.click(screen.getByRole('radio', { name: '1 h' }));
+  expect(screen.getByLabelText('End')).toHaveValue('2027-03-28T03:30');
+  expect(screen.getByRole('radio', { name: '1 h' })).toBeChecked();
+  close();
+  // 01:30 in summer time; 02:30 comes twice that night, and two hours later is the second one.
+  close = open('2027-10-30T23:30:00.000Z', '2027-10-30T23:45:00.000Z');
+  fireEvent.click(screen.getByRole('radio', { name: '2 h' }));
+  expect(screen.getByLabelText('End')).toHaveValue('2027-10-31T02:30');
+  expect(screen.getByRole('radio', { name: '2 h' })).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(update.mock.calls[0][0].event).toMatchObject({ start_time: '2027-10-30T23:30:00.000Z', end_time: '2027-10-31T01:30:00.000Z' });
+  close();
+  open('2027-10-30T23:30:00.000Z', '2027-10-31T01:30:00.000Z');
+  expect(screen.getByRole('radio', { name: '2 h' })).toBeChecked();
 });

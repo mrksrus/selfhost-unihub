@@ -21,6 +21,12 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   **Day**, the picked day's list and the week on a phone, not only on its first.
 - An all-day event is on the same date for everyone it is shared with,
   whatever their time zone, and stays on it when you change yours.
+- With **All day** on, **Start** and **End** of an event are dates only, and
+  switching it off brings the times back.
+- In a new event, and after a length button such as **1 h**, **End** follows a
+  changed **Start** and keeps the length until you type an end yourself.
+- On a night the clocks change, the length buttons set and show the time that
+  really passes, and the second 02:30 of the autumn night is kept.
 - A reminder an hour or more ahead reads in hours or names the day and time
   ("Event starts tomorrow at 09:00") instead of "in 1470 minutes", in your
   language and time zone. An all-day event names its day.
