@@ -118,6 +118,86 @@ describe('a send or save that ends after its message was closed', () => {
   });
 });
 
+// Send with a delay and Send later schedule the stored draft; Discard then keeps the draft as it was opened, so nothing may go out.
+describe('Discard after the opened draft was scheduled here', () => {
+  const at = new Date('2027-01-05T09:00:00.000Z'), before = '2027-01-04T07:30:00.000Z';
+  const lost = { error: 'Could not reach the UniHub API.' };
+  /** Every write as "METHOD path", in order. */
+  const writes = () => (['post', 'put', 'delete'] as const).flatMap(method => vi.mocked(api[method]).mock.calls.map(([path], index) =>
+    ({ entry: `${method.toUpperCase()} ${path}`, order: vi.mocked(api[method]).mock.invocationCallOrder[index] }))).sort((a, b) => a.order - b.order).map(({ entry }) => entry);
+  const schedule = 'POST /mail/drafts/draft-a/schedule', cancel = 'DELETE /mail/drafts/draft-a/schedule', save = 'PUT /mail/drafts/draft-a';
+  const scheduled = (opened: Email) => {
+    const hook = mount();
+    act(() => hook.result.current.openDraftForCompose(opened));
+    act(() => hook.result.current.updateComposeForm({ subject: 'A edited' }));
+    return hook;
+  };
+
+  it('takes the schedule back first when its answer was lost, and sets the one the draft came with again', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce(lost);
+    const hook = scheduled(draft);
+    await act(async () => { await hook.result.current.scheduleSend(at); });
+    await act(async () => { await hook.result.current.discardCurrentCompose(); });
+    expect(writes()).toEqual([save, schedule, cancel, save]);
+    expect(hook.result.current.isComposeOpen).toBe(false);
+
+    vi.mocked(api.post).mockClear().mockResolvedValueOnce(lost);
+    vi.mocked(api.put).mockClear();
+    vi.mocked(api.delete).mockClear();
+    act(() => hook.result.current.openDraftForCompose({ ...draft, scheduled_send_status: 'scheduled', scheduled_send_at: before }));
+    act(() => hook.result.current.updateComposeForm({ subject: 'A edited' }));
+    await act(async () => { await hook.result.current.scheduleSend(at); });
+    await act(async () => { await hook.result.current.discardCurrentCompose(); });
+    expect(writes()).toEqual([save, schedule, cancel, save, schedule]);
+    expect(vi.mocked(api.post).mock.calls[1][1]).toEqual({ send_at: before });
+  });
+
+  it('fails and stays open while the schedule cannot be taken back; a schedule the person cancelled stays off', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce(lost);
+    vi.mocked(api.delete).mockResolvedValueOnce({ data: {} }).mockResolvedValueOnce(lost);
+    const hook = scheduled({ ...draft, scheduled_send_status: 'scheduled', scheduled_send_at: before });
+    await act(async () => { await hook.result.current.cancelScheduledSend(); });
+    await act(async () => { await hook.result.current.scheduleSend(at); });
+    await act(async () => { await hook.result.current.discardCurrentCompose(); });
+    expect(writes()).toEqual([cancel, save, schedule, cancel]);
+    expect(hook.result.current.isComposeOpen).toBe(true);
+    expect(state.toast).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Failed to discard draft', description: 'The message may still be sent. Could not reach the UniHub API.' }));
+    // Pressed again with the connection back: the schedule was gone already.
+    vi.mocked(api.delete).mockResolvedValueOnce({ error: 'This message is not scheduled', status: 404, code: 'SCHEDULE_NOT_FOUND' });
+    await act(async () => { await hook.result.current.discardCurrentCompose(); });
+    expect(writes().slice(4)).toEqual([cancel, save]);
+    expect(hook.result.current.isComposeOpen).toBe(false);
+  });
+
+  it('waits for a send still on its way: the message is out, and the draft is not written again', async () => {
+    const answer = deferred<Awaited<ReturnType<typeof api.post>>>();
+    vi.mocked(api.post).mockReturnValueOnce(answer.promise);
+    const hook = scheduled(draft);
+    send(hook);
+    await waitFor(() => expect(writes()).toEqual([save, 'POST /mail/drafts/draft-a/send']));
+    let discarding!: Promise<void>;
+    act(() => { discarding = hook.result.current.discardCurrentCompose(); });
+    await act(async () => { answer.resolve({ data: { message: 'sent' } }); await discarding; });
+    expect(writes()).toHaveLength(2);
+    expect(state.toast.mock.calls).toEqual([[{ title: '✓ Email sent successfully' }]]);
+    expect(hook.result.current.isComposeOpen).toBe(false);
+  });
+
+  it('waits for a schedule still on its way, and says nothing of sending', async () => {
+    const answer = deferred<Awaited<ReturnType<typeof api.post>>>();
+    vi.mocked(api.post).mockReturnValueOnce(answer.promise);
+    const hook = scheduled(draft);
+    act(() => { void hook.result.current.scheduleSend(at); });
+    await waitFor(() => expect(writes()).toEqual([save, schedule]));
+    let discarding!: Promise<void>;
+    act(() => { discarding = hook.result.current.discardCurrentCompose(); });
+    await act(async () => { answer.resolve({ data: { schedule: { email_id: 'draft-a', send_at: at.toISOString(), status: 'scheduled', last_error: null } } }); await discarding; });
+    expect(writes()).toEqual([save, schedule, cancel, save]);
+    expect(state.toast).not.toHaveBeenCalled();
+    expect(hook.result.current.isComposeOpen).toBe(false);
+  });
+});
+
 describe('sending a saved draft (B-28)', () => {
   it('is pending until the draft is sent, and a second Send waits for the first', async () => {
     const sent = deferred<Awaited<ReturnType<typeof api.post>>>();

@@ -4,7 +4,7 @@ import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/reac
 import { useNavigate } from 'react-router-dom';
 import { deleteDraft, fetchAttachment, saveDraft, sendDraft, sendMessage, type AttachmentPayload, type DraftInput, type OutgoingMessage, type ReplyThreading } from '@/lib/mail-compose-api';
 import { fetchMailDetail, invalidateMailQueries, type Email, type EmailAttachment } from '@/lib/mail-api';
-import { ApiError } from '@/lib/api-error';
+import { hasCode } from '@/lib/api-error';
 import { cancelMailSchedule, createMailTemplate, mailTemplatesKey, scheduleMailDraft, type MailTemplate } from '@/lib/mail-essentials-api';
 import { contactsQueryOptions } from '@/lib/contacts-api';
 import { sharedContactsQueryOptions } from '@/lib/address-books-api';
@@ -183,9 +183,10 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   const sendKey = () => (sendKeyRef.current ??= `send-${crypto.randomUUID()}`);
   // A send in progress before (or instead of) the send mutation: saving the
   // draft, sending a stored draft, reading the attachments. Send shows it as
-  // pending, and a second press waits for the first instead of starting again.
+  // pending, a second press waits for the first instead of starting again, and
+  // Discard waits for its end.
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const submittingRef = useRef(false);
+  const submittingRef = useRef<Promise<void> | null>(null);
   // Counts the messages composed here: a send's result (and its "Send again")
   // belongs to the message it sent, not to one opened since.
   const compositionRef = useRef(0);
@@ -196,8 +197,9 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   // For a draft opened from Drafts it keeps the draft as it was then, whether a
   // save may have changed it since, and the content of files taken out of it: a
   // save deletes them on the server, and Discard puts them back.
+  // `scheduled`: sending it later was asked for here, whatever the answer; Discard takes that back.
   const draftRef = useRef<{ composition: number; id: string | null; uploaded: Map<string, string>; created?: boolean;
-    opened?: Email; changed?: boolean; removed: Map<string, Promise<Blob>> }>(
+    opened?: Email; changed?: boolean; removed: Map<string, Promise<Blob>>; scheduled?: boolean }>(
     { composition: 0, id: null, uploaded: new Map(), removed: new Map() });
   // A message's saves run one at a time, each from the message as it is when
   // it starts, so two saves never race over the same draft or upload.
@@ -740,7 +742,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       // A quiet save (autosave) keeps typing uninterrupted, except when the
       // draft is being sent by its schedule: the person must know their
       // edits did not reach the message.
-      const beingSent = error instanceof ApiError && error.code === 'SCHEDULED_SEND_IN_PROGRESS';
+      const beingSent = hasCode(error, 'SCHEDULED_SEND_IN_PROGRESS');
       if (!options.quiet || beingSent) {
         toast({
           title: beingSent ? t('Not saved') : t('Failed to save draft'),
@@ -802,9 +804,21 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     void invalidateMailQueries(queryClient);
   };
 
-  /** Puts a draft opened from Drafts back as it was then: the autosave has written the changes into it. */
-  const restoreOpenedDraft = async ({ changed, removed }: typeof draftRef.current, opened: Email) => {
+  /**
+   * Puts a draft opened from Drafts back as it was then: the autosave has written the changes into it, and Send or
+   * Send later may have scheduled it, also when their answer was lost. The schedule goes first, so that nothing is
+   * sent while the text changes; one the draft had when it was opened is set again at the end.
+   */
+  const restoreOpenedDraft = async (owner: typeof draftRef.current, opened: Email) => {
+    const { changed, removed, scheduled } = owner;
     if (!changed) return;
+    if (scheduled) {
+      await cancelMailSchedule(opened.id).catch((error: Error) => {
+        if (hasCode(error, 'SCHEDULE_NOT_FOUND')) return;
+        throw hasCode(error, 'SCHEDULED_SEND_IN_PROGRESS') ? error : new Error(t('The message may still be sent. {reason}', { reason: error.message }));
+      });
+      if (draftRef.current === owner) setScheduledAt(null);
+    }
     const files = opened.attachments ?? [];
     const stored = new Set((await fetchMailDetail(opened.id)).attachments?.map(file => file.id));
     const gone = await Promise.all(files.filter(file => !stored.has(file.id)).map(async file => {
@@ -825,6 +839,10 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       existing_attachment_ids: files.map(file => file.id),
       attachments: await buildAttachmentPayload(gone),
     });
+    if (scheduled && opened.scheduled_send_status === 'scheduled') {
+      await scheduleMailDraft(opened.id, new Date(opened.scheduled_send_at!)).catch((error: Error) =>
+        toast({ title: t('The draft is no longer scheduled'), description: error.message, variant: 'destructive' }));
+    }
     void invalidateMailQueries(queryClient);
   };
 
@@ -837,6 +855,11 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     const owner = draftRef.current;
     const composition = ++compositionRef.current;
     try {
+      // A send or schedule on its way ends first: what is out cannot be discarded.
+      if (owner.id && submittingRef.current) {
+        await submittingRef.current;
+        if (draftRef.current !== owner) return;
+      }
       // A save still running may be creating the draft, or changing the one opened.
       if ((!owner.id || owner.opened) && pendingSavesRef.current) await savesRef.current.catch(() => {});
       if (owner.opened) await restoreOpenedDraft(owner, owner.opened);
@@ -888,9 +911,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   /** One send or schedule at a time: a second press while the first saves the draft would send or schedule it twice. */
   const submitting = async (work: () => Promise<void>) => {
     if (submittingRef.current || sendEmailMutation.isPending) return;
-    submittingRef.current = true;
     setIsSubmitting(true);
-    try { await work(); } finally { submittingRef.current = false; setIsSubmitting(false); }
+    try { await (submittingRef.current = work()); } finally { submittingRef.current = null; setIsSubmitting(false); }
   };
 
   const submitCompose = ({ now = false } = {}) => submitting(() =>
@@ -937,7 +959,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         }
         toast({ title: t('✓ Email sent successfully') });
         void invalidateMailQueries(queryClient);
-        if (composition === compositionRef.current) closeComposeFlow({ force: true });
+        if (draftRef.current === owner) closeComposeFlow({ force: true });
         return;
       }
 
@@ -978,6 +1000,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     const notDone = delay === null ? t('Not scheduled') : t('Not sent');
     if (!readyToSend()) return;
     const composition = compositionRef.current;
+    const owner = draftRef.current;
     // Saves until a save ends with nothing typed meanwhile, so what is stored
     // (and later sent) is what the composer shows when it closes.
     const saveCurrent = async () => {
@@ -1006,9 +1029,12 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     try {
       const revision = revisionRef.current;
       // The delay counts from the saved draft, so the notice says how long is left.
+      owner.scheduled = true;
       const schedule = await scheduleMailDraft(draftId, when);
       if (scope.ended) return;
       void invalidateMailQueries(queryClient);
+      // Discard was pressed meanwhile and takes the schedule back.
+      if (composition !== compositionRef.current && draftRef.current === owner) return;
       // Typed while the schedule was set: saved too (a scheduled draft can still
       // change) before the composer closes; if that fails, it stays open.
       let current = composition === compositionRef.current;
@@ -1051,6 +1077,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     if (!id) return;
     try {
       await cancelMailSchedule(id);
+      const { opened } = draftRef.current;
+      if (opened) draftRef.current.opened = { ...opened, scheduled_send_at: null, scheduled_send_status: null };
       setScheduledAt(null);
       void invalidateMailQueries(queryClient);
       toast({ title: t('Scheduled send cancelled'), description: t('Sending at {when} is off; the message stays in Drafts.', { when: formatWhen(scheduledAt ?? '') }) });
