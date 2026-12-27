@@ -41,6 +41,7 @@ function startImageServer(t: import('node:test').TestContext) {
       case '/huge.png': { res.writeHead(200, { 'Content-Type': 'image/png' }); res.write(png(4000, 4000)); res.end(Buffer.alloc(6 * 1024 * 1024)); return; }
       case '/moved': { res.writeHead(302, { Location: '/photo.png' }); res.end(); return; }
       case '/to-private': { res.writeHead(302, { Location: `http://127.0.0.2:${port}/photo.png` }); res.end(); return; }
+      case '/to-other-port': { res.writeHead(302, { Location: 'http://192.0.0.9:8080/photo.png' }); res.end(); return; }
       default: res.writeHead(404); res.end();
     }
   });
@@ -70,10 +71,10 @@ test('remote images through UniHub: owner and message only, no private address, 
       VALUES (?,?,?,'Newsletter','news@sender.example','[]','inbox','2026-12-20 08:00:00',?,?)`, [id, userId, account, html, smimeDetail]);
     return id;
   };
-  const sources = ['/photo.png', '/unlabelled', '/pixel.gif', '/page.html', '/drawing.svg', '/disguised.png', '/huge.png', '/moved', '/to-private'];
+  const sources = ['/photo.png', '/unlabelled', '/pixel.gif', '/page.html', '/drawing.svg', '/disguised.png', '/huge.png', '/moved', '/to-private', '/to-other-port'];
   // Written as senders write them: one with an entity, one in single quotes.
   const body = `<p>Hello</p>${sources.map(path => `<img src="${images.base}${path}" alt="">`).join('')}<img src='${images.base}/photo.png?size=large&amp;v=2'>`
-    + `<img src="http://localhost:${images.port}/photo.png">`;
+    + `<img src="http://localhost:${images.port}/photo.png"><img src="http://localhost/photo.png"><img src="https://pictures.example.test:8443/photo.png">`;
   const message = await insertEmail(ids.member, body);
   const caseysMessage = await insertEmail(ids.stranger, `<img src="${images.base}/photo.png">`);
 
@@ -138,11 +139,18 @@ test('remote images through UniHub: owner and message only, no private address, 
 
   await t.test('no private address, directly or after a redirect, and no other scheme', async () => {
     const before = images.requests.length;
-    await refused(`http://localhost:${images.port}/photo.png`, 400, 'OUTBOUND_HOST_BLOCKED');
+    await refused('http://localhost/photo.png', 400, 'OUTBOUND_HOST_BLOCKED');
     assert.equal(images.requests.length, before, 'localhost was not contacted');
     await refused(`${images.base}/to-private`, 400, 'OUTBOUND_HOST_BLOCKED');
     assert.deepEqual(images.requests.slice(before).map(item => item.path), ['/to-private'], 'the redirect\'s private target was not contacted');
     await refused('file:///etc/passwd', 400, 'OUTBOUND_HOST_BLOCKED');
+  });
+
+  await t.test('only the web ports 80 and 443, directly or after a redirect', async () => {
+    for (const url of [`http://localhost:${images.port}/photo.png`, 'https://pictures.example.test:8443/photo.png', `${images.base}/to-other-port`]) {
+      const reply = await load(url);
+      assert.deepEqual([reply.status, reply.body.error], [400, 'The image is not on port 80 or 443.'], url);
+    }
   });
 
   await t.test('documents, SVG and disguised SVG are refused, the size is limited and a 1 x 1 pixel is not shown', async () => {

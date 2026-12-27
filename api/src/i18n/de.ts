@@ -992,6 +992,7 @@ export default {
   'The folder was deleted on the mail server, but UniHub could not update its copy yet. Delete it again to finish.': 'Der Ordner wurde auf dem E-Mail-Server gelöscht, aber UniHub konnte seine Kopie noch nicht aktualisieren. Lösche ihn erneut, um abzuschließen.',
   'The image could not be loaded from its server.': 'Das Bild konnte nicht von seinem Server geladen werden.',
   'The image is larger than {0} MB.': 'Das Bild ist größer als {0}\u00a0MB.',
+  'The image is not on port 80 or 443.': 'Das Bild liegt nicht auf Port 80 oder 443.',
   'The image is on a non-public address.': 'Das Bild liegt auf einer nicht öffentlichen Adresse.',
   'The image\'s server redirected to an address UniHub does not fetch.': 'Der Server des Bildes hat auf eine Adresse umgeleitet, die UniHub nicht abruft.',
   'The image\'s server redirected too often.': 'Der Server des Bildes hat zu oft umgeleitet.',

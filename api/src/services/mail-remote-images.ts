@@ -149,13 +149,16 @@ function imageInfo(bytes: Buffer): { type: ImageType; width: number; height: num
   return null;
 }
 
-// Hosts whose non-public address is accepted: only tests set it (a synthetic image server on loopback).
+// Hosts whose non-public address and other ports are accepted: only tests set it (a synthetic image server on loopback).
 const testHosts = () => (process.env.UNIHUB_TEST_REMOTE_IMAGE_HOSTS || '').split(',').map(normalizeNetworkHost).filter(Boolean);
 
 async function connectionTarget(url: URL, timeoutMs: number) {
   const hostname = normalizeNetworkHost(url.hostname);
+  const testHost = testHosts().includes(hostname);
+  // URL leaves out the scheme's own port. Any other one is a service, not a web server that shows pictures.
+  if (!testHost && !['', '80', '443'].includes(url.port)) throw networkPolicyError('The image is not on port 80 or 443.');
   const addresses = await resolveNetworkHost(hostname, { timeoutMs });
-  if (!testHosts().includes(hostname) && addresses.some(item => !isPublicNetworkAddress(item.address))) {
+  if (!testHost && addresses.some(item => !isPublicNetworkAddress(item.address))) {
     throw networkPolicyError('The image is on a non-public address.');
   }
   return { hostname, ...(addresses.find(item => item.family === 4) || addresses[0]) };
@@ -230,7 +233,7 @@ async function download(start: URL, signal: AbortSignal) {
     if (answer.body) return answer.body;
     if (!answer.location) throw unavailable();
     if (redirects === MAX_REDIRECTS) throw unavailable(s('The image\'s server redirected too often.'));
-    // Every hop is checked like the first: http or https, no credentials, a public address.
+    // Every hop is checked like the first: http or https, no credentials, a web port, a public address.
     const next = (() => { try { return new URL(answer.location!, url); } catch { return null; } })();
     if (!next || !['http:', 'https:'].includes(next.protocol) || next.username || next.password) throw networkPolicyError('The image\'s server redirected to an address UniHub does not fetch.');
     url = next;
