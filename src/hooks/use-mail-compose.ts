@@ -849,21 +849,19 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   const submitCompose = ({ now = false } = {}) => submitting(() =>
     features.sendDelay > 0 && !now ? scheduleSend({ delaySeconds: features.sendDelay }) : sendAtOnce());
 
-  const sendAtOnce = async () => {
-    if (!fromAccountId) {
-      toast({ title: t('Please select an account'), variant: 'destructive' });
-      return;
-    }
-    const to = sendable(composeForm.to), cc = sendable(composeForm.cc), bcc = sendable(composeForm.bcc);
-    if (!to && !cc && !bcc) {
-      toast({ title: t('Add at least one recipient'), variant: 'destructive' });
-      return;
-    }
-    if (isComposeBodyEmpty(composeForm.body, bodyFormat) && composeAttachments.length === 0) {
-      toast({ title: t('Please enter a message or add an attachment'), variant: 'destructive' });
-      return;
-    }
+  /** Whether the message can be sent, at once or later; says what is missing. */
+  const readyToSend = () => {
+    const missing = !fromAccountId ? t('Please select an account')
+      : ![composeForm.to, composeForm.cc, composeForm.bcc].some(sendable) ? t('Add at least one recipient')
+      : isComposeBodyEmpty(composeForm.body, bodyFormat) && !composeAttachments.length && !existingDraftAttachments.length
+        ? t('Please enter a message or add an attachment') : null;
+    if (missing) toast({ title: missing, variant: 'destructive' });
+    return !missing;
+  };
 
+  const sendAtOnce = async () => {
+    if (!readyToSend()) return;
+    const to = sendable(composeForm.to), cc = sendable(composeForm.cc), bcc = sendable(composeForm.bcc);
     // Taken before anything is awaited: a message closed or replaced while
     // its draft is saved or its attachments are read is not sent.
     const composition = compositionRef.current;
@@ -902,7 +900,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       sendEmailMutation.mutate({
         key,
         composition,
-        account_id: fromAccountId,
+        account_id: fromAccountId!,
         to,
         cc,
         bcc,
@@ -931,18 +929,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   const scheduleSend = async (when: Date | { delaySeconds: number }) => {
     const delay = when instanceof Date ? null : when.delaySeconds;
     const notDone = delay === null ? t('Not scheduled') : t('Not sent');
-    if (!fromAccountId) {
-      toast({ title: t('Please select an account'), variant: 'destructive' });
-      return;
-    }
-    if (!sendable(composeForm.to) && !sendable(composeForm.cc) && !sendable(composeForm.bcc)) {
-      toast({ title: t('Add at least one recipient'), variant: 'destructive' });
-      return;
-    }
-    if (isComposeBodyEmpty(composeForm.body, bodyFormat) && composeAttachments.length === 0 && existingDraftAttachments.length === 0) {
-      toast({ title: t('Please enter a message or add an attachment'), variant: 'destructive' });
-      return;
-    }
+    if (!readyToSend()) return;
     const composition = compositionRef.current;
     // Saves until a save ends with nothing typed meanwhile, so what is stored
     // (and later sent) is what the composer shows when it closes.

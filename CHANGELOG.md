@@ -42,6 +42,7 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
   in an address field it ends the address, and only **Send** sends.
 - **Send** pressed while the draft saves itself is no longer lost: it waits for
   the save and then sends.
+- A reopened draft that holds only a file, without a text, can be sent.
 
 ## 0.49.0 Security
 

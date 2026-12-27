@@ -140,6 +140,14 @@ describe('sending a saved draft (B-28)', () => {
     expect(hook.result.current.isComposeOpen).toBe(false);
   });
 
+  it('sends a reopened draft that holds only a file', async () => {
+    const hook = mount();
+    act(() => hook.result.current.openDraftForCompose({ ...draft, body_html: null, attachments: [{ id: 'att-1', filename: 'kept.txt', size_bytes: 1, content_type: 'text/plain' }] } as Email));
+    send(hook);
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/mail/drafts/draft-a/send', undefined, expect.anything()));
+    expect(state.toast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' }));
+  });
+
   it('a draft its schedule is sending right now is reported as still sending, not as an attachment error', async () => {
     vi.mocked(api.put).mockResolvedValueOnce({ error: 'This message is being sent now.', status: 409, code: 'SCHEDULED_SEND_IN_PROGRESS' });
     const hook = mount();
