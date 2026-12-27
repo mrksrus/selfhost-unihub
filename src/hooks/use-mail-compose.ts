@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -1045,14 +1045,6 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       void submitRef.current({ now: true });
     };
   }
-  const handleSendEmail = (e: FormEvent) => {
-    e.preventDefault();
-    // A dialog's form inside the composer (Send later, Save as template) is in
-    // a portal, but React still passes its submit up to this form: only the
-    // composer's own form sends.
-    if (e.target !== e.currentTarget) return;
-    void submitCompose();
-  };
 
   return {
     isComposeOpen, openCompose: startNewMessage, composeMode, isReplying,
@@ -1064,14 +1056,14 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     },
     bodyFormat, switchBodyFormat, applyTemplate, saveAsTemplate, features,
     rememberRichSelection, rememberPlainSelection,
-    scheduledAt, scheduleSend, cancelScheduledSend, sendNow: () => submitCompose({ now: true }),
+    scheduledAt, scheduleSend, cancelScheduledSend, send: () => submitCompose(), sendNow: () => submitCompose({ now: true }),
     focusedRecipientInput, setFocusedRecipientInput, replaceActiveRecipient, contactEmailSuggestions,
     composeAttachments, existingDraftAttachments, attachmentUploads, isAttachmentDragOver, setIsAttachmentDragOver,
     addComposeFiles, removeComposeAttachment, removeExistingDraftAttachment, handleComposeAttachmentInput,
     inlineComposeEditorRef, dialogComposeEditorRef, updateComposeBodyFromEditor, applyComposeCommand,
     activeDraftId, isDirty: isComposeDirty || attachmentsDirty, isDraftSaving, draftSavedAt,
     isSending: sending,
-    openDraftForCompose, startResponse, resetComposeState, closeComposeFlow, handleSendEmail, saveCurrentDraft,
+    openDraftForCompose, startResponse, resetComposeState, closeComposeFlow, saveCurrentDraft,
     composeClosePromptOpen, setComposeClosePromptOpen, discardCurrentCompose, saveAndClose,
     draftToDelete, setDraftToDelete, confirmDeleteDraft,
   };

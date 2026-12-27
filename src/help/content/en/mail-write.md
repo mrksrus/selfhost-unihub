@@ -9,10 +9,10 @@ search: new message, carbon copy, blind copy, hidden copy, send as, sender addre
 
 1. Open **Mail** and press **Compose**. On a phone it is the pen icon.
 2. Check **From** if you have more than one account. On a phone, tap **Cc/Bcc, From:** to see it.
-3. Enter the address under **To**.
+3. Enter the address under **To**. Enter or a comma ends an address, so you can type the next one.
 4. For a copy to someone else, press **Cc**. Press **Bcc** for a copy the other recipients do not see.
 5. Enter a **Subject** and write under **Message**.
-6. Press **Send**.
+6. Press **Send**. The Enter key never sends an email.
 
 The notice **✓ Email sent successfully** appears and the email is in **Sent**. With a **Send delay**, the notice says **Sending in …** and has **Undo**: see [Stop an email after pressing Send](help:mail-stop-sending).
 

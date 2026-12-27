@@ -23,7 +23,7 @@ function mount() {
   return renderHook(() => useMailCompose({ activeMailAccountId: account.id, selectedAccount: account.id, isMobile: false }),
     { wrapper: ({ children }) => <QueryClientProvider client={client}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider> });
 }
-const send = (hook: ReturnType<typeof mount>) => act(() => hook.result.current.handleSendEmail({ preventDefault() {} } as React.FormEvent));
+const send = (hook: ReturnType<typeof mount>) => act(() => { void hook.result.current.send(); });
 /** Attachment reads that finish when the test says. */
 function pendingReads() {
   const reads: (() => void)[] = [];

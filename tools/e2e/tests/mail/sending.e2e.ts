@@ -5,7 +5,7 @@ import { expect } from 'e2e';
 import { outside, people, restartApi, runId, stack } from '../support/env.ts';
 import { deliveredWithSubject, receive, waitForDelivery } from '../support/mail.ts';
 import { emailsWithSubject } from '../support/api.ts';
-import { composeDialog, onlyOn, openCompose, typeAtStart } from '../support/ui.ts';
+import { composeDialog, onlyOn, openCompose, recipientChips, showSenderRows, typeAtStart } from '../support/ui.ts';
 
 const sendRequest = /\/api\/mail\/(send|drafts\/[^/]+\/send)$/;
 type App = { open: (path?: string) => Promise<unknown> };
@@ -20,8 +20,8 @@ async function compose(app: App, screen: Parameters<typeof openCompose>[0], subj
 
 // 23-15 (B-02/B-03) and B-28: a saved draft is sent on a slow connection (the request
 // takes 10 s to reach the server). While it is on its way the composer shows
-// "Sending..." and does not offer Send again; pressing Enter in Subject sends nothing
-// more; no "Attachment error" appears; the message arrives once.
+// "Sending..." and does not offer Send again; no "Attachment error" appears; the
+// message arrives once.
 test('[23-15 B-28] a draft sent on a slow connection shows Sending… and arrives once', { session: 'admin', tags: ['smoke'] }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop', 'android-app');
   const subject = `Slow send ${runId()}`;
@@ -37,7 +37,6 @@ test('[23-15 B-28] a draft sent on a slow connection shows Sending… and arrive
   await screen.getByRole('button', 'Send', { visible: true }).tap();
   await expect.poll(() => keys.length, { timeout: 20_000 }).toBe(1);
   await expect(screen.getByRole('button', 'Sending...', { visible: true })).toBeDisabled();
-  await screen.getByLabel('Subject').press('Enter');
   await expect(screen.getByText('Attachment error')).toHaveCount(0);
   await expect(composeDialog(screen)).toBeHidden({ timeout: 30_000 });
   await receive(outside.sam, subject);
@@ -45,6 +44,36 @@ test('[23-15 B-28] a draft sent on a slow connection shows Sending… and arrive
   // A late duplicate would arrive within a few seconds of the first.
   await waitForDelivery(outside.sam, subject, { count: 2, timeout: 10_000 });
   expect((await deliveredWithSubject(outside.sam, subject)).length, 'delivered exactly once').toBe(1);
+});
+
+// Enter in a recipient field completes the address, in Subject it does nothing: with a
+// recipient and a text the message is ready, and still only Send sends it.
+test('Enter in To, Cc, Bcc or Subject never sends the message', { session: 'admin' }, async ({ app, screen, browser }) => {
+  const target = await onlyOn(browser, 'desktop', 'phone');
+  const sends: string[] = [];
+  await browser.route(sendRequest, async (route) => { sends.push(route.request.url); await route.fulfill({ status: 500, json: { error: 'not wanted' } }); });
+  await app.open('/mail');
+  await openCompose(screen, people.admin.mailbox);
+  await typeAtStart(screen, 'Not finished yet');
+  const subject = screen.getByLabel('Subject', { exact: true });
+  await subject.fill(`Enter ${runId()}`);
+  const to = screen.getByLabel('To', { exact: true });
+  await to.pressSequentially(outside.sam);
+  await to.press('Enter');
+  if (target === 'desktop') await expect(to).toHaveValue(`${outside.sam}, `);
+  else expect(await recipientChips(screen, 'To')).toEqual([outside.sam]);
+  await to.press('Enter');
+  if (target === 'desktop') for (const name of ['Cc', 'Bcc']) await screen.getByRole('button', name, { visible: true }).tap();
+  else await showSenderRows(screen);
+  for (const name of ['Cc', 'Bcc']) {
+    const field = screen.getByLabel(name, { exact: true });
+    await field.pressSequentially(outside.carol);
+    await field.press('Enter');
+  }
+  await subject.press('Enter');
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  await expect(composeDialog(screen)).toBeVisible();
+  expect(sends).toEqual([]);
 });
 
 // 23-15: the server answered that the send may have been sent (the connection to the

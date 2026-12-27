@@ -9,10 +9,10 @@ search: verfassen, neue Nachricht, Blindkopie, verdeckte Kopie, senden als, Abse
 
 1. Öffne **E-Mail** und tippe auf **Schreiben**. Auf dem Telefon ist es das Stift-Symbol.
 2. Prüfe **Von**, wenn du mehr als ein Konto hast. Auf dem Telefon tippst du dafür auf **Cc/Bcc, Von:**.
-3. Gib die Adresse unter **An** ein.
+3. Gib die Adresse unter **An** ein. Die Eingabetaste oder ein Komma schließt eine Adresse ab, danach kannst du die nächste schreiben.
 4. Tippe auf **Cc** für eine Kopie an jemand anderen. Tippe auf **Bcc** für eine Kopie, die die anderen Empfänger nicht sehen.
 5. Gib einen **Betreff** ein und schreibe unter **Nachricht**.
-6. Tippe auf **Senden**.
+6. Tippe auf **Senden**. Die Eingabetaste sendet nie eine E-Mail.
 
 Der Hinweis **✓ E-Mail gesendet** erscheint, und die E-Mail steht unter **Gesendet**. Mit einer **Sendeverzögerung** steht im Hinweis **Wird in … gesendet** und daneben **Rückgängig**: siehe [Eine E-Mail nach dem Senden noch stoppen](help:mail-stop-sending).
 

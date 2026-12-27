@@ -38,6 +38,8 @@ Fixes for reading, answering, writing and sending mail. No database upgrade.
 - A picture inside a message shows when the message writes its name with
   percent codes. An SVG inside a message stays left out: a small one can
   freeze the page.
+- Enter in **To**, **Cc**, **Bcc** or **Subject** no longer sends the message:
+  in an address field it ends the address, and only **Send** sends.
 
 ## 0.49.0 Security
 

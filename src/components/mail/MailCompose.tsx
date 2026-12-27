@@ -181,13 +181,17 @@ function RecipientInput({ compose, field, inputId, autoFocus, inline = false, ch
               compose.setFocusedRecipientInput(null);
               return;
             }
-            if (!chips) return;
-            // Enter completes the entry instead of sending the message; Backspace
-            // in an empty input takes the last chip back into the input to edit it.
+            // Enter completes the entry; Backspace in an empty input takes the
+            // last chip back into the input to edit it.
             if (event.key === 'Enter') {
               event.preventDefault();
-              if (!showSuggestions) setTyped('');
-            } else if (event.key === 'Backspace' && typing === '' && completed.length > 0) {
+              const { entries, draft } = splitRecipients(value);
+              // A name with matches is still being searched for.
+              if (showSuggestions && !looksLikeAddress(draft)) return;
+              if (chips) setTyped('');
+              else if (draft.trim()) compose.updateComposeForm({ [field]: joinRecipients([...entries, draft.trim()], '') });
+              compose.setFocusedRecipientInput(null);
+            } else if (chips && event.key === 'Backspace' && typing === '' && completed.length > 0) {
               event.preventDefault();
               setChips(completed.slice(0, -1), completed[completed.length - 1]);
             }
@@ -483,7 +487,8 @@ function SendButton({ compose }: { compose: MailCompose }) {
   const [custom, setCustom] = useState(false);
   const { scheduledSend, sendDelay } = compose.features;
   const main = (
-    <Button type="submit" disabled={busy} className={cn((scheduledSend || sendDelay > 0) && 'rounded-r-none')}>
+    // Not a submit button: Enter in To or Subject would press it.
+    <Button type="button" onClick={() => void compose.send()} disabled={busy} className={cn((scheduledSend || sendDelay > 0) && 'rounded-r-none')}>
       {busy ? <><Loader2 aria-hidden="true" className="animate-spin" />{t('Sending...')}</> : <><Send aria-hidden="true" />{t('Send')}</>}
     </Button>
   );
@@ -990,7 +995,7 @@ export function MailInlineCompose({ compose, onAddTask, fill = false }: { compos
             <X className="h-4 w-4" />
           </Button>
         </div>
-        <form onSubmit={compose.handleSendEmail} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <form className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="grid shrink-0 gap-3 md:grid-cols-2">
             <RecipientRows compose={compose} idSuffix="-inline" rowClassName="md:order-last md:col-span-2" />
             <div className="space-y-2">
@@ -1198,7 +1203,7 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
               </DialogDescription>
             </div>
           </DialogHeader>
-          <form onSubmit={compose.handleSendEmail} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <form className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* The scroller is a size container, so the message can be as tall as it (100cqh). */}
             <div ref={attachScroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [container-type:size]">
               <PhoneComposeHeader compose={compose} from={from(INLINE_SELECT)}
@@ -1217,7 +1222,7 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
               {status ?? t('Compose email message')}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={compose.handleSendEmail} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <form className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <div className="shrink-0 space-y-4 px-5 py-3">
               <div className="space-y-2">
                 <Label>{t('From')}</Label>
