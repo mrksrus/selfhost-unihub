@@ -49,7 +49,12 @@ const loaded = new Map<Language, Promise<Article[]>>();
 export function loadArticles(language: Language): Promise<Article[]> {
   let articles = loaded.get(language);
   if (!articles) {
-    articles = chunks[language]().then(chunk => Object.keys(chunk.default).sort().map(file => parseArticle(chunk.default[file])));
+    articles = Promise.all([chunks[language](), import('./order')]).then(([chunk, { ORDER }]) => {
+      const place = new Map(ORDER.map((id, index) => [id, index]));
+      // In reading order (order.ts); an article without a place comes last, by its id.
+      return Object.keys(chunk.default).sort().map(file => parseArticle(chunk.default[file]))
+        .sort((one, two) => (place.get(one.id) ?? ORDER.length) - (place.get(two.id) ?? ORDER.length));
+    });
     // A chunk that did not arrive (offline) is asked for again next time.
     articles.catch(() => loaded.delete(language));
     loaded.set(language, articles);

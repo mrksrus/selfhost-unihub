@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import english from '@/help/articles-en';
 import german from '@/help/articles-de';
 import { SECTIONS, parseArticle, type Article } from '@/help/content';
+import { ORDER } from '@/help/order';
 import { LOOKS } from '@/help/pictures';
 import { LINKED_ARTICLES } from '@/help/use-help';
 
@@ -29,6 +30,12 @@ describe('Help articles', () => {
       if (article.versions.admin && !article.titles.admin) misses.push(`${file}: a "## admin" version without title-admin`);
     }
     expect(misses).toEqual([]);
+  });
+
+  it('each have one place in the reading order', () => {
+    const ids = articles.en.map(({ article }) => article.id);
+    expect(ORDER.filter((id, index) => ORDER.indexOf(id) !== index)).toEqual([]);
+    expect({ unplaced: ids.filter(id => !ORDER.includes(id)), unknown: ORDER.filter(id => !ids.includes(id)) }).toEqual({ unplaced: [], unknown: [] });
   });
 
   it('exist in German with the same id, section and versions', () => {

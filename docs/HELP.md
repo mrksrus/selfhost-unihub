@@ -44,6 +44,8 @@ translated sentence by sentence, with the same id, section and versions.
 - `section` is one of `start`, `mail`, `contacts`, `calendar`, `todo`,
   `groups`, `chat`, `media`, `account`, `apps`, `admin`. A section without
   articles is not shown.
+- An article's place inside its section is its place in `src/help/order.ts`:
+  what a person needs first comes first. A new article is added there.
 - `search` holds words people look for that the text does not contain: what
   other products call the thing, the wrong word, the symptom.
 - `start-what-can-i-do`, once written, is the tour and stands above the
@@ -146,7 +148,7 @@ administrator's page it opens the Admin version.
 
 | What | Where |
 | --- | --- |
-| Every English article has its German twin; front matter complete; every `help:` link leads to an article and every `app:` link to a route; every article a screen links to exists; every picture has all ten looks, and no picture is left without an article | `src/test/help-content.test.ts` |
+| Every English article has its German twin; front matter complete; every `help:` link leads to an article and every `app:` link to a route; every article has its place in the reading order; every article a screen links to exists; every picture has all ten looks, and no picture is left without an article | `src/test/help-content.test.ts` |
 | Every `**bold**` name is a text of the app in that language (the page's catalogue, the server's, the Android app's), and the German article uses the German app's name | `src/test/help-control-names.test.ts` |
 | The search: other products' words, both languages, umlauts, a typo, close matches | `src/test/help-search.test.ts` |
 | The flow: open Help, search, read, follow a link, switch reader and language; signed out by address, in the device's look | `tools/e2e/tests/help/help.e2e.ts` |
