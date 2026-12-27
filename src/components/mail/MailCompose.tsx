@@ -483,7 +483,8 @@ function saveDraftNow(compose: MailCompose) {
  * whose arrow half offers Send now (with a delay) and the Send later times.
  */
 function SendButton({ compose }: { compose: MailCompose }) {
-  const busy = compose.isSending || compose.isDraftSaving;
+  // Not while the draft saves itself: a send pressed then waits for that save.
+  const busy = compose.isSending;
   const [custom, setCustom] = useState(false);
   const { scheduledSend, sendDelay } = compose.features;
   const main = (

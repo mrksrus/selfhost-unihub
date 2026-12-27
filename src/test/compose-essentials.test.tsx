@@ -264,6 +264,33 @@ describe('attachments in the wide composer', () => {
   });
 });
 
+describe('Send while the draft saves itself', () => {
+  it('waits for that save and then sends the message once', async () => {
+    const calls: string[] = [];
+    let finishSave!: () => void;
+    const draft = { id: 'd-1', mail_account_id: 'acc-a', subject: 'Minutes', to_addresses: ['sparks@example.test'], attachments: [] };
+    vi.mocked(api.post).mockImplementation(async (path: string) => {
+      calls.push(`POST ${path}`);
+      if (path === '/mail/drafts') await new Promise<void>(resolve => { finishSave = resolve; });
+      return { data: { draft, uploaded: [] } };
+    });
+    vi.mocked(api.put).mockImplementation(async (path: string) => { calls.push(`PUT ${path}`); return { data: { draft, uploaded: [] } }; });
+    wrap();
+    await screen.findByText('2 accounts, settings');
+    fireEvent.click(screen.getByRole('button', { name: 'New message' }));
+    fireEvent.change(await screen.findByLabelText('To'), { target: { value: 'sparks@example.test' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Minutes' } });
+    await waitFor(() => expect(calls).toEqual(['POST /mail/drafts']), { timeout: 3000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    const sending = await screen.findByRole('button', { name: 'Sending...' });
+    expect(sending).toBeDisabled();
+    fireEvent.click(sending);
+    await act(async () => { finishSave(); });
+    await waitFor(() => expect(screen.queryByLabelText('To')).not.toBeInTheDocument());
+    expect(calls).toEqual(['POST /mail/drafts', 'PUT /mail/drafts/d-1', 'POST /mail/drafts/d-1/send']);
+  });
+});
+
 describe('optional compose features', () => {
   const openNew = async (scope?: { ended: boolean }) => {
     wrap(scope);

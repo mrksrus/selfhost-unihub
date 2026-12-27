@@ -838,15 +838,18 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       });
   };
 
-  const submitCompose = async ({ now = false } = {}) => {
-    if (features.sendDelay > 0 && !now) {
-      // A second press while the first is saved would schedule a second draft.
-      if (submittingRef.current) return;
-      submittingRef.current = true;
-      setIsSubmitting(true);
-      try { await scheduleSend({ delaySeconds: features.sendDelay }); } finally { submittingRef.current = false; setIsSubmitting(false); }
-      return;
-    }
+  /** One send or schedule at a time: a second press while the first saves the draft would send or schedule it twice. */
+  const submitting = async (work: () => Promise<void>) => {
+    if (submittingRef.current || sendEmailMutation.isPending) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    try { await work(); } finally { submittingRef.current = false; setIsSubmitting(false); }
+  };
+
+  const submitCompose = ({ now = false } = {}) => submitting(() =>
+    features.sendDelay > 0 && !now ? scheduleSend({ delaySeconds: features.sendDelay }) : sendAtOnce());
+
+  const sendAtOnce = async () => {
     if (!fromAccountId) {
       toast({ title: t('Please select an account'), variant: 'destructive' });
       return;
@@ -861,7 +864,6 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       return;
     }
 
-    if (submittingRef.current || sendEmailMutation.isPending) return;
     // Taken before anything is awaited: a message closed or replaced while
     // its draft is saved or its attachments are read is not sent.
     const composition = compositionRef.current;
@@ -871,8 +873,6 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       toast({ title: t('Not sent'), description: t('The message was closed before it was sent.') });
       return true;
     };
-    submittingRef.current = true;
-    setIsSubmitting(true);
     try {
       // A first save still running may be creating this message's draft: the
       // message is then sent as that draft, which leaves no copy in Drafts.
@@ -921,9 +921,6 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         description: error instanceof Error ? error.message : t('Failed to prepare attachments'),
         variant: 'destructive',
       });
-    } finally {
-      submittingRef.current = false;
-      setIsSubmitting(false);
     }
   };
   /**
@@ -1056,7 +1053,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     },
     bodyFormat, switchBodyFormat, applyTemplate, saveAsTemplate, features,
     rememberRichSelection, rememberPlainSelection,
-    scheduledAt, scheduleSend, cancelScheduledSend, send: () => submitCompose(), sendNow: () => submitCompose({ now: true }),
+    scheduledAt, scheduleSend: (when: Date) => submitting(() => scheduleSend(when)), cancelScheduledSend, send: () => submitCompose(), sendNow: () => submitCompose({ now: true }),
     focusedRecipientInput, setFocusedRecipientInput, replaceActiveRecipient, contactEmailSuggestions,
     composeAttachments, existingDraftAttachments, attachmentUploads, isAttachmentDragOver, setIsAttachmentDragOver,
     addComposeFiles, removeComposeAttachment, removeExistingDraftAttachment, handleComposeAttachmentInput,
