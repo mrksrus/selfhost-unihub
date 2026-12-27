@@ -16,7 +16,7 @@ import { appLockRequirementFor, defaultSettingValues, settingValues } from './se
 import { Msg, msg, s, tr, trMaybe, type Lang } from '../i18n';
 import { currentLanguage, userLanguage } from '../i18n/language';
 import { mailFolderRoles } from './mail-folders';
-import { resolveUserTimeZone, utcToZonedFields } from './calendar-ical';
+import { isValidTimeZone, resolveUserTimeZone, utcToZonedFields } from './calendar-ical';
 import { ROLE_PERMISSIONS } from '../security/permissions';
 import { twoFactorRequirement } from './sign-in-policies';
 import { NOTIFICATION_TRANSPORTS, getVapidKeys } from './notification-transports';
@@ -217,14 +217,15 @@ async function mailLevel(userId: string, email: MailSource, connection: SqlExecu
   if (settings.quiet_hours_enabled && await inQuietHours(userId, settings.quiet_hours_start, settings.quiet_hours_end, connection)) return null;
   return settings.notify_detail;
 }
+// The zone the person saved; null when their devices' own applies, which the server does not know.
 async function zoneOf(userId: string, connection: SqlExecutor) {
   const [[user]] = await connection.execute<RowDataPacket[]>('SELECT timezone FROM users WHERE id = ?', [userId]);
-  return resolveUserTimeZone(user?.timezone);
+  return isValidTimeZone(user?.timezone) ? user.timezone : null;
 }
 // Minutes after midnight in the person's time zone; an end before the start
 // runs over midnight. Checked again at delivery, so a held one is dropped.
 async function inQuietHours(userId: string, start: number, end: number, connection: SqlExecutor) {
-  const { hour, minute } = utcToZonedFields(Date.now(), await zoneOf(userId, connection));
+  const { hour, minute } = utcToZonedFields(Date.now(), resolveUserTimeZone(await zoneOf(userId, connection)));
   const now = hour * 60 + minute;
   return start <= end ? now >= start && now < end : now >= start || now < end;
 }
@@ -382,7 +383,7 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   }),
   calendar: newCalendarItem(s('New Calendar Event')),
   todo: newCalendarItem(s('New ToDo')),
-  reminder: defineSourceKind<CalendarSource & { zone: string }>({
+  reminder: defineSourceKind<CalendarSource & { zone: string | null }>({
     module: 'calendar', level: calendarLevel,
     load: async (userId, eventId, connection) => {
       const event = await loadCalendarEvent(userId, eventId, connection);

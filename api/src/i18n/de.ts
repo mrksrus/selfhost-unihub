@@ -361,6 +361,7 @@ export default {
   'Event starts today at {0}': 'Termin beginnt heute um {0}',
   'Event starts tomorrow at {0}': 'Termin beginnt morgen um {0}',
   'Event starts on {0} at {1}': 'Termin beginnt am {0} um {1}',
+  'All day': 'Ganztägig',
   'All day today': 'Heute ganztägig',
   'All day tomorrow': 'Morgen ganztägig',
   'All day on {0}': 'Am {0} ganztägig',

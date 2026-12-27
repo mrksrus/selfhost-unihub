@@ -1041,7 +1041,10 @@ request that answers only what they may read, even when it falls outside the
 currently displayed calendar range. ToDo shows somebody else's task on its
 row. A reminder says how long before the start
 it is in minutes or whole hours, and from a day on the day and the time on the
-person's clock; an all-day event only its day. See [PWA notifications](PWA.md) for delivery
+person's clock; an all-day event only its day. Without a saved time zone the
+server does not know that clock: the text stays at hours or minutes, and an
+all-day event's day is told as it is in the event's own zone, or left out when
+that is not known either. See [PWA notifications](PWA.md) for delivery
 timing and platform limits.
 
 Since 0.24 each calendar can be switched off for notifications (calendar

@@ -14,7 +14,7 @@ search: falsche Uhrzeit, eine Stunde daneben, Stunde zu früh, Stunde zu spät, 
 
 Der Hinweis **Profil gespeichert** erscheint. Kalender und Aufgaben zeigen jetzt jede Uhrzeit in dieser Zone, auf allen deinen Geräten.
 
-Mit **Zeitzone dieses Geräts verwenden** richtet sich jedes Gerät nach seiner eigenen Uhr. Zwei Geräte in verschiedenen Zonen zeigen dann für denselben Termin verschiedene Uhrzeiten.
+Mit **Zeitzone dieses Geräts verwenden** richtet sich jedes Gerät nach seiner eigenen Uhr. Zwei Geräte in verschiedenen Zonen zeigen dann für denselben Termin verschiedene Uhrzeiten. Erinnerungen sagen dann, in wie vielen Stunden ein Termin beginnt, statt Tag und Uhrzeit.
 
 Auf Reisen behält dein Kalender die Uhrzeiten der gespeicherten Zone. Um die Ortszeit zu sehen, wähle die Zone des Ortes, an dem du bist.
 

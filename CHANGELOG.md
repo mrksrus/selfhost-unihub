@@ -35,7 +35,9 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   the reason, instead of asking and then failing.
 - A reminder an hour or more ahead reads in hours or names the day and time
   ("Event starts tomorrow at 09:00") instead of "in 1470 minutes", in your
-  language and time zone. An all-day event names its day.
+  language. The day and time need a time zone saved under **Settings ›
+  Profile**; without one it says the hours ("Event starts in 24 hours"). An
+  all-day event names its day.
 - Pages open faster with a long calendar: a page no longer loads all your
   events for its own reminders. It loads the coming 8 days, and only on a
   device with notifications on.

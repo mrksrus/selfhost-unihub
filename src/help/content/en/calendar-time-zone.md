@@ -14,7 +14,7 @@ search: timezone, wrong time, one hour off, hour early, hour late, daylight savi
 
 The notice **Profile saved** appears. Calendar and ToDo now show every time in this zone, on all your devices.
 
-With **Use this device's time zone**, each device goes by its own clock. Two devices set to different zones then show different times for the same event.
+With **Use this device's time zone**, each device goes by its own clock. Two devices set to different zones then show different times for the same event. Reminders then say in how many hours an event starts, not the day and time.
 
 On a trip, your calendar keeps the times of the zone you saved. To see local times, choose the zone of the place you are in.
 

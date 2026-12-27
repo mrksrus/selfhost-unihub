@@ -43,19 +43,24 @@ function reminderIsCurrent(event: ReminderEvent | null | undefined, payload: { r
 /**
  * What a reminder says: minutes below an hour, whole hours below a day, else
  * the day and the time on the person's clock. An all-day event has only its day.
+ * zone null, none saved: the server does not know that clock, so the hours or
+ * minutes stay, and the day is told only where the all-day event has a zone.
  */
-function reminderText(event: { start_time: unknown; all_day?: boolean | number | null; all_day_zone?: unknown }, minutes: number, zone: string, lang: Lang, now = Date.now()) {
+function reminderText(event: { start_time: unknown; all_day?: boolean | number | null; all_day_zone?: unknown }, minutes: number, zone: string | null, lang: Lang, now = Date.now()) {
   const start = asUtcDate(event.start_time).getTime();
-  const dayOf = (ms: number, timeZone: string) => { const { year, month, day } = utcToZonedFields(ms, timeZone); return Date.UTC(year, month - 1, day); };
+  if (!event.all_day) {
+    if (minutes === 0) return tr(lang, 'Event is starting now');
+    if (minutes < 60 || (!zone && minutes % 60)) return tr(lang, msg`Event starts in ${minutes} minutes`);
+    if ((minutes < 1440 || !zone) && minutes % 60 === 0) return tr(lang, minutes === 60 ? 'Event starts in 1 hour' : msg`Event starts in ${minutes / 60} hours`);
+  }
   const startZone = allDayZone(event, start) ?? zone;
-  const ahead = Math.round((dayOf(start, startZone) - dayOf(now, zone)) / 86400000);
+  if (!startZone) return tr(lang, 'All day');
+  const dayOf = (ms: number, timeZone: string) => { const { year, month, day } = utcToZonedFields(ms, timeZone); return Date.UTC(year, month - 1, day); };
+  const ahead = Math.round((dayOf(start, startZone) - dayOf(now, zone ?? startZone)) / 86400000);
   const locale = lang === 'de' ? 'de-DE' : 'en-GB';
   const date = new Intl.DateTimeFormat(locale, { timeZone: startZone, weekday: 'long', day: 'numeric', month: 'long' }).format(start);
   if (event.all_day) return tr(lang, ahead === 0 ? 'All day today' : ahead === 1 ? 'All day tomorrow' : msg`All day on ${date}`);
-  if (minutes === 0) return tr(lang, 'Event is starting now');
-  if (minutes < 60) return tr(lang, msg`Event starts in ${minutes} minutes`);
-  if (minutes < 1440 && minutes % 60 === 0) return tr(lang, minutes === 60 ? 'Event starts in 1 hour' : msg`Event starts in ${minutes / 60} hours`);
-  const time = new Intl.DateTimeFormat(locale, { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(start);
+  const time = new Intl.DateTimeFormat(locale, { timeZone: startZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(start);
   return tr(lang, ahead === 0 ? msg`Event starts today at ${time}` : ahead === 1 ? msg`Event starts tomorrow at ${time}` : msg`Event starts on ${date} at ${time}`);
 }
 function hash(value: unknown) { return crypto.createHash('sha256').update(String(value)).digest('hex'); }

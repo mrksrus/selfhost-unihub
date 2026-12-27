@@ -71,6 +71,16 @@ test('a reminder an hour or more ahead reads in hours or as the day and time on 
   assert.deepEqual([says('2026-02-01T23:00:00Z', 0, 'en', true), says('2026-02-02T23:00:00Z', 1440, 'en', true), says('2026-02-08T23:00:00Z', 10080, 'de', true)],
     ['All day today', 'All day tomorrow', 'Am Montag, 9. Februar ganztägig']);
 });
+test('without a saved time zone a reminder names no clock time, and a day only where the all-day event has a zone', () => {
+  const now = Date.parse('2027-05-08T22:00:10Z');
+  const says = (start: string, minutes: number, event: FixtureValue = {}, lang: 'en' | 'de' = 'en') => reminderText({ start_time: start, ...event }, minutes, null, lang, now);
+  assert.deepEqual([says('2027-05-09T22:00:00Z', 1440), says('2027-05-09T22:30:00Z', 1470), says('2027-05-15T22:00:00Z', 10080, {}, 'de'), says('2027-05-08T23:00:00Z', 60), says('2027-05-08T22:00:00Z', 0)],
+    ['Event starts in 24 hours', 'Event starts in 1470 minutes', 'Termin beginnt in 168 Stunden', 'Event starts in 1 hour', 'Event is starting now']);
+  // 10 May, whole, in Berlin: the day before and at its start; the same without a known zone.
+  const berlin = { all_day: 1, all_day_zone: 'Europe/Berlin' };
+  assert.deepEqual([says('2027-05-09T22:00:00Z', 1440, berlin), reminderText({ start_time: '2027-05-09T22:00:00Z', ...berlin }, 0, null, 'en', now + 86400000), says('2027-05-09T22:00:00Z', 1440, { all_day: 1 }), says('2027-05-09T22:00:00Z', 1440, { all_day: 1 }, 'de')],
+    ['All day tomorrow', 'All day today', 'All day', 'Ganztägig']);
+});
 test('subscription validation rejects SSRF targets and malformed keys', () => {
   assert.equal(normalizeSubscription(validSubscription()).endpoint, validSubscription().endpoint);
   for (const endpoint of ['http://fcm.googleapis.com/x', 'https://127.0.0.1/x', 'https://localhost/x', 'https://fcm.googleapis.com.attacker.test/x', 'https://user@fcm.googleapis.com/x', 'https://fcm.googleapis.com:444/x', 'https://example.com/x']) assert.throws(() => normalizeSubscription(validSubscription(endpoint)));
