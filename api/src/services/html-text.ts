@@ -8,9 +8,13 @@ const withoutStyles = (html: string) => html.replace(/<(style|script)(?=[\s/>])[
 /** Every tag becomes a space; a "<" that no ">" follows is text. */
 const withoutTags = (html: string) => html.replace(/<[^>]+(>|$)/g, (text, end: string) => (end ? ' ' : text));
 
-/** The text a person sees in HTML; blocks and line breaks end a line. */
-const textOf = (html: unknown) => withoutTags(withoutStyles(String(html ?? '')).replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d)>/gi, '\n'))
-  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
-  .replace(/[ \t]+/g, ' ').replace(/(?<!\s)\s*\n\s*/g, '\n').trim();
+const usualEntities = (text: string) => text.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
-export { withoutStyles, withoutTags, textOf };
+/** The text a person sees in HTML; blocks and line breaks end a line. `entities` decodes what is left once the tags are gone. */
+const textOf = (html: unknown, entities = usualEntities) => entities(withoutTags(withoutStyles(String(html ?? '')).replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d)>/gi, '\n')))
+  .replace(/[ \t\u00a0]+/g, ' ').replace(/(?<!\s)\s*\n\s*/g, '\n').trim();
+
+/** Whether the HTML shows one word of thousands of characters, tags inside it or not. */
+const hasLongWord = (html: string) => withoutStyles(html).replace(/<[^>]*(>|$)/g, '').split(/[ \t\r\n\f]+/).some(word => word.length > 4000);
+
+export { withoutStyles, withoutTags, textOf, hasLongWord };

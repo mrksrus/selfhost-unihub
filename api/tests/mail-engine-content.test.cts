@@ -55,9 +55,15 @@ test('an oversized HTML-only message keeps its HTML but is not converted to text
     'MIME-Version: 1.0', 'Content-Type: text/html; charset=utf-8', '', html].join('\r\n'));
   const small = await parseMessage(message('<p>Quarterly <b>notes</b></p>'));
   assert.match(String(small.text), /Quarterly notes/);
-  // Above mailparser's share the text is made in one pass; it is still what a person reads.
-  const long = await parseMessage(message(`<style>p{color:red}</style>${'<p>Paid &amp; <b>booked</b></p>'.repeat(10_000)}<p>Total: 12</p>`));
-  assert.match(String(long.text), /^Paid & booked ?\nPaid & booked[\s\S]*\nTotal: 12$/);
+  // A long letter reads as a short one does: its special characters, its link addresses, and a text part beside it.
+  const letter = '<p>Gr&uuml;&szlig;e aus <a href="https://example.test/offer">K&ouml;ln</a></p>'.repeat(3000);
+  assert.match(String((await parseMessage(message(letter))).text), /^Grüße aus Köln \[https:\/\/example\.test\/offer\]\n\nGrüße aus Köln/);
+  const listed = await parseMessage(Buffer.from(['MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=part', '', '--part',
+    'Content-Type: text/html; charset=utf-8', '', letter, '--part', 'Content-Type: text/plain', '', 'List footer', '--part--', ''].join('\r\n')));
+  assert.match(String(listed.text), /^Grüße aus Köln \[[\s\S]*\nList footer$/);
+  // A table written without a space is one word to mailparser, which reads it slowly: its text is made in one pass.
+  const table = await parseMessage(message(`<table>${'<tr><td>12,50&nbsp;&euro;</td><td>M&uuml;ller</td></tr>'.repeat(4000)}</table>`));
+  assert.match(String(table.text), /^12,50 € Müller\n12,50 € Müller[\s\S]*\n12,50 € Müller$/);
   const cell = '<td><a href="https://example.test/x">cell</a></td>';
   const big = `<table><tr>${cell.repeat(Math.ceil((MAX_HTML_TO_TEXT_CHARS + 1024 * 1024) / cell.length))}</tr></table>`;
   const started = Date.now();
