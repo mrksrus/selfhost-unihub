@@ -38,6 +38,11 @@ describe('Help articles', () => {
     expect({ unplaced: ids.filter(id => !ORDER.includes(id)), unknown: ORDER.filter(id => !ids.includes(id)) }).toEqual({ unplaced: [], unknown: [] });
   });
 
+  it('each have one entry in the spec sheet of their section', () => {
+    const entries = SECTIONS.flatMap(section => [...readFileSync(`docs/spec/${section}.md`, 'utf8').matchAll(/^## (.+)$/gm)].map(match => `${section}/${match[1]}`));
+    expect(entries.sort()).toEqual(articles.en.map(({ article }) => `${article.section}/${article.id}`).sort());
+  });
+
   it('exist in German with the same id, section and versions', () => {
     const shape = (list: typeof articles.en) => list.map(({ article }) => `${article.id} [${article.section}] ${Object.keys(article.versions).sort().join('+')} titles: ${Object.keys(article.titles).sort().join('+')}`).sort();
     expect(shape(articles.de)).toEqual(shape(articles.en));

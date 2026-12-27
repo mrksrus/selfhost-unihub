@@ -26,6 +26,9 @@ No database upgrade.
 - The articles are in English and German whatever the app's language is; a
   switch on the page changes them. How Help is written and checked is in
   [Help](docs/HELP.md).
+- For whoever maintains or extends UniHub: [spec sheets](docs/spec/README.md)
+  hold the facts behind every article, one entry each: the path, the limits
+  and messages, how it works and the rules that change it.
 - Four screen texts said more than the app does and are corrected: Download
   mode leaves the emails on the server as they are (folders you create,
   rename or delete still change there), sender rules move mail when you

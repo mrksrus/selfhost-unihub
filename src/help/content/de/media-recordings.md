@@ -52,7 +52,7 @@ Aufnahmen und Musik sind ein Modul, **Aufnahmen und Musik**, das je Person oder 
 ### Grenzen
 
 - 500 MB je Aufnahme. Kein Speicherkontingent.
-- 20 Tags mit höchstens 80 Zeichen; Name 255, Beschreibung 5.000 und Akkorde 10.000 Zeichen. Mehr wird abgelehnt, nicht gekürzt.
+- 20 Tags mit höchstens 80 Zeichen; Name 255, Beschreibung 5.000 und Akkorde 10.000 Zeichen. Ein längerer Tag, Name oder eine längere Beschreibung wird ohne Hinweis gekürzt; längere Akkorde werden beim Bearbeiten einer Aufnahme abgelehnt.
 - Ein unvollständiger Upload verfällt nach 24 Stunden.
 - MP3-Umwandlung: eine gleichzeitig je Server, höchstens 15 Minuten.
 - Import: MP3, M4A, MP4, WAV, OGG, WEBM, FLAC, AAC, AIFF.

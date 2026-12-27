@@ -1,0 +1,77 @@
+# Contacts
+
+Covers the Contacts page (own contacts, Company, shared books, duplicates, import and export), Settings › Profile › Company directory, Admin › Shared books and the Android app's contact sync.
+
+## contacts-add
+
+**Add, change or delete a contact**
+
+- **Can do:** everyone adds, edits and deletes their own contacts; an editor of a shared book does the same in that book.
+- **Where:** Contacts › **New contact** (**Neuer Kontakt**) at the bottom right of the list, on a phone **+**; **Add field** (**Feld hinzufügen**) for birthday, address, **Categories** (**Kategorien**) and others; **Add contact** (**Kontakt hinzufügen**). An open contact › **Edit** (**Bearbeiten**) › **Save** (**Speichern**); **⋯** › **Delete contact** (**Kontakt löschen**) › **Delete** (**Löschen**). Several: tap each picture or initials, then **Delete** at the top.
+- **Limits and messages:** a contact needs a name, a **Company** (**Firma**), an email or a phone number: "Add a name, an organisation, an email or a phone number." Photos JPEG or PNG up to 20 MB via **Choose photo** (**Foto wählen**) or **Change photo** (**Foto ändern**); a photo error leaves the contact saved. "Contact added" ("Kontakt hinzugefügt"). A conflicting edit: "This contact was changed on another device meanwhile. Your changes are not saved yet." with **Load their version** (**Andere Version laden**) and **Save mine anyway** (**Meine trotzdem speichern**). No contact groups; categories serve instead and **Search contacts** finds them.
+- **How it works:** rows of `contacts` with `contact_values` (phones, emails, addresses), `contact_properties` (other vCard data) and `contact_photos`; routes `/api/contacts` and, in a book, `/api/address-books/:id/contacts`. Each contact has a version, so a save over a newer one is refused. Deleting moves the contact to the person's bin (`bin_items`), or the book's bin for a shared book; several at once use `POST /api/contacts/bulk-delete`.
+- **More:** [Contacts](../CONTACTS.md)
+
+## contacts-find-call
+
+**Find a contact, call them or write to them**
+
+- **Can do:** everyone searches their contacts, calls a number, writes to an address, copies a detail and marks favourites.
+- **Where:** Contacts › **Search contacts** (**Kontakte durchsuchen**); in an open contact, press a number or address; the copy button beside each detail (on hover with a mouse); **Message** (**Nachricht**) and **Call** (**Anrufen**) at the top; the star, and the list **Favorites** (**Favoriten**).
+- **Limits and messages:** **Search contacts** is grey in **Possible duplicates** (**Mögliche Duplikate**), **Recently merged** (**Kürzlich zusammengeführt**) and **Bin** (**Papierkorb**); choose **All contacts** (**Alle Kontakte**). Favourites exist only for own contacts, not in shared books. A number does nothing on a computer without a calling app.
+- **How it works:** search matches name, company and part of a number on the page's list. A number opens a `tel:` link in the device's phone app. An address follows `email_link_behavior` (Settings › Mail and rules › **Email addresses**): UniHub's composer by default, or the device's mail app (`mail-email-links`). **Message** and **Call** start a UniHub chat or call, not a phone call; they show only for people with an account on the server and only while Chat is on. The star is `PUT /api/contacts/:id/favorite`.
+- **Rules:** `chat.calls` (**Calls**) and `modules.chat` hide **Call** and **Message**.
+- **More:** [Contacts](../CONTACTS.md) · [Chat](../CHAT.md)
+
+## contacts-import-export
+
+**Contact import and export**
+
+- **Can do:** everyone imports contacts from vCard or CSV files with a preview, and exports all or selected own contacts. An editor of a shared book imports into it.
+- **Where:** Contacts › **Files** (**Dateien**) › **Import contacts** (**Kontakte importieren**) › **Choose file** (**Datei wählen**); the preview counts **New** (**Neu**), **Already present** (**Bereits vorhanden**), **Likely duplicates** (**Wahrscheinliche Duplikate**); **What to do with matches** (**Was mit Treffern geschieht**) with **For all:** (**Für alle:**) **Merge** (**Zusammenführen**), **Add** (**Hinzufügen**), **Skip** (**Überspringen**); **Import … contacts**. **Export all contacts** (**Alle Kontakte exportieren**) › **vCard 4.0** or another format › **Export**. On a computer also **Export selected** (**Auswahl exportieren**). A shared book: its **⋯** › **Import from a file…** (**Aus einer Datei importieren…**).
+- **Limits and messages:** file 64 MiB (the message says "64 MB"), 20,000 contacts, 500 properties per card, 1 MiB per line, 20 MiB per photo. **Export selected** takes at most 20,000 and is hidden below 768 px. "The file could not be read" with "… This CSV file has other columns." ("Diese CSV-Datei hat andere Spalten."). "The import stopped" with "The Contacts module was turned off. Turn it on and import again to continue." or "You can no longer change this address book."; contacts already written stay. Warnings name a card and a property, never a value; at most 50 shown. "Finished." ("Fertig.") with the counts.
+- **How it works:** `POST /api/contacts/imports` builds a preview that writes nothing and is kept 24 hours (`contact_imports`, `api/src/services/contacts-import.ts`); `POST /api/contacts/imports/:id/commit` runs a durable job in chunks of 200 cards and adds nothing twice after a stop. Reads vCard 4.0, 3.0, 2.1 (`.vcf`, `.vcard`) and Google or Outlook CSV with English or German columns; character set by byte-order mark, then UTF-8, else windows-1252; Google labels become categories, "* starred" the favourite. Default per match: identical cards are skipped; the same UID or a high-confidence duplicate in a group of at most 10 is merged; everything else is added. A merge keeps UniHub's single values and adds every list value, listed under **Recently merged** with Undo. A book import never merges ("Add as new" or "Skip"; a card already there by UID is skipped). Export (`GET`/`POST /api/contacts/export`) writes vCard 4.0, vCard 3.0, Google CSV or Outlook CSV (three emails, fixed phone types, three addresses, the rest in Notes under "More from UniHub") as `contacts.vcf` or `contacts.csv`. Re-importing a vCard export adds nothing. A shared book cannot be exported.
+- **More:** [Contacts](../CONTACTS.md) · [Data export](../DATA_EXPORT.md)
+
+## contacts-merge
+
+**Merge contacts you have twice**
+
+- **Can do:** everyone merges duplicates among their own contacts, marks two contacts as different people and undoes a merge.
+- **Where:** Contacts › **Possible duplicates** (**Mögliche Duplikate**) › **Review and merge** (**Prüfen und zusammenführen**) › choose the differing values › **Merge** (**Zusammenführen**); **Merge all high-confidence** (**Alle sicheren zusammenführen**); **Not the same person** (**Nicht dieselbe Person**); **Recently merged** (**Kürzlich zusammengeführt**) › **Undo** (**Rückgängig**).
+- **Limits and messages:** undo works for 30 days. **Merge** is grey until every difference has a choice. "Merged into …" ("In … zusammengeführt") with **Undo**. "These contacts changed meanwhile" ("Diese Kontakte haben sich inzwischen geändert"): nothing was merged. **Possible duplicates** shows only while there are any.
+- **How it works:** `GET /api/contacts/duplicates` finds the groups; `POST /api/contacts/merges` merges one (`api/src/services/contact-merge.ts`), `POST /api/contacts/merges/auto` the high-confidence groups where nothing has to be chosen, `POST /api/contacts/merges/:id/undo` undoes. The kept contact holds every number, address and note of the others, and the chosen value where they differed. Each merge is a row of `contact_merges` with the originals, purged after 30 days. **Not the same person** is stored in `contact_duplicate_dismissals`. Contacts in shared books are never checked.
+- **More:** [Contacts](../CONTACTS.md)
+
+## contacts-directory
+
+**The company directory**
+
+- **Can do:** everyone reads the directory of the active accounts and keeps their own entry. An administrator (`users.manage`) corrects someone's entry.
+- **Where:** Contacts › **Shared** (**Geteilt**) › **Company**. Own entry: Settings › **Profile** (**Profil**) › **Company directory** (**Firmenverzeichnis**): **Phone** (**Telefon**), **Job title** (**Position**), **Department** (**Abteilung**) › **Save directory entry** (**Verzeichniseintrag speichern**). Correction: Admin › People › the person › Company directory.
+- **Limits and messages:** phone up to 64 characters, job title and department up to 255. "Directory entry saved" ("Verzeichniseintrag gespeichert"); the administrator's notice is "Directory entry of <name> corrected". Through the book: "The company directory is read-only; each person keeps their own entry under Settings › Profile." Settings › Profile says "Everyone with an account on this server can read it." Under the rule: "The people of your groups, as your administrator set." Nobody can leave the directory.
+- **How it works:** computed on each read from the active accounts (`GET /api/directory`), not stored as contacts; only the three fields are stored (`directory_entries`, `PUT /api/directory/me`, administrators `PUT /api/admin/users/:id/directory`). Name and email come from the account. Someone who has not used their setup link is listed; a deactivated person leaves at once. An entry also shows the person's groups. The directory feeds recipient suggestions in Mail, the search, "Also in" on a person's own contact, the offline copy and the phones' contacts. An administrator's correction is recorded in the security log.
+- **Rules:** `contacts.directory` (Policies › Contacts › **Company directory shows**, **Firmenverzeichnis zeigt**: **Whole organisation** **Ganze Organisation**, default, or **Own groups** **Eigene Gruppen**). With Own groups a person sees those sharing an organisation group with them, and themselves; a person in no group sees only themselves; administrators see everyone. It covers Company, the search, suggested recipients and the phones; phones drop the others at their next sync; nothing is deleted.
+- **More:** [Contacts](../CONTACTS.md) · [Accounts, administration and settings](../AUTH_ADMIN_SETTINGS.md)
+
+## contacts-shared-books
+
+**Shared address books**
+
+- **Can do:** anyone signed in creates a book and shares it with their groups and the people in them, to read or to edit. Administrators (`contacts.books.manage`, held by every administrator) manage every book, share with anyone and restore deleted books.
+- **Where:** Contacts › **Shared** (**Geteilt**) › **New book** (**Neues Adressbuch**) › **Name** › **Create book** (**Adressbuch erstellen**); **Share** (**Teilen**) › **Add people or groups** (**Personen oder Gruppen hinzufügen**) › **Can read** (**Darf lesen**) or **Can edit** (**Darf bearbeiten**) › **Add**, **Done** (**Fertig**). Own contact › **⋯** › **Copy to …** (**Nach … kopieren**). The book's bin: **View** (**Ansicht**) › **Deleted** (**Gelöscht**). Book **⋯** › **Rename** (**Umbenennen**), **Delete book** (**Adressbuch löschen**). Every book: Admin › **Shared books** (**Geteilte Adressbücher**).
+- **Limits and messages:** name up to 100 characters, description up to 500; at most 1,000 contacts per copy. Sharing out of reach: 403 `SHARE_OUT_OF_REACH`. "No such book" / "It was deleted, or it is no longer shared with you." "You can read this book. Whoever manages it, or an administrator, decides who may change it." Not offered: moving a contact between a person and a book, exporting a book, favourites, duplicates and merges in a book.
+- **How it works:** a book belongs to the organisation (`address_books`, `grants`) and stays when its creator leaves. Levels read, edit, manage, each including the one before; the highest from the person, their groups and Everyone applies. Readers see; editors add, change, delete, copy in, import and see the bin; managers rename, describe, share and delete. The creator manages it; the dialog grants only read or edit; group managers have no extra rights. A copy gets a new id and UID and is not linked. The book's bin keeps contacts 30 days, or the strictest minimum while a bin rule forbids deleting for good. A deleted book disappears for everyone and from their phones at the next sync; an administrator can restore it (`POST /api/admin/address-books/:id/restore`) for at least 30 days, then it is purged with its contacts and shares. The own Contacts page lists only books shared with or made by the person.
+- **Rules:** no reach rule applies to books (`calendar.reach` covers calendars and task lists only); a member's reach is always their own groups and the active people in them. `bin.delete` and the bin minimum set the book bin's floor.
+- **More:** [Contacts](../CONTACTS.md)
+
+## contacts-phone
+
+**Contacts on the phone (Android app)**
+
+- **Can do:** everyone with the Android app shows their UniHub contacts in the phone's own contacts, both ways for own contacts and read-only for Company and shared books. The iPhone app syncs too, with other rules (`apps-iphone-use`).
+- **Where:** after sign-in the app asks **Show UniHub contacts on this phone?** (**UniHub-Kontakte auf diesem Telefon anzeigen?**) › **Show contacts** (**Kontakte anzeigen**). Later: Android Settings › **Accounts** › **Add account** › **UniHub**. Per book in UniHub: **On my phones** (**Auf meinen Telefonen**). On an iPhone: Settings › Offline reading › **Contacts on this iPhone** (**Kontakte auf diesem iPhone**).
+- **Limits and messages:** "Without access to contacts, UniHub cannot show them on this phone". To stop: "To stop, remove the UniHub account in the phone's settings under Accounts."; that also deletes what only the phone kept. Ten or more deletions at once that are at least a quarter of the contacts wait in Android's "Too many deletions" notice.
+- **How it works:** the app's `ContactsSyncService` keeps an Android account "UniHub" named after the server. It asks once per server when the person has at least one contact or book for the phone (`GET /api/address-books/phone`). Own contacts sync both ways with every field, label, the star and the photo, but not notes, categories and import-only details; phonetic names, extra events, groups, ringtones and numbers over 64 characters stay on the phone. A contact with no name, organisation, email or number is left off. Conflicts: a field changed on both sides takes UniHub's value; lists merge by value; a phone contact with the same email or number joins the UniHub one. Deleted on the phone goes to UniHub's bin unless UniHub changed it since the last sync. Company and books go to the phone only, as read-only groups; phone edits are written over. `contacts_phone_books_off` lists books turned off for all the person's phones. Sync runs about every six hours, shortly after a contacts app changes something, and when the app is left. Sign-out, an ended session or Contacts turned off removes the contacts at the next sync.
+- **Rules:** `contacts.phone_sync` (Policies › **Phone and offline** › **Contacts on the phone**, **Telefon und offline** › **Kontakte auf dem Telefon**), for the Android and iPhone apps. Forbidden: the phone's requests get 403 `MODULE_DISABLED` and **On my phones** is greyed; phones remove UniHub contacts at their next sync and changes made on a phone since its last sync are lost.
+- **More:** [Contacts](../CONTACTS.md) · [Android](../ANDROID.md) · [iPhone](../IOS.md)

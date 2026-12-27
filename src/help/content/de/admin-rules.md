@@ -26,7 +26,7 @@ Verwaltung › Richtlinien. Wähle unter **Regeln für** eine Gruppe oder **Alle
 - Beim ersten Start sieht eine Person „Regeln auf diesem Server“. Änderst du später die Regeln für diese Person, sieht sie beim nächsten Start „Deine Administration hat die Datenregeln geändert“. Nachlesen kann sie die Regeln unter Einstellungen › Profil › **Regeln auf diesem Server**.
 - Das Sicherheitsprotokoll hält jedes Speichern mit deinem Namen fest, auch wenn das Aktivitätsprotokoll aus ist.
 
-Bereiche: Anmeldung, Module und Seiten, Benachrichtigungen, Chat, Kalender und Aufgaben, Kontakte, Telefon und offline, E-Mail-Konten, Konten, Papierkorb und Daten, App-Sperre.
+Bereiche: Anmeldung, Module und Seiten, Benachrichtigungen, Chat, Kalender und Aufgaben, Kontakte, Telefon und offline, E-Mail-Konten, Konten, Papierkorb und Daten, App-Sperre und, nur für alle, KI-Zugriff.
 
 ### Grenzen
 

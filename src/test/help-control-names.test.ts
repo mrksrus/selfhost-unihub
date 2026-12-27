@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import english from '@/help/articles-en';
 import german from '@/help/articles-de';
@@ -78,6 +78,14 @@ describe('control names in Help', () => {
       return controls(raw).filter(name => texts.get(name)?.size && !(twin.includes(name) && elsewhere.some(entry => entry.name === name)) && !germanOf(name).some(text => twin.some(bold => text === bold || text === bare(bold) || (text.startsWith(bold) && /^[^\p{L}]/u.test(text.slice(bold.length))))))
         .map(name => `${file.replace(/^.*\//, 'de/')}: **${name}** is "${[...texts.get(name)!].join('" or "')}" in the German app`);
     });
+    expect(misses).toEqual([]);
+  });
+
+  // A spec sheet names a control in English and then in German, in one file.
+  it('every bold name in a spec sheet is a text of the app', () => {
+    const misses = readdirSync('docs/spec').filter(file => file !== 'README.md').flatMap(file =>
+      [...new Set([...readFileSync(`docs/spec/${file}`, 'utf8').split('\n').filter(line => !/^\*\*[^*]+\*\*$/.test(line)).join('\n').matchAll(/\*\*(.+?)\*\*/g)].map(match => match[1].replace(/\u00a0/g, ' ')))]
+        .filter(name => !/^[A-Z][a-z ]+:$/.test(name) && !isText('en', name) && !isText('de', name)).map(name => `${file}: **${name}**`));
     expect(misses).toEqual([]);
   });
 

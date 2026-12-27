@@ -52,7 +52,7 @@ Recordings and Music are one module, **Recordings and Music**, switched per pers
 ### Limits
 
 - 500 MB per recording. No storage quota.
-- 20 tags of at most 80 characters; name 255, description 5,000 and chords 10,000 characters. More is refused, not cut.
+- 20 tags of at most 80 characters; name 255, description 5,000 and chords 10,000 characters. A longer tag, name or description is cut without a notice; longer chords are refused when you edit a recording.
 - A partial upload expires after 24 hours.
 - MP3 conversion: one at a time per server, 15 minutes at most.
 - Import: MP3, M4A, MP4, WAV, OGG, WEBM, FLAC, AAC, AIFF.

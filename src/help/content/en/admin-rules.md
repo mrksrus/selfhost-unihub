@@ -26,7 +26,7 @@ Admin › Policies. Under **Rules for**, choose **Everyone** or a group, change 
 - A person sees "Rules on this server" at their first start, and "Your administrator changed the data rules" at the next start after a save changed their rules. The rules stay readable under Settings › Profile › **Rules on this server**.
 - The security log records every save with your name, also while the Activity log is off.
 
-Areas: Sign-in, Modules and pages, Notifications, Chat, Calendar and ToDo, Contacts, Phone and offline, Mail accounts, Accounts, Bin and data, App lock.
+Areas: Sign-in, Modules and pages, Notifications, Chat, Calendar and ToDo, Contacts, Phone and offline, Mail accounts, Accounts, Bin and data, App lock and, only for everyone, AI access.
 
 ### Limits
 

@@ -15,6 +15,11 @@ Whoever changes a screen changes the articles that describe it in the same
 pull request: the steps, the names of the controls, and the pictures. The
 control-name test below fails when a button is renamed and its article is not.
 
+The facts an article is written from are in the [spec sheets](spec/README.md),
+one entry per article: the path with the control names in both languages, the
+limits and messages, how it works and the rules that change it. Correct the
+entry first, then the article.
+
 ## The articles
 
 One file per topic and language: `src/help/content/en/<id>.md` and
@@ -148,8 +153,8 @@ administrator's page it opens the Admin version.
 
 | What | Where |
 | --- | --- |
-| Every English article has its German twin; front matter complete; every `help:` link leads to an article and every `app:` link to a route; every article has its place in the reading order; every article a screen links to exists; every picture has all ten looks, and no picture is left without an article | `src/test/help-content.test.ts` |
-| Every `**bold**` name is a text of the app in that language (the page's catalogue, the server's, the Android app's), and the German article uses the German app's name | `src/test/help-control-names.test.ts` |
+| Every English article has its German twin; front matter complete; every `help:` link leads to an article and every `app:` link to a route; every article has its place in the reading order; every article a screen links to exists; every article has one entry in the spec sheet of its section; every picture has all ten looks, and no picture is left without an article | `src/test/help-content.test.ts` |
+| Every `**bold**` name is a text of the app in that language (the page's catalogue, the server's, the Android app's), and the German article uses the German app's name; every bold name in a spec sheet is a text of the app in one of the two languages | `src/test/help-control-names.test.ts` |
 | The search: other products' words, both languages, umlauts, a typo, close matches | `src/test/help-search.test.ts` |
 | The flow: open Help, search, read, follow a link, switch reader and language; signed out by address, in the device's look | `tools/e2e/tests/help/help.e2e.ts` |
 
