@@ -23,6 +23,7 @@ Fixes for accounts, groups and Admin.
   calendar handed over or deleted while deactivating stays so.
 - **Deactivate** and **Delete person** say when the list of what the person
   shares is loading or could not be loaded, and offer to try again.
+- **Search contacts** works in a shared address book's bin, by name.
 - The notice about changed rules no longer says that a rule for one group
   applies to everyone on the server.
 

@@ -107,7 +107,7 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
   const empty = search ? { title: t('No contacts match'), description: t('Try another name, address or number.') }
     : company ? { title: t('Nobody is listed yet'), description: undefined }
     : { title: t('This book is empty'), description: edits ? t('Add a contact, import a vCard or CSV file, or copy some of your own: select them under All contacts.') : undefined };
-  const list = view === 'bin' ? <BinView module="contacts" book={book} />
+  const list = view === 'bin' ? <BinView module="contacts" book={book} search={search} />
     : contactsQuery.isLoading ? <LoadingState label={t('Loading contacts…')} />
     : contactsQuery.error && !contactsQuery.data ? <ErrorState title={t('Could not load this book')} error={contactsQuery.error} onRetry={() => void contactsQuery.refetch()} retrying={contactsQuery.isFetching} />
     : contacts.length === 0 ? (
