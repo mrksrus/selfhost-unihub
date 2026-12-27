@@ -290,14 +290,16 @@ export function useTaskActions() {
    * state. On a group's task list, starting an item nobody holds takes it
    * (claim), and moving one's own item from In progress back to To do frees
    * it (release); the person shows at once and a refusal puts both back.
-   * `keepFree`: start it without taking it (an editor's choice).
+   * `keepFree`: start it without taking it (an editor's choice). `quiet`: no
+   * notice for a subtask nobody holds, where the box that was clicked stays
+   * in view and the next click takes it on.
    */
-  const moveItem = ({ task, subtask }: AssignedItem, to: TaskState, list: CalendarCalendar | undefined, { keepFree = false }: { keepFree?: boolean } = {}) => {
+  const moveItem = ({ task, subtask }: AssignedItem, to: TaskState, list: CalendarCalendar | undefined, { keepFree = false, quiet = false }: { keepFree?: boolean; quiet?: boolean } = {}) => {
     const item = subtask ?? task;
     const from = subtask ? subtaskState(subtask) : taskState(task);
     const claim = !keepFree && to === 'in_progress' && startTakes(list, { task, subtask }, user?.id) ? true as const : undefined;
     const release = backFrees(list, item, from, to, user?.id) ? true as const : undefined;
-    if (subtask) setSubtaskState(task.id, subtask.id, to, { from, claim, release });
+    if (subtask) setSubtaskState(task.id, subtask.id, to, { from: quiet && !claim && !subtask.assignee ? undefined : from, claim, release });
     else setStatus.mutate({ id: task.id, todo_status: statusFor(to), claim, release });
   };
   /** `free`: as for a task (assign). */

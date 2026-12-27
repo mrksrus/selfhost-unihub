@@ -353,7 +353,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
       {/* The box carries the list's colour, as the task's mark does. */}
       <Checkbox checked={state === 'done' ? true : state === 'in_progress' ? 'indeterminate' : false} disabled={locked && !mine && !takes} aria-label={subtask.title} style={markColors(list?.color)}
         className="data-[state=checked]:border-[color:var(--mark-ring,var(--mark))] data-[state=checked]:bg-[var(--mark)] data-[state=checked]:text-[color:var(--mark-on)] data-[state=indeterminate]:border-[color:var(--mark-ring,var(--mark))] data-[state=indeterminate]:text-[color:var(--mark)]"
-        onCheckedChange={() => actions.moveItem({ task, subtask }, NEXT_STATE[state], list)} />
+        onCheckedChange={() => actions.moveItem({ task, subtask }, NEXT_STATE[state], list, { quiet: true })} />
       {title !== null ? (
         <form className="flex flex-1 gap-2" onSubmit={event => {
           event.preventDefault();
@@ -389,7 +389,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
-                  {!subtask.is_done && <DropdownMenuItem onClick={() => actions.moveItem({ task, subtask }, state === 'in_progress' ? 'open' : 'in_progress', list)}>{state === 'in_progress' ? t('Back to To do') : t('Start')}</DropdownMenuItem>}
+                  {!subtask.is_done && <DropdownMenuItem onClick={() => actions.moveItem({ task, subtask }, state === 'in_progress' ? 'open' : 'in_progress', list, { quiet: true })}>{state === 'in_progress' ? t('Back to To do') : t('Start')}</DropdownMenuItem>}
                   {list && !locked && <>
                     {!team && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
                     <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>{t('Assign…')}</DropdownMenuItem>

@@ -52,6 +52,8 @@ short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
   the due day go under a title that needs the room, and **⋯** stays on screen.
 - On **Today** an event over several days names the weekday it started and the
   one it ends, as Calendar does.
+- Ticking a subtask nobody has in a task's own list of subtasks no longer shows
+  a notice each time; the box shows the state.
 
 ## 0.49.1 Mail
 

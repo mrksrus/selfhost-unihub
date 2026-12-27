@@ -88,6 +88,21 @@ describe('ToDo', () => {
     } finally { Element.prototype.scrollIntoView = original; }
   });
 
+  it('ticks a subtask nobody holds without a notice, and one given to someone with its Undo', async () => {
+    const point = (id: string, extra = {}) => ({ id, event_id: 'Move house', user_id: 'owner', title: id, is_done: false, position: 0, created_at: iso(-hour), updated_at: iso(-hour), ...extra });
+    const points = [point('Pack books'), point('Rent a van', { assignee: { id: 'ben', name: 'Ben Example', sees: true } })];
+    vi.mocked(api.get).mockImplementation(async (path: string) => path.startsWith('/calendar/events') ? { data: { events: [task('Move house', { is_todo_only: true, subtasks: points })] } } : { data: { calendars: [], modules: [] } });
+    vi.mocked(api.put).mockImplementation(async (path: string) => ({ data: { subtask: { ...points.find(entry => path.endsWith(entry.id)), state: 'in_progress' } } }));
+    mount();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Rent a van' }));
+    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Moved to In progress', action: expect.anything() })));
+    state.toast.mockClear();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pack books' }));
+    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Move house/subtasks/Pack books', expect.objectContaining({ state: 'in_progress' })));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
   // Coming back to the window asks for the list again, as a return to the page does.
   const askAgain = () => act(() => { focusManager.setFocused(false); focusManager.setFocused(true); });
   const eventsAnswer = (answer: () => Promise<{ data: unknown }>) => vi.mocked(api.get).mockImplementation(async (path: string) =>

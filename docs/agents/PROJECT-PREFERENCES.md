@@ -1809,7 +1809,9 @@ it; moving one's own item from In progress back to To do makes it free again
 (maintainer, 2026-12-22, for 0.42.1). "Move to In progress, keep it free" is
 in the menu for whoever may edit. Starting a subtask starts its task and
 never assigns it. Every change of state keeps its notice, whose Undo takes
-back the state and the person together. No screen says "Start & assign".
+back the state and the person together, except in a task's own list of
+subtasks: there a subtask nobody holds changes without one, since its box
+stays in view and shows it. No screen says "Start & assign".
 
 The Board has three views (maintainer, 2026-12-22, for 0.42.1). By project,
 the default: a card per task with subtasks, holding them all, and "Single
