@@ -114,7 +114,10 @@ export default tseslint.config(
         "Literal[regex.pattern=/UniHubAndroid/]",
         "TemplateElement[value.raw=/UniHubAndroid/]",
         "CallExpression[callee.name='appBridgeLevel']",
-      ].map(selector => ({ selector, message: "Ask src/lib/platform.ts: it alone reads the user agent and talks to the Android app." }))],
+      ].map(selector => ({ selector, message: "Ask src/lib/platform.ts: it alone reads the user agent and talks to the Android app." })), {
+        selector: "Literal[regex.pattern=/\\(\\?<[=!]/]",
+        message: "Safari before 16.4 cannot compile a lookbehind and refuses the whole file; build the pattern at run time or do without.",
+      }],
     },
   },
   // Layering (docs/ARCHITECTURE.md, Layering). Existing exceptions are listed
