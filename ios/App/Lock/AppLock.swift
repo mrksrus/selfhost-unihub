@@ -15,7 +15,7 @@ final class AppLock {
         let blockScreenshots: Bool
     }
 
-    private(set) var clock = LockClock()
+    private(set) var clock = LockClock(.off)
     private(set) var blockScreenshots = false
     private var server: String?
     private var prompt: LAContext?
@@ -32,9 +32,12 @@ final class AppLock {
         guard server != self.server else { return }
         self.server = server
         let stored = UserDefaults.standard.dictionary(forKey: Self.key(server)).flatMap(Self.parse)
-        clock = LockClock(stored?.config ?? .off)
+        clock = LockClock(stored?.config)
         blockScreenshots = stored?.blockScreenshots ?? false
     }
+
+    /// The page runs as a browser on `server`: what it locks from here on, the app does not learn.
+    static func forget(_ server: String) { UserDefaults.standard.removeObject(forKey: key(server)) }
 
     /// The page's `configure`: `scope` (areas; empty is off), `relockAfterMs`, `blockScreenshots`, and `on`
     /// (false turns it off whatever the scope). Nil when a value is not one the app knows.
@@ -76,7 +79,7 @@ final class AppLock {
     func state(covered: Bool) -> [String: Any] {
         let now = LockClock.now()
         let wall = Int64(Date().timeIntervalSince1970 * 1000)
-        return ["ok": true, "due": clock.locked, "freshProcess": clock.freshProcess, "deviceLockedSinceHidden": false,
+        return ["ok": true, "due": clock.due, "freshProcess": clock.freshProcess, "deviceLockedSinceHidden": false,
                 "hiddenForMs": clock.lastAwayMs.map { $0 as Any } ?? NSNull(),
                 "authenticatedAt": clock.authenticatedAt.map { (wall - (now - $0)) as Any } ?? NSNull(),
                 "covered": covered]

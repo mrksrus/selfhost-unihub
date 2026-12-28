@@ -116,6 +116,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             _ = registerForTraitChanges([UITraitSceneCaptureState.self]) { (controller: WebViewController, _: UITraitCollection) in
                 controller.applySecure()
             }
+        } else {
+            AppLock.forget(server)
         }
         load(nil)
     }
