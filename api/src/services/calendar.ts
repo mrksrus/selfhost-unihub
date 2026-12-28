@@ -354,7 +354,12 @@ async function inCalendarColours<T extends CalendarEvent>(viewerId: string, rows
 async function presentEvents(viewerId: string, given: readonly CalendarEvent[], executor: SqlExecutor = db) {
   const rows = await inCalendarColours(viewerId, await ownReminders(viewerId, given, executor), executor);
   const byOwner = new Map<string | null, string[]>();
-  for (const row of rows) byOwner.set(row.user_id ?? null, [...(byOwner.get(row.user_id ?? null) ?? []), row.id]);
+  for (const row of rows) {
+    const owner = row.user_id ?? null;
+    const ids = byOwner.get(owner);
+    if (ids) ids.push(row.id);
+    else byOwner.set(owner, [row.id]);
+  }
   const subtasks = new Map<string, ReturnType<typeof serializeCalendarSubtask>[]>();
   const attendees = new Map<string, ReturnType<typeof serializeCalendarAttendee>[]>();
   for (const [ownerId, ids] of byOwner) {

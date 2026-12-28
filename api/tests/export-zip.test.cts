@@ -46,7 +46,8 @@ test('below the limits the archive is byte for byte what the ZIP32 writer of 0.2
 test('past a size, an offset or a count the archive switches to ZIP64 and still opens', async t => {
   const directory = temporary(t);
   const big = path.join(directory, 'big.bin');
-  fs.writeFileSync(big, crypto.randomBytes(300));
+  // Larger than one read, so its CRC is carried from one read to the next.
+  fs.writeFileSync(big, crypto.randomBytes(200_000));
   const entries: ZipEntry[] = [
     { name: 'small.txt', data: 'small', modifiedAt: when },
     { name: 'Recordings/big.bin', filePath: big },
@@ -58,7 +59,7 @@ test('past a size, an offset or a count the archive switches to ZIP64 and still 
   assert.ok(bytes.includes(Buffer.from([0x50, 0x4b, 0x06, 0x06])), 'a ZIP64 end record');
   assert.deepEqual(pythonRead(out), [
     ['small.txt', 5, sha(Buffer.from('small'))],
-    ['Recordings/big.bin', 300, sha(fs.readFileSync(big))],
+    ['Recordings/big.bin', 200_000, sha(fs.readFileSync(big))],
     ['after the big one.txt', 28, sha(Buffer.from('its offset is past the limit'))],
   ]);
 
