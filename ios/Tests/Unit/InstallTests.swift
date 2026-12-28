@@ -51,6 +51,22 @@ final class InstallTests: XCTestCase {
         XCTAssertTrue(Install.info()["expires"] is NSNull)
     }
 
+    /// iOS shows a default value of Settings.bundle untranslated, so the app writes the line itself.
+    func testTheIPhonesSettingsSayInItsLanguageThatNoServerIsConnected() throws {
+        let before = Storage.server
+        defer { Storage.server = before }
+        let bundle = try XCTUnwrap(Bundle.main.url(forResource: "Settings", withExtension: "bundle"))
+        let lines = try XCTUnwrap(NSDictionary(contentsOf: bundle.appendingPathComponent("Root.plist"))?["PreferenceSpecifiers"] as? [[String: Any]])
+        let key = try XCTUnwrap(lines.first { $0["Title"] as? String == "Address" }?["Key"] as? String)
+        Storage.server = "https://unihub.example.com"
+        XCTAssertEqual(UserDefaults.standard.string(forKey: key), "https://unihub.example.com")
+        Storage.forgetServer()
+        XCTAssertNil(Storage.server)
+        XCTAssertEqual(UserDefaults.standard.string(forKey: key), String(localized: "Not connected"))
+        let german = try XCTUnwrap(Bundle.main.url(forResource: "de", withExtension: "lproj").flatMap(Bundle.init(url:)))
+        XCTAssertEqual(german.localizedString(forKey: "Not connected", value: nil, table: nil), "Nicht verbunden")
+    }
+
     func testNothingGoesIntoABackup() throws {
         Storage.excludeFromBackup()
         let library = try XCTUnwrap(FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first)

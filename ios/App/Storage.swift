@@ -1,14 +1,17 @@
 import Foundation
 import WebKit
 
-/// What the app keeps between starts. Settings.bundle shows `server`, `mode` and `widgets`, and sets `changeServer`.
+/// What the app keeps between starts. Settings.bundle shows `address`, `mode` and `widgets`, and sets `changeServer`.
 enum Storage {
     private static let defaults = UserDefaults.standard
 
     /// The server the app opens, as an origin.
     static var server: String? {
         get { defaults.string(forKey: "server") }
-        set { defaults.set(newValue, forKey: "server") }
+        set {
+            defaults.set(newValue, forKey: "server")
+            noteAddress()
+        }
     }
 
     /// Whether `server` announced `ios` at its last handshake.
@@ -30,14 +33,20 @@ enum Storage {
         return true
     }
 
-    /// Settings.bundle's "Widgets" line, so an install shows whether the signature gave it the widgets' folder.
-    static func noteWidgets() {
+    /// Settings.bundle's "Address" line. iOS shows a default value of the bundle as it is, never translated.
+    private static func noteAddress() {
+        defaults.set(server ?? String(localized: "Not connected"), forKey: "address")
+    }
+
+    /// Settings.bundle's lines in the iPhone's language; "Widgets" shows whether the signature gave the install their folder.
+    static func noteSettings() {
+        noteAddress()
         let shared = Install.widgets
         defaults.set(shared ? String(localized: "Shared data available") : String(localized: "No shared data"), forKey: "widgets")
     }
 
     static func forgetServer() {
-        defaults.removeObject(forKey: "server")
+        server = nil
         defaults.removeObject(forKey: "mode")
     }
 

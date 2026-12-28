@@ -21,7 +21,7 @@
 			<key>Title</key>
 			<string>Address</string>
 			<key>Key</key>
-			<string>server</string>
+			<string>address</string>
 			<key>DefaultValue</key>
 			<string>Not connected</string>
 		</dict>
