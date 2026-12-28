@@ -128,7 +128,7 @@ to people outside UniHub that an assistant sends, at read and write:
 | Choice | What happens |
 | --- | --- |
 | Let assistants save drafts but not send | The assistant saves drafts; a person sends them from UniHub. Sending, outside invitations and sharing a calendar through Google or Microsoft are refused with the reason. |
-| Let assistants send with UniHub's notice (the default) | Every message starts with "An AI assistant sent this message on behalf of {name}.", in the plain-text part and the HTML part, and in the copy under Sent; an outside invitation's title starts with "[AI assistant for {name}]". Sharing a calendar through Google or Microsoft, where the notice cannot go, is refused. |
+| Let assistants send with UniHub's notice (the default) | Every message starts with "An AI assistant sent this message on behalf of {name}.", in the plain-text part and the HTML part, and in the copy under Sent; an outside invitation's title starts with "[AI assistant for {name}]", which counts in its 255 characters. Sharing a calendar through Google or Microsoft, where the notice cannot go, is refused. |
 | Let assistants send without UniHub adding a notice | Messages and invitations go out as the assistant wrote them. |
 
 A draft the person opens and sends in UniHub is the person's message and

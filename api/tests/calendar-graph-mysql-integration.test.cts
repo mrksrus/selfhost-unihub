@@ -280,6 +280,7 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
     const calendar_id = (await query('SELECT id FROM calendar_calendars WHERE external_id = ?', [work]))[0].id;
     const invite = { calendar_id, title: 'Review with AI', start_time: new Date(base).toISOString(), end_time: new Date(base + 3600000).toISOString(), guests: ['guest@example.test'] };
     const before = writes().length;
+    assert.equal(await tool('calendar_create_item', { ...invite, title: 'x'.repeat(230) }), 'AI_TITLE_TOO_LONG', 'UniHub\'s mark counts in the 255 characters');
     assert.equal((await tool('calendar_create_item', invite)).submitted, true);
     assert.equal(writes().at(-1)?.body?.subject, '[AI assistant for Blair Member] Review with AI');
     assert.equal(await tool('calendar_share_at_provider', { calendar_id, email: 'reader@example.test', role: 'read' }), 'AI_PROVIDER_SHARE_REFUSED');

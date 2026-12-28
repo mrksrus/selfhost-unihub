@@ -60,6 +60,9 @@ Fixes for accounts, groups and Admin.
   calendar it removed one date and reported the series gone.
 - When a shorter **Longest connection** ends AI connections at once, the
   security log says so for each.
+- An invitation an AI assistant sends keeps to the longest title of 255
+  characters with UniHub's mark in front; a longer one is refused instead of
+  reaching the calendar's server.
 
 ## 0.49.2 Calendar and ToDo
 
