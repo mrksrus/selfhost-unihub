@@ -23,6 +23,13 @@ function operationOptions(req: Request) {
   return { idempotencyKey: idempotencyKey(req) };
 }
 
+/** A refusal is the caller's to read; only a failure of the server is logged. */
+function bulkError(error: unknown, fallback: string) {
+  const answer = routeError(error, fallback);
+  if (answer.status >= 500) console.error(`[BULK] ${fallback}:`, error);
+  return answer;
+}
+
 export = {
   'GET /api/mail/writebacks': async (req: Request, userId: string | null) => {
     if (!userId) return { error: 'Unauthorized', status: 401 };
@@ -96,8 +103,7 @@ export = {
 
       return await mailWritebacks.mutateMessages(userId, email_ids, { move: 'trash' }, undefined, operationOptions(req));
     } catch (error) {
-      console.error('[BULK] Delete error:', error);
-      return routeError(error, 'Failed to delete emails');
+      return bulkError(error, 'Failed to delete emails');
     }
   },
 
@@ -184,8 +190,7 @@ export = {
         throw error;
       }
     } catch (error) {
-      console.error('[BULK] Move error:', error);
-      return routeError(error, 'Failed to move emails');
+      return bulkError(error, 'Failed to move emails');
     }
   },
 };

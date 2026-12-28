@@ -547,6 +547,11 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     const answer = await tool(mine, name, args);
     assert.ok(answer.refused, `${name}: ${JSON.stringify(answer).slice(0, 200)}`);
   }
+  // A refused move is the app's to read, not a failure for the server's log.
+  const logged = t.mock.method(console, 'error', () => {});
+  assert.ok((await tool(mine, 'mail_move', { ids: [caseyMail], folder: 'archive' })).refused);
+  assert.equal(logged.mock.callCount(), 0);
+  logged.mock.restore();
   assert.deepEqual((await query('SELECT folder, is_starred FROM emails WHERE id = ?', [caseyMail]))[0], { folder: 'inbox', is_starred: 0 });
   assert.equal((await query('SELECT title FROM calendar_events WHERE id = ?', [caseyEvent.id]))[0].title, 'Casey review');
   assert.equal((await query('SELECT title FROM recordings WHERE id = ?', [caseyMemo.id]))[0].title, 'Casey memo');
