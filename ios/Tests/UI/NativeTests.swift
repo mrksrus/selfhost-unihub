@@ -18,11 +18,7 @@ final class NativeTests: XCTestCase {
         app.launchArguments = reset ? ["-reset"] : []
         app.launch()
         if reset, let server {
-            let field = app.textFields["server"]
-            XCTAssertTrue(field.waitForExistence(timeout: 30))
-            field.tap()
-            field.typeText(server.origin)
-            app.buttons["connect"].tap()
+            app.connect(to: server.origin)
         }
         XCTAssertTrue(line(app, "state: due").waitForExistence(timeout: 60))
         return app

@@ -303,6 +303,18 @@ jobs:
           helper=$!
           for _ in $(seq 1 90); do grep -q '^helper: ready' "$RUNNER_TEMP/helper.log" && break; kill -0 "$helper" 2>/dev/null || break; sleep 2; done
           grep '^helper: ready' "$RUNNER_TEMP/helper.log" || { cat "$RUNNER_TEMP/helper.log"; exit 1; }
+      # A freshly booted simulator can take minutes until its network answers, longer than the first test waits for a
+      # page. Safari asks first; its request in nginx's log ends the wait.
+      - name: Wait until the simulator reaches the server
+        run: |
+          reached() { grep -q 'iPhone' "$UNIHUB_E2E_STATE/log/nginx-access.log"; }
+          for try in $(seq 0 59); do
+            if (( try % 12 == 0 )); then xcrun simctl openurl "$SIMULATOR_ID" "$UNIHUB_E2E_URL/api/version" || true; fi
+            if reached; then break; fi
+            sleep 5
+          done
+          reached || echo "::warning::No request of the simulator reached the server within five minutes"
+          xcrun simctl terminate "$SIMULATOR_ID" com.apple.mobilesafari || true
       - name: The App Store's look
         if: ${{ env.SHOTS == '1' }}
         run: |
