@@ -604,6 +604,9 @@ async function changeConnectionLevels(userId: string, connectionId: string, inpu
  */
 async function applyConnectionRule(cx: SqlExecutor, key: 'ai.connection_max_days' | 'ai.connections_per_person', value: number, actorId: string) {
   if (key === 'ai.connection_max_days') {
+    const [over] = await cx.execute<RowDataPacket[]>(`SELECT id, user_id FROM ai_connections
+      WHERE revoked_at IS NULL AND expires_at > UTC_TIMESTAMP() AND created_at + INTERVAL ? DAY <= UTC_TIMESTAMP()`, [value]);
+    for (const row of over) await revokeConnections(cx, { userId: String(row.user_id), id: String(row.id) }, 'lifetime_lowered', actorId);
     await cx.execute('UPDATE ai_connections SET expires_at = created_at + INTERVAL ? DAY WHERE revoked_at IS NULL AND expires_at > created_at + INTERVAL ? DAY', [value, value]);
     return;
   }

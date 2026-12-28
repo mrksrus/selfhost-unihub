@@ -417,6 +417,9 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   const daysLeft = async (value: string) => Number((await pool.query<RowDataPacket[]>('SELECT TIMESTAMPDIFF(DAY, UTC_TIMESTAMP(), expires_at + INTERVAL 1 HOUR) AS days FROM ai_connections WHERE access_hash = ?', [hash(value)]))[0][0].days);
   assert.deepEqual([await daysLeft(recent), await daysLeft(personal)], [10, 1], 'made 20 days ago: 10 days left; one that ends sooner keeps its day');
   assert.deepEqual([(await mcp(recent, 'tools/list')).status, (await mcp(early, 'tools/list')).status], [200, 401], 'made 40 days ago: over');
+  const [[ended]] = await pool.query<RowDataPacket[]>("SELECT id FROM ai_connections WHERE user_id = ? AND created_at < UTC_TIMESTAMP() - INTERVAL 39 DAY", [bootstrap.id]);
+  assert.deepEqual((await audit('ai.connection_revoked')).filter(row => detailsOf(row).reason === 'lifetime_lowered').map(row => [row.actor_id, row.target_user_id, detailsOf(row).connection]),
+    [[ids.admin, bootstrap.id, ended.id]], 'the one that ended is in the security log');
   assert.equal((await policies({ 'ai.connection_max_days': 90 })).status, 200);
   assert.equal(await daysLeft(recent), 10, 'a longer time gives nothing back');
   const another = await seeded(bootstrap.id);

@@ -326,6 +326,7 @@ const AI_ENDED: Record<string, string> = {
   refresh_reused: t('An AI connection ended: an old key of it was used again'),
   client: t('An AI app ended its own connection'),
   limit_lowered: t('An AI connection ended: the administrator lowered the number of connections per person'),
+  lifetime_lowered: t('An AI connection ended: the administrator shortened the longest connection'),
 };
 const AI_REFUSED: Record<string, string> = {
   off: t('An AI app was refused a connection: AI access is off for this person'),

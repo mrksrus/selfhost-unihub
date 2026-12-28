@@ -50,7 +50,8 @@ To try AI with a few people first, put everyone else in that group.
 
 Every change of these rules reaches existing connections at their next
 call. A shorter longest connection also ends each live connection that long
-after it was made, at the latest; it never makes one longer. Fewer
+after it was made, at the latest, with a security event for each one it ends at
+once; it never makes one longer. Fewer
 connections per person revoke each person's excess at once, the least
 recently used first, counting personal and administration connections, each
 a security event.
@@ -203,7 +204,7 @@ code itself.
 | Where | What |
 | --- | --- |
 | Activity log | Every change an app makes, with the source "AI assistant" (`ai`) and the connection. Reads are not noted. |
-| Security log | `ai.connection_made`, `ai.connection_changed`, `ai.connection_revoked` (with the reason: the person, an administrator, the app, a reused code or token, a lower limit, ended sessions), `ai.connection_refused` at the Connect page, and `ai.token_used` once per connection and hour. |
+| Security log | `ai.connection_made`, `ai.connection_changed`, `ai.connection_revoked` (with the reason: the person, an administrator, the app, a reused code or token, a lower limit, a shorter longest connection, ended sessions), `ai.connection_refused` at the Connect page, and `ai.token_used` once per connection and hour. |
 
 Admin › Security › Events filters by the source "AI assistant", and Admin ›
 Logs › Activity and Your activity name the connection of an entry made

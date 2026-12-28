@@ -65,6 +65,7 @@ export default {
   'An AI connection ended: an old key of it was used again': 'KI-Verbindung beendet: Einer ihrer alten Schlüssel wurde erneut verwendet',
   'An AI connection ended: its sign-in code was used twice': 'KI-Verbindung beendet: Ihr Anmeldecode wurde zweimal verwendet',
   'An AI connection ended: the administrator lowered the number of connections per person': 'KI-Verbindung beendet: Die Administration hat die Zahl der Verbindungen pro Person gesenkt',
+  'An AI connection ended: the administrator shortened the longest connection': 'KI-Verbindung beendet: Die Administration hat die längste Verbindungsdauer verkürzt',
   'An AI connection was used': 'KI-Verbindung verwendet',
   'An address this mail server may send from.': 'Eine Adresse, von der dieser E-Mail-Server senden darf.',
   'An older certificate signs again for: {accounts}.': 'Ein älteres Zertifikat signiert wieder für: {accounts}.',
