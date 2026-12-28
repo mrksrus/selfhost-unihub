@@ -94,12 +94,15 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
         [.banner, .list, .sound]
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
         let server = info["server"] as? String, mark = info["mark"] as? String, url = info["url"] as? String
-        await MainActor.run {
-            tapped = Self.route(server: server, mark: mark, url: url, currentMark: Self.mark)
-            deliverTap()
+        // Not the async form: it answers on a thread of its own, and iOS ends an app that does so while it is coming to the front.
+        DispatchQueue.main.async {
+            self.tapped = Self.route(server: server, mark: mark, url: url, currentMark: Self.mark)
+            self.deliverTap()
+            completionHandler()
         }
     }
 }

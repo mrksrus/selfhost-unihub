@@ -29,6 +29,8 @@ Android:
 
 iPhone:
 
+- UniHub no longer closes when you open a notification from the lock screen or
+  Notification Center.
 - The first start after the server moved to 0.44 or later asks for your PIN.
 - After **Change server** Face ID asks once, and an older question that was
   still open no longer unlocks UniHub.

@@ -18,7 +18,7 @@ final class NativeTests: XCTestCase {
         app.launchArguments = reset ? ["-reset"] : []
         app.launch()
         if reset, let server {
-            app.connect(to: server.origin)
+            app.connect(to: server.origin, until: line(app, "state: due"))
         }
         XCTAssertTrue(line(app, "state: due").waitForExistence(timeout: 60))
         return app
@@ -127,12 +127,27 @@ final class NativeTests: XCTestCase {
     }
 
     func testALocalNotificationIsShownAndTapped() throws {
-        let app = try start(reset: true)
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let app = try start(reset: true), banner = notified(app)
+        springboard.tap(notification: banner, until: line(app, "opened: yes"))
+    }
+
+    /// Opened there, the app comes to the front with it, as from the lock screen.
+    func testANotificationOpensFromNotificationCenter() throws {
+        let app = try start(reset: true), banner = notified(app)
+        XCTAssertTrue(banner.waitForNonExistence(timeout: 60))
+        springboard.openFromNotificationCenter(banner, until: line(app, "opened: yes"))
+    }
+
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    /// The banner of a notification the page sent, after iOS's question.
+    private func notified(_ app: XCUIApplication) -> XCUIElement {
         let allow = springboard.buttons["Allow"], on = line(app, "notifications: on")
         // On a slow simulator iOS's question has come late, and once not at all after the first tap.
         for _ in 0..<2 where !on.exists {
             if !allow.exists { tap(app, "notifications on") }
+            // iOS asks only once; the test before may have answered.
+            if on.waitForExistence(timeout: 5) { break }
             if allow.waitForExistence(timeout: 60) { allow.tap() }
             _ = on.waitForExistence(timeout: 20)
         }
@@ -142,9 +157,6 @@ final class NativeTests: XCTestCase {
         server?.gate.open(StubServer.notify)
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Synthetic title")).firstMatch
         XCTAssertTrue(banner.waitForExistence(timeout: 60))
-        // Tapped where it is: a tap of the element first waits for the app to settle, which can outlast the banner.
-        let middle = CGVector(dx: banner.frame.midX, dy: banner.frame.midY)
-        springboard.coordinate(withNormalizedOffset: .zero).withOffset(middle).tap()
-        XCTAssertTrue(line(app, "opened: yes").waitForExistence(timeout: 60))
+        return banner
     }
 }

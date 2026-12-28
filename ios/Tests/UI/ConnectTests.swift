@@ -13,6 +13,34 @@ extension XCUIApplication {
         field.typeText(origin)
         buttons["connect"].tap()
     }
+
+    /// Connects until the server's page shows `page`. On a freshly booted simulator the app's requests can fail for
+    /// minutes. It gives up after 10 s and says so; a person taps again.
+    func connect(to origin: String, until page: XCUIElement) {
+        connect(to: origin)
+        let refused = staticTexts["connectError"], end = Date().addingTimeInterval(300)
+        while !page.waitForExistence(timeout: 15), Date() < end {
+            if refused.exists { buttons["connect"].tap() }
+        }
+        XCTAssertTrue(page.exists, refused.exists ? refused.label : "the server's page did not appear")
+    }
+
+    /// Of SpringBoard: taps the notification that shows as a banner, where it is. XCTest may first wait a minute for the
+    /// app to settle, which outlasts the banner; then it is opened from Notification Center.
+    func tap(notification: XCUIElement, until opened: XCUIElement) {
+        let origin = coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: notification.frame.midX, dy: notification.frame.midY)).tap()
+        if !opened.waitForExistence(timeout: 15) { openFromNotificationCenter(notification, until: opened) }
+    }
+
+    /// Of SpringBoard: by a swipe to the right, as iOS 27 answers a tap there only by showing "Open".
+    func openFromNotificationCenter(_ notification: XCUIElement, until opened: XCUIElement) {
+        coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).press(forDuration: 0.1, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)))
+        XCTAssertTrue(notification.waitForExistence(timeout: 20), "not in Notification Center")
+        notification.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: notification.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)))
+        XCTAssertTrue(opened.waitForExistence(timeout: 60), "the notification did not open its page")
+    }
 }
 
 final class ConnectTests: XCTestCase {
