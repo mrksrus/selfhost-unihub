@@ -85,7 +85,9 @@ restored, by anyone; with it, everything in the backup can be read.
   Backups asks an administrator to **save the backup key**: "Show the key…"
   asks for the password and shows the key once, with Copy and Save as file; the
   dialog closes only after "I have saved the key" is ticked. Keep it in a
-  password manager, away from the server. The bell asks every administrator
+  password manager, away from the server. The saved file is taken as it is
+  wherever the key is asked for: by the restore command's `--key-file`, as
+  `INSTANCE_BACKUP_KEY_FILE`, and pasted whole into the first run's field. The bell asks every administrator
   until it has been shown.
 - **Replace the key…** (password) makes a new key and shows it once. Backups
   already written keep needing the earlier key and are marked "Needs the

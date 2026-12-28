@@ -138,13 +138,18 @@ export const startRestore = (request: InstanceRestoreRequest) => post<InstanceRe
 /** "3f9a 12c4": the start of a key's fingerprint, as the pages show it. */
 export const shortFingerprint = (fingerprint: string) => fingerprint.slice(0, 8).replace(/^(.{4})/, '$1 ');
 
+/** What "Save as file" writes. The server reads the key from it (api/src/config.ts decodeKeyText): the key stays last, after its label. */
+export const keyFileText = (answer: InstanceBackupKeyResponse) =>
+  t('UniHub backup key\nFingerprint: {fingerprint}\nKey: {key}\n', { fingerprint: answer.key_fingerprint, key: answer.key });
+
 /**
  * The fingerprint of a pasted key, read as the server reads it (hex, else
- * base64; api/src/config.ts decodeKeyText, instance-backup-format.ts
- * keyFingerprint). Only to say which key was pasted; null without WebCrypto.
+ * base64, alone or in the saved file; api/src/config.ts decodeKeyText,
+ * instance-backup-format.ts keyFingerprint). Only to say which key was
+ * pasted; null without WebCrypto.
  */
 export async function pastedKeyFingerprint(text: string): Promise<string | null> {
-  const value = text.trim();
+  const value = /:\s*(\S+)$/.exec(text.trim())?.[1] ?? text.trim();
   let bytes: Uint8Array;
   if (/^(?:[0-9a-f]{2})+$/i.test(value)) bytes = Uint8Array.from(value.match(/../g)!.map(pair => parseInt(pair, 16)));
   else if (/^[A-Za-z0-9+/_-]+={0,2}$/.test(value)) {

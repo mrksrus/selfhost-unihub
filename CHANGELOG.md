@@ -38,6 +38,9 @@ Fixes for accounts, groups and Admin.
   applies to everyone on the server.
 - Opening UniHub no longer makes two needless requests: for a call on a browser
   that is not in Chat, and for settings before anybody is signed in.
+- The key file saved under **Admin › Backups** with **Save as file** is accepted
+  by the restore command, and its text by the first run, as it is; before, only
+  the bare key was.
 
 ## 0.49.2 Calendar and ToDo
 

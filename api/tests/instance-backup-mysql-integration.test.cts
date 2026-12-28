@@ -58,7 +58,8 @@ test('the instance backup copies the installation, keeps only verified runs, ref
   const destination = path.join(scratch, 'destination');
   fs.mkdirSync(destination);
   const key = crypto.randomBytes(32);
-  const keyFile = write(path.join(scratch, 'keys', 'instance.key'), `${key.toString('base64')}\n`);
+  // As Admin › Backups saves it, then saved again by a Windows editor.
+  const keyFile = write(path.join(scratch, 'keys', 'instance.key'), `\uFEFFUniHub-Backup-Schlüssel\r\nFingerabdruck: 0123456789abcdef\r\nSchlüssel: ${key.toString('base64')}\r\n`);
   const settings = { dir: destination, dirSource: 'environment' as const, key, timeUtc: '03:30', keep: 2, errors: [] as string[] };
 
   // Three people: the admin, alex with data and files, blair.
