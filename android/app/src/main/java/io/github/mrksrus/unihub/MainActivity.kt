@@ -213,10 +213,8 @@ class MainActivity : Activity() {
         val question = AlertDialog.Builder(this)
             .setTitle(getString(R.string.connect_confirm_title, ServerAddress.host(requested)))
             .setMessage(R.string.connect_confirm_body)
-            .setPositiveButton(R.string.connect_confirm_ok) { _, _ ->
-                useServer(requested)
-                showWeb(requested, null)
-            }
+            // Checked and shown like a typed address; nothing is saved before.
+            .setPositiveButton(R.string.connect_confirm_ok) { _, _ -> showConnect(prefill = requested, check = true) }
             .setNegativeButton(R.string.cancel, null)
             .create()
         question.setOnDismissListener {
@@ -231,8 +229,8 @@ class MainActivity : Activity() {
 
     // ── First run: which server ────────────────────────────────────────
 
-    /** The connect screen; with `current`, a link's address to switch to, and the server in use stays saved until then. */
-    private fun showConnect(prefill: String? = null, current: String? = null) {
+    /** The connect screen; with `current`, a link's address to switch to, and the server in use stays saved until then. `check` connects at once. */
+    private fun showConnect(prefill: String? = null, current: String? = null, check: Boolean = false) {
         destroyWeb()
         AppLock.attach(this, null)
         inChat = false
@@ -307,6 +305,7 @@ class MainActivity : Activity() {
             val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
             if (actionId == EditorInfo.IME_ACTION_GO || enter) { submit(); true } else false
         }
+        if (check) submit()
     }
 
     // Contacts on the phone belong to one server; another server's are removed.

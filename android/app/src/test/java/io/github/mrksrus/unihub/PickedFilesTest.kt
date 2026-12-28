@@ -39,13 +39,25 @@ class PickedFilesTest {
     @Test
     fun onlyAnotherAppsContentIsRead() {
         val own = "io.github.mrksrus.unihub.files"
-        assertTrue(PickedFiles.readable("content", "com.android.providers.media.documents", own))
-        assertFalse(PickedFiles.readable("file", null, own))
-        assertFalse(PickedFiles.readable("file", "", own))
-        assertFalse(PickedFiles.readable("content", own, own))
-        assertFalse(PickedFiles.readable("content", "IO.github.mrksrus.unihub.FILES", own))
-        assertFalse(PickedFiles.readable("content", null, own))
-        assertFalse(PickedFiles.readable("android.resource", "io.github.mrksrus.unihub", own))
+        assertTrue(PickedFiles.readable("content", "com.android.providers.media.documents", "/file/1", own))
+        assertFalse(PickedFiles.readable("file", null, "/file/1", own))
+        assertFalse(PickedFiles.readable("file", "", "/file/1", own))
+        assertFalse(PickedFiles.readable("content", own, "/file/1", own))
+        assertFalse(PickedFiles.readable("content", "IO.github.mrksrus.unihub.FILES", "/file/1", own))
+        assertFalse(PickedFiles.readable("content", null, "/file/1", own))
+        assertFalse(PickedFiles.readable("content", "0@$own", "/file/1", own))
+        assertFalse(PickedFiles.readable("android.resource", "io.github.mrksrus.unihub", "/file/1", own))
+    }
+
+    @Test
+    fun ofThePhonesContactsOnlyASharedCardIsRead() {
+        val own = "io.github.mrksrus.unihub.files"
+        for (provider in listOf("com.android.contacts", "contacts", "0@com.android.contacts", "COM.android.contacts")) {
+            assertTrue(PickedFiles.readable("content", provider, "/contacts/as_vcard/0r1-2A", own))
+            assertTrue(PickedFiles.readable("content", provider, "/contacts/as_multi_vcard/0r1-2A:0r2-2C", own))
+            for (path in listOf("/display_photo/1", "/contacts/1/photo", "/contacts/lookup/0r1-2A", "/raw_contacts/1", null))
+                assertFalse("$provider$path", PickedFiles.readable("content", provider, path, own))
+        }
     }
 
     @Test

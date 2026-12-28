@@ -63,7 +63,7 @@ class Share(val title: String, val text: String, val files: List<Uri>, val refus
                 }
                 else -> return null
             }
-            val (files, others) = addresses.distinct().partition { PickedFiles.readable(it.scheme, it.authority, ownAuthority) }
+            val (files, others) = addresses.distinct().partition { PickedFiles.readable(it.scheme, it.authority, it.path, ownAuthority) }
             val text = if (action == Intent.ACTION_VIEW) "" else intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty().take(MAX_TEXT)
             val title = if (action == Intent.ACTION_VIEW) "" else intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString().orEmpty().take(MAX_TITLE)
             if (files.isEmpty() && others.isEmpty() && text.isBlank() && title.isBlank()) return null

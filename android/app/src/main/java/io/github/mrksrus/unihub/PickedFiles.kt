@@ -22,10 +22,19 @@ object PickedFiles {
     /**
      * Whether a picked address may be read: only another app's content. A
      * file:// address, or one of the app's own provider, would be opened with
-     * the app's rights and could hand the page its private files.
+     * the app's rights and could hand the page its private files. So would
+     * the phone's contacts once the app may read them: of those only a
+     * contact as a vCard is read, which is how the Contacts app shares one.
      */
-    fun readable(scheme: String?, authority: String?, own: String): Boolean =
-        scheme == "content" && !authority.isNullOrEmpty() && !authority.equals(own, ignoreCase = true)
+    fun readable(scheme: String?, authority: String?, path: String?, own: String): Boolean {
+        // "10@authority" names the same provider for one of the phone's users.
+        val provider = authority.orEmpty().substringAfterLast('@').lowercase()
+        if (scheme != "content" || provider.isEmpty() || provider == own.lowercase()) return false
+        return provider !in CONTACTS || CONTACT_CARDS.any { path.orEmpty().startsWith(it) }
+    }
+
+    private val CONTACTS = setOf("com.android.contacts", "contacts")
+    private val CONTACT_CARDS = listOf("/contacts/as_vcard/", "/contacts/as_multi_vcard/")
 
     /**
      * The most one pick is copied, for one file or for all of them together;
