@@ -278,7 +278,6 @@ export default {
   'Your administrator requires two-factor authentication.': 'Deine Administration verlangt die Zwei-Faktor-Authentifizierung.',
   'Your groups': 'Deine Gruppen',
   'added {day}': 'hinzugefügt am {day}',
-  'members [count]': 'Mitglieder',
   'no manager': 'keine Leitung',
   'own rules': 'eigene Regeln',
   '{count} characters': '{count} Zeichen',
@@ -300,6 +299,7 @@ export default {
   '{name}: until {day}, from an earlier rule': '{name}: bis {day}, durch eine frühere Regel',
   '{rules}. Nothing is deleted; the rules apply from now on, and the people they change for are told at their next start.': '{rules}. Es wird nichts gelöscht; die Regeln gelten ab jetzt, und die Personen, für die sie sich ändern, erfahren es bei ihrem nächsten Start.',
   '{rules}. The rules apply from now on, and the people they change for are told at their next start.': '{rules}. Die Regeln gelten ab jetzt, und die Personen, für die sie sich ändern, erfahren es bei ihrem nächsten Start.',
+  '{rule}: {value}': '{rule}: {value}',
   '{size} MB': '{size}\u00a0MB',
   '· changed': '· geändert',
 };

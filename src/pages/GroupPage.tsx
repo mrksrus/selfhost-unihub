@@ -29,7 +29,7 @@ import { Button } from '@/components/ui/button';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PageBody } from '@/components/layout/PageShell';
-import { t, tc } from '@/i18n';
+import { t, tn } from '@/i18n';
 import { rich } from '@/i18n/rich';
 
 // One group, on two routes. Server › Groups › a group (`admin`): members,
@@ -133,7 +133,7 @@ const GroupPage = ({ admin = false }: { admin?: boolean }) => {
       header={editRules && group && (
         <div className="px-4 pb-3 md:px-6">
           <ChipGroup label={t('View')}>
-            <Chip selected={view === 'members'} onSelect={() => setParams({}, { replace: true })} count={group.member_count} countLabel={tc('count', 'members')}>{t('Members')}</Chip>
+            <Chip selected={view === 'members'} onSelect={() => setParams({}, { replace: true })} count={group.member_count} countLabel={count => tn('{count} member', '{count} members', count)}>{t('Members')}</Chip>
             <Chip selected={view === 'rules'} onSelect={() => setParams({ view: 'rules' }, { replace: true })}>{t('Rules')}</Chip>
           </ChipGroup>
         </div>

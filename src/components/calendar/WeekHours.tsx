@@ -164,19 +164,19 @@ function HoursDay({ day, strip, now, onNew, ...handlers }: { day: WeekDay; strip
     onNew(date, true);
   };
   // An event wholly outside the shown hours is never hidden: it is named at the day's edge.
-  const edge = (parts: DayPart<CalendarEvent>[], Icon: typeof ChevronUp, word: string, place: string) => parts.length > 0 && (
+  const edge = (parts: DayPart<CalendarEvent>[], Icon: typeof ChevronUp, several: (count: number) => string, place: string) => parts.length > 0 && (
     <More className={cn('absolute inset-x-[3px] z-[2] bg-muted', place)} onClick={() => parts.length === 1 ? handlers.onOpen(parts[0].item) : handlers.onMore(day.date)}>
       <Icon aria-hidden="true" className="size-[11px] shrink-0" />
-      <span className="truncate">{parts.length === 1 ? `${startTime(parts[0].item, handlers.timezone)} ${parts[0].item.title}` : `${parts.length} ${word}`}</span>
+      <span className="truncate">{parts.length === 1 ? `${startTime(parts[0].item, handlers.timezone)} ${parts[0].item.title}` : several(parts.length)}</span>
     </More>
   );
   return (
     <div onClick={add} className={cn('relative min-w-0 cursor-cell border-l border-border first:border-l-0', nowHour >= 0 && nowHour < 24 && 'bg-accent/[.06]')}>
       {lines.map(hour => <i key={hour} aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t border-border/70" style={{ top: (hour - from) * strip.pph }} />)}
-      {edge(day.parts.filter(part => part.end <= from), ChevronUp, 'earlier', 'top-0.5')}
+      {edge(day.parts.filter(part => part.end <= from), ChevronUp, count => t('{count} earlier', { count }), 'top-0.5')}
       {blocks.map(block => <BlockButton key={block.item.id} block={block} strip={strip} {...handlers} />)}
       {more.map(group => <More key={group.top} className="absolute right-0.5 z-[2] bg-muted" style={{ top: group.top + 1 }} onClick={() => handlers.onMore(day.date)}>{t('{count} more', { count: group.items.length })}</More>)}
-      {edge(day.parts.filter(part => part.start >= to), ChevronDown, 'later', 'bottom-0.5')}
+      {edge(day.parts.filter(part => part.start >= to), ChevronDown, count => t('{count} later', { count }), 'bottom-0.5')}
       {nowHour > from && nowHour < to && (
         <div aria-hidden="true" style={{ top: (nowHour - from) * strip.pph - 1 }}
           className="pointer-events-none absolute -left-px right-0 z-[3] border-t-2 border-accent before:absolute before:-left-1 before:-top-[5px] before:size-2 before:rounded-full before:bg-accent" />

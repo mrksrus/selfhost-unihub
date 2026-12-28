@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Toast, ToastClose, ToastDescription, ToastProvider, ToastTitle, ToastViewport } from "@/components/ui/toast";
+import { t } from "@/i18n";
 
 export function Toaster() {
   const { toasts } = useToast();
@@ -16,7 +17,7 @@ export function Toaster() {
   }, []);
 
   return (
-    <ToastProvider>
+    <ToastProvider label={t('Notification')}>
       {toasts.map(function ({ id, title, description, action, stays: _stays, ...props }) {
         return (
           <Toast key={id} {...props}>
@@ -29,7 +30,7 @@ export function Toaster() {
           </Toast>
         );
       })}
-      <ToastViewport ref={viewport} />
+      <ToastViewport ref={viewport} label={t('Notifications ({hotkey})', { hotkey: 'F8' })} />
     </ToastProvider>
   );
 }

@@ -97,7 +97,7 @@ const InviteAccept = () => {
               <div className="space-y-2">
                 <Label htmlFor="invite-password">{t('Password')}</Label>
                 <Input id="invite-password" type="password" autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)} aria-describedby="invite-password-hint" />
-                <p id="invite-password-hint" className="text-xs text-muted-foreground">{t('At least 12 characters, or more where a rule above says so.')}</p>
+                <p id="invite-password-hint" className="text-xs text-muted-foreground">{check.data.data_rules.length > 0 ? t('At least 12 characters, or more where a rule above says so.') : t('At least 12 characters.')}</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="invite-password-again">{t('Password again')}</Label>

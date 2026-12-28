@@ -902,7 +902,6 @@ export default {
   'never': 'nie',
   'owner': 'Inhaber',
   'paused': 'pausiert',
-  'people [count]': 'Personen',
   'removed {when}': 'wird entfernt: {when}',
   'scheduled': 'geplant',
   'started by an administrator': 'von der Administration gestartet',

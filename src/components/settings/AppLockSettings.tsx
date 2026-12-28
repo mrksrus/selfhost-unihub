@@ -121,7 +121,7 @@ export default function AppLockSettings() {
         <SettingsRow label={t('Lock')} stack lock={requiredReason}>
           <div role="radiogroup" aria-label={t('Lock')} className="w-full">
             <RadioRow id={`${id}-off`} name={`${id}-lock`} label={t('Off')} checked={shownChoice === 'off'} disabled={busy || requiredScope.length > 0} onChange={() => chooseLock('off')} />
-            <RadioRow id={`${id}-app`} name={`${id}-lock`} label={t('Whole app')} description={t('Everything, the dashboard and settings included.')} checked={shownChoice === 'app'} disabled={busy} onChange={() => chooseLock('app')} />
+            <RadioRow id={`${id}-app`} name={`${id}-lock`} label={t('Whole app')} description={t('Everything, Today and Settings included.')} checked={shownChoice === 'app'} disabled={busy} onChange={() => chooseLock('app')} />
             <RadioRow id={`${id}-modules`} name={`${id}-lock`} label={t('Chosen modules')} checked={shownChoice === 'modules'} disabled={busy || requiredScope.includes('app')} onChange={() => chooseLock('modules')} />
             {shownChoice === 'modules' && (
               <ul aria-label={t('Locked modules')} className="mb-1 ml-9 space-y-1">

@@ -480,6 +480,8 @@ export default {
   'your calendar app': 'deiner Kalender-App',
   '{count} calendar on {label}.': ['{count} Kalender bei {label}.', '{count} Kalender bei {label}.'],
   '{count} calendar.': ['{count} Kalender.', '{count} Kalender.'],
+  '{count} earlier': '{count} früher',
+  '{count} later': '{count} später',
   '{count} more': '{count} weitere',
   '{count} strip': ['{count} Streifen', '{count} Streifen'],
   '{count} strips': '{count} Streifen',

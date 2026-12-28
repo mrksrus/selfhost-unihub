@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/useAuth';
+import { RECOVERY_NOTICE_KEY } from '@/contexts/AuthContext';
 import { fetchPublicSignupMode, requestPasswordReset } from '@/lib/auth-api';
 import { connectReturnPath } from '@/lib/ai-access-api';
 import type { SignupMode } from '@/lib/admin-api';
@@ -85,6 +86,15 @@ const Auth = () => {
   const [forgot, setForgot] = useState(false);
   const [returned, setReturned] = useState(false);
 
+  // Said once: at the sign-in, or after it reloaded the page into the person's language.
+  useEffect(() => {
+    if (!user) return;
+    let left: string | null = null;
+    try { left = sessionStorage.getItem(RECOVERY_NOTICE_KEY); sessionStorage.removeItem(RECOVERY_NOTICE_KEY); } catch { /* storage off */ }
+    if (left === null) return;
+    toast({ title: t('Recovery code used'), description: tn('{count} recovery code remains. Generate new ones from Settings soon.', '{count} recovery codes remain. Generate new ones from Settings soon.', Number(left)) });
+  }, [user, toast]);
+
   useEffect(() => {
     if (user) {
       const connect = connectReturnPath(cameFrom);
@@ -150,7 +160,7 @@ const Auth = () => {
     if (!twoFactorChallengeToken) return;
 
     setLoading(true);
-    const { error, usedRecoveryCode, recoveryCodesRemaining } = await verifyTwoFactorLogin(twoFactorChallengeToken, twoFactorCode);
+    const { error } = await verifyTwoFactorLogin(twoFactorChallengeToken, twoFactorCode);
     setLoading(false);
 
     if (error) {
@@ -162,12 +172,6 @@ const Auth = () => {
       return;
     }
 
-    if (usedRecoveryCode) {
-      toast({
-        title: t('Recovery code used'),
-        description: tn('{count} recovery code remains. Generate new ones from Settings soon.', '{count} recovery codes remain. Generate new ones from Settings soon.', recoveryCodesRemaining ?? 0),
-      });
-    }
   };
 
   const handleSignUp = async (e: React.FormEvent) => {

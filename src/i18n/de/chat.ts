@@ -48,7 +48,7 @@ export default {
   'Approve it only if you are signing in on that device now. It then gets your chats and your earlier messages.': 'Bestätige es nur, wenn du dich gerade auf dem anderen Gerät anmeldest. Es bekommt dann deine Chats und deine früheren Nachrichten.',
   'Ask again': 'Erneut anfordern',
   'Ask for approval': 'Bestätigung anfordern',
-  'Ask here, then open UniHub on one of your devices that are in Chat. Both show a code to compare. Your earlier messages come with the approval.': 'Fordere sie hier an und öffne dann UniHub auf einem deiner Geräte, die in Chat sind. Beide zeigen einen Code zum Vergleichen. Mit der Bestätigung kommen deine früheren Nachrichten mit.',
+  'Ask here, then open UniHub on one of your devices that are in Chat. Both show a code to compare. Your earlier messages come with the approval.': 'Fordere hier die Bestätigung an und öffne dann UniHub auf einem deiner Geräte, die in Chat sind. Beide zeigen einen Code zum Vergleichen. Mit der Bestätigung kommen deine früheren Nachrichten mit.',
   'Asked {ago}.': 'Angefordert {ago}.',
   'At least {minimum} characters': 'Mindestens {minimum} Zeichen',
   'Attach files': 'Dateien anhängen',

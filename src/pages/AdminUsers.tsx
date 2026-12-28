@@ -18,7 +18,7 @@ import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PolicyMenuItem } from '@/components/ui/policy-note';
 import { PageBody } from '@/components/layout/PageShell';
 import { SettingsShell } from '@/components/settings/SettingsPanel';
-import { t, tc, tn } from '@/i18n';
+import { t, tn } from '@/i18n';
 
 // Server › People: everyone with an account on this server, one row each.
 // The row opens the person's page; its menu holds the quick account changes.
@@ -60,9 +60,9 @@ const AdminUsers = () => {
       <>
         {groups.length > 0 && (
           <ChipGroup label={t('Group')} className="mb-4">
-            <Chip selected={active === ALL} onSelect={() => setFilter(ALL)} count={people.length} countLabel={tc('count', 'people')}>{t('Everyone')}</Chip>
-            {groups.map(([id, name]) => <Chip key={id} selected={active === id} onSelect={() => setFilter(id)} count={count(id)} countLabel={tc('count', 'people')}>{name}</Chip>)}
-            {count(NO_GROUP) > 0 && <Chip selected={active === NO_GROUP} onSelect={() => setFilter(NO_GROUP)} count={count(NO_GROUP)} countLabel={tc('count', 'people')}>{t('No group')}</Chip>}
+            <Chip selected={active === ALL} onSelect={() => setFilter(ALL)} count={people.length} countLabel={count => tn('{count} person', '{count} people', count)}>{t('Everyone')}</Chip>
+            {groups.map(([id, name]) => <Chip key={id} selected={active === id} onSelect={() => setFilter(id)} count={count(id)} countLabel={count => tn('{count} person', '{count} people', count)}>{name}</Chip>)}
+            {count(NO_GROUP) > 0 && <Chip selected={active === NO_GROUP} onSelect={() => setFilter(NO_GROUP)} count={count(NO_GROUP)} countLabel={count => tn('{count} person', '{count} people', count)}>{t('No group')}</Chip>}
           </ChipGroup>
         )}
         <div aria-hidden="true" className={cn('hidden px-5 pb-2 text-xs text-muted-foreground', COLUMNS)}>

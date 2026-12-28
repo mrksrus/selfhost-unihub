@@ -36,7 +36,7 @@ export function LockedNotice({ area, description, centered = false, className }:
     <div className={cn('flex items-center gap-3 py-2.5', centered && 'flex-col justify-center py-10 text-center', className)}>
       <Lock aria-hidden="true" className={cn('shrink-0 text-muted-foreground', centered ? 'h-8 w-8 opacity-60' : 'h-4 w-4')} />
       <div className={cn('min-w-0', !centered && 'flex-1')}>
-        <p className="text-sm font-medium">{t('{label} is locked', { label })}</p>
+        <p className="text-sm font-medium">{area === 'app' ? t('UniHub is locked') : t('{label} is locked', { label })}</p>
         <p className="text-sm text-muted-foreground">{description ?? t('Unlock to see {label} here.', { label })}</p>
       </div>
       {setup && MODULE_PATHS[area]

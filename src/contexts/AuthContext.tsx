@@ -36,6 +36,10 @@ function broadcastAuthChange() {
   try { localStorage.setItem(AUTH_CHANGE_KEY, `${Date.now()}:${Math.random()}`); } catch { /* Storage may be disabled. */ }
 }
 
+/** Where the count of recovery codes left waits between a sign-in with one and its notice (sessionStorage). */
+// i18n-skip: a storage key
+export const RECOVERY_NOTICE_KEY = 'unihub:recovery-codes-left';
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<{ authenticated: true } | null>(null);
@@ -312,6 +316,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     if (response.data?.user) {
+      // Accepting the session can reload the page into the person's language; the notice about the used code waits in this tab until it is shown.
+      if (response.data.usedRecoveryCode) { try { sessionStorage.setItem(RECOVERY_NOTICE_KEY, String(response.data.recoveryCodesRemaining ?? 0)); } catch { /* storage off: the notice shows only without a reload */ } }
       await acceptSession(response.data.user, response.data.csrfToken, version, response.data.language);
       return {
         error: null,

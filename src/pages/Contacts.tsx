@@ -40,7 +40,7 @@ import { BOOK_WORDS } from '@/components/contacts/book-words';
 import { GroupDialog } from '@/components/organisation/GroupDialog';
 import { useAfterStart } from '@/lib/start-phase';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { t, tc, tn } from '@/i18n';
+import { t, tn } from '@/i18n';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -216,7 +216,7 @@ const Contacts = () => {
       <PanelGroup>
         {(Object.keys(CONTACT_VIEWS) as ContactView[]).map(id => (id === 'all' || counts[id] > 0 || view === id) && (
           <PanelItem key={id} icon={CONTACT_VIEWS[id].icon} active={!bookId && view === id} onSelect={() => selectView(id)}
-            count={counts[id]} countLabel={id === 'duplicates' ? tc('count', 'groups') : id === 'merged' ? tc('count', 'merges') : id === 'bin' ? tc('count', 'deleted') : tc('count', 'contacts')} countTone={id === 'duplicates' ? 'warning' : 'default'}>
+            count={counts[id]} countLabel={count => id === 'duplicates' ? tn('{count} group', '{count} groups', count) : id === 'merged' ? tn('{count} merge', '{count} merges', count) : id === 'bin' ? t('{count} deleted', { count }) : tn('{count} contact', '{count} contacts', count)} countTone={id === 'duplicates' ? 'warning' : 'default'}>
             {CONTACT_VIEWS[id].label}
           </PanelItem>
         ))}
@@ -224,7 +224,7 @@ const Contacts = () => {
       <PanelGroup label={t('Shared')}>
         {books.map(entry => (
           <PanelItem key={entry.id} icon={entry.id === COMPANY_BOOK ? Building2 : BookUser} active={bookId === entry.id} onSelect={() => selectBook(entry.id)}
-            count={entry.contact_count} countLabel={tc('count', 'contacts')}>{entry.name}</PanelItem>
+            count={entry.contact_count} countLabel={count => tn('{count} contact', '{count} contacts', count)}>{entry.name}</PanelItem>
         ))}
         {booksQuery.error && <p className="px-2 py-1.5 text-xs text-muted-foreground">{t('Shared books could not be loaded.')}</p>}
         <PanelItem icon={Plus} onSelect={() => setCreatingBook(true)}>{t('New book')}</PanelItem>

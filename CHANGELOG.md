@@ -36,6 +36,18 @@ German texts, cut-off labels and wording. No database upgrade.
   is too long (the field is named in German), the contact import's stop
   message, and "Deleted person" in a call or a chat notification.
 - The export's README counts in the singular too ("1 calendar").
+- Wording: the window that saves changed rules names each rule with its new
+  value; deleting a mail folder on the server says that its messages are
+  deleted too, and nothing about messages for an empty folder; the whole-app
+  lock reads "UniHub is locked"; the app lock's choice names the page
+  **Today**, not "dashboard"; Admin › Security › Events names a changed rule
+  and its value as Admin › Policies does; a device's "last used" and "signed in
+  since" days are written the same way; the week's "3 later" and "2 earlier"
+  are translated; the setup page mentions a rule above only when there is one.
+- Screen readers hear counts with the right noun ("1 contact", "1 open task")
+  and the notification area's name in your language.
+- The notice that a recovery code was used, with how many remain, is no longer
+  lost when the sign-in reloads the page into your language.
 
 ## 0.49.3 People, administration, backups and AI access
 

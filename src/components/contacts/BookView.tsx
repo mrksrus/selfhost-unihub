@@ -33,7 +33,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { EmptyState, ErrorState, LoadingState, RefreshFailed } from '@/components/ui/page-states';
 import { PolicyNote } from '@/components/ui/policy-note';
 import { Switch } from '@/components/ui/switch';
-import { t, tc, tn } from '@/i18n';
+import { t, tn } from '@/i18n';
 import { rich } from '@/i18n/rich';
 
 // One shared address book, or the company directory, inside the Contacts
@@ -155,7 +155,7 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
               {edits && (
                 <ChipGroup label={t('View')}>
                   <Chip selected={view === 'contacts'} onSelect={() => showView('contacts')}>{t('Contacts')}</Chip>
-                  <Chip selected={view === 'bin'} onSelect={() => showView('bin')} count={binCount} countLabel={tc('count', 'deleted')}>{t('Deleted')}</Chip>
+                  <Chip selected={view === 'bin'} onSelect={() => showView('bin')} count={binCount} countLabel={count => t('{count} deleted', { count })}>{t('Deleted')}</Chip>
                 </ChipGroup>
               )}
               <div className="min-w-0">

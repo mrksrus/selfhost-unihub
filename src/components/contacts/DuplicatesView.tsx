@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
 import { ContactRow } from '@/components/contacts/ContactList';
-import { lower, t, tc } from '@/i18n';
+import { lower, t, tc, tn } from '@/i18n';
 
 const CONFIDENCE_TEXT: Record<DuplicateConfidence, string> = { high: t('High confidence'), medium: t('Medium confidence'), low: t('Low confidence') };
 // The filter's chip, and its empty list.
@@ -67,7 +67,7 @@ export function DuplicatesView({ contacts, activeId, selectedIds, actions, onOpe
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <ChipGroup label={t('Confidence')} className="sm:flex-1">
           {(['all', 'high', 'medium', 'low'] as Filter[]).map(value => (
-            <Chip key={value} selected={filter === value} onSelect={() => setFilter(value)} count={counts[value]} countLabel={tc('count', 'groups')}>
+            <Chip key={value} selected={filter === value} onSelect={() => setFilter(value)} count={counts[value]} countLabel={count => tn('{count} group', '{count} groups', count)}>
               {value === 'all' ? t('All') : CONFIDENCE_FILTER[value][0]}
             </Chip>
           ))}
