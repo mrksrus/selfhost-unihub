@@ -593,6 +593,14 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   }
   assert.equal((await tool(mine, 'calendar_update_item', { id: blairEvent.id, end_time: '2026-13-01T00:00:00Z' })).refused, 'AI_INPUT_INVALID');
   assert.equal((await query("SELECT COUNT(*) AS n FROM calendar_events WHERE title IN ('Long', 'Wrong time')"))[0].n, 0);
+
+  // A task goes through its states and back to open; an event has none, until the person sets one or gives it to someone.
+  const status = (id: string, value: string) => tool(mine, 'calendar_set_task_status', { id, status: value });
+  const stored = async (id: string) => (await query('SELECT todo_status, done_at IS NULL AS open FROM calendar_events WHERE id = ?', [id]))[0];
+  const task = (await tool(mine, 'calendar_create_item', { title: 'Order paper', is_task: true })).event;
+  assert.equal((await status(task.id, 'done')).event.todo_status, 'done');
+  assert.equal((await status(task.id, 'todo')).event.todo_status, null);
+  assert.deepEqual(await stored(task.id), { todo_status: null, open: 1 });
   // A refused move is the app's to read, not a failure for the server's log.
   const logged = t.mock.method(console, 'error', () => {});
   assert.ok((await tool(mine, 'mail_move', { ids: [caseyMail], folder: 'archive' })).refused);
