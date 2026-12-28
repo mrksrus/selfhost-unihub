@@ -2,7 +2,7 @@ import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { chromium, type Browser } from 'playwright-core';
 import { signInPassword, stack } from '../support/env.ts';
-import { ok, signIn } from '../support/api.ts';
+import { authenticatorCode, ok, signIn } from '../support/api.ts';
 import { onlyOn } from '../support/ui.ts';
 import { acknowledge, addPerson, sweep } from '../organisation/organisation-helpers.ts';
 
@@ -68,6 +68,19 @@ test('the default language reaches a device set to neither language, a person\'s
     await french.getByRole('option', { name: 'English', exact: true }).click();
     await french.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Calendar/ }).first().waitFor({ timeout: TIMEOUT });
     await expect.poll(() => french.getByLabel('Language', { exact: true }).textContent(), { timeout: TIMEOUT }).toContain('English');
+
+    // Signing in with a recovery code on an English page reloads it into German, and the notice about the used code shows there.
+    ok(await api('PUT', '/api/settings/values', { values: { language: 'de' } }), 'German again');
+    const { secret } = ok(await api<{ secret: string }>('POST', '/api/auth/2fa/setup/start', {}), 'start two-factor set-up');
+    const { recoveryCodes } = ok(await api<{ recoveryCodes: string[] }>('POST', '/api/auth/2fa/setup/confirm', { secret, code: authenticatorCode(secret), current_password: signInPassword }), 'turn two-factor authentication on');
+    const english = await (await device.newContext({ locale: 'en-GB', viewport: { width: 1440, height: 900 }, colorScheme: 'dark', timezoneId: 'UTC' })).newPage();
+    await english.goto(`${stack.url}/auth`);
+    await english.getByLabel('Email', { exact: true }).fill(person.email);
+    await english.getByLabel('Password', { exact: true }).fill(signInPassword);
+    await english.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await english.getByPlaceholder('123456 or recovery code').fill(recoveryCodes[0]);
+    await english.getByRole('button', { name: 'Verify and sign in', exact: true }).click();
+    await english.getByText('Wiederherstellungscode verwendet', { exact: true }).first().waitFor({ timeout: TIMEOUT });
 
     // An English installation again: a device set to German is German by itself.
     await setDefault('en');

@@ -12,7 +12,7 @@ import { deviceLock } from '@/lib/platform';
 import { ApiError } from '@/lib/api-error';
 import type { InviteAcceptRequest } from '../../api/src/contracts/organisation';
 import type { StartResponse } from '../../api/src/contracts/start';
-import { t, isLanguage, languageAnswered, setLanguage } from '@/i18n';
+import { t, isLanguage, language, languageAnswered, setLanguage } from '@/i18n';
 
 const AUTH_CHANGE_KEY = 'unihub:auth-change';
 // A busy server (a saturated database) can take far longer than this; the
@@ -214,11 +214,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsOffline(false);
     setOfflineSavedAt(undefined);
     api.setCsrfToken(csrfToken ?? null);
+    broadcastAuthChange();
+    // A page still in the previous person's language reloads once into this person's. Nobody is signed in on the page
+    // that goes away: it would use up the notice about a recovery code.
+    if (setLanguage({ own: isLanguage(own) ? own : null }) !== language) return;
     setUser(nextUser);
     setSession({ authenticated: true });
-    broadcastAuthChange();
-    // A page still in the previous person's language reloads once into this person's.
-    setLanguage({ own: isLanguage(own) ? own : null });
   };
 
   const signUp = async (email: string, password: string, fullName: string, rulesRevision: number | null = null) => {
