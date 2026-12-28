@@ -5,9 +5,10 @@ import type { Args, Tool } from './mcp-tools';
 
 import { McpServer, WebStandardStreamableHTTPServerTransport, createMcpHandler, fromJsonSchema, isLegacyRequest } from '@modelcontextprotocol/server';
 import packageJson = require('../../package.json');
+import { forbidden } from '../http/errors';
 import { log } from '../log';
 import { asCaller } from './caller-proof';
-import { aiOrigin, toolRefusal } from './ai-access';
+import { aiCaller, aiOrigin, toolRefusal } from './ai-access';
 import { buildAdminServer } from './mcp-admin';
 import { FILE_TOOLS } from './mcp-files';
 import { TOOLS, routeCaller } from './mcp-tools';
@@ -66,7 +67,13 @@ function buildPersonalServer(caller: AiCaller, original: IncomingMessage) {
     return run(caller, module, tool.need, async () => ({ content: await work(args, module) }));
   });
   for (const tool of TOOLS) register(tool, async (args, module) => [{ type: 'text', text: JSON.stringify(await tool.run(args, context(module))) }]);
-  for (const tool of FILE_TOOLS) register(tool, (args, module) => tool.run(args, context(module)));
+  for (const tool of FILE_TOOLS) register(tool, async (args, module) => {
+    const content = await tool.run(args, context(module));
+    // A file can wait in line for a minute: the connection and its levels are checked again before it goes out.
+    const now = await aiCaller(original.headers.authorization);
+    if (!now || await toolRefusal(now, module, tool.need)) throw forbidden('AI_ACCESS_CHANGED', 'This connection lost its access while UniHub prepared the file.'); // i18n-skip: the model reads it
+    return content;
+  });
   return server;
 }
 

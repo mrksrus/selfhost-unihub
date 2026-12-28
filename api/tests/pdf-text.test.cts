@@ -20,6 +20,7 @@ test('a PDF is read as text, up to the characters asked for', async () => {
   assert.deepEqual(await read(two), { text: 'Invoice 4711\nTotal 12 euros\n\nPage two', truncated: false });
   assert.deepEqual(await read(two, { maxChars: 7 }), { text: 'Invoice', truncated: true });
   assert.deepEqual(await read(syntheticPdf([[]])), { text: '', truncated: false });
+  assert.deepEqual(await read(syntheticPdf([['Name:'], ['Page two']], { field: { name: 'Name', value: 'Casey Example' } })), { text: 'Name:\nName: Casey Example\n\nPage two', truncated: false });
 });
 
 test('a PDF that is locked, broken, too long or made to use up time or memory is refused, and the next one is read', async () => {

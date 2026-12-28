@@ -2,13 +2,13 @@ const zlib = require('node:zlib') as typeof import('node:zlib');
 
 // A small PDF made here: each page shows its lines as text. `unpacked` is
 // instead one page whose compressed content unpacks to these bytes; `locked`
-// says it is encrypted with a password.
-function syntheticPdf(pages: readonly (readonly string[])[], { unpacked, locked = false }: { unpacked?: Buffer; locked?: boolean } = {}): Buffer {
+// says it is encrypted with a password; `field` is a form field filled in on the first page.
+function syntheticPdf(pages: readonly (readonly string[])[], { unpacked, locked = false, field }: { unpacked?: Buffer; locked?: boolean; field?: { name: string; value: string } } = {}): Buffer {
   const contents = unpacked ? [unpacked] : pages.map(lines => Buffer.from(`BT /F1 12 Tf 50 750 Td 14 TL ${lines.map(line => `(${line}) Tj T*`).join(' ')} ET`));
   const objects: (string | Buffer)[] = ['<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Count ${contents.length} /Kids [${contents.map((_, i) => `${4 + i * 2} 0 R`).join(' ')}] >>`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
   for (const content of contents) {
-    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${objects.length + 2} 0 R >>`);
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >>${field && content === contents[0] ? ` /Annots [<< /Type /Annot /Subtype /Widget /FT /Tx /T (${field.name}) /V (${field.value}) /Rect [100 700 300 720] >>]` : ''} /Contents ${objects.length + 2} 0 R >>`);
     const packed = zlib.deflateSync(content);
     objects.push(Buffer.concat([Buffer.from(`<< /Length ${packed.length} /Filter /FlateDecode >>\nstream\n`), packed, Buffer.from('\nendstream')]));
   }

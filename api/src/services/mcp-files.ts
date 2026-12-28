@@ -35,8 +35,8 @@ const PART_SECONDS = 600;
 const PART_BYTES = Math.ceil(PART_SECONDS * PIECE_BYTES_PER_SECOND / 144) * 144;
 const FILES_PER_HOUR = 120;
 const HOUR_MS = 3_600_000;
-const PDF_KEPT_MS = 600_000;
-const PDFS_KEPT = 16;
+const TEXT_KEPT_MS = 600_000;
+const TEXTS_KEPT = 16;
 
 const refuse = (status: number, code: string, message: string) => new ApiError(status, code, message);
 
@@ -71,23 +71,39 @@ function decode(bytes: Buffer) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
 }
 
-// A PDF's text is kept for ten minutes, so its next page does not read the file again. Answered only after the caller's own access was checked.
-const pdfs = new Map<string, { text: string; truncated: boolean }>();
-async function textOfPdf(userId: string, attachmentId: string, file: string) {
+// A file's text is made in turn and kept for ten minutes, so its next page does not read the file again. Answered only after the caller's own access was checked.
+interface FileText { text: string; truncated: boolean }
+const texts = new Map<string, FileText>();
+async function keptText(userId: string, attachmentId: string, make: () => Promise<FileText>) {
   const key = `${userId}:${attachmentId}`;
-  const read = pdfs.get(key) ?? await inTurn(userId, async () => pdfs.get(key) ?? await pdfText(file, { maxPages: PDF_MAX_PAGES, maxChars: FILE_CHARS }));
+  return texts.get(key) ?? await inTurn(userId, async () => {
+    const waitedFor = texts.get(key);
+    if (waitedFor) return waitedFor;
+    const made = await make();
+    if (texts.size >= TEXTS_KEPT) texts.delete(texts.keys().next().value!);
+    texts.set(key, made);
+    setTimeout(() => texts.delete(key), TEXT_KEPT_MS).unref();
+    return made;
+  });
+}
+
+async function textOfPdf(file: string): Promise<FileText> {
+  const read = await pdfText(file, { maxPages: PDF_MAX_PAGES, maxChars: FILE_CHARS });
   if ('problem' in read) {
     if (read.problem === 'pages') throw refuse(413, 'AI_ATTACHMENT_TOO_LARGE', `This PDF has more than ${PDF_MAX_PAGES} pages, the most an AI assistant can read. The person can open it in UniHub.`); // i18n-skip: the model reads it
     throw refuse(415, 'AI_ATTACHMENT_UNSUPPORTED', { locked: 'This PDF is protected with a password, so its text cannot be read here. The person can open it in UniHub.',
       broken: 'This PDF is damaged, so its text cannot be read here.', limits: 'This PDF takes too much time or memory to read here. The person can open it in UniHub.' }[read.problem]);
   }
   if (!read.text) throw refuse(415, 'AI_ATTACHMENT_NO_TEXT', 'This PDF holds no text, only pictures of its pages, perhaps a scan. UniHub cannot read those out. The person can open it in UniHub.'); // i18n-skip: the model reads it
-  if (!pdfs.has(key)) {
-    if (pdfs.size >= PDFS_KEPT) pdfs.delete(pdfs.keys().next().value!);
-    pdfs.set(key, read);
-    setTimeout(() => pdfs.delete(key), PDF_KEPT_MS).unref();
-  }
   return read;
+}
+
+async function textOfFile(file: string, html: boolean): Promise<FileText> {
+  const written = decode(await fs.promises.readFile(file));
+  if (written.includes('\0')) throw refuse(415, 'AI_ATTACHMENT_UNSUPPORTED', 'This file says it is text but is not. The person can open it in UniHub.'); // i18n-skip: the model reads it
+  const text = html ? textOf(written.slice(0, HTML_CHARS)) : written;
+  // A copy: a slice would keep the whole file in memory with it.
+  return { text: structuredClone(text.slice(0, boundary(text, FILE_CHARS))), truncated: text.length > FILE_CHARS || (html && written.length > HTML_CHARS) };
 }
 
 /** The picture as a JPEG of the size models look at, without its place and camera data; refused by its header before a pixel is decoded. */
@@ -116,13 +132,10 @@ async function readAttachment(args: Args, { caller, route }: Context): Promise<C
   const about = { filename: file.filename, content_type: file.contentType, size_bytes: file.size };
   if (file.size > FILE_MAX_BYTES) throw refuse(413, 'AI_ATTACHMENT_TOO_LARGE', `This file is larger than ${FILE_MAX_BYTES / MIB} MiB, the most an AI assistant can read. The person can open it in UniHub.`); // i18n-skip: the model reads it
 
-  let read: { text: string; truncated: boolean };
-  if (file.contentType.includes('pdf')) read = await textOfPdf(caller.userId, attachmentId, file.path);
+  let read: FileText;
+  if (file.contentType.includes('pdf')) read = await keptText(caller.userId, attachmentId, () => textOfPdf(file.path));
   else if (TEXT_TYPES.test(file.contentType) || (file.contentType === 'application/octet-stream' && TEXT_NAMES.test(file.filename))) {
-    const written = decode(await fs.promises.readFile(file.path));
-    if (written.includes('\0')) throw refuse(415, 'AI_ATTACHMENT_UNSUPPORTED', 'This file says it is text but is not. The person can open it in UniHub.'); // i18n-skip: the model reads it
-    const html = /html/.test(file.contentType) || /\.html?$/i.test(file.filename), text = html ? textOf(written.slice(0, HTML_CHARS)) : written;
-    read = { text: text.slice(0, boundary(text, FILE_CHARS)), truncated: text.length > FILE_CHARS || (html && written.length > HTML_CHARS) };
+    read = await keptText(caller.userId, attachmentId, () => textOfFile(file.path, /html/.test(file.contentType) || /\.html?$/i.test(file.filename)));
   } else {
     const shown = await inTurn(caller.userId, async () => {
       const bytes = await fs.promises.readFile(file.path);

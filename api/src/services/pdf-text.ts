@@ -19,7 +19,7 @@ async function pdfText(file: string, { maxPages, maxChars, timeoutMs = TIMEOUT_M
   const pdfjs = path.dirname(require.resolve('pdfjs-dist/package.json'));
   const input = await fs.promises.open(file, 'r');
   try {
-    return await new Promise((resolve, reject) => {
+    const answer = await new Promise<string | null>((resolve, reject) => {
       const running = spawn('/bin/sh', ['-c', 'ulimit -c 0 && ulimit -d "$0" && exec "$@"', String(DATA_KB), process.execPath,
         '--permission', `--allow-fs-read=${child}`, `--allow-fs-read=${pdfjs}/*`, `--max-old-space-size=${HEAP_MB}`, child, pdfjs, String(maxPages), String(maxChars)],
       { stdio: [input.fd, 'pipe', 'ignore'], env: {}, cwd: '/', timeout: timeoutMs, killSignal: 'SIGKILL' });
@@ -31,8 +31,9 @@ async function pdfText(file: string, { maxPages, maxChars, timeoutMs = TIMEOUT_M
       });
       running.on('error', reject);
       // Killed, or ended by one of its limits: no whole answer.
-      running.on('close', code => resolve(code === 0 && bytes ? JSON.parse(Buffer.concat(chunks).toString('utf8')) as PdfText : { problem: 'limits' }));
+      running.on('close', code => resolve(code === 0 && bytes ? Buffer.concat(chunks).toString('utf8') : null));
     });
+    return answer === null ? { problem: 'limits' } : JSON.parse(answer) as PdfText;
   } finally { await input.close(); }
 }
 

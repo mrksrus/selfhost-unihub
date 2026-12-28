@@ -161,14 +161,16 @@ reads messages; there is no rule or choice of its own, and a connection made
 before 0.50.0 reads attachments too. The app gets:
 
 - the text of text files, HTML, CSV, JSON, XML, calendar and contact files, and
-  the text of a PDF, 50,000 characters at a time (`offset`, `next_offset`,
-  `has_more`, `total_chars`);
+  the text of a PDF with what is filled into its form fields, 50,000 characters
+  at a time (`offset`, `next_offset`, `has_more`, `total_chars`);
 - a PNG, JPEG, GIF or WebP picture as a JPEG of at most 1568 pixels on its
   longest side, without the place and camera data of a photo.
 
 Everything else is refused with the reason: Office files, archives, forwarded
 messages, and a PDF that is only scanned, needs a password or is damaged. The
-person can open the file in UniHub. A locked S/MIME message lists no files; a
+person can open the file in UniHub. Pictures shown inside a message's text are not
+listed as attachments, so an app does not get them. A PDF page whose drawing
+unpacks to about 100 MB can lack text that follows the drawing. A locked S/MIME message lists no files; a
 file that does not exist, is another person's or is gone from the disk is
 `ATTACHMENT_NOT_FOUND`.
 
@@ -190,9 +192,10 @@ app: UniHub makes no transcripts.
 | Files an hour | 120 answers for each connection, attachments, pages of them, recordings and parts of them together; then `AI_FILE_LIMIT` with the minutes left. A restart of UniHub begins a new hour. |
 
 A PDF is read by a process of its own that has no network, writes nothing, sees
-no other file and ends at its limits of time and memory; UniHub goes on. Its
-text is kept in memory for ten minutes for the next page, only for the person it
-belongs to. Nothing is stored.
+no other file and ends at its limits of time and memory; UniHub goes on. A
+file's text is kept in memory for ten minutes for the next page, only for the
+person it belongs to. Nothing is stored. The connection is checked once more
+before a file goes out, as it can wait for others (`AI_ACCESS_CHANGED`).
 
 **Never reachable**, whatever anyone allows: chat in any form (messages,
 calls, who wrote when, notifications); deleting for good, emptying the bin,

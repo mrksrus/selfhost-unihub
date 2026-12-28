@@ -32,6 +32,7 @@ UniHub schickt dich zurück zur KI-App und führt sie jetzt unter **Verbindungen
 
 - Kein Eintrag **KI-Zugriff** in den **Einstellungen**: Deine Administration hat ihn dir nicht erlaubt.
 - Nach der Anmeldung zeigt UniHub seine Startseite: Das Anmelden hat länger als zehn Minuten gedauert, oder du hast dich in einem anderen Tab angemeldet. Beginne in der KI-App neu.
+- Die KI-App sieht ein Bild nicht, das im Text einer E-Mail steht: Sie bekommt nur die Dateien, die als Anhänge aufgeführt sind.
 
 Verwandt: [Ändern, was eine KI-App darf, oder ihre Verbindung beenden](help:account-ai-access-connections) · [Die Zwei-Faktor-Authentifizierung einrichten](help:account-two-factor)
 

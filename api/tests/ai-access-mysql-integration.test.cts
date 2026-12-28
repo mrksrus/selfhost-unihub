@@ -669,7 +669,10 @@ process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t'))
   const first = await open(longText), rest = await open(longText, first.next_offset);
   assert.deepEqual([first.has_more, first.next_offset, first.total_chars, first.filename, rest.has_more, rest.next_offset], [true, 49_999, long.length, 'long.txt', false, undefined]);
   assert.equal(first.text + rest.text, long);
-  assert.equal((await open(await mailed('page.html', 'text/html', '<style>p{}</style><p>Offer &amp; terms</p><p>Second</p>'))).text, 'Offer & terms\nSecond');
+  const web = await mailed('page.html', 'text/html', '<style>p{}</style><p>Offer &amp; terms</p><p>Second</p>');
+  assert.equal((await open(web)).text, 'Offer & terms\nSecond');
+  fs.writeFileSync(web.file, 'changed');
+  assert.equal((await open(web, 14)).text, 'Second', 'a later page is of the text that was read');
   assert.equal((await open(await mailed('prices.csv', 'application/octet-stream', Buffer.from('Gr\u00f6\u00dfe;5', 'latin1')))).text, 'Gr\u00f6\u00dfe;5', 'the older encoding of an office program');
   const invoice = await mailed('invoice.pdf', 'application/octet-stream', syntheticPdf([['Invoice 4711', 'Total 12 euros'], ['Page two']]));
   assert.equal((await open(invoice)).text, 'Invoice 4711\nTotal 12 euros\n\nPage two');
@@ -722,6 +725,14 @@ process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t'))
   assert.deepEqual([(await open(longText, next_offset, pager)).refused, (await tool(pager, 'recordings_get_audio', { id: blairMemo.id })).refused, (await open(longText, next_offset)).has_more], ['AI_FILE_LIMIT', 'AI_FILE_LIMIT', false]);
   assert.equal((await blair.request('DELETE', `/api/ai/connections/${pager.id}`)).status, 200);
   assert.ok((await post(pager.token, { jsonrpc: '2.0', id: ++rpc, method: 'tools/call', params: { name: 'mail_read_attachment', arguments: { message_id: blairMail, attachment_id: longText.attachment_id, offset: next_offset } } })).result === undefined);
+  // Nor does a file go out that was still waiting behind another one when the connection ended.
+  const waiting = await connect(ids.member, 'mail:read'), letter = await mailed('letter.txt', 'text/plain', 'Waited');
+  const slow = open(await mailed('slow.pdf', 'application/pdf', syntheticPdf([], { unpacked: Buffer.alloc(1_000_000_000, ' ') })));
+  await new Promise(resolve => setTimeout(resolve, 500));
+  const late = open(letter, undefined, waiting);
+  await new Promise(resolve => setTimeout(resolve, 500));
+  assert.equal((await blair.request('DELETE', `/api/ai/connections/${waiting.id}`)).status, 200);
+  assert.deepEqual([(await slow).refused, (await late).refused], ['AI_ATTACHMENT_UNSUPPORTED', 'AI_ACCESS_CHANGED']);
 
   // So is a filter by an account or a calendar the person does not have: an empty list would say there is nothing.
   for (const wanted of [crypto.randomUUID(), caseyAccount]) {

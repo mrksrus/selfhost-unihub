@@ -32,6 +32,7 @@ UniHub sends you back to the AI app and lists it under **Connections**.
 
 - No **AI access** in **Settings**: your administrator has not allowed it for you.
 - After you sign in, UniHub shows its start page: signing in took more than ten minutes, or you did it in another tab. Start again in the AI app.
+- The AI app does not see a picture that is shown inside an email's text: it gets only the files listed as attachments.
 
 Related: [Change what an AI app may do, or end its connection](help:account-ai-access-connections) · [Set up two-factor authentication](help:account-two-factor)
 
