@@ -41,6 +41,8 @@ Fixes for accounts, groups and Admin.
 - The key file saved under **Admin › Backups** with **Save as file** is accepted
   by the restore command, and its text by the first run, as it is; before, only
   the bare key was.
+- A daily backup that fails or is interrupted, for example by a restart, is
+  tried again the same day: an hour later, up to three times.
 
 ## 0.49.2 Calendar and ToDo
 

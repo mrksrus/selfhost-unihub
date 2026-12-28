@@ -425,11 +425,12 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.deepEqual([unchanged.time_utc, unchanged.keep, unchanged.scheduled, unchanged.schedule_source, unchanged.schedule_defaults], ['03:30', 2, true, 'environment', { time_utc: '03:30', keep: 2 }]);
 
     // Days far from the real runs. At 02:00 on the 15th, the 03:30 run of the
-    // day is not due yet, and the 14th had its scheduled run (failed).
-    const seeded = [crypto.randomUUID(), crypto.randomUUID()];
-    const seed = (id: string, started: string) => pool.execute(`INSERT INTO instance_backups (id, trigger_kind, status, app_version, migration_id, started_at, finished_at, error)
-      VALUES (?, 'schedule', 'failed', '0.0.0', 0, ?, ?, 'synthetic')`, [id, started, started]);
-    await seed(seeded[0], '2030-01-14 04:00:00');
+    // day is not due yet, and the 14th had its scheduled run. The seeded
+    // successes are of files long removed, before every real run.
+    const seed = (started: string, finished: string | null = started, status = 'failed', trigger = 'schedule') => pool.execute(`INSERT INTO instance_backups
+      (id, trigger_kind, status, app_version, migration_id, started_at, finished_at, removed_at, completion_seq) VALUES (UUID(), ?, ?, '0.0.0', 0, ?, ?, ?, ?)`,
+    [trigger, status, started, finished, status === 'succeeded' ? started : null, status === 'succeeded' ? 0 : null]);
+    await seed('2030-01-14 04:00:00', undefined, 'succeeded');
     assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-15T02:00:00Z')), null);
     const saved = await put({ time_utc: '01:00', keep: 1, scheduled: false, current_password: password }, 200);
     assert.deepEqual([saved.time_utc, saved.keep, saved.scheduled, saved.schedule_source, saved.next_run_at], ['01:00', 1, false, 'admin', null]);
@@ -448,12 +449,27 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.equal(fs.readdirSync(destination).length, 1);
     // That run, as started on the 15th (the real one started today). Moved
     // later the same day, the time waits for the 16th: one scheduled run a day.
-    await seed(seeded[1], '2030-01-15 01:05:00');
+    await seed('2030-01-15 01:05:00', undefined, 'succeeded');
     await put({ time_utc: '11:00', keep: 1, current_password: password }, 200);
     assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-15T12:00:00Z')), null, 'no second scheduled run on the 15th');
     assert.equal((await backup.getInstanceBackupStatus(new Date('2030-01-15T10:00:00Z'))).next_run_at, '2030-01-16T11:00:00.000Z');
+    // A failed run is tried again an hour after it ended, three times at most; a run made by hand counts for nothing here.
+    const next = async (now: string) => (await backup.getInstanceBackupStatus(new Date(now))).next_run_at;
+    await seed('2030-01-16 11:00:00', '2030-01-16 11:20:00');
+    await seed('2030-01-16 11:40:00', '2030-01-16 11:41:00', 'succeeded', 'manual');
+    assert.equal(await next('2030-01-16T12:00:00Z'), '2030-01-16T12:20:00.000Z');
+    assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-16T12:19:00Z')), null, 'not within the hour');
+    assert.equal((await backup.runDueInstanceBackup(new Date('2030-01-16T12:20:00Z')))?.status, 'succeeded', 'tried again the same day');
+    for (const [started, finished] of [['12:20:00', '12:21:00'], ['13:21:00', '13:22:00'], ['14:22:00', '14:23:00']]) await seed(`2030-01-16 ${started}`, `2030-01-16 ${finished}`);
+    assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-16T18:00:00Z')), null, 'after the third retry the next day\'s time');
+    assert.equal(await next('2030-01-16T18:00:00Z'), '2030-01-17T11:00:00.000Z');
+    // A restart in the middle of the run: failed at the next start, and tried again.
+    await seed('2030-01-17 11:00:00', null, 'running');
+    assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-17T13:00:00Z')), null, 'never two at once');
+    await backup.recoverInterruptedInstanceBackups();
+    assert.equal((await backup.runDueInstanceBackup(new Date('2030-01-17T13:00:00Z')))?.status, 'succeeded', 'the interrupted run is made up for');
     await pool.execute("DELETE FROM system_settings WHERE setting_key IN ('instance_backup_time_utc', 'instance_backup_keep', 'instance_backup_scheduled')");
-    await pool.execute(`DELETE FROM instance_backups WHERE id IN (?, ?)`, seeded);
+    await pool.execute("DELETE FROM instance_backups WHERE app_version = '0.0.0'");
     assert.equal(((await admin.request('GET', '/api/admin/instance-backup')).body as FixtureValue).keep, 2, 'the environment\'s again');
   });
 

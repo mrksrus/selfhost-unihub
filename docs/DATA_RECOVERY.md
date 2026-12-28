@@ -179,7 +179,7 @@ installation is open. **Back up now** runs one at once
 
 The worker owner runs one at a time: daily while the daily run is on, once
 the set time has passed without a scheduled run (a server that was down at
-that time catches up when it starts), and on Back up now. Each run is a row of
+that time catches up when it starts), again after one that failed, and on Back up now. Each run is a row of
 `instance_backups`.
 
 1. It checks the folder and its free space: about 1.1 times the larger of the
@@ -218,8 +218,10 @@ A failed run (no space, a missing mount, a dump error, a stop) removes its
 partial file and records the reason; it never counts, and nothing is removed
 for it. A run that a stopped process left running is recorded as failed, and
 its partial file removed, when the next worker owner starts. A run is stopped
-after 12 hours. A failed scheduled run is not tried again until the next day's
-time; Back up now runs one at once.
+after 12 hours. A failed or interrupted scheduled run is tried again an hour
+after it ended, up to three times before the next day's time, and the page
+names that moment as the next run. Back up now runs one at once and changes
+nothing about the retries.
 
 **Consistency.** Each dump is one snapshot; the files are copied after them.
 The snapshots of a run that left synced mail out are minutes apart on a large
