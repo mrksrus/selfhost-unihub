@@ -6,7 +6,7 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## 0.49.5 Apps
+## 0.49.6 Apps
 
 Fixes for the Android app and the iPhone app. No database upgrade. **There is a
 new iPhone app to install.** The Android app offers its update by itself.
