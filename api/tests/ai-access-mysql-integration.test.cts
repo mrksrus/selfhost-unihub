@@ -725,14 +725,15 @@ process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t'))
   assert.deepEqual([(await open(longText, next_offset, pager)).refused, (await tool(pager, 'recordings_get_audio', { id: blairMemo.id })).refused, (await open(longText, next_offset)).has_more], ['AI_FILE_LIMIT', 'AI_FILE_LIMIT', false]);
   assert.equal((await blair.request('DELETE', `/api/ai/connections/${pager.id}`)).status, 200);
   assert.ok((await post(pager.token, { jsonrpc: '2.0', id: ++rpc, method: 'tools/call', params: { name: 'mail_read_attachment', arguments: { message_id: blairMail, attachment_id: longText.attachment_id, offset: next_offset } } })).result === undefined);
-  // Nor does a file go out that was still waiting behind another one when the connection ended.
-  const waiting = await connect(ids.member, 'mail:read'), letter = await mailed('letter.txt', 'text/plain', 'Waited');
-  const slow = open(await mailed('slow.pdf', 'application/pdf', syntheticPdf([], { unpacked: Buffer.alloc(1_000_000_000, ' ') })));
-  await new Promise(resolve => setTimeout(resolve, 500));
-  const late = open(letter, undefined, waiting);
-  await new Promise(resolve => setTimeout(resolve, 500));
-  assert.equal((await blair.request('DELETE', `/api/ai/connections/${waiting.id}`)).status, 200);
-  assert.deepEqual([(await slow).refused, (await late).refused], ['AI_ATTACHMENT_UNSUPPORTED', 'AI_ACCESS_CHANGED']);
+  // Nor does a file go out when the connection ended while UniHub prepared it.
+  const ending = await connect(ids.member, 'mail:read');
+  const reader = t.mock.method(require('../dist/src/services/pdf-text') as typeof import('../src/services/pdf-text'), 'pdfText', async () => {
+    assert.equal((await blair.request('DELETE', `/api/ai/connections/${ending.id}`)).status, 200);
+    return { text: 'Late', truncated: false };
+  });
+  assert.equal((await open(await mailed('late.pdf', 'application/pdf', 'x'), undefined, ending)).refused, 'AI_ACCESS_CHANGED');
+  assert.equal(reader.mock.callCount(), 1);
+  reader.mock.restore();
 
   // So is a filter by an account or a calendar the person does not have: an empty list would say there is nothing.
   for (const wanted of [crypto.randomUUID(), caseyAccount]) {
