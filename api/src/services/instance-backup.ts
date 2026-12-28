@@ -980,6 +980,8 @@ function latestSlot(now: Date, timeUtc: string) {
 // tomorrow. A failed one is tried again until the next slot.
 const RETRIES = 3;
 const RETRY_GAP_MS = 60 * 60 * 1000;
+// Administrators are told once no backup has succeeded for this long.
+const OVERDUE_MS = 2 * 24 * 60 * 60 * 1000;
 interface ScheduledRun { failed: boolean; started: Date; finished: Date }
 const utcDay = (time: Date) => new Date(Date.UTC(time.getUTCFullYear(), time.getUTCMonth(), time.getUTCDate()));
 
@@ -1108,7 +1110,7 @@ async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackup
   const schedule = await scheduleSettings();
   const [syncedMail, shown, firstRun, lastRestore] = await Promise.all([includesSyncedMail(), keyShown(), firstRunOpen(),
     (require('./instance-restore-here') as typeof import('./instance-restore-here')).lastRestore()]);
-  const { rows, success, kept, runningRows, scheduled } = await inTransaction(SNAPSHOT, async connection => {
+  const { rows, success, kept, runningRows, scheduled, setUpAt } = await inTransaction(SNAPSHOT, async connection => {
     const [runs] = await connection.execute<RunRow[]>(`SELECT b.*, u.email AS actor_email FROM instance_backups b LEFT JOIN users u ON u.id = b.actor_id
       ORDER BY b.started_at DESC, b.id DESC LIMIT ${RUNS_SHOWN}`);
     const [[latest]] = await connection.execute<RunRow[]>(`SELECT b.*, u.email AS actor_email FROM instance_backups b LEFT JOIN users u ON u.id = b.actor_id
@@ -1117,7 +1119,9 @@ async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackup
         COALESCE(SUM(${LEGACY} AND completion_seq < (SELECT MAX(completion_seq) FROM instance_backups WHERE status = 'succeeded' AND removed_at IS NULL)), 0) AS legacy
       FROM instance_backups WHERE status = 'succeeded' AND removed_at IS NULL`);
     const [[running]] = await connection.execute<RowDataPacket[]>("SELECT COUNT(*) AS count FROM instance_backups WHERE status = 'running'");
-    return { rows: runs, success: latest as RunRow | undefined, kept: keptRow, runningRows: running, scheduled: await scheduledRuns(now, schedule.timeUtc, connection) };
+    const [[history]] = await connection.execute<RowDataPacket[]>('SELECT MIN(completed_at) AS at FROM schema_migrations');
+    return { rows: runs, success: latest as RunRow | undefined, kept: keptRow, runningRows: running, scheduled: await scheduledRuns(now, schedule.timeUtc, connection),
+      setUpAt: history.at as Date | string };
   });
   return {
     enabled: on,
@@ -1137,6 +1141,8 @@ async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackup
     schedule_source: schedule.source,
     schedule_defaults: { time_utc: config.timeUtc, keep: config.keep },
     next_run_at: on && schedule.scheduled && !firstRun ? nextScheduledRun(now, schedule.timeUtc, scheduled).toISOString() : null,
+    // Never one yet: counted from the installation's first start.
+    overdue: on && schedule.scheduled && !firstRun && now.getTime() - Date.parse(iso(success?.finished_at ?? setUpAt)!) > OVERDUE_MS,
     last_run: rows[0] ? serializeRun(rows[0], lang) : null,
     last_success: success ? serializeRun(success, lang) : null,
     kept: { count: Number(kept.count), bytes: Number(kept.bytes), legacy: Number(kept.legacy) },

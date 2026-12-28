@@ -375,7 +375,8 @@ recordings, encrypted chats, all Download and Download-and-delete mail,
 provider calendar copies, the security log, its findings and the Activity
 log. Sync-mode mail the providers still hold is left out unless an
 administrator switches on "Include synced mail"; the app log files are never
-in it. Personal backups no longer exist.
+in it. Personal backups no longer exist. Administrators see one entry in the
+bell while the last good backup is older than two days (2026-12-27).
 
 #### P-85 The app log stays out of backups
 

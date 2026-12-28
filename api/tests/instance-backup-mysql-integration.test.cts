@@ -251,6 +251,8 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.deepEqual(fs.readdirSync(destination), []);
     const status = await admin.request('GET', '/api/admin/instance-backup');
     assert.deepEqual([status.body.kept, status.body.last_success, (status.body.last_run as FixtureValue).status], [{ count: 0, bytes: 0, legacy: 0 }, null, 'failed']);
+    // Never a success: a new installation has its first two days.
+    assert.deepEqual([status.body.overdue, (await backup.getInstanceBackupStatus(new Date(Date.now() + 2.1 * 24 * 60 * 60 * 1000))).overdue], [false, true]);
   });
 
   await t.test('on the shared disk a first run keeps the installation\'s room: refused when the stored files do not fit, stopped when the disk fills meanwhile', async t2 => {
@@ -428,8 +430,8 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     // day is not due yet, and the 14th had its scheduled run. The seeded
     // successes are of files long removed, before every real run.
     const seed = (started: string, finished: string | null = started, status = 'failed', trigger = 'schedule') => pool.execute(`INSERT INTO instance_backups
-      (id, trigger_kind, status, app_version, migration_id, started_at, finished_at, removed_at, completion_seq) VALUES (UUID(), ?, ?, '0.0.0', 0, ?, ?, ?, ?)`,
-    [trigger, status, started, finished, status === 'succeeded' ? started : null, status === 'succeeded' ? 0 : null]);
+      (id, trigger_kind, status, app_version, migration_id, started_at, finished_at, removed_at) VALUES (UUID(), ?, ?, '0.0.0', 0, ?, ?, ?)`,
+    [trigger, status, started, finished, status === 'succeeded' ? started : null]);
     await seed('2030-01-14 04:00:00', undefined, 'succeeded');
     assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-15T02:00:00Z')), null);
     const saved = await put({ time_utc: '01:00', keep: 1, scheduled: false, current_password: password }, 200);
@@ -468,6 +470,13 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-17T13:00:00Z')), null, 'never two at once');
     await backup.recoverInterruptedInstanceBackups();
     assert.equal((await backup.runDueInstanceBackup(new Date('2030-01-17T13:00:00Z')))?.status, 'succeeded', 'the interrupted run is made up for');
+    // The bell's entry: more than two days after the last success, while the daily run is on.
+    const overdue = async (now: Date) => (await backup.getInstanceBackupStatus(now)).overdue;
+    const after = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    assert.deepEqual([await overdue(after(1.9)), await overdue(after(2.1))], [false, true]);
+    await put({ time_utc: '11:00', keep: 1, scheduled: false, current_password: password }, 200);
+    assert.equal(await overdue(after(2.1)), false, 'not while the daily backup is switched off');
+    await put({ time_utc: '11:00', keep: 1, scheduled: true, current_password: password }, 200);
     await pool.execute("DELETE FROM system_settings WHERE setting_key IN ('instance_backup_time_utc', 'instance_backup_keep', 'instance_backup_scheduled')");
     await pool.execute("DELETE FROM instance_backups WHERE app_version = '0.0.0'");
     assert.equal(((await admin.request('GET', '/api/admin/instance-backup')).body as FixtureValue).keep, 2, 'the environment\'s again');

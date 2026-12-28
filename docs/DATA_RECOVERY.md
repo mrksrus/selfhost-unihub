@@ -223,6 +223,13 @@ after it ended, up to three times before the next day's time, and the page
 names that moment as the next run. Back up now runs one at once and changes
 nothing about the retries.
 
+**The bell** tells every administrator "No backup for more than two days" while
+the last success, scheduled or by hand, is older than that (`overdue` of
+`GET /api/admin/instance-backup`), until the next one succeeds. A new
+installation has two days for its first; nothing shows while the daily backup
+is switched off, and "Backups are off" says it when the folder or the key is
+missing.
+
 **Consistency.** Each dump is one snapshot; the files are copied after them.
 The snapshots of a run that left synced mail out are minutes apart on a large
 installation; the restore's repair pass joins them (below). A file whose row

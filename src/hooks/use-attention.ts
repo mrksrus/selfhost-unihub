@@ -19,6 +19,7 @@ import { downloadFromServer } from '@/lib/platform';
 import { useAfterStart } from '@/lib/start-phase';
 import { backupsOffReason, instanceBackupQueryOptions } from '@/lib/instance-backup-api';
 import { can } from '@/lib/permissions';
+import { formatDayTime } from '@/components/admin/person-words';
 import { t, tn } from '@/i18n';
 
 // Everything that waits for the user's decision, collected in one place (the
@@ -84,6 +85,13 @@ export function useAttentionItems(): AttentionItem[] {
     id: 'backups-off',
     title: t('Backups are off'),
     detail: backupsOffReason(backups),
+    href: '/admin/backups',
+    actionLabel: t('Open'),
+  });
+  if (backups?.overdue) items.push({
+    id: 'backup-overdue',
+    title: t('No backup for more than two days'),
+    detail: backups.last_success ? t('The last good backup is from {when}.', { when: formatDayTime(backups.last_success.finished_at ?? backups.last_success.started_at) }) : t('No backup has succeeded yet.'),
     href: '/admin/backups',
     actionLabel: t('Open'),
   });

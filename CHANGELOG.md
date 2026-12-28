@@ -43,6 +43,8 @@ Fixes for accounts, groups and Admin.
   the bare key was.
 - A daily backup that fails or is interrupted, for example by a restart, is
   tried again the same day: an hour later, up to three times.
+- When no backup has succeeded for more than two days, administrators see it in
+  the bell, until the next good one. Not while the daily backup is switched off.
 
 ## 0.49.2 Calendar and ToDo
 

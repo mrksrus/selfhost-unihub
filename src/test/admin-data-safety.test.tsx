@@ -31,7 +31,7 @@ const adminPolicies = (): AdminPoliciesResponse => ({
 });
 const instanceStatus = (fields: Partial<InstanceBackupStatus> = {}): InstanceBackupStatus => ({
   enabled: false, destination: '/app/uploads/instance-backups', destination_source: 'default', destination_problem: 'not_mounted', destination_warning: null,
-  key_source: null, key_shown: false, key_fingerprint: null, include_synced_mail: false, first_run: false, last_restore: null, time_utc: '03:30', keep: 14, scheduled: false, schedule_source: 'environment', schedule_defaults: { time_utc: '03:30', keep: 14 }, next_run_at: null, last_run: null, last_success: null,
+  key_source: null, key_shown: false, key_fingerprint: null, include_synced_mail: false, first_run: false, last_restore: null, time_utc: '03:30', keep: 14, scheduled: false, schedule_source: 'environment', schedule_defaults: { time_utc: '03:30', keep: 14 }, next_run_at: null, overdue: false, last_run: null, last_success: null,
   kept: { count: 0, bytes: 0, legacy: 0 }, running: false, runs: [], restore_command: 'node /app/api/dist/scripts/instance-restore.js --file <backup.uhib> --key-file <key>', ...fields,
 });
 const USERS = [person({ id: 'user-admin', email: 'admin@example.com', full_name: 'Avery Admin', role: 'admin' }),
