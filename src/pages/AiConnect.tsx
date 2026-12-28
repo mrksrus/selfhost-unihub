@@ -47,7 +47,7 @@ function Refused({ error }: { error: ApiError }) {
       {error.code === 'AI_TWO_FACTOR_REQUIRED' && <Button asChild className="w-full"><Link to={settingsHref('security')}>{t('Open Security and devices')}</Link></Button>}
       {error.code === 'AI_CONNECTION_LIMIT' && <Button asChild className="w-full"><Link to={settingsHref('ai-access')}>{t('Open AI access')}</Link></Button>}
       {back?.return_url && (
-        <Button variant="outline" className="h-auto min-h-10 w-full whitespace-normal [overflow-wrap:anywhere]" onClick={() => window.location.assign(back.return_url!)}>
+        <Button variant="outline" className="h-auto min-h-10 w-full whitespace-normal touch:h-auto touch:min-h-11 [overflow-wrap:anywhere]" onClick={() => window.location.assign(back.return_url!)}>
           {t('Back to the AI app at {host}', { host: back.redirect_host ?? '' })}
         </Button>
       )}
