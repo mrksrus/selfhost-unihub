@@ -19,6 +19,7 @@ Fixes for AI apps connected to UniHub. No database upgrade.
   for a mail account or calendar it names to narrow a list.
 - An AI app can open a finished task again. It can no longer turn an event into
   a task by marking it done.
+- An AI app that searches contacts learns whether more follow.
 
 ## 0.49.6 Apps
 

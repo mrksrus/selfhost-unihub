@@ -217,7 +217,7 @@ const TOOLS: Tool[] = [
       const query = { q: args.q, limit: args.limit ?? 50, offset: args.offset };
       const book = bookPath(args);
       const answer = book ? await route('GET /api/address-books/:id/contacts', { params: { id: book }, query }) : await route('GET /api/contacts', { query });
-      return { contacts: (answer.contacts as unknown[]).map(row => pick(row, CONTACT)) };
+      return { contacts: (answer.contacts as unknown[]).map(row => pick(row, CONTACT)), has_more: !!answer.has_more };
     } },
   { name: 'contacts_get', title: 'Read a contact', module: 'contacts', need: 'read', input: object({ id: id('contact'), book_id: id('shared address book it is in') }, ['id']),
     description: 'One contact with all its fields and its version (contacts_update needs it).',

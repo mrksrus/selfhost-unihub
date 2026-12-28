@@ -116,7 +116,8 @@ outside its limits, an unknown choice, a text that is too long. So is what a
 schema cannot say (`AI_INPUT_INVALID`): a time that is not ISO 8601 or on a day
 that does not exist, an end before its start, only one of the two times of a new
 item, and a call to mark a message that names neither read nor starred. Lists of
-mail and contacts come in pages of at most 200.
+mail and contacts come in pages of at most 200 and say in `has_more` whether
+more follow.
 
 | Module | Read | Read and write adds |
 | --- | --- | --- |

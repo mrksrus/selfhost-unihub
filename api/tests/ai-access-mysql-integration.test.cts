@@ -660,6 +660,8 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.equal(modern.result.isError, undefined, JSON.stringify(modern).slice(0, 300));
   const sky = JSON.parse(modern.result.content[0].text).contact.id;
   const [entry] = await query("SELECT actor_id, source, details FROM activity_log WHERE module = 'contacts' AND action = 'created' AND item_id = ?", [sky]);
+  const contactsFrom = async (offset: number) => { const { contacts, has_more } = await tool(mine, 'contacts_search', { limit: 1, offset }); return [contacts.length, has_more]; };
+  assert.deepEqual([await contactsFrom(0), await contactsFrom(1)], [[1, true], [1, false]]);
   assert.deepEqual([entry.actor_id, entry.source, (typeof entry.details === 'string' ? JSON.parse(entry.details) : entry.details).connection], [ids.member, 'ai', mine.id]);
   assert.equal((await tool(mine, 'mail_move_to_trash', { ids: [blairMail] })).refused, undefined);
   assert.equal((await query('SELECT folder FROM emails WHERE id = ?', [blairMail]))[0].folder, 'trash');
