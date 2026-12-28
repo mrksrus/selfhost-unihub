@@ -527,6 +527,9 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.ok(performance.now() - readingSince < 2000, `took ${Math.round(performance.now() - readingSince)} ms`);
   assert.deepEqual((await tool(mine, 'mail_search_messages', { folder: 'inbox' })).messages.map((row: FixtureValue) => row.id), [blairMail]);
   assert.equal((await tool(mine, 'contacts_get', { id: blairContact })).contact.name.given, 'Robin');
+  // What contacts_get answers goes back changed.
+  const { contact: robin } = await tool(mine, 'contacts_get', { id: blairContact });
+  assert.equal((await tool(mine, 'contacts_update', { id: blairContact, contact: { ...robin, notes: 'Met in spring' } })).contact?.notes, 'Met in spring');
   assert.equal((await tool(mine, 'calendar_get_item', { id: blairEvent.id })).item.title, 'Blair review');
   assert.equal((await tool(mine, 'recordings_get', { id: blairMemo.id })).recording.title, 'Blair memo');
   const audio = await tool(mine, 'recordings_get_audio', { id: blairMemo.id });
