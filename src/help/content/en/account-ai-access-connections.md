@@ -39,7 +39,7 @@ An email the app sends starts with "An AI assistant sent this message on behalf 
 
 With **Read** for Mail, an app reads attached text files and PDFs and sees pictures (PNG, JPEG, GIF, WebP). It cannot open Word or Excel files, ZIP files, scanned PDFs or PDFs with a password.
 
-An app can listen to a recording of up to 8 MiB, about 9 minutes at 128 kbit/s. A larger one it gets without the sound.
+With **Read** for Recordings, an app gets the sound of your recordings, a long one in parts of ten minutes. Not every AI app can listen to sound; UniHub makes no text from it.
 
 No app can delete for good, empty the bin or change your password.
 
@@ -71,7 +71,8 @@ A new connection shows "An AI app was connected to your account" on the person's
 ### Files
 
 - An attachment reaches the app as text or as a scaled-down picture, never as a file or a link. Limits: 30 MiB, 500 PDF pages, 40 megapixels.
-- A connection gets at most 120 files, pages of them or recordings an hour. The app is then told how many minutes to wait.
+- A recording over 8 MiB comes in parts of ten minutes, each an MP3 in speech quality (32 kbit/s).
+- A connection gets at most 120 files, pages of them, recordings or parts of them an hour. The app is then told how many minutes to wait.
 
 ### What is logged
 

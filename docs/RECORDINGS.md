@@ -105,6 +105,9 @@ and decoding each use one thread; the bounded conversion queue prevents several
 exports from competing for CPU at once. Busy or expired queue requests return
 HTTP 429 so the user can retry.
 
+An AI app gets a long recording in parts of ten minutes, made in a queue of
+their own ([AI access](AI_ACCESS.md#files-and-recordings)).
+
 ## Upload Protocol
 
 ### 1. Start Upload

@@ -16,7 +16,9 @@ set Mail to Off for it under Settings › AI access › Change.
   PDF in a message. It reads text files, HTML and PDFs, and sees pictures. It
   says so when it cannot open one: a Word or Excel file, an archive, a scanned
   PDF or one with a password.
-- An AI connection reads at most 120 files or recordings an hour.
+- An AI app that can listen gets long recordings too, in parts of ten minutes in
+  speech quality. Before, it was refused every recording over 8 MiB.
+- An AI connection reads at most 120 files or parts of recordings an hour.
 - When an AI app is connected to your account, your other devices show a
   notification that names it and opens Settings › AI access, where you can
   revoke it.

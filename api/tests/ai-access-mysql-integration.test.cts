@@ -608,8 +608,44 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   const big = await recording(ids.member, 'Long memo', 'x');
   fs.truncateSync(big.file, 8 * 1024 * 1024 + 1);
   assert.equal((await tool(mine, 'recordings_get_audio', { id: big.id })).refused, 'AI_AUDIO_TOO_LARGE');
+  // A long recording comes in parts of ten minutes, each an MP3 of its own; joined they are as long as the recording.
+  try { (require('node:child_process') as typeof import('node:child_process')).execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); } catch {
+    t.diagnostic('FFmpeg is not installed here: a stand-in answers as many bytes as it would; the container smoke test makes real parts');
+    const bin = path.join(files, 'bin');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, 'ffmpeg'), `#!/usr/bin/env node
+const value = name => { const at = process.argv.indexOf(name); return at < 0 ? 0 : process.argv[at + 1]; };
+const left = (require('node:fs').statSync(value('-i')).size - 44) / 8000 - Number(value('-ss'));
+process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t')))) * 4000, 255));
+`, { mode: 0o755 });
+    process.env.PATH = `${bin}${path.delimiter}${process.env.PATH}`;
+  }
+  // 1,205 seconds of silence, 8 kHz and 8 bit: over 8 MiB.
+  const samples = 1205 * 8000, header = Buffer.alloc(44);
+  header.write('RIFF'); header.writeUInt32LE(36 + samples, 4); header.write('WAVEfmt ', 8); header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(8000, 24); header.writeUInt32LE(8000, 28); header.writeUInt16LE(1, 32); header.writeUInt16LE(8, 34); header.write('data', 36); header.writeUInt32LE(samples, 40);
+  const meeting = await recording(ids.member, 'Meeting', 'x');
+  fs.writeFileSync(meeting.file, Buffer.concat([header, Buffer.alloc(samples, 128)]));
+  const part = async (number: number, who = mine) => {
+    const { result } = await post(who.token, { jsonrpc: '2.0', id: ++rpc, method: 'tools/call', params: { name: 'recordings_get_audio', arguments: { id: meeting.id, part: number } } });
+    if (result.isError) return JSON.parse(result.content[0].text).error.code;
+    const [sound, about] = result.content;
+    assert.deepEqual([sound.type, sound.mimeType], ['audio', 'audio/mpeg']);
+    return { ...JSON.parse(about.text), seconds: Math.round(Buffer.from(sound.data, 'base64').length / 4000) };
+  };
+  assert.deepEqual(await part(1), { part: 1, parts: null, from_seconds: 0, to_seconds: 600, has_more: true, seconds: 600 }, 'without a stored length');
+  await pool.execute('UPDATE recordings SET duration_seconds = 1205 WHERE id = ?', [meeting.id]);
+  assert.match(JSON.parse(await refusalText('recordings_get_audio', { id: meeting.id })).error.reason, /part 1 of 3 first/);
+  assert.deepEqual(await part(2), { part: 2, parts: 3, from_seconds: 600, to_seconds: 1200, has_more: true, seconds: 600 });
+  assert.deepEqual(await part(3), { part: 3, parts: 3, from_seconds: 1200, to_seconds: 1205, has_more: false, seconds: 5 });
+  assert.equal(await part(4), 'AI_AUDIO_NO_SUCH_PART');
+  assert.equal((await tool(mine, 'recordings_get_audio', { id: big.id, part: 1 })).refused, 'AI_AUDIO_UNREADABLE');
+  const listener = await connect(ids.member, 'recordings:read');
+  assert.equal((await part(1, listener)).has_more, true);
+  assert.equal((await blair.request('DELETE', `/api/ai/connections/${listener.id}`)).status, 200);
+  await assert.rejects(part(2, listener), TypeError, 'revoked between two parts: no answer at all');
   for (const [name, args] of [['mail_read_message', { id: caseyMail }], ['contacts_get', { id: caseyContact }], ['calendar_get_item', { id: caseyEvent.id }],
-    ['recordings_get', { id: caseyMemo.id }], ['recordings_get_audio', { id: caseyMemo.id }], ['mail_set_flags', { id: caseyMail, starred: true }],
+    ['recordings_get', { id: caseyMemo.id }], ['recordings_get_audio', { id: caseyMemo.id }], ['recordings_get_audio', { id: caseyMemo.id, part: 1 }], ['mail_set_flags', { id: caseyMail, starred: true }],
     ['mail_move_to_trash', { ids: [caseyMail] }], ['contacts_move_to_bin', { id: caseyContact }], ['calendar_update_item', { id: caseyEvent.id, title: 'Taken' }],
     ['calendar_move_to_bin', { id: caseyEvent.id }], ['recordings_update', { id: caseyMemo.id, title: 'Taken' }], ['recordings_move_to_bin', { id: caseyMemo.id }]] as const) {
     // Another person's item is refused as one that does not exist: the same words, and a code that says so.

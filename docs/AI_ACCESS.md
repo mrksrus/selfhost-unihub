@@ -132,7 +132,7 @@ pages of at most 200 and say in `has_more` whether more follow.
 | Mail | Accounts, folders, list and search, a message as text with its attachments listed and the address answers go to, [an attachment](#files-and-recordings) | Drafts, sending ([below](#mail-and-invitations-an-assistant-sends)), read and starred, moving, Trash, Mail's own settings |
 | Contacts | Address books, search, a contact | Create, change, favourite, move to the bin, Contacts' own settings |
 | Calendar and ToDo | Calendars (each says whether it shows in ToDo), events, tasks, people to share with or give a task to | Create, change, move, set a task's state, move to the bin; create calendars and task lists and change their name, colour and ToDo; share calendars and task lists; give tasks to people; the module's own settings |
-| Recordings | List, details, the audio up to 8 MiB | Change details, move to the bin |
+| Recordings | List, details, [the audio](#files-and-recordings) | Change details, move to the bin |
 
 At Read an app also reads each module's own settings. Each tool takes the
 same path as the app, so shared calendars and address books follow their
@@ -172,13 +172,22 @@ person can open the file in UniHub. A locked S/MIME message lists no files; a
 file that does not exist, is another person's or is gone from the disk is
 `ATTACHMENT_NOT_FOUND`.
 
+**A recording** (`recordings_get_audio`) needs Recordings at Read. Up to 8 MiB it
+comes whole, as it was stored. A longer one comes in parts of ten minutes
+(`part`), each an MP3 in speech quality (mono, 16 kHz, 32 kbit/s, at most
+2.4 MB) that plays on its own; joined they are the whole recording. The answer
+says `part`, `parts` (null while the length is not known), `from_seconds`,
+`to_seconds` and `has_more`; past the end it is `AI_AUDIO_NO_SUCH_PART`. A part
+is made for the answer and not stored. Whether an app can listen is up to the
+app: UniHub makes no transcripts.
+
 | Limit | |
 | --- | --- |
 | Text in one answer | 50,000 characters |
 | Text of one file | 2,000,000 characters, of HTML the first 5,000,000 of its source; `truncated` says that more was left out |
 | Size of an attachment | 30 MiB, a PDF of up to 500 pages, a picture of up to 40 megapixels (`AI_ATTACHMENT_TOO_LARGE`) |
-| Time | 30 seconds for a PDF, 10 for a picture |
-| Files an hour | 120 answers for each connection, attachments, pages of them and recordings together; then `AI_FILE_LIMIT` with the minutes left. A restart of UniHub begins a new hour. |
+| Time | 30 seconds for a PDF, 10 for a picture, 60 for a part of a recording; they are made one after another, and an app that asks for too many at once gets `AI_BUSY` |
+| Files an hour | 120 answers for each connection, attachments, pages of them, recordings and parts of them together; then `AI_FILE_LIMIT` with the minutes left. A restart of UniHub begins a new hour. |
 
 A PDF is read by a process of its own that has no network, writes nothing, sees
 no other file and ends at its limits of time and memory; UniHub goes on. Its

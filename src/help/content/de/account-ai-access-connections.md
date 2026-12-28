@@ -39,7 +39,7 @@ Eine E-Mail, die die App sendet, beginnt mit „Ein KI-Assistent hat diese Nachr
 
 Mit **Lesen** bei E-Mail liest eine App angehängte Textdateien und PDFs und sieht Bilder (PNG, JPEG, GIF, WebP). Word- und Excel-Dateien, ZIP-Dateien, eingescannte PDFs und PDFs mit Passwort kann sie nicht öffnen.
 
-Eine App kann eine Aufnahme bis 8 MiB anhören, das sind etwa 9 Minuten bei 128 kbit/s. Von einer größeren bekommt sie nur die Angaben, nicht den Ton.
+Mit **Lesen** bei Aufnahmen bekommt eine App den Ton deiner Aufnahmen, bei einer langen in Teilen von zehn Minuten. Nicht jede KI-App kann Ton anhören; UniHub macht daraus keinen Text.
 
 Keine App kann endgültig löschen, den Papierkorb leeren oder dein Passwort ändern.
 
@@ -71,7 +71,8 @@ Eine neue Verbindung zeigt „Eine KI-App wurde mit deinem Konto verbunden“ au
 ### Dateien
 
 - Einen Anhang bekommt die App als Text oder als verkleinertes Bild, nie als Datei oder Link. Grenzen: 30 MiB, 500 PDF-Seiten, 40 Megapixel.
-- Eine Verbindung bekommt höchstens 120 Dateien, Seiten davon oder Aufnahmen pro Stunde. Danach erfährt die App, wie viele Minuten sie warten muss.
+- Eine Aufnahme über 8 MiB kommt in Teilen von zehn Minuten, jeder eine MP3-Datei in Sprachqualität (32 kbit/s).
+- Eine Verbindung bekommt höchstens 120 Dateien, Seiten davon, Aufnahmen oder Teile davon pro Stunde. Danach erfährt die App, wie viele Minuten sie warten muss.
 
 ### Was protokolliert wird
 
