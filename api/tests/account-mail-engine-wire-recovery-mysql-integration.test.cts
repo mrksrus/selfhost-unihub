@@ -29,7 +29,8 @@ async function peer(db: FixtureValue, opId: FixtureValue, { ack = 'mapped', defe
     socket.on('error', error => errors.push(error));
     socket.write('* OK disposable IMAP peer\r\n');
     let input = '', queue = Promise.resolve(), selected: FixtureValue = null;
-    const write = (value: FixtureValue) => { if (!socket.destroyed) socket.write(value); };
+    // A client that gave up reads no answer: writing to it is an EPIPE.
+    const write = (value: FixtureValue) => { if (!socket.destroyed && !socket.readableEnded) socket.write(value); };
     socket.on('data', data => {
       input += data.toString('latin1');
       let index;
@@ -79,6 +80,8 @@ async function peer(db: FixtureValue, opId: FixtureValue, { ack = 'mapped', defe
     });
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  // A failed close() skips the other peers' after-hooks; their servers must not keep the process running then.
+  server.unref();
   return {
     commands, errors, moved, port:server.address().port, get moves() { return moves; },
     get sourcePresent() { return sourcePresent; }, get destinationPresent() { return destinationPresent; },
@@ -110,7 +113,7 @@ async function movedAwayPeer() {
     socket.on('error', error => errors.push(error));
     socket.write('* OK disposable IMAP peer\r\n');
     let input = '', selected = '';
-    const write = (value: string) => { if (!socket.destroyed) socket.write(value); };
+    const write = (value: string) => { if (!socket.destroyed && !socket.readableEnded) socket.write(value); };
     socket.on('data', data => {
       input += data.toString('latin1');
       let index;
@@ -143,6 +146,7 @@ async function movedAwayPeer() {
     });
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+  server.unref();
   const port = (server.address() as import('node:net').AddressInfo).port;
   return {
     commands, get archiveSeen() { return archiveSeen; },

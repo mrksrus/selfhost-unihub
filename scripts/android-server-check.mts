@@ -51,16 +51,32 @@ function adb(...args: string[]) {
   return execFileSync(adbPath, [...serialArgs, ...args], { encoding: 'utf8', timeout: 180_000, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 const shell = (command: string) => adb('shell', command);
+/** `adb reverse` from the app to the server under test; a dropped connection to the emulator takes it along. */
+let serverRoute: string[] = [];
+const openServerRoute = () => adb('reverse', ...serverRoute);
+/** After a failed adb call: the emulator is back, with the route to the server. The next call shows it when not. */
+function reconnect() {
+  try { adb('wait-for-device'); if (serverRoute.length) openServerRoute(); } catch { /* the next call fails too */ }
+}
+/** Ends the app; tried once more after a dropped connection, as ending it twice changes nothing. */
+function stopApp() {
+  try { shell(`am force-stop ${PACKAGE}`); } catch { reconnect(); shell(`am force-stop ${PACKAGE}`); }
+}
 
 interface UiNode { text: string; desc: string; cls: string; pkg: string; hint: string; focused: boolean; password: boolean; x: number; y: number; top: number; bottom: number }
 
 /** The screen as Android's accessibility tree sees it, WebView content included. */
 function screen(): UiNode[] {
   for (let attempt = 0; attempt < 5; attempt++) {
-    // A failed dump leaves no file behind, so an old screen is never read twice.
-    shell('rm -f /data/local/tmp/unihub-ui.xml; uiautomator dump /data/local/tmp/unihub-ui.xml >/dev/null 2>&1; true');
     let xml = '';
-    try { xml = shell('cat /data/local/tmp/unihub-ui.xml 2>/dev/null; true'); } catch { /* retried */ }
+    try {
+      // A failed dump leaves no file behind, so an old screen is never read twice; a hanging one is ended on the phone.
+      shell('rm -f /data/local/tmp/unihub-ui.xml; timeout 60 uiautomator dump /data/local/tmp/unihub-ui.xml >/dev/null 2>&1; true');
+      xml = shell('cat /data/local/tmp/unihub-ui.xml 2>/dev/null; true');
+    } catch (error) {
+      log(`       reading the screen failed, trying again: ${(error as Error).message.replace(/\s+/g, ' ')}`);
+      reconnect();
+    }
     if (xml.includes('<hierarchy')) {
       return [...xml.matchAll(/<node [^>]*>/g)].map(match => {
         const attrs = Object.fromEntries([...match[0].matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
@@ -328,7 +344,7 @@ function install(apk: string) {
 
 /** Connects the app on its first start: the server's address typed on the connect screen (a link takes HTTPS only), then Connect. */
 async function connect(origin: string) {
-  shell(`am force-stop ${PACKAGE}`);
+  stopApp();
   shell(`am start -n ${PACKAGE}/.MainActivity`);
   await typeInto(0, origin);
   await tapOn('Connect', /^connect$/i, { cls: /Button/, fixed: true });
@@ -495,7 +511,7 @@ async function runPairing(pairing: Pairing, run: string): Promise<Step[]> {
       try { shell('screencap -p /data/local/tmp/unihub-screen.png'); adb('pull', '/data/local/tmp/unihub-screen.png', shot); log(`       screen: ${shot}`); } catch { /* best effort */ }
       if (fatal) throw error;
       // A fresh start for the next step, still signed in.
-      shell(`am force-stop ${PACKAGE}`);
+      stopApp();
       shell(`am start -n ${PACKAGE}/.MainActivity`);
       await waitFor('the signed-in app after a failed step', signedIn, 120_000).catch(() => {});
     }
@@ -521,7 +537,8 @@ async function runPairing(pairing: Pairing, run: string): Promise<Step[]> {
   try {
     await step('install and connect', async () => {
       install(pairing.apk);
-      adb('reverse', `tcp:${new URL(pairing.origin).port}`, `tcp:${new URL(pairing.base).port || 80}`);
+      serverRoute = [`tcp:${new URL(pairing.origin).port}`, `tcp:${new URL(pairing.base).port || 80}`];
+      openServerRoute();
       await connect(pairing.origin);
       return `${pairing.app} app at ${pairing.origin}`;
     }, { fatal: true });
@@ -535,7 +552,7 @@ async function runPairing(pairing: Pairing, run: string): Promise<Step[]> {
       // Left with Home, then ended as Android ends a background app.
       shell('input keyevent 3');
       await sleep(3000);
-      shell(`am force-stop ${PACKAGE}`);
+      stopApp();
       shell(`am start -n ${PACKAGE}/.MainActivity`);
       await waitFor('the signed-in app after a restart', signedIn, 120_000);
       return 'still signed in after the app was left, ended and started again';
@@ -599,7 +616,7 @@ async function runPairing(pairing: Pairing, run: string): Promise<Step[]> {
           failures.push(`no question and no message (${saved})`);
           if (attempt === 2) throw new Error(`${outcome.stalled.message} [tries: ${failures.join('; ')}]`);
           log(`       no microphone question and no message; ending the app and trying again (${saved})`);
-          shell(`am force-stop ${PACKAGE}`);
+          stopApp();
           shell(`am start -n ${PACKAGE}/.MainActivity`);
           await navigateTo('Recordings');
         }
@@ -654,7 +671,7 @@ async function runPairing(pairing: Pairing, run: string): Promise<Step[]> {
       })();
       const openFile = async (name: string) => {
         await plant();
-        shell(`am force-stop ${PACKAGE}`);
+        stopApp();
         shell(`am start -n ${PACKAGE}/.MainActivity`);
         await navigateTo('Mail');
         // The row's open button (its text runs sender, subject and preview together), not its
@@ -690,7 +707,7 @@ async function runPairing(pairing: Pairing, run: string): Promise<Step[]> {
         return `${photo.name} saved to Downloads under its name, byte-identical to the server's copy (sha256 ${expected.slice(0, 12)})`;
       });
       // The viewer covers the navigation bar: start afresh, still signed in, for signing out.
-      shell(`am force-stop ${PACKAGE}`);
+      stopApp();
       shell(`am start -n ${PACKAGE}/.MainActivity`);
       await waitFor('the signed-in app after the file steps', signedIn, 120_000).catch(() => {});
     }
@@ -849,7 +866,7 @@ if (localServer) {
     }
   }
 }
-try { shell(`am force-stop ${PACKAGE}`); adb('reverse', '--remove-all'); } catch { /* already gone */ }
+try { stopApp(); adb('reverse', '--remove-all'); } catch { /* already gone */ }
 
 const STEP_NAMES = ['install and connect', 'sign in', 'reopen', 'upload (file picker)', 'microphone', 'download', ...FILE_STEPS, 'sign out', 'sign in with two-factor code'];
 let failed = false;

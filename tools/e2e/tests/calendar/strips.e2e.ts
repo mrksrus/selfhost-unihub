@@ -1,6 +1,6 @@
 import { test } from '@e2e-dev/web';
 import { expect, type Screen } from 'e2e';
-import { ok, signIn } from '../support/api.ts';
+import { ok, signIn, todayOf } from '../support/api.ts';
 import { people, runId, signInPassword, stack } from '../support/env.ts';
 import { centreOf, mouseDrag, onlyOn } from '../support/ui.ts';
 import { confirmRules, removePeople, secondBrowser, shows } from '../chat/chat-helpers.ts';
@@ -94,7 +94,8 @@ test('a phone shows one strip at a time: its chip lists only that strip\'s event
   const id = runId();
   const home = await makeCalendar(blair, `e2e Home ${id}`), club = await makeCalendar(blair, `e2e Club ${id}`);
   // Both today, so the phone's week lists them.
-  const at = (hour: number) => { const date = new Date(); date.setUTCHours(hour, 0, 0, 0); return date.toISOString(); };
+  const today = await todayOf(blair);
+  const at = (hour: number) => `${today}T${hour}:00:00.000Z`;
   const event = async (calendar: { id: string }, title: string) => ok(await blair('POST', '/api/calendar/events', { title, calendar_id: calendar.id, start_time: at(10), end_time: at(11) }), title);
   try {
     await event(home, `Paint ${id}`);
@@ -136,7 +137,8 @@ test('a browser without a layout asks for its events once, for the ticked calend
     const api = await signIn(person.email);
     const home = await makeCalendar(api, `e2e Home ${id}`), lent = await makeCalendar(alex, `e2e Lent ${id}`);
     await share(alex, lent.id, { kind: 'user', id: person.id }, 'read');
-    const at = (hour: number) => { const date = new Date(); date.setUTCHours(hour, 0, 0, 0); return date.toISOString(); };
+    const today = await todayOf(api);
+    const at = (hour: number) => `${today}T${hour}:00:00.000Z`;
     ok(await api('POST', '/api/calendar/events', { title: `Paint ${id}`, calendar_id: home.id, start_time: at(10), end_time: at(11) }), 'own event');
     ok(await alex('POST', '/api/calendar/events', { title: `Lent ${id}`, calendar_id: lent.id, start_time: at(12), end_time: at(13) }), 'shared event');
 

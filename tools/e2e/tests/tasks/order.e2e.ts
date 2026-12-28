@@ -208,11 +208,12 @@ test('[27-01] a task moved to another time goes back to its date order', { sessi
     await browser.reload();
     await expect(later().nth(2)).toBeVisible();
     expect(await laterOrder()).toEqual([`${prefix} 3`, `${prefix} 1`, `${prefix} 2`]);
-    // Move it to a later time on the same day: it goes back to its date's place, now last.
+    // Move it to a later time on the same day (typed in the person's zone: 15:00 in Berlin is the 13:00 UTC it had, in
+    // summer): it goes back to its date's place, now last.
     await later().nth(0).getByRole('button', `More actions for ${prefix} 3`).tap();
     await screen.getByRole('menuitem', 'Move to another time', { exact: true }).tap();
-    await screen.getByLabel('New start', { exact: true }).fill(`${day}T15:00`);
-    await screen.getByLabel('New end (optional)', { exact: true }).fill(`${day}T15:30`);
+    await screen.getByLabel('New start', { exact: true }).fill(`${day}T20:00`);
+    await screen.getByLabel('New end (optional)', { exact: true }).fill(`${day}T20:30`);
     await screen.getByRole('dialog').getByRole('button', 'Move', { exact: true }).tap();
     await expect(screen.getByRole('dialog')).toBeHidden();
     await expect.poll(laterOrder, { timeout: 15_000 }).toEqual([`${prefix} 1`, `${prefix} 2`, `${prefix} 3`]);

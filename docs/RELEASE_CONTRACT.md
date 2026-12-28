@@ -350,7 +350,8 @@ release's image from the registry, the image under test by digest, MariaDB
    there and recorded, the administrator's page counts it, and "Remove old
    personal backups" with the administrator's password removes it and no
    other file. An export completes, opens in 7-Zip with its password and
-   holds no stored password.
+   holds no stored password. The upgrade leaves the administrator no
+   security finding and no notice under Backups or Server.
 5. From 0.28.0, the earlier release also ran with the instance backup set up
    as before 0.42 (`INSTANCE_BACKUP_DIR` and a key file) and made a backup,
    copied off before the upgrade. The upgraded installation is removed; a
@@ -471,7 +472,7 @@ builds or publishes the server image ([iPhone app](IOS.md#building)).
 | `ios-e2e` | of those, pull requests into `main` and pull requests labelled `ios-e2e` (a label starts nothing until the next push) | The app in the iOS 26 simulator through the real pages of a server on the runner ([tools/e2e](../tools/e2e/README.md#iphone-app-tests)): connect and sign in, the widgets' snapshot gone at sign-out, a mailed attachment in the file sheet, the app lock and its Face ID unlock, a chat notification while open and its tap without a reload, Chat black in a screenshot while Mail is not, contacts onto the iPhone and off again |
 | `screenshots` | a tag `ios-shots-*` only | The App Store's pictures on the 6.9-inch iPhone with synthetic data, as the artifact `ios-screenshots` |
 | `testflight` | by hand only, with `vars.IOS_SIGNING` set to `true`, in the environment `apple-release` | An App Store build uploaded to TestFlight. It does nothing until the environment holds the distribution certificate, a profile for the app and one for the widgets, and an App Store Connect key |
-| `publish-ipa` | a tag `ios-v*` only | Builds nothing: takes the `ipa-<tree>` artifact of the tagged commit's tree, by its ID, from a green `ios.yml` pull request run of a branch of this repository whose head has that tree and in which exactly one `ios`, `ios-26` and `ios-e2e` job each passed, checks the checksums and runs `check-ipa.sh` again, then publishes the three files |
+| `publish-ipa` | a tag `ios-v*` only | Builds nothing: refuses a tag other than `ios-v<MARKETING_VERSION>` or `ios-v<MARKETING_VERSION>-<name>`, takes the `ipa-<tree>` artifact of the tagged commit's tree, by its ID, from a green `ios.yml` pull request run of a branch of this repository whose head has that tree and in which exactly one `ios`, `ios-26` and `ios-e2e` job each passed, checks the checksums and runs `check-ipa.sh` again, then publishes the three files |
 
 Every GitHub release carries the current iPhone files. One that did not change
 the iPhone app takes them, with `SHA256SUMS`, from the release before

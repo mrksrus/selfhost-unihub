@@ -45,7 +45,8 @@ test('[32-17] alex makes a weekly meeting, moves all its dates to the next weekd
     const made = await dates();
     expect(made.length, 'two years of weekly dates').toBeGreaterThan(100);
     expect(new Set(made.map((date) => date.series_key)).size, 'one series').toBe(1);
-    expect(new Date(made[1].start_time).getTime() - new Date(made[0].start_time).getTime(), 'a week apart').toBe(7 * DAY);
+    // Whole days: an hour more or less when the clocks change in between.
+    expect(Math.round((new Date(made[1].start_time).getTime() - new Date(made[0].start_time).getTime()) / DAY), 'a week apart').toBe(7);
     // The second date gets something of its own.
     ok(await alex('POST', `/api/calendar/events/${made[1].id}/subtasks`, { title: 'Agenda' }), 'a subtask on the second date');
     ok(await alex('PUT', `/api/calendar/events/${made[1].id}/todo-status`, { todo_status: 'done' }), 'the second date ticked');

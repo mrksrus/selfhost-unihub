@@ -75,9 +75,10 @@ test('an event over several days stands on each of them in Month, the picked day
   const blair = await signIn('blair');
   const id = runId();
   const zone = ok(await blair<{ user: { timezone: string | null } }>('GET', '/api/auth/me'), 'the account').user.timezone || 'UTC';
-  // The 10th to the 12th of the month after next.
+  // Monday to Wednesday of the second week of the month after next: one week shows all three.
   const today = new Date();
-  const day = (offset: number) => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 2, 10 + offset));
+  const eighth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 2, 8));
+  const day = (offset: number) => new Date(eighth.getTime() + ((8 - eighth.getUTCDay()) % 7 + offset) * DAY);
   const at = (offset: number, hour: number) => new Date(day(offset).getTime() + hour * HOUR - zoneOffset(day(offset), zone)).toISOString();
   const name = (offset: number) => `${WEEKDAYS[day(offset).getUTCDay()]} ${day(offset).getUTCDate()} ${MONTHS[day(offset).getUTCMonth()]}`;
   const make = async (body: object) => ok(await blair<{ event: { id: string } }>('POST', '/api/calendar/events', body), 'an event').event.id;

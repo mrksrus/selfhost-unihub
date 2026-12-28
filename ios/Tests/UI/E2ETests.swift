@@ -27,10 +27,13 @@ class E2ECase: XCTestCase {
         let field = app.textFields["server"], email = app.webViews.textFields.firstMatch, more = link(app, "More")
         eventually("the first screen", timeout: 90) { field.exists || email.exists || more.exists }
         if field.exists {
-            field.tap()
-            field.typeText(env["UNIHUB_E2E_URL"] ?? "")
-            app.buttons["connect"].tap()
-            XCTAssertTrue(email.waitForExistence(timeout: 90))
+            app.connect(to: env["UNIHUB_E2E_URL"] ?? "")
+            // On a freshly booted simulator the app's requests can fail for minutes. It gives up after 10 s and says so; a person taps again.
+            let refused = app.staticTexts["connectError"], end = Date().addingTimeInterval(300)
+            while !email.waitForExistence(timeout: 15), Date() < end {
+                if refused.exists { app.buttons["connect"].tap() }
+            }
+            XCTAssertTrue(email.exists, refused.exists ? refused.label : "the sign-in page did not appear")
         }
         if more.exists { return app }
         email.tap()

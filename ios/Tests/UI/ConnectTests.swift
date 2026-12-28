@@ -1,5 +1,20 @@
 import XCTest
 
+extension XCUIApplication {
+    /// Types the address into the connect screen's field and connects. A tap while an alert is still going away or
+    /// the app is still starting comes to nothing, so the field is tapped until the keyboard is there.
+    func connect(to origin: String) {
+        let field = textFields["server"]
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 60), "the server field is not ready")
+        for _ in 0..<3 {
+            field.tap()
+            if keyboards.firstMatch.waitForExistence(timeout: 10) { break }
+        }
+        field.typeText(origin)
+        buttons["connect"].tap()
+    }
+}
+
 final class ConnectTests: XCTestCase {
     private var server: StubServer?
 
@@ -33,19 +48,11 @@ final class ConnectTests: XCTestCase {
         add(picture)
     }
 
-    private func connect(_ app: XCUIApplication, to origin: String) {
-        let field = app.textFields["server"]
-        XCTAssertTrue(field.waitForExistence(timeout: 60))
-        field.tap()
-        field.typeText(origin)
-        app.buttons["connect"].tap()
-    }
-
     func testAServerBefore044IsABrowserAndSaysSo() throws {
         let server = try StubServer.uniHub(ios: false)
         self.server = server
         let app = start()
-        connect(app, to: server.origin)
+        app.connect(to: server.origin)
         let notice = app.alerts.firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 60))
         XCTAssertTrue(notice.staticTexts["This server is older than 0.44"].exists)
@@ -64,7 +71,7 @@ final class ConnectTests: XCTestCase {
         let server = try StubServer.uniHub(ios: true)
         self.server = server
         let app = start()
-        connect(app, to: server.origin)
+        app.connect(to: server.origin)
         XCTAssertTrue(text(app, "bridge: iOS, iOS user agent").waitForExistence(timeout: 60))
         XCTAssertTrue(text(app, "install: simulator").waitForExistence(timeout: 60))
         XCTAssertFalse(app.alerts.firstMatch.exists)
@@ -90,7 +97,7 @@ final class ConnectTests: XCTestCase {
         let app = start()
         XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 60))
         keep(app, "connect")
-        connect(app, to: "http://unihub.example.com")
+        app.connect(to: "http://unihub.example.com")
         XCTAssertTrue(text(app, "It must use HTTPS").waitForExistence(timeout: 60))
         keep(app, "connect-error")
     }
@@ -111,7 +118,7 @@ final class ConnectTests: XCTestCase {
         XCTAssertFalse(text(app, "bridge:").exists)
 
         // With a server in use, it only fills in the connect screen; staying keeps the server.
-        connect(app, to: server.origin)
+        app.connect(to: server.origin)
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 60))
         app.alerts.firstMatch.buttons["OK"].tap()
         XCTAssertTrue(text(app, "bridge: none").waitForExistence(timeout: 60))

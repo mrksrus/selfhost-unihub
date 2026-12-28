@@ -1198,8 +1198,11 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.equal(everything.status, 'succeeded', String(everything.error));
     const whole = await format.scanInstanceBackup(path.join(destination, everything.file_name!), key, backup.INSTANCE_BACKUP_ROOTS);
     assert.deepEqual([whole.manifest.scope, whole.manifest.database.tables.emails], [{ synced_mail: true }, Number((await q('SELECT COUNT(*) AS n FROM emails'))[0].n)]);
+    // created_at holds whole seconds, so the new entry is the one that was not there before.
+    const logged = () => q("SELECT id, details FROM audit_log WHERE action = 'admin.instance_backup_settings_changed'");
+    const earlier = (await logged()).map(entry => entry.id);
     assert.equal((await put(false)).body.include_synced_mail, false);
-    const [switched] = await q("SELECT details FROM audit_log WHERE action = 'admin.instance_backup_settings_changed' ORDER BY created_at DESC LIMIT 1");
+    const [switched] = (await logged()).filter(entry => !earlier.includes(entry.id));
     assert.equal((typeof switched.details === 'string' ? JSON.parse(switched.details) : switched.details).include_synced_mail, false);
 
     // The room a run asks for: 24 MiB of provider copies count only when they are in the backup.
