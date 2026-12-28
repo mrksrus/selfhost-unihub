@@ -259,7 +259,7 @@ export function ContactEditor({ target, onClose, actions, onSaved, book }: {
                 {pending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{saveLabel}
               </Button>
             </DialogHeader>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">{fields}</div>
+            <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">{fields}</div>
           </form>
         </DialogContent>
       ) : (
@@ -269,7 +269,7 @@ export function ContactEditor({ target, onClose, actions, onSaved, book }: {
             <DialogDescription className="sr-only">{t('Contact fields')}</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-2">{fields}</div>
+            <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-2">{fields}</div>
             <DialogFooter className="gap-2 px-6 py-4 sm:gap-0">
               <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>{t('Cancel')}</Button>
               <Button type="submit" disabled={pending}>

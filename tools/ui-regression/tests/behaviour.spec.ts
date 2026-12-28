@@ -214,6 +214,7 @@ test.describe('the page itself never scrolls', () => {
       });
       for (const path of paths) {
         await open(path);
+        await page.locator('main h1').first().waitFor();
         if (path === '/admin/policies') await page.getByText('Let assistants send without UniHub adding a notice.').click();
         const problems = await page.evaluate(() => {
           const frame = document.querySelector('main')!.parentElement!;

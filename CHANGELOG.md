@@ -13,6 +13,8 @@ One fix for the pages. No database upgrade.
 - Choosing whether AI assistants may send mail (**Admin › Policies**) no longer
   turns the page black. The same could happen with the file pickers of
   **Admin › S/MIME**. No page can move out of the window this way any more.
+- On a phone, a link to a task far down in ToDo no longer pushes the whole page
+  up.
 
 ## 0.49.4 German and wording
 
