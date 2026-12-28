@@ -472,7 +472,7 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   // A group chat's call started that did not ring the person, while it goes on and they are not in it.
   call_started: defineSourceKind<import('./chat-calls').CallNotice>({
     module: 'chat', load: (userId, callId, connection, payload) => calls().callNotice(userId, callId, connection, payload, 'call_started'), level: callLevel,
-    render: { full: (call, _payload, lang) => ({ title: tr(lang, msg`${call.caller} started a call in ${call.chat}`), body: '' }), sender: (call, _payload, lang) => ({ title: tr(lang, msg`${call.caller} started a call in ${call.chat}`), body: '' }),
+    render: { full: (call, _payload, lang) => ({ title: tr(lang, msg`${person(call.caller, lang)} started a call in ${call.chat}`), body: '' }), sender: (call, _payload, lang) => ({ title: tr(lang, msg`${person(call.caller, lang)} started a call in ${call.chat}`), body: '' }),
       none: (_call, _payload, lang) => ({ title: tr(lang, 'Call started'), body: '' }) },
     expiresAt: (_call, _payload, now) => new Date(now + DAY_MS),
     joinedChatDevices: true,
