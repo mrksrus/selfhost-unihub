@@ -295,8 +295,6 @@ Store's pictures the same way. They need a Mac with Xcode:
   `com.apple.BiometricKit.enrollmentChanged`), and contacts access granted
   with `simctl privacy`; notifications cannot be granted, so the test answers
   iOS's question.
-- A page asked for once before the tests (`simctl openurl`): a freshly booted
-  simulator's network can take minutes to answer.
 - The test runner gets `UNIHUB_E2E_URL` and `UNIHUB_E2E_HELPER` through
   `TEST_RUNNER_`-prefixed variables of `xcodebuild test-without-building`.
 

@@ -42,7 +42,7 @@ trap cleanup EXIT
 adb() {
   local error status=0
   { error="$(command adb "$@" 2>&1 1>&3)"; } 3>&1 || status=$?
-  if (( status != 0 )) && [[ ! -e "$work/no-device" && "$error" =~ (device offline|no devices/emulators found|device .* not found) ]]; then
+  if (( status != 0 )) && [[ ! -e "$work/no-device" && "$error" =~ (device offline|no devices/emulators found|device \'.*\' not found) ]]; then
     echo "adb: $error; waiting for the emulator" >&2
     timeout 60 adb wait-for-device || touch "$work/no-device"
     command adb "$@"
