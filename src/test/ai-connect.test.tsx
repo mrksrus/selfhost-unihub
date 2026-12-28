@@ -77,6 +77,20 @@ describe('the Connect page of AI access', () => {
     expect(screen.getByText('assistant.example')).toBeInTheDocument();
   });
 
+  it('a refusal goes back to the app only when the person presses for it', { timeout: 20_000 }, async () => {
+    const location = window.location, assign = vi.fn();
+    vi.mocked(api.get).mockImplementation(async (path: string) => (path === '/policies/effective' ? policiesAnswer() : { status: 403, code: 'AI_CONNECTION_LIMIT', error: 'You have as many as allowed.',
+      details: { return_url: 'https://assistant.example/callback?error=access_denied&state=xyz+123', redirect_host: 'assistant.example' } }) as never);
+    render(<App user={ADA} />);
+    const back = await screen.findByRole('button', { name: 'Back to the AI app at assistant.example' }, { timeout: 10_000 });
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...location, assign } });
+    try {
+      expect(assign).not.toHaveBeenCalled();
+      fireEvent.click(back);
+      expect(assign).toHaveBeenCalledExactlyOnceWith('https://assistant.example/callback?error=access_denied&state=xyz+123');
+    } finally { Object.defineProperty(window, 'location', { configurable: true, value: location }); }
+  });
+
   it('keeps the way back for ten minutes and for the Connect page only', () => {
     const state = connectReturnState(QUERY, 1_000);
     expect(connectReturnPath(state, 1_000 + 9 * 60_000)).toBe(`/ai/connect${QUERY}`);

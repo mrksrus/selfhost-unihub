@@ -24,9 +24,8 @@ function operationOptions(req: Request) {
 }
 
 /** A refusal is the caller's to read; only a failure of the server is logged. */
-function bulkError(error: unknown, fallback: string) {
-  const answer = routeError(error, fallback);
-  if (answer.status >= 500) console.error(`[BULK] ${fallback}:`, error);
+function bulkError(error: unknown, answer: ReturnType<typeof routeError>) {
+  if (answer.status >= 500) console.error('[BULK] Delete or move failed:', error);
   return answer;
 }
 
@@ -103,7 +102,7 @@ export = {
 
       return await mailWritebacks.mutateMessages(userId, email_ids, { move: 'trash' }, undefined, operationOptions(req));
     } catch (error) {
-      return bulkError(error, 'Failed to delete emails');
+      return bulkError(error, routeError(error, 'Failed to delete emails'));
     }
   },
 
@@ -190,7 +189,7 @@ export = {
         throw error;
       }
     } catch (error) {
-      return bulkError(error, 'Failed to move emails');
+      return bulkError(error, routeError(error, 'Failed to move emails'));
     }
   },
 };

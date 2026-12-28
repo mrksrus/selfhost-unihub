@@ -65,6 +65,9 @@ Fixes for accounts, groups and Admin.
   reaching the calendar's server.
 - An invitation sent again after its answer was lost does not go out twice, also
   when an AI assistant sends it; Google Calendar no longer calls it refused.
+- When the **Connect** page refuses an AI app, it offers the way back to the
+  app, which is told that it was refused.
+- While AI access is off, a connected AI app is offered no tools.
 
 ## 0.49.2 Calendar and ToDo
 

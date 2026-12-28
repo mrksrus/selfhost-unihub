@@ -112,10 +112,17 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.deepEqual([shown.body.client, shown.body.ceilings, shown.body.lifetimes], [{ id: clientId, name: 'Synthetic Agent', redirect_host: '127.0.0.1:53999' },
     { mail: 'read_write', contacts: 'read_write', calendar: 'read_write', recordings: 'read_write' }, [7, 30, 90]], 'up to the default maximum of 90 days');
   assert.equal('grant' in shown.body, false);
-  assert.equal((await read(blair, request('v'.repeat(43), { redirect_uri: 'https://elsewhere.example.test/cb' }))).body.code, 'AI_REDIRECT_MISMATCH');
-  assert.equal((await read(blair, request('v'.repeat(43), { code_challenge_method: 'plain' }))).body.code, 'AI_REQUEST_INVALID');
+  // A refusal says how to answer the client as OAuth does, but only to an address the client registered.
+  const answered = (reply: { body: FixtureValue }) => {
+    const url = new URL(reply.body.details.return_url);
+    return [reply.body.code, url.origin + url.pathname, ...['error', 'state', 'iss', 'code'].map(name => url.searchParams.get(name))];
+  };
+  const mismatch = await read(blair, request('v'.repeat(43), { redirect_uri: 'https://elsewhere.example.test/cb' }));
+  assert.deepEqual([mismatch.body.code, mismatch.body.details], ['AI_REDIRECT_MISMATCH', undefined]);
+  assert.deepEqual(answered(await read(blair, request('v'.repeat(43), { code_challenge_method: 'plain' }))),
+    ['AI_REQUEST_INVALID', 'http://127.0.0.1:53999/callback', 'invalid_request', 'synthetic-state', origin, null]);
   await pool.execute('UPDATE users SET two_factor_enabled = FALSE WHERE id = ?', [ids.manager]);
-  assert.equal((await read(alex, request('v'.repeat(43)))).body.code, 'AI_TWO_FACTOR_REQUIRED');
+  assert.deepEqual(answered(await read(alex, request('v'.repeat(43)))), ['AI_TWO_FACTOR_REQUIRED', 'http://127.0.0.1:53999/callback', 'access_denied', 'synthetic-state', origin, null]);
   await pool.execute('UPDATE users SET two_factor_enabled = TRUE WHERE id = ?', [ids.manager]);
 
   // A member of two groups gets the stricter level.

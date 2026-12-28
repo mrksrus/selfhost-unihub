@@ -79,7 +79,12 @@ Settings › AI access shows: `https://<UniHub's address>/api/mcp`. Then:
    for its tokens.
 
 A person without two-factor authentication, at their limit of connections,
-or with nothing they may connect gets the reason instead of the form.
+or with nothing they may connect gets the reason instead of the form. Cancel,
+and "Back to the AI app at …" under a refusal, answer the app as OAuth says
+(`error`, `state` and `iss`; `access_denied`, or what was wrong with its
+request). UniHub never goes there by itself, because any app can register an
+address, and offers it only for an address the app registered. While AI access
+is off for everyone there is no way back.
 
 **What a client needs.** UniHub is its own OAuth 2.1 authorisation server;
 there is no outside identity service and no pasted token.

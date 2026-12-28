@@ -41,6 +41,7 @@ export default {
   'Attention': 'Aufmerksamkeit',
   'Attention, {count} item': ['Aufmerksamkeit, {count} Eintrag', 'Aufmerksamkeit, {count} Einträge'],
   'Back to sign in': 'Zurück zur Anmeldung',
+  'Back to the AI app at {host}': 'Zurück zur KI-App unter {host}',
   'Backups and data': 'Backups und Daten',
   'Backups are off': 'Backups sind ausgeschaltet',
   'Backups found in {folder}:': 'In {folder} gefundene Backups:',
