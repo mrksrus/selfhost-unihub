@@ -601,6 +601,17 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.equal((await status(task.id, 'done')).event.todo_status, 'done');
   assert.equal((await status(task.id, 'todo')).event.todo_status, null);
   assert.deepEqual(await stored(task.id), { todo_status: null, open: 1 });
+  assert.match(await refusalText('calendar_set_task_status', { id: blairEvent.id, status: 'done' }), /"AI_NOT_A_TASK","reason":"This is an event, not a task\."/);
+  assert.equal((await status(blairEvent.id, 'todo')).refused, 'AI_NOT_A_TASK');
+  assert.deepEqual(await stored(blairEvent.id), { todo_status: null, open: 1 });
+  assert.equal((await tool(mine, 'calendar_get_item', { id: blairEvent.id })).item.todo_status, null);
+  const given = await event(blair, 'Call the printer');
+  assert.equal((await tool(mine, 'calendar_assign_task', { id: given.id, assignee_id: ids.member })).refused, undefined);
+  assert.equal((await status(given.id, 'done')).event.todo_status, 'done', 'a dated item given to a person');
+  const groupList = (await alex.request('POST', '/api/calendar/shared-calendars', { name: 'Support tasks', group_id: support, group_tasks: true })).body.calendar as FixtureValue;
+  const ofGroup = (await alex.request('POST', '/api/calendar/events', { title: 'Check the lamps', calendar_id: groupList.id, start_time: week.start, end_time: week.end })).body.event as FixtureValue;
+  assert.equal((await alex.request('PUT', `/api/calendar/calendars/${groupList.id}/shares`, { principal: { kind: 'group', id: support }, permission: 'edit' })).status, 200);
+  assert.equal((await status(ofGroup.id, 'in_progress')).event.todo_status, 'in_progress', 'a dated item of a group\'s ToDo list');
   // A refused move is the app's to read, not a failure for the server's log.
   const logged = t.mock.method(console, 'error', () => {});
   assert.ok((await tool(mine, 'mail_move', { ids: [caseyMail], folder: 'archive' })).refused);

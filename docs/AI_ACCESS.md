@@ -129,6 +129,12 @@ At Read an app also reads each module's own settings. Each tool takes the
 same path as the app, so shared calendars and address books follow their
 permissions, and a module switched off stays off.
 
+**Tasks and events.** ToDo shows the dated events of its lists too, so an item
+counts as a task (`is_task`) when it has no date, has a state or is given to
+someone, or when it is in a group's ToDo list, as in Search. An app sets the state
+of a task only, and `todo` opens it again; for an event it is refused
+(`AI_NOT_A_TASK`).
+
 **Never reachable**, whatever anyone allows: chat in any form (messages,
 calls, who wrote when, notifications); deleting for good, emptying the bin,
 Delete data; removing mail or calendar accounts; passwords, two-factor

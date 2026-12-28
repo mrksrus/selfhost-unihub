@@ -17,7 +17,8 @@ Fixes for AI apps connected to UniHub. No database upgrade.
   "changed".
 - An AI app that asks for something that does not exist learns just that, also
   for a mail account or calendar it names to narrow a list.
-- An AI app can open a finished task again.
+- An AI app can open a finished task again. It can no longer turn an event into
+  a task by marking it done.
 
 ## 0.49.6 Apps
 

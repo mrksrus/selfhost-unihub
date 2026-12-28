@@ -72,7 +72,9 @@ const pick = (row: unknown, keys: readonly string[]) => Object.fromEntries(keys.
 const capped = (text: string) => (text.length > MAX_TEXT ? { text: text.slice(0, MAX_TEXT), truncated: true } : { text });
 const LISTED_MAIL = ['id', 'mail_account_id', 'folder', 'subject', 'from_name', 'from_address', 'to_addresses', 'received_at', 'is_read', 'is_starred', 'is_draft', 'has_attachments'];
 const ITEM = ['id', 'calendar_id', 'title', 'description', 'location', 'start_time', 'end_time', 'all_day', 'start_date', 'end_date', 'is_todo_only', 'todo_status', 'assignee_id', 'series_id', 'recurrence', 'reminders', 'source_email_id'];
-const item = (row: unknown) => ({ ...pick(row, ITEM), is_task: !!(row as Json)?.is_todo_only || (row as Json)?.todo_status != null });
+// ToDo shows the events of its lists too, so a dated item is a task only when something says so: a state, or a person it is given to.
+const isTask = (row: unknown) => !!(row as Json)?.is_todo_only || (row as Json)?.todo_status != null || (row as Json)?.assignee_id != null;
+const item = (row: unknown) => ({ ...pick(row, ITEM), is_task: isTask(row) });
 const calendarShown = (row: unknown) => ({ ...pick(row, ['id', 'name', 'color']), in_todo: !!(row as Json)?.auto_todo_enabled });
 const CONTACT = ['id', 'version', 'display_name', 'name', 'organization', 'job_title', 'emails', 'phones', 'addresses', 'urls', 'birthday', 'notes', 'is_favorite', 'categories'];
 
@@ -299,7 +301,7 @@ const TOOLS: Tool[] = [
       await assertCalendars(args.calendar_id === undefined ? [] : [args.calendar_id], context);
       const events = (await context.route('GET /api/calendar/events', { query: { include_todos: 'true', respect_auto_todo: 'true', include_done: args.include_done ? 'true' : 'false',
         calendar_ids: args.calendar_id } })).events as Json[];
-      const tasks = events.filter(event => event.is_todo_only || event.todo_status != null);
+      const tasks = events.filter(isTask);
       return { tasks: tasks.slice(0, 500).map(item), ...(tasks.length > 500 ? { truncated: true } : {}) };
     } },
   { name: 'calendar_get_item', title: 'Read an event or task', module: 'calendar', need: 'read', input: object({ id: id('event or task') }, ['id']),
@@ -337,8 +339,16 @@ const TOOLS: Tool[] = [
     } },
   { name: 'calendar_set_task_status', title: 'Set a task\'s status', module: 'calendar', need: 'read_write', destructive: true,
     input: object({ id: id('task'), status: { type: 'string', enum: TASK_STATUSES, description: 'todo, in_progress, done or cancelled.' } }, ['id', 'status']),
-    description: 'Sets a task to todo (open again), in progress, done or cancelled.',
-    run: async (args, { route }) => route('PUT /api/calendar/events/:id/todo-status', { params: { id: String(args.id) }, body: { todo_status: args.status === 'todo' ? null : args.status } }) },
+    description: 'Sets a task to todo (open again), in progress, done or cancelled. An event (is_task false) is refused.',
+    run: async (args, { caller, route }) => {
+      const params = { id: String(args.id) };
+      const event = (await route('GET /api/calendar/events/:id', { params })).event as Json;
+      // Everything in a group's ToDo list is a task.
+      if (!isTask(event) && !(await listCalendars(caller.userId, { create: false })).some(list => list.id === event.calendar_id && list.auto_todo_enabled && (list as Json).group)) {
+        throw badRequest('AI_NOT_A_TASK', 'This is an event, not a task.'); // i18n-skip: the model reads it, not a person
+      }
+      return route('PUT /api/calendar/events/:id/todo-status', { params, body: { todo_status: args.status === 'todo' ? null : args.status } });
+    } },
   { name: 'calendar_move_item', title: 'Move an event or task', module: 'calendar', need: 'read_write', destructive: true,
     input: object({ id: id('event or task'), calendar_id: id('calendar or list to move it to') }, ['id', 'calendar_id']),
     description: 'Moves an event or task to another calendar or task list. A move between servers can stay pending until the new server confirms it.',
