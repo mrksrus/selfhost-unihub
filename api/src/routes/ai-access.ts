@@ -76,7 +76,7 @@ export = defineRoutes({
     await readAuthorizeRequest(userId, params);
     const refused = await identityRefusal(userId, body, res);
     if (refused) return refused;
-    return approveAuthorizeRequest(userId, params, { kind: body?.kind, levels: body?.levels, days: body?.days });
+    return approveAuthorizeRequest(userId, params, { kind: body?.kind, levels: body?.levels, days: body?.days }, req.sessionDeviceId);
   } },
 
   'GET /api/ai/connections': { auth: 'user', module: null, handler: async (_req: Request, userId: string) => ({ connections: await listConnections(userId), ceilings: await connectionCeilings(userId) }) },

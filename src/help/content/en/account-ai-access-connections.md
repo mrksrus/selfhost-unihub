@@ -10,6 +10,10 @@ search: disconnect, remove access, unlink, cut off, permissions, scopes, read-on
 
 Open **Settings** and choose **AI access**. Under **Connections**, each app shows what it may do, when it was last used and the day its connection ends. If a rule of your administrator stops it at the moment, "Blocked now" stands there too.
 
+**"An AI app was connected to your account"**
+
+Your other devices show this notification after each new connection. If it was not you, tap it, press **Revoke** beside the app and change your password.
+
 **Change what it may do**
 
 1. Press **Change** beside the app.
@@ -55,6 +59,10 @@ Needs the rule **Administrator AI access**. An administrator then chooses **Admi
 - Can: activate or deactivate a person, sign out devices, add or remove group members, acknowledge findings and change network label ranges.
 - Cannot: delete anything, change roles, backups or policies, reach chat or anyone's personal data, or change the account or groups of the administrator who connected it.
 - Use it only while an administrator keeps an eye on it.
+
+### What people are told
+
+A new connection shows "An AI app was connected to your account" on the person's other devices that have notifications on, not on the one that approved it. No setting turns it off. Once the connection is over, a notification not yet delivered is dropped.
 
 ### What is logged
 

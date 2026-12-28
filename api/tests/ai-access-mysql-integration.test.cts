@@ -201,9 +201,32 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   const [connected] = (await casey.request('GET', '/api/ai/connections')).body.connections as FixtureValue[];
   assert.equal((await casey.request('DELETE', `/api/ai/connections/${connected.id}`)).status, 200);
 
+  // A new connection is told to the person's other devices, not to the one that approved it.
+  const pushed: FixtureValue[] = [];
+  t.mock.method(require('web-push') as typeof import('web-push'), 'sendNotification', async (subscription: FixtureValue, body: string) => { pushed.push([subscription.endpoint, JSON.parse(body)]); return { statusCode: 201 }; });
+  const { processNotificationJobs } = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
+  const phone = crypto.randomUUID();
+  await pool.execute("INSERT INTO devices (id, user_id, kind) VALUES (?, ?, 'web')", [phone, ids.member]);
+  await pool.execute('INSERT INTO sessions (user_id, token, device_id, expires_at) VALUES (?, ?, ?, UTC_TIMESTAMP() + INTERVAL 30 DAY)', [ids.member, crypto.randomBytes(32).toString('hex'), phone]);
+  await pool.execute(`INSERT INTO push_subscriptions (id, user_id, session_id, device_id, endpoint, endpoint_hash, p256dh, auth)
+    SELECT UUID(), user_id, id, device_id, CONCAT('https://push.example.test/', device_id), SHA2(device_id, 256), 'synthetic', 'synthetic' FROM sessions WHERE user_id = ?`, [ids.member]);
+  // The notice is queued beside the answer the app gets, so it can come a moment later.
+  const noticed = async (count: number) => {
+    for (let tries = 0; tries < 100; tries++) {
+      const [rows] = await pool.query<RowDataPacket[]>("SELECT id, source_id FROM notification_events WHERE kind = 'ai-connection' AND user_id = ? ORDER BY created_at, id", [ids.member]);
+      if (rows.length >= count) return rows;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    throw new Error('No notification about the new connection was queued');
+  };
+  const deliver = async () => { while ('skipped' in await processNotificationJobs()) await new Promise(resolve => setTimeout(resolve, 50)); return pushed.splice(0); };
+
   const good = codeOf(await approve(blair, ids.member, verifier, { levels: { calendar: 'read', mail: 'read' } }));
   const tokens = await exchange(good);
   assert.equal(tokens.status, 200);
+  assert.equal((await noticed(1)).length, 1);
+  assert.deepEqual((await deliver()).map(([to, { title, body, url }]: FixtureValue) => [to, title, body, url]), [[`https://push.example.test/${phone}`, 'An AI app was connected to your account',
+    'An application that calls itself "Synthetic Agent" can now use your UniHub data. Not you? Revoke it in Settings › AI access.', '/settings?section=ai-access']]);
   assert.equal(tokens.body.token_type, 'Bearer');
   assert.ok(tokens.body.expires_in <= 3600);
   const [[stored]] = await pool.query<RowDataPacket[]>('SELECT * FROM ai_connections WHERE user_id = ?', [ids.member]);
@@ -301,8 +324,10 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   // A code used twice revokes the connection it made.
   const twice = codeOf(await approve(blair, ids.member, verifier, { levels: { calendar: 'read' } }));
   const once = (await exchange(twice)).body;
+  await noticed(2);
   assert.equal((await exchange(twice)).body.error, 'invalid_grant');
   assert.equal((await mcp(once.access_token, 'tools/list')).status, 401);
+  assert.deepEqual(await deliver(), [], 'nobody is told of a connection that is over');
 
   // Recorded: one use entry per connection and hour, nothing per read; source ai and the connection.
   const fresh = (await exchange(codeOf(await approve(blair, ids.member, verifier, { levels: { calendar: 'read' } })))).body.access_token as string;

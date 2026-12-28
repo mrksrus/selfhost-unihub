@@ -6,6 +6,14 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.0 AI access: files and recordings
+
+No database upgrade.
+
+- When an AI app is connected to your account, your other devices show a
+  notification that names it and opens Settings › AI access, where you can
+  revoke it.
+
 ## 0.49.7 AI access
 
 Fixes for AI apps connected to UniHub. No database upgrade.

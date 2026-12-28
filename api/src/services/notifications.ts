@@ -49,6 +49,8 @@ interface EventInput {
   expiresAt: Date;
   data?: Record<string, unknown>;
   endpointHash?: string | null;
+  /** The device the person did it on: not told. */
+  exceptDevice?: string | null;
   held?: boolean;
 }
 interface EventRow { kind: string; source_id: string | null; user_id: string }
@@ -333,6 +335,14 @@ async function enqueueNewSignIn(userId: string, dedupeKey: string, body: string 
   return inTransaction(db, connection => enqueueEvent({ userId, dedupeKey: `new-sign-in:${dedupeKey}`, kind: 'new-sign-in',
     title: s('New sign-in to your account'), body, url: '/settings?section=security', expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
 }
+/** "An AI app was connected to your account", once per connection, on every device but the one that approved it. */
+async function enqueueAiConnection({ userId, connectionId, client, admin, approvedOn }: { userId: string; connectionId: string; client: string; admin: boolean; approvedOn: string | null }) {
+  return inTransaction(db, connection => enqueueEvent({ userId, dedupeKey: `ai-connection:${connectionId}`, kind: 'ai-connection', sourceId: connectionId,
+    title: s('An AI app was connected to your account'),
+    body: admin ? msg`An application that calls itself "${client}" can now use the administration tools. Not you? Revoke it in Settings › AI access.`
+      : msg`An application that calls itself "${client}" can now use your UniHub data. Not you? Revoke it in Settings › AI access.`,
+    url: '/settings?section=ai-access', expiresAt: new Date(Date.now() + 7 * DAY_MS), exceptDevice: approvedOn }, connection));
+}
 /** Announces a snoozed message that came back, in the transaction that returned it. */
 async function enqueueSnoozeReturn({ userId, emailId, returnedAt }: { userId: string; emailId: string; returnedAt: string }, connection: SqlExecutor) {
   return enqueueFromSource({ kind: 'snooze', userId, sourceId: emailId, dedupeKey: `snooze:${emailId}:${returnedAt}`,
@@ -537,6 +547,15 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
     module: null,
     none: { title: s('New sign-in to your account'), body: '' },
   },
+  // An AI app was connected (ai-access.ts), until the connection is over. Names the app as it calls itself.
+  'ai-connection': {
+    module: null,
+    async current(row: EventRow, _payload: NotificationPayload, connection: SqlExecutor) {
+      const [rows] = await connection.execute<RowDataPacket[]>('SELECT id FROM ai_connections WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP()', [row.source_id, row.user_id]);
+      return rows.length > 0;
+    },
+    none: { title: s('An AI app was connected to your account'), body: '' },
+  },
   session: {
     module: null,
     // Skip the warning once the session was renewed by opening the app.
@@ -616,11 +635,11 @@ const JOINED_CHAT_DEVICE = 'EXISTS (SELECT 1 FROM chat_devices cd WHERE cd.devic
 // The app of an Android device that can ring for a call.
 const RINGING_DEVICE = `p.transport = 'android' AND ${ringsForCalls('p.device_id')}`;
 // The user's devices that can still be reached: subscriptions of live sessions.
-async function subscribedDevices(userId: string, connection: SqlExecutor, endpointHash: string | null = null, kind: string | null = null) {
+async function subscribedDevices(userId: string, connection: SqlExecutor, endpointHash: string | null = null, kind: string | null = null, exceptDevice: string | null = null) {
   const [devices] = await connection.execute<RowDataPacket[]>(`SELECT p.id FROM push_subscriptions p JOIN sessions s ON s.id = p.session_id AND s.user_id = p.user_id
     JOIN users u ON u.id = p.user_id WHERE p.user_id = ? AND s.expires_at > UTC_TIMESTAMP() AND u.is_active = TRUE
-    ${endpointHash ? 'AND p.endpoint_hash = ?' : ''} ${kind && kindOf(kind)?.joinedChatDevices ? `AND ${JOINED_CHAT_DEVICE}` : ''}
-    ${kind && (kindOf(kind) as SourceKind<unknown> | null)?.ringingDevices ? `AND ${RINGING_DEVICE}` : ''}`, endpointHash ? [userId, endpointHash] : [userId]);
+    ${endpointHash ? 'AND p.endpoint_hash = ?' : ''} ${exceptDevice ? 'AND NOT (p.device_id <=> ?)' : ''} ${kind && kindOf(kind)?.joinedChatDevices ? `AND ${JOINED_CHAT_DEVICE}` : ''}
+    ${kind && (kindOf(kind) as SourceKind<unknown> | null)?.ringingDevices ? `AND ${RINGING_DEVICE}` : ''}`, [userId, ...(endpointHash ? [endpointHash] : []), ...(exceptDevice ? [exceptDevice] : [])]);
   return devices as { id: string }[];
 }
 async function queueDeliveries(eventId: string, devices: { id: string }[], connection: SqlExecutor) {
@@ -630,11 +649,11 @@ async function queueDeliveries(eventId: string, devices: { id: string }[], conne
 // in its payload and queues the deliveries then. `render` (a source kind's
 // filters and rendering) runs once the module and a reachable device are
 // known, so a person without devices costs no settings lookups.
-async function enqueueEvent({ userId, dedupeKey, kind, sourceId = null, title, body, url, expiresAt, data = {}, endpointHash = null, held = false }: EventInput,
+async function enqueueEvent({ userId, dedupeKey, kind, sourceId = null, title, body, url, expiresAt, data = {}, endpointHash = null, exceptDevice = null, held = false }: EventInput,
   connection: SqlExecutor = db, render?: () => Promise<(Rendering & { expiresAt: Date }) | null>) {
   const moduleId = kindOf(kind)?.module;
   if (moduleId && !await isModuleBackgroundEnabled(userId, moduleId, connection)) return null;
-  const devices = await subscribedDevices(userId, connection, endpointHash, kind);
+  const devices = await subscribedDevices(userId, connection, endpointHash, kind, exceptDevice);
   if (!devices.length) return null;
   const text = render ? await render() : { ...clip(textIn(await userLanguage(userId, connection), { title, body })), expiresAt };
   if (!text) return null;
@@ -992,6 +1011,7 @@ export {
   enqueueRegistrationNotice,
   enqueueSecurityFinding,
   enqueueNewSignIn,
+  enqueueAiConnection,
   enqueueScheduledSendProblem,
   enqueueTestNotification,
   enqueueEvent,

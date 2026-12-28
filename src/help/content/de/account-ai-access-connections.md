@@ -10,6 +10,10 @@ search: trennen, Zugriff entziehen, entkoppeln, abklemmen, Berechtigungen, Scope
 
 Öffne **Einstellungen** und wähle **KI-Zugriff**. Unter **Verbindungen** steht bei jeder App, was sie darf, wann sie zuletzt verwendet wurde und an welchem Tag ihre Verbindung endet. Hält eine Regel deiner Administration sie gerade auf, steht dort auch „Gerade blockiert“.
 
+**„Eine KI-App wurde mit deinem Konto verbunden“**
+
+Diese Benachrichtigung zeigen deine anderen Geräte nach jeder neuen Verbindung. Warst du das nicht, tippe darauf, tippe bei der App auf **Widerrufen** und ändere dein Passwort.
+
 **Ändern, was sie darf**
 
 1. Tippe bei der App auf **Ändern**.
@@ -55,6 +59,10 @@ Braucht die Regel **KI-Zugriff für die Administration**. Wer Administratorrecht
 - Darf: eine Person aktivieren oder deaktivieren, Geräte abmelden, Gruppenmitglieder hinzufügen oder entfernen, Auffälligkeiten bestätigen und die Adressbereiche von Netzwerkbezeichnungen ändern.
 - Darf nicht: etwas löschen, Rollen, Backups oder Richtlinien ändern, auf Chats oder die persönlichen Daten anderer zugreifen oder das Konto und die Gruppen der Person ändern, die sie verbunden hat.
 - Nutze sie nur, solange eine Person mit Administratorrechten sie im Blick behält.
+
+### Was die Person erfährt
+
+Eine neue Verbindung zeigt „Eine KI-App wurde mit deinem Konto verbunden“ auf den anderen Geräten der Person, die Benachrichtigungen eingeschaltet haben, nicht auf dem Gerät, das sie bestätigt hat. Keine Einstellung schaltet das aus. Ist die Verbindung vorbei, wird eine noch nicht zugestellte Benachrichtigung verworfen.
 
 ### Was protokolliert wird
 

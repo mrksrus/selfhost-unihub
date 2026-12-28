@@ -79,6 +79,11 @@ Settings › AI access shows: `https://<UniHub's address>/api/mcp`. Then:
    example, is refused: wait for the next one.
 5. Connect: UniHub sends the app back with a code, and the app exchanges it
    for its tokens.
+6. The person's other devices with notifications on show "An AI app was
+   connected to your account": it names the app as it calls itself and opens
+   Settings › AI access. The device that approved shows nothing. It cannot be
+   switched off, a device short of a required app lock shows only its title, and
+   it is dropped once the connection is revoked or over.
 
 A person without two-factor authentication, at their limit of connections,
 or with nothing they may connect gets the reason instead of the form. Cancel,
