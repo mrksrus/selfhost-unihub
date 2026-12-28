@@ -164,6 +164,8 @@ const days = (count: number) => tn('{count} day', '{count} days', count);
 const minutes = (count: number) => tn('{count} minute', '{count} minutes', count);
 const characters = (count: number) => t('{count} characters', { count });
 const megabytes = (size: number) => t('{size} MB', { size });
+// A long value takes a second line instead of being cut ("People in their own groups (default)" in German).
+const VALUE_FIELD = 'h-auto min-h-10 w-full py-2 text-left touch:h-auto touch:min-h-11 sm:w-72 [&>span]:line-clamp-2';
 const VALUE_LABELS: Record<string, string> = {
   allowed: t('Allowed'), forbidden: t('Not allowed'), user_choice: t('Their choice'), download: t('Download'), download_delete: t('Download and delete at the provider'),
   sync: t('Sync'), required: t('Required for new accounts'), always: t('Always'), available: t('Available'),
@@ -212,7 +214,7 @@ function PolicySelect({ id, rowKey, policy, value, onChange, disabled, group }: 
   const byKey = new Map(policy.values.map(entry => [valueKey(entry), entry]));
   return (
     <Select value={valueKey(value)} onValueChange={key => onChange(byKey.get(key) ?? null)} disabled={disabled}>
-      <SelectTrigger id={id} className="w-full sm:w-72"><SelectValue /></SelectTrigger>
+      <SelectTrigger id={id} className={VALUE_FIELD}><SelectValue /></SelectTrigger>
       <SelectContent>
         {policy.values.map(entry => (
           <SelectItem key={valueKey(entry)} value={valueKey(entry)}>{!sameValue(entry, policy.default) ? valueLabel(entry, rowKey) : group ? t('{label} (as everyone)', { label: valueLabel(entry, rowKey) }) : t('{label} (default)', { label: valueLabel(entry, rowKey) })}</SelectItem>
@@ -245,7 +247,7 @@ function AppLockRequiredControl({ id, value, floor, onChange, disabled }: { id: 
   return (
     <div className="w-full space-y-2">
       <Select value={shown} onValueChange={key => choose(key as RequiredChoice)} disabled={disabled || least === 'app'}>
-        <SelectTrigger id={id} className="w-full sm:w-72"><SelectValue /></SelectTrigger>
+        <SelectTrigger id={id} className={VALUE_FIELD}><SelectValue /></SelectTrigger>
         <SelectContent>
           <SelectItem value="none" disabled={least !== 'none'}>{t('Not required (default)')}</SelectItem>
           <SelectItem value="app">{t('Whole app')}</SelectItem>

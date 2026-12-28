@@ -126,8 +126,9 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
           </section>
           <section>
             <Label htmlFor={`${noun}-share-search`}>{t('Add people or groups')}</Label>
-            <div className="mt-2 flex items-center gap-2">
-              <Input id={`${noun}-share-search`} type="search" autoComplete="off" placeholder={t('Name, email or group')} value={query} onChange={event => onQuery(event.target.value)} />
+            {/* On a phone the level goes under the field, which then shows its whole placeholder. */}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Input id={`${noun}-share-search`} type="search" autoComplete="off" className="min-w-52 flex-1" placeholder={t('Name, email or group')} value={query} onChange={event => onQuery(event.target.value)} />
               {levelSelect(level, t('What they may do'), order, setLevel)}
             </div>
             {notes.filter(Boolean).map(note => <p key={note as string} className="mt-2 text-xs text-muted-foreground">{note}</p>)}

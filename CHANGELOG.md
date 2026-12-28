@@ -21,6 +21,16 @@ German texts, cut-off labels and wording. No database upgrade.
   Screen readers announce the window as "Search" and its list in your language.
 - The highlighted row of Search, of a menu and of a selection list shows its
   second line in a colour that can be read, in every look.
+- German texts are no longer cut off or squeezed on a small phone: a section's
+  description runs under its title and button instead of beside it, **Add a
+  subtask** and a task's email have the row's whole width, the week's title is
+  short ("15.–21. Juni"), and a device's name wraps with its marks beside it.
+- Long choices show whole: the choice on each line of the contact import, a
+  calendar's share level, a rule's value under Admin › Policies, and the
+  columns of Admin › People, which wrap instead of ending in "…".
+- A mail account's calendar address field says "Found automatically", with the
+  rest of the sentence under the field.
+- In Settings, an entry's name stays whole when the value beside it is long.
 
 ## 0.49.3 People, administration, backups and AI access
 

@@ -220,7 +220,8 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
       {list && <AssigneePicker anchor={picker} fallback={menuButton} onClose={() => setPicker(null)} list={list} current={task.assignee ?? null}
         onChoose={(person, share) => actions.assign.mutate({ id: task.id, person, share })} />}
       {(task.description || task.source_email) && (
-        <div className="col-start-2 mt-2 min-w-0 space-y-2.5">
+        // On a phone the text and the email reach under the row's handle and menu, as the subtasks do: the column between is too narrow for them.
+        <div className="col-start-2 mt-2 min-w-0 space-y-2.5 max-sm:col-span-2 max-sm:col-start-2">
           {task.description && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{task.description}</p>}
           {task.source_email && <SourceEmailBlock source={task.source_email} timezone={timezone} onUnlink={done ? undefined : () => unlink.mutate(task)} unlinking={unlink.isPending} />}
         </div>
@@ -260,8 +261,8 @@ export function DueDayForm({ id, anchor, draft, onDraft, onSave }: { id: string;
 
 // A subtask's handle and menu show with the mouse on its row or the keyboard's focus in it, always on touch screens; their places are kept, so nothing moves.
 const ON_ROW = 'opacity-0 transition-opacity group-hover/subtask:opacity-100 group-has-[:focus-visible]/subtask:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100';
-/** The width a handle takes before the tick box, for the line that has none. */
-const HANDLE_PLACE = 'pl-8 touch:pl-[54px]';
+/** The width a handle takes before the tick box, for the line that has none. On a phone that line starts under the handle, so its text has the room. */
+const HANDLE_PLACE = 'pl-8 touch:pl-[54px] max-sm:touch:pl-[14px]';
 
 interface SubtasksProps {
   task: CalendarEvent; actions: TaskActions; readOnly: boolean; canReorder: boolean; autoFocus: boolean; ownOnly?: boolean;
@@ -313,7 +314,7 @@ export function AddSubtask({ task, actions, autoFocus = false, className }: { ta
     <form onSubmit={add} className={cn('flex items-center gap-2.5', className)}>
       <Plus aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
       <Input autoFocus={autoFocus} value={draft} onChange={event => setDraft(event.target.value)} placeholder={t('Add a subtask')} aria-label={t('Add a subtask to {title}', { title: task.title })}
-        className="h-8 border-transparent bg-transparent px-2 shadow-none focus-visible:ring-offset-0" />
+        className="h-8 border-transparent bg-transparent pl-2 pr-0 shadow-none focus-visible:ring-offset-0" />
       {draft.trim() && <Button type="submit" size="sm" disabled={actions.addSubtask.isPending}>{t('Add')}</Button>}
     </form>
   );

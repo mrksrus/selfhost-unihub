@@ -28,10 +28,10 @@ import { t, tc, tn } from '@/i18n';
 const ALL = 'all';
 const NO_GROUP = 'none';
 /** The columns after the name: role, groups, sign-in, last active. */
-const COLUMNS = 'md:grid md:grid-cols-[minmax(0,2.2fr)_7rem_minmax(0,1.6fr)_minmax(0,1.3fr)_6.5rem_2.5rem] md:items-center md:gap-x-4';
+const COLUMNS = 'md:grid md:grid-cols-[minmax(0,2fr)_7rem_minmax(0,1.7fr)_minmax(0,1.4fr)_6.5rem_2.5rem] md:items-center md:gap-x-4';
 /** A cell is a column on wide windows and one part of the second line on a phone, the parts set apart by a dot. */
 // i18n-skip: classes
-const cell = 'max-md:inline max-md:after:text-muted-foreground max-md:after:content-["_·_"] max-md:last:after:content-none md:truncate md:first-letter:uppercase';
+const cell = 'max-md:inline max-md:after:text-muted-foreground max-md:after:content-["_·_"] max-md:last:after:content-none md:min-w-0 md:[overflow-wrap:anywhere] md:first-letter:uppercase';
 
 function groupsText(person: Person) {
   if (person.groups.length === 0) return t('No group');
@@ -125,7 +125,7 @@ const AdminUsers = () => {
       <PageBody width="wide">
         {!can(user, 'users.read') ? <p className="text-sm text-muted-foreground">{t('Only administrators can see this page.')}</p> : (
           <>
-            <div className="mb-4 flex items-center justify-between gap-4">
+            <div className="mb-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <div className="min-w-0">
                 <h2 className="sr-only">{t('People')}</h2>
                 <p className="text-sm text-muted-foreground">{data ? tn('{count} person on this server.', '{count} people on this server.', data.length) : t('Everyone with an account on this server.')}</p>

@@ -14,12 +14,12 @@ export function SettingsSection({ title, description, action, children, classNam
   const repeated = useContext(PageTitleContext) === title;
   return (
     <section aria-labelledby={id} className={cn('mb-8 last:mb-0', className)}>
-      <div className="mb-2.5 flex items-start justify-between gap-4 px-3.5">
-        <div className="min-w-0">
-          <h2 id={id} className={repeated ? 'sr-only' : 'text-base font-semibold'}>{title}</h2>
-          {description && <p className={cn('max-w-prose text-sm text-muted-foreground', !repeated && 'mt-1')}>{description}</p>}
-        </div>
-        {action && <div className="flex shrink-0 flex-wrap justify-end gap-2">{action}</div>}
+      {/* On a phone the description runs under the title and its button, at full width: beside a long button it would get a column of a word a line. */}
+      <div className="mb-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-3.5">
+        <h2 id={id} className={repeated ? 'sr-only' : cn('text-base font-semibold', action ? 'self-center sm:self-start' : 'col-span-2')}>{title}</h2>
+        {action && <div className={cn('flex shrink-0 flex-wrap justify-end gap-2 sm:col-start-2 sm:row-start-1', description && !repeated && 'sm:row-span-2',
+          repeated && 'max-sm:order-last max-sm:col-span-2 max-sm:justify-start')}>{action}</div>}
+        {description && <p className={cn('col-span-2 max-w-prose text-sm text-muted-foreground', action && 'sm:col-span-1 sm:col-start-1')}>{description}</p>}
       </div>
       <div className="rounded-card bg-card p-1.5">{children}</div>
     </section>

@@ -112,7 +112,7 @@ export function useSharedCalendarActions() {
       <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: target.color }} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{target.name}</span>
-        {meta && <span className="block truncate text-sm text-muted-foreground">{meta}</span>}
+        {meta && <span className="block text-sm text-muted-foreground">{meta}</span>}
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={t('Actions for {name}', { name: target.name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>

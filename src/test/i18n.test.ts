@@ -83,6 +83,7 @@ describe('in German', () => {
     expect(german.locale).toBe('de-DE');
     expect(german.formatNumber(1234.5)).toBe('1.234,5');
     expect([48230, 18350080, 2.5 * 1024 ** 3].map(german.formatBytes)).toEqual(['47 KB', '17,5 MB', '2,50 GB']);
+    expect([german.formatDayRange(new Date(2026, 5, 15), new Date(2026, 5, 21)), german.formatDayRange(new Date(2026, 8, 28), new Date(2026, 9, 4))]).toEqual(['15.–21. Juni', '28. Sept. – 4. Okt.']);
     expect(german.formatDate(new Date(Date.UTC(2026, 11, 23, 14, 30)), { dateStyle: 'medium', timeZone: 'UTC' })).toBe('23.12.2026');
     expect(german.formatTime(new Date(Date.UTC(2026, 11, 23, 14, 30)), { timeStyle: 'short', timeZone: 'UTC' })).toBe('14:30');
     expect(german.dateLocale?.code).toBe('de');

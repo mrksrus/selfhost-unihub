@@ -59,7 +59,7 @@ export function Devices() {
         const label = deviceLabel(device);
         return (
           <SettingsRow key={device.id}
-            label={<span className="flex min-w-0 items-center gap-2"><Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="truncate">{label}</span>{device.current && <Badge variant="secondary">{t('This device')}</Badge>}{device.chat && <Badge variant="outline">{device.chat_waiting ? t('Waiting for Chat') : t('Chat')}</Badge>}</span>}
+            label={<span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="min-w-0 break-words">{label}</span>{device.current && <Badge variant="secondary" className="shrink-0 whitespace-nowrap">{t('This device')}</Badge>}{device.chat && <Badge variant="outline" className="shrink-0 whitespace-nowrap">{device.chat_waiting ? t('Waiting for Chat') : t('Chat')}</Badge>}</span>}
             description={<>
               <span className="block">{device.current ? t('In use now') : t('Last used {when}', { when: lastActiveLabel(device.last_seen_at) })} {t('· signed in since {date}', { date: formatPattern(new Date(device.created_at), 'd MMM yyyy') })}</span>
               <span className="block">{device.notifications ? t('{lock} · Notifications on', { lock: describeDeviceLock(device.lock, modules) }) : t('{lock} · Notifications off', { lock: describeDeviceLock(device.lock, modules) })}</span>

@@ -10,7 +10,7 @@ export function GroupRow({ to, name, description, meta }: { to: string; name: st
       <Link to={to} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-row px-3.5 py-3.5 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[minmax(0,1fr)_auto_auto]">
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium">{name}</span>
-          {description && <span className="block truncate text-sm text-muted-foreground">{description}</span>}
+          {description && <span className="block line-clamp-2 text-sm text-muted-foreground">{description}</span>}
         </span>
         {/* Under the name on a phone, beside it from there up. */}
         <span className="row-start-2 text-xs text-muted-foreground sm:col-start-2 sm:row-start-1 sm:text-sm">{meta}</span>

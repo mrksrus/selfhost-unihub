@@ -236,8 +236,8 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
             value={address}
             onChange={(event) => setAddress(event.target.value)}
             placeholder={exchange ? exchangeAddressExample(account.imap_host) : calendarAccount?.provider === 'ics'
-              ? t('Hidden. Paste a new address to replace it')
-              : subscriptionHint ? 'https://… .ics' : t('Found automatically. Enter an address to override')}
+              ? t('Hidden')
+              : subscriptionHint ? 'https://… .ics' : t('Found automatically')}
             onKeyDown={(event) => {
               // The section sits inside the mail account form; Enter connects or applies the address instead of saving the account.
               if (event.key !== 'Enter') return;
@@ -249,6 +249,10 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
             autoComplete="off"
             spellCheck={false}
           />
+          {/* What the short placeholder leaves out: a placeholder cannot wrap, and the whole sentence was cut off in the field. */}
+          {!exchange && (calendarAccount?.provider === 'ics' || !subscriptionHint) && (
+            <p className="text-xs text-muted-foreground">{calendarAccount?.provider === 'ics' ? t('Paste a new address to replace it.') : t('Enter an address to use another server.')}</p>
+          )}
           {exchange && <p className="text-xs text-muted-foreground">{EXCHANGE_EXPERIMENTAL}</p>}
           {subscriptionHint && <p className="text-xs text-muted-foreground">{subscriptionHint}</p>}
           {link.enabled && link.provider?.hint && link.provider.supported && (
