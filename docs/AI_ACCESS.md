@@ -108,8 +108,8 @@ The app reads UniHub's guide for agents when it connects (the MCP
 instructions) and each tool's description. A refused call is a tool error
 with a code, the reason, where it is changed (Settings › AI access, Settings
 › Pages and modules, or the administrator) and a sentence the app can pass to
-the person; nothing was read or changed. An item, a mail account or a calendar
-the person does not have is refused as one that does not exist
+the person; nothing was read or changed. An item, a mail account, a mail folder or
+a calendar the person does not have is refused as one that does not exist
 (`NOT_FOUND`, or the kind's own code such as `CONTACT_NOT_FOUND`), whether it is
 another person's or nobody's.
 
@@ -117,9 +117,10 @@ An input outside a tool's schema is refused before anything runs: a number
 outside its limits, an unknown choice, a text that is too long. So is what a
 schema cannot say (`AI_INPUT_INVALID`): a time that is not ISO 8601 or on a day
 that does not exist, an end before its start, only one of the two times of a new
-item, and a call to mark a message that names neither read nor starred. Lists of
-mail and contacts come in pages of at most 200 and say in `has_more` whether
-more follow.
+item, a call to mark a message that names neither read nor
+starred, and a change of a draft without its text (`body`), which would empty it;
+other fields left out stay as they are. Lists of mail and contacts come in
+pages of at most 200 and say in `has_more` whether more follow.
 
 | Module | Read | Read and write adds |
 | --- | --- | --- |

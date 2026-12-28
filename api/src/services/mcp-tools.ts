@@ -11,6 +11,7 @@ import { DEFAULT_BODY_LIMIT, routePolicies } from '../http/route';
 import { badRequest, forbidden, notFound } from '../http/errors';
 import { assertAllowed, policyForEveryone } from './settings';
 import { ensureDefaultLocalCalendarForUser, listCalendars, parseDatetimeToMillis } from './calendar';
+import { loadMailFoldersForUser } from './mail-folders';
 import { textOf } from './html-text';
 import { currentLanguage } from '../i18n/language';
 import { getRecordingForUser, serializeRecording } from './recordings';
@@ -111,6 +112,11 @@ async function assertAccount(args: Args, { caller }: Context) {
   const [[account]] = await db.execute<RowDataPacket[]>('SELECT id FROM mail_accounts WHERE id = ? AND user_id = ?', [args.account_id as string, caller.userId]);
   if (!account) throw notFound('NOT_FOUND', 'Account not found');
 }
+async function assertFolder({ folder }: Args, { caller }: Context) {
+  if (!folder || ['all', 'starred', 'snoozed'].includes(String(folder))) return;
+  const wanted = String(folder).toLowerCase();
+  if (!(await loadMailFoldersForUser(caller.userId)).some(({ slug }) => slug.toLowerCase() === wanted)) throw notFound('NOT_FOUND', 'Folder not found');
+}
 async function assertCalendars(wanted: unknown[], { caller }: Context) {
   if (!wanted.length) return;
   const reached = new Set((await listCalendars(caller.userId, { create: false })).map(calendar => calendar.id));
@@ -174,10 +180,12 @@ const TOOLS: Tool[] = [
     } },
   { name: 'mail_save_draft', title: 'Save a draft', module: 'mail', need: 'read_write', destructive: true,
     input: object({ id: id('draft to change (leave out for a new one)'), account_id: id('mail account to send from'), ...RECIPIENTS }),
-    description: 'Creates a draft, or changes one when id is given, in the Drafts folder. A person can open and send it in UniHub; then it goes out without any AI notice.',
-    run: async (args, { route }) => (typeof args.id === 'string'
-      ? route('PUT /api/mail/drafts/:id', { params: { id: args.id }, body: draftBody(args) })
-      : route('POST /api/mail/drafts', { body: draftBody(args) })) },
+    description: 'Creates a draft, or changes one when id is given, in the Drafts folder. A person can open and send it in UniHub; then it goes out without any AI notice. To change one, always send its whole text in body, and in body_html too when it is to stay formatted: they replace the old text. Other fields you leave out stay as they are.',
+    run: async (args, { route }) => {
+      if (typeof args.id !== 'string') return route('POST /api/mail/drafts', { body: draftBody(args) });
+      if (args.body === undefined) throw invalidInput('Send the draft\'s whole text in body: it replaces the old text.');
+      return route('PUT /api/mail/drafts/:id', { params: { id: args.id }, body: draftBody(args) });
+    } },
   { name: 'mail_send_draft', title: 'Send a draft', module: 'mail', need: 'read_write', outside: true, input: object({ id: id('draft') }, ['id']),
     description: 'Sends a saved draft now. Show the person the message as text and get their yes first. UniHub adds its notice that an AI assistant sent it, unless the administrator decided otherwise; under "drafts only" it is refused.',
     run: async (args, { route }) => { await assertCanSend(); return route('POST /api/mail/drafts/:id/send', { params: { id: String(args.id) }, body: {} }); } },
@@ -187,6 +195,7 @@ const TOOLS: Tool[] = [
     run: async (args, { route }) => {
       await assertCanSend();
       const body = draftBody(args);
+      await assertFolder(args, context);
       return route('POST /api/mail/send', { body: { ...body, to: body.to ?? '' } });
     } },
   { name: 'mail_set_flags', title: 'Mark read or starred', module: 'mail', need: 'read_write', destructive: true,

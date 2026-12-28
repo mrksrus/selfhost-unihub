@@ -596,6 +596,11 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     for (const name of ['mail_list_folders', 'mail_search_messages']) assert.equal((await tool(mine, name, { account_id: wanted })).refused, 'NOT_FOUND', name);
   }
   assert.ok((await tool(mine, 'mail_list_folders', { account_id: account })).folders.length);
+  // A folder nobody has, or another person's, is refused too; the slugs of every mailbox and the starred view are not.
+  await pool.execute("INSERT INTO mail_folders (id, user_id, mail_account_id, slug, display_name) VALUES (UUID(), ?, ?, 'casey_only', 'Casey only')", [ids.stranger, caseyAccount]);
+  for (const folder of ['no_such_folder', 'casey_only']) assert.equal((await tool(mine, 'mail_search_messages', { folder })).refused, 'NOT_FOUND', folder);
+  assert.deepEqual((await tool(mine, 'mail_search_messages', { folder: 'INBOX' })).messages.map((row: FixtureValue) => row.id), [blairMail]);
+  for (const folder of ['drafts', 'starred', 'all']) assert.equal((await tool(mine, 'mail_search_messages', { folder })).refused, undefined, folder);
   const week = { start: new Date(Date.now()).toISOString(), end: new Date(Date.now() + 7 * 86_400_000).toISOString() };
   for (const wanted of [crypto.randomUUID(), caseyEvent.calendar_id]) {
     assert.equal((await tool(mine, 'calendar_list_events', { ...week, calendar_ids: [blairEvent.calendar_id, wanted] })).refused, 'CALENDAR_NOT_FOUND');
@@ -731,7 +736,11 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.ok(inGerman.includes(german) && inGerman.includes(`<p>${german}</p>`) && !inGerman.includes(notice), inGerman.slice(0, 600));
   assert.match((await query("SELECT body_text FROM emails WHERE user_id = ? AND folder = 'sent' AND subject = 'Tagesordnung' ORDER BY received_at DESC LIMIT 1", [ids.member]))[0].body_text, /^Ein KI-Assistent hat diese Nachricht/);
   assert.equal((await blair.request('PUT', '/api/settings/values', { values: { language: 'en' } })).status, 200);
-  const draft = await tool(mine, 'mail_save_draft', { account_id: account, to: 'friend@example.test', subject: 'From the draft', body: 'Prepared text' });
+  const draft = await tool(mine, 'mail_save_draft', { account_id: account, to: 'friend@example.test', subject: 'From the draft', body: 'First text' });
+  // A change without the text would empty it; with it, what is left out stays.
+  assert.equal((await tool(mine, 'mail_save_draft', { id: draft.draft.id, subject: 'Emptied' })).refused, 'AI_INPUT_INVALID');
+  assert.deepEqual((await query('SELECT subject, body_text FROM emails WHERE id = ?', [draft.draft.id]))[0], { subject: 'From the draft', body_text: 'First text' });
+  assert.equal((await tool(mine, 'mail_save_draft', { id: draft.draft.id, body: 'Prepared text' })).refused, undefined);
   assert.equal((await blair.request('POST', `/api/mail/drafts/${draft.draft.id}/send`, {})).status, 200);
   assert.ok(messages.at(-1)!.includes('Prepared text') && !messages.at(-1)!.includes('An AI assistant'), 'the person sent it');
 
