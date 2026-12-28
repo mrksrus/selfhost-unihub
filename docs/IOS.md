@@ -401,7 +401,10 @@ screen, and asks the iPhone ([App lock](APP_LOCK.md) has the person's view).
   clock that keeps counting while the iPhone sleeps and that changing the
   clock cannot skip. The Face ID sheet is no time away. A new start locks
   while the lock is on; the page's lock settings are kept per server, so a
-  cold start covers the page before it loads.
+  cold start covers the page before it loads. Time on the connect screen is
+  not measured: going back to a page, the same server's too, asks again,
+  once. A Face ID question still open when the app locks or shows the
+  connect screen closes and unlocks nothing.
 - **"Also when the phone is locked"** is not offered: iOS tells only a
   running app that the iPhone locked, and an app in the background is
   suspended within seconds.

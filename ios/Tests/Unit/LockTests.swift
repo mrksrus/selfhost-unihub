@@ -75,6 +75,20 @@ final class LockTests: XCTestCase {
         XCTAssertFalse(clock.due)
     }
 
+    func testAPromptFromBeforeTheAppLockedUnlocksNothing() async {
+        let lock = AppLock()
+        // Face ID recognises the person only after the app has locked again (the connect screen, a return that was due).
+        lock.evaluate = { [weak lock] _, _ in
+            lock?.lockNow()
+            return true
+        }
+        let late = await lock.authenticate(reason: nil)
+        XCTAssertEqual(late, "cancelled")
+        lock.evaluate = { _, _ in true }
+        let next = await lock.authenticate(reason: nil)
+        XCTAssertEqual(next, "ok")
+    }
+
     func testTheContinuousClockMovesForward() {
         let first = LockClock.now()
         XCTAssertGreaterThanOrEqual(LockClock.now(), first)
