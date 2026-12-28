@@ -8,7 +8,7 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## 0.49.3 People, administration, backups and AI access
 
-Fixes for accounts, groups and Admin.
+Fixes for accounts, groups, Admin, backups and AI access. No database upgrade.
 
 - When you delete your own account, the UniHub calendars and task lists you
   share stay with the people you share them with, as organisation calendars.
