@@ -44,7 +44,7 @@ async function run(caller: AiCaller, module: AiModule, need: 'read' | 'read_writ
   } catch (error) {
     const { status, code, message } = error as { status?: number; code?: string; message?: string };
     if (typeof status === 'number' && status >= 400 && status < 500) {
-      return refused({ code: code ?? 'REFUSED', reason: message ?? 'UniHub refused the call.', where: ADMINISTRATOR_DECIDES.has(code ?? '') ? 'your administrator' : 'UniHub',
+      return refused({ code: code ?? (status === 404 ? 'NOT_FOUND' : 'REFUSED'), reason: message ?? 'UniHub refused the call.', where: ADMINISTRATOR_DECIDES.has(code ?? '') ? 'your administrator' : 'UniHub',
         tell_person: message ?? 'UniHub refused this.' });
     }
     log.error('AI', 'An AI tool failed', error);

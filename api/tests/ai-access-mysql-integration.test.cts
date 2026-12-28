@@ -559,8 +559,10 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     ['recordings_get', { id: caseyMemo.id }], ['recordings_get_audio', { id: caseyMemo.id }], ['mail_set_flags', { id: caseyMail, starred: true }],
     ['mail_move_to_trash', { ids: [caseyMail] }], ['contacts_move_to_bin', { id: caseyContact }], ['calendar_update_item', { id: caseyEvent.id, title: 'Taken' }],
     ['calendar_move_to_bin', { id: caseyEvent.id }], ['recordings_update', { id: caseyMemo.id, title: 'Taken' }], ['recordings_move_to_bin', { id: caseyMemo.id }]] as const) {
-    const answer = await tool(mine, name, args);
-    assert.ok(answer.refused, `${name}: ${JSON.stringify(answer).slice(0, 200)}`);
+    // Another person's item is refused as one that does not exist: the same words, and a code that says so.
+    const missing = crypto.randomUUID(), text = await refusalText(name, args);
+    assert.equal(text, await refusalText(name, 'ids' in args ? { ids: [missing] } : { ...args, id: missing }), name);
+    assert.match(JSON.parse(text).error.code, /^([A-Z]+_)?NOT_FOUND$/, name);
   }
   const week = { start: new Date(Date.now()).toISOString(), end: new Date(Date.now() + 7 * 86_400_000).toISOString() };
 

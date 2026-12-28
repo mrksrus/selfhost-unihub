@@ -95,7 +95,7 @@ async function run(caller: AiCaller, permission: Permission, work: () => Promise
   } catch (error) {
     const { status, code, message } = error as { status?: number; code?: string; message?: string };
     if (typeof status === 'number' && status >= 400 && status < 500) {
-      return refused({ code: code ?? 'REFUSED', reason: message ?? 'UniHub refused the call.', where: 'UniHub', tell_person: message ?? 'UniHub refused this.' });
+      return refused({ code: code ?? (status === 404 ? 'NOT_FOUND' : 'REFUSED'), reason: message ?? 'UniHub refused the call.', where: 'UniHub', tell_person: message ?? 'UniHub refused this.' });
     }
     log.error('AI', 'An AI administration tool failed', error);
     return refused({ code: 'INTERNAL', reason: 'UniHub could not answer.', where: 'UniHub', tell_person: 'UniHub could not answer just now; try again later.' });

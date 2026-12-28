@@ -15,6 +15,7 @@ Fixes for AI apps connected to UniHub. No database upgrade.
   days or a task with another date. It can list up to 200 emails at once.
 - An AI app that marks an email without saying how is told so, instead of
   "changed".
+- An AI app that asks for something that does not exist learns just that.
 
 ## 0.49.6 Apps
 
