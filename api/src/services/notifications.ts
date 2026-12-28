@@ -355,10 +355,11 @@ const newCalendarItem = (title: string) => defineSourceKind<CalendarSource>({
 const chat = () => require('./chat') as typeof import('./chat');
 const calls = () => require('./chat-calls') as typeof import('./chat-calls');
 const callLevel = async (userId: string, _call: unknown, connection: SqlExecutor) => (await settingValues('user', userId, userId, connection)).chat_notification_detail;
-const callTitle = ({ caller, chat: name }: import('./chat-calls').CallNotice, lang: Lang) => name === null ? caller : tr(lang, msg`${caller} in ${name}`);
+const person = (name: string | null, lang: Lang) => name ?? tr(lang, 'Deleted person');
+const callTitle = ({ caller, chat: name }: import('./chat-calls').CallNotice, lang: Lang) => name === null ? person(caller, lang) : tr(lang, msg`${person(caller, lang)} in ${name}`);
 // A group chat names itself; a direct one is its sender.
 const chatTitle = ({ sender, chat: name, mentioned }: import('./chat').ChatNotificationSource, lang: Lang) =>
-  name === null ? sender : tr(lang, mentioned ? msg`${sender} mentioned you in ${name}` : msg`${sender} in ${name}`);
+  name === null ? person(sender, lang) : tr(lang, mentioned ? msg`${person(sender, lang)} mentioned you in ${name}` : msg`${person(sender, lang)} in ${name}`);
 
 const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   mail: defineSourceKind<MailSource>({

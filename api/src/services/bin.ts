@@ -12,6 +12,7 @@ import { utcIso as iso, placeholders } from './sql';
 import { recordActivity } from './activity';
 import type { Activity } from './activity';
 import { msg, s, trMaybe } from '../i18n';
+import type { Msg } from '../i18n';
 import { currentLanguage } from '../i18n/language';
 import { calendarName } from './built-in-names';
 
@@ -452,7 +453,7 @@ async function restoreFromBin(userId: string, input: unknown): Promise<BinRestor
   const found = await reachableItems(userId, ids);
   const groups = new Map<string, BinRow[]>();
   const foundIds = new Set(found.map(row => row.id));
-  const failed: BinRestoreResponse['failed'] = ids.filter(id => !foundIds.has(id)).map(id => ({ id, error: 'Not in the bin', code: 'BIN_ITEM_NOT_FOUND' }));
+  const failed: (Omit<BinRestoreResponse['failed'][number], 'error'> & { error: string | Msg })[] = ids.filter(id => !foundIds.has(id)).map(id => ({ id, error: 'Not in the bin', code: 'BIN_ITEM_NOT_FOUND' }));
   // Counted once grouped: each group, each single item, each id not found.
   if (new Set(found.map(row => row.group_id || row.id)).size + failed.length > IDS_MAX) throw tooMany();
   const groupIds = [...new Set(found.map(row => row.group_id).filter((id): id is string => !!id))];
@@ -479,9 +480,10 @@ async function restoreFromBin(userId: string, input: unknown): Promise<BinRestor
       const owner: BinOwner = lead.address_book_id ? { bookId: lead.address_book_id } : lead.user_id === userId ? userId : { calendarId: lead.calendar_id! };
       await recordBin(db, 'restored', back.map(item => ({ module: lead.module, itemType: item.item_type, itemId: item.item_id, calendarId: lead.calendar_id })), owner);
     } catch (error) {
-      const { status, code, message } = error as ApiError;
+      const { status, code, message, msg: sentence } = error as ApiError;
       if (!status || status >= 500) throw error;
-      failed.push(...group.map(row => ({ id: row.id, error: message, code })));
+      // The sentence with its values, so a reason inside it is put into the reader's language with it.
+      failed.push(...group.map(row => ({ id: row.id, error: sentence ?? message, code })));
     }
   }
   // Notes and refusals are sentences of the catalogue: here in the language of the person restoring.

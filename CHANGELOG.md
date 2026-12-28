@@ -31,6 +31,11 @@ German texts, cut-off labels and wording. No database upgrade.
 - A mail account's calendar address field says "Found automatically", with the
   rest of the sentence under the field.
 - In Settings, an entry's name stays whole when the value beside it is long.
+- Sentences that came out half English in German are whole: a backup that did
+  not run with its reason, a refused restore from the bin, a contact field that
+  is too long (the field is named in German), the contact import's stop
+  message, and "Deleted person" in a call or a chat notification.
+- The export's README counts in the singular too ("1 calendar").
 
 ## 0.49.3 People, administration, backups and AI access
 

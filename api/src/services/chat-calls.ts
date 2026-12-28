@@ -16,7 +16,8 @@ import { isModuleEnabled } from './module-settings';
 import { publishChatChanged, realtime } from './realtime';
 import { enqueueFromSource, processNotificationJobs } from './notifications';
 import { callMedia } from './call-media';
-import { msg } from '../i18n';
+import { msg, tr } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 // Voice calls (contracts/chat.ts): between the two people of a direct chat,
 // or the call of a group chat with its people in chat_call_members. The
@@ -66,10 +67,11 @@ async function membersOf(callId: string): Promise<ChatCallMember[]> {
 async function toCall(row: RowDataPacket, device: string | null): Promise<ChatCall> {
   const group = row.kind === 'group';
   const members = group ? await membersOf(String(row.id)) : [];
+  const deleted = tr(await currentLanguage(), 'Deleted person');
   return {
     id: String(row.id), conversation_id: String(row.conversation_id), kind: group ? 'group' : 'direct', name: group ? String(row.chat_name) : null,
     caller_user_id: row.caller_user_id ? String(row.caller_user_id) : null, callee_user_id: row.callee_user_id ? String(row.callee_user_id) : null,
-    caller_name: row.caller_name ? String(row.caller_name) : 'Deleted person', callee_name: row.callee_name ? String(row.callee_name) : 'Deleted person', members,
+    caller_name: row.caller_name ? String(row.caller_name) : deleted, callee_name: row.callee_name ? String(row.callee_name) : deleted, members,
     state: row.state, outcome: row.outcome ?? null,
     this_device: !!device && (group ? members.some(member => member.state === 'joined' && member.chat_device_id === device) : isEnd(row, device)),
     created_at: utcIso(row.created_at), answered_at: iso(row.answered_at), ended_at: iso(row.ended_at),
@@ -543,7 +545,7 @@ async function sweepCalls(startup = false) {
 }
 
 /** The caller (a group call's starter), the group chat's name (null for a direct call) and when the ring ends. */
-interface CallNotice { caller: string; chat: string | null; ringsUntil: number }
+interface CallNotice { caller: string | null; chat: string | null; ringsUntil: number }
 
 /**
  * A call as its notification sees it: for 'ring' still ringing, for 'end'
@@ -570,7 +572,7 @@ async function callNotice(userId: string, callId: string, executor: SqlExecutor,
     ? group && row.state !== 'ended' && row.member !== 'joined' && row.notify !== 'none' && (await resolvePolicy(userId, 'chat.calls', executor)).allowed
     : kind === 'call_missed' ? (group ? row.member === 'missed' : MISSED.includes(row.outcome)) && unread
       : (!group || row.member !== null) && (event === 'ring') === (group ? row.member === 'ringing' : row.state === 'ringing'));
-  return current ? { caller: row.caller ? String(row.caller) : 'Deleted person', chat: group ? String(row.name) : null,
+  return current ? { caller: row.caller ? String(row.caller) : null, chat: group ? String(row.name) : null,
     ringsUntil: new Date(utcIso(row.created_at)).getTime() + RING_SECONDS * 1000 } : null;
 }
 

@@ -56,6 +56,10 @@ function tr(lang: Lang, text: string | Msg): string {
   return DE.get(text) ?? text;
 }
 
+// A value inside a stored sentence that is a whole sentence itself ("The backup did not run: <why>.") is read in German
+// too. Only a sentence: three words or more that end in a full stop, so a name that equals a catalogue text stays as it is.
+const storedSentence = (value: string): string => value.endsWith('.') && value.split(' ').length >= 3 ? DE.get(value) ?? byPattern(value) : value;
+
 // Only stored sentences (a worker's error, a policy's reason) are matched by pattern:
 // a pattern applied to any text would rewrite a provider's message that happens to fit.
 function byPattern(text: string) {
@@ -65,7 +69,7 @@ function byPattern(text: string) {
     if (!match) continue;
     const values: string[] = [];
     order.forEach((index, group) => { values[index] = match[group + 1]; });
-    return fill(DE.get(key)!, values.map(germanValue));
+    return fill(DE.get(key)!, values.map(value => germanValue(storedSentence(value))));
   }
   return text;
 }
