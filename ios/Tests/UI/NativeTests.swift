@@ -57,7 +57,8 @@ final class NativeTests: XCTestCase {
 
     func testTheCoverIsUpOnReturnAndThroughAColdStart() throws {
         let app = try start(reset: true)
-        XCTAssertTrue(line(app, "state: due false").exists)
+        // On a server it does not know yet the app cannot tell whether the page has a lock.
+        XCTAssertTrue(line(app, "state: due true").exists)
         tap(app, "lock on")
         XCTAssertTrue(line(app, "lock: on").waitForExistence(timeout: 10))
         tap(app, "file in pieces")
