@@ -28,9 +28,8 @@ object PickedFiles {
         scheme == "content" && !authority.isNullOrEmpty() && !authority.equals(own, ignoreCase = true)
 
     /**
-     * The most one pick is copied: the largest upload the server accepts, a
-     * backup import (api/src/config.ts, BACKUP_UPLOAD_MAX_SIZE). No file input
-     * takes more, for one file or for all of them together.
+     * The most one pick is copied, for one file or for all of them together;
+     * no file input takes more.
      */
     const val MAX_FILE_BYTES = 3900L * 1024 * 1024
     const val MAX_TOTAL_BYTES = MAX_FILE_BYTES

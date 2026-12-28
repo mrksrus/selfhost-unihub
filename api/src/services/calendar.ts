@@ -491,35 +491,6 @@ async function applyLocalEventUpdate(userId: string, eventId: string, { sets, pa
   return getCalendarEventWithSubtasks(userId, eventId);
 }
 
-async function loadCalendarWithAccount(userId: string, calendarId: string) {
-  const [rows] = await db.execute<(RowDataPacket & CalendarCalendar & { provider: string; account_email: string | null; account_display_name: string | null; capabilities: unknown; account_is_active: StoredFlag })[]>(
-    `SELECT c.*, a.provider, a.account_email, a.display_name AS account_display_name,
-            a.capabilities, a.id AS account_id, a.is_active AS account_is_active
-     FROM calendar_calendars c
-     INNER JOIN calendar_accounts a ON a.id = c.account_id
-     WHERE c.id = ? AND c.user_id = ? AND a.user_id = ?
-     LIMIT 1`,
-    [calendarId, userId, userId]
-  );
-  if (rows.length === 0) return null;
-  const row = rows[0];
-  return {
-    calendar: serializeCalendarCalendar(row),
-    account: serializeCalendarAccount({
-      id: row.account_id,
-      user_id: row.user_id,
-      provider: row.provider,
-      account_email: row.account_email,
-      display_name: row.account_display_name,
-      capabilities: row.capabilities,
-      is_active: row.account_is_active,
-      created_at: row.created_at,
-      updated_at: row.updated_at,
-    }),
-    rawAccount: row,
-  };
-}
-
 // What a calendar can take, from the server's rules, shared by the default
 // settings (checked when written and when read) and the calendar list's
 // marks (contracts/tasks.ts CalendarChoiceFields). Ordered as the calendar
@@ -714,7 +685,6 @@ export {
   normalizeAttendeesPayload,
   replaceEventAttendees,
   applyLocalEventUpdate,
-  loadCalendarWithAccount,
   formatProviderDateRange,
   loadCalendarChoices,
   calendarWriteBlock,
