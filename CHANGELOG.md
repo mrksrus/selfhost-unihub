@@ -11,50 +11,36 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 German texts, cut-off labels and wording. No database upgrade.
 
 - The names UniHub gives are in your language: the address book **Company**
-  is **Firma** in German, and the calendar account **Local Calendar** with its
+  is **Firma** in German, the calendar account **Local Calendar** and its
   calendar **Default** are **Lokaler Kalender** and **Standard**. Nothing
   stored changes, and a calendar you named yourself keeps its name.
-- File sizes use your language's decimal sign everywhere: "17,5 MB" in German.
+- File sizes use your language's decimal sign: "17,5 MB" in German.
 - Search (Ctrl K): an event's or a task's second line is its day and time in
-  your time zone and language instead of a raw timestamp, an all-day event
-  shows no time, and a task without a date says "No date" instead of "ToDo".
-  Screen readers announce the window as "Search" and its list in your language.
+  your time zone and language, not a raw timestamp; a task without a date says
+  "No date". Screen readers hear the window's name and its list in your language.
 - The highlighted row of Search, of a menu and of a selection list shows its
   second line in a colour that can be read, in every look.
-- German texts are no longer cut off or squeezed on a small phone: a section's
-  description runs under its title and button instead of beside it, **Add a
-  subtask** and a task's email have the row's whole width, the week's title is
-  short ("15.–21. Juni"), and a device's name wraps with its marks beside it.
-- Long choices show whole: the choice on each line of the contact import, a
-  calendar's share level, a rule's value under Admin › Policies, and the
-  columns of Admin › People, which wrap instead of ending in "…".
-- A mail account's calendar address field says "Found automatically", with the
-  rest of the sentence under the field.
-- In Settings, an entry's name stays whole when the value beside it is long.
+- German texts are no longer cut off: a section's description runs under its
+  title and button on a phone, **Add a subtask** and a task's email have the
+  row's width, the week's title is short ("15.–21. Juni"), and the choices of
+  the contact import, a calendar's share level, the values under Admin ›
+  Policies, the columns of Admin › People, a device's name and the entries of
+  Settings show whole.
 - Sentences that came out half English in German are whole: a backup that did
-  not run with its reason, a refused restore from the bin, a contact field that
-  is too long (the field is named in German), the contact import's stop
-  message, and "Deleted person" in a call or a chat notification.
-- The export's README counts in the singular too ("1 calendar").
+  not run, a refused restore from the bin, a contact field that is too long,
+  the contact import's stop message, "Deleted person" in a notification.
 - Wording: the window that saves changed rules names each rule with its new
-  value; deleting a mail folder on the server says that its messages are
-  deleted too, and nothing about messages for an empty folder; the whole-app
-  lock reads "UniHub is locked"; the app lock's choice names the page
-  **Today**, not "dashboard"; Admin › Security › Events names a changed rule
-  and its value as Admin › Policies does; a device's "last used" and "signed in
-  since" days are written the same way; the week's "3 later" and "2 earlier"
-  are translated; the setup page mentions a rule above only when there is one.
-- Screen readers hear counts with the right noun ("1 contact", "1 open task")
-  and the notification area's name in your language.
-- The notice that a recovery code was used, with how many remain, is no longer
-  lost when the sign-in reloads the page into your language.
-- A group's page calls its section **Calendars and task lists** and its button
-  **New calendar or list**; the window asks first what to make and is headed
-  "New group calendar" or "New group task list" accordingly.
-- **Add calendar account**: the type that also imports a calendar file is called
-  **Subscription or calendar file**.
-- iPhone: the device list and the app's Settings name the lock "Face ID or
-  Touch ID" or the iPhone's passcode, not "fingerprint or face" or a phone PIN.
+  value, and Admin › Security › Events names them as Admin › Policies does;
+  deleting a mail folder says what happens to its messages; the whole-app lock
+  reads "UniHub is locked"; counts are in the singular where there is one
+  ("1 calendar"), also for screen readers.
+- The notice that a recovery code was used is no longer lost when the sign-in
+  reloads the page into your language.
+- A group's page has **Calendars and task lists** with **New calendar or
+  list**; the window is headed by what it makes. **Add calendar account** calls
+  the type that also imports a file **Subscription or calendar file**.
+- An iPhone's lock is named "Face ID or Touch ID" or the iPhone's passcode in
+  the device list and in the iPhone app's Settings.
 
 ## 0.49.3 People, administration, backups and AI access
 
