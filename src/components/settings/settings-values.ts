@@ -11,7 +11,7 @@ import { binQueryOptions } from '@/lib/bin-api';
 import { exportApi, exportQueryKeys } from '@/lib/export-api';
 import { getOfflineSnapshotInfo } from '@/lib/offline';
 import { onAppEvent } from '@/lib/app-events';
-import { appNotifications } from '@/lib/platform';
+import { appNotifications, iosApp } from '@/lib/platform';
 import { DEFAULT_THEME, themeById } from '@/lib/theme';
 import { useLook } from '@/components/theme/use-look';
 import type { SettingsSectionId } from '@/components/settings/settings-sections';
@@ -21,6 +21,7 @@ import { t, tn } from '@/i18n';
 export const BIN_MODULES = ['calendar', 'contacts', 'recordings'] as const;
 
 const METHODS: Record<LockMethod, string> = { biometric: t('Fingerprint or face'), device_credential: t('Phone PIN'), pin: 'PIN' };
+const IPHONE_METHODS: Partial<Record<LockMethod, string>> = { biometric: t('Face ID or Touch ID'), device_credential: t('iPhone passcode') };
 
 
 /** This device refuses notifications: the browser's permission, or Android's inside the app. */
@@ -76,7 +77,7 @@ export function useSettingsValues(): Partial<Record<SettingsSectionId, string>> 
     security: devices?.length ? tn('{count} device', '{count} devices', devices.length) : undefined,
     notifications: blocked ? t('Blocked here') : undefined,
     appearance: look.id === DEFAULT_THEME ? (mode === 'dark' ? t('Dark') : t('Light')) : look.label,
-    'app-lock': lock.status === 'off' ? t('Off') : lock.status === 'setup' ? undefined : METHODS[lock.method.method],
+    'app-lock': lock.status === 'off' ? t('Off') : lock.status === 'setup' ? undefined : (iosApp() && IPHONE_METHODS[lock.method.method]) || METHODS[lock.method.method],
     offline: offlineCopy === null ? undefined : offlineCopy ? t('On') : t('Off'),
     // What was loaded before a lock came back stays in the cache: the lock decides again here.
     mail: mailShown && accounts?.length ? tn('{count} account', '{count} accounts', accounts.length) : undefined,

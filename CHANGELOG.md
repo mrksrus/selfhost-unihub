@@ -53,6 +53,8 @@ German texts, cut-off labels and wording. No database upgrade.
   "New group calendar" or "New group task list" accordingly.
 - **Add calendar account**: the type that also imports a calendar file is called
   **Subscription or calendar file**.
+- iPhone: the device list and the app's Settings name the lock "Face ID or
+  Touch ID" or the iPhone's passcode, not "fingerprint or face" or a phone PIN.
 
 ## 0.49.3 People, administration, backups and AI access
 

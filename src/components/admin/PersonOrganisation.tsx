@@ -210,7 +210,7 @@ export function PersonDevices({ person }: { person: Person }) {
               label={<span className="flex min-w-0 items-center gap-2"><Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="min-w-0 break-words">{label}</span></span>}
               description={<>
                 <span className="block">{t('Last used {when} · signed in since {date}', { when: lastActiveLabel(device.last_seen_at), date: formatPattern(new Date(device.created_at), 'd MMM yyyy') })}</span>
-                <span className="block">{device.notifications ? t('{lock} · Notifications on', { lock: describeDeviceLock(device.lock, modules) }) : t('{lock} · Notifications off', { lock: describeDeviceLock(device.lock, modules) })}</span>
+                <span className="block">{device.notifications ? t('{lock} · Notifications on', { lock: describeDeviceLock(device, modules) }) : t('{lock} · Notifications off', { lock: describeDeviceLock(device, modules) })}</span>
               </>}>
               {manage && <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" aria-label={t('Sign out {label}', { label })}
                 onClick={() => setEnding({ userId: person.id, deviceId: device.id, label })}>{t('Sign out')}</Button>}

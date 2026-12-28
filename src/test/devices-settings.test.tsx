@@ -22,6 +22,14 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('Settings → Security → Devices', () => {
 
+  it('names each phone\'s own way to unlock', async () => {
+    const iphone: DeviceSummary = { ...phone, id: 'dev-iphone', kind: 'ios', app_version: '0.44.0', user_agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) UniHubiOS/0.44.0 (12)' };
+    vi.mocked(api.get).mockResolvedValue({ data: { devices: [laptop, phone, iphone] } });
+    mountSignedIn(<Devices />);
+    expect(await screen.findByText('App lock: Face ID or Touch ID, Mail and Contacts · Notifications on')).toBeInTheDocument();
+    expect(screen.getByText('App lock: fingerprint or face, Mail and Contacts · Notifications on')).toBeInTheDocument();
+  });
+
   it('keeps a device listed when the server refuses, and says why', async () => {
     vi.mocked(api.get).mockResolvedValue({ data: { devices: [laptop, phone] } });
     vi.mocked(api.delete).mockResolvedValue({ status: 404, error: 'Device not found', code: 'DEVICE_NOT_FOUND' });
