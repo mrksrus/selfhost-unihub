@@ -22,6 +22,8 @@ import ts from 'typescript';
 export const AREAS = ['shell', 'mail', 'calendar', 'todo', 'contacts', 'chat', 'recordings', 'settings', 'admin', 'security', 'organisation'];
 // Areas without German yet. It only shrinks; the release needs it empty.
 export const PENDING = new Set<string>();
+// Single texts without German yet, by their English. It only shrinks too.
+const KNOWN = new Set(['PIN changed', 'PIN set', 'PO box']);
 
 const AREA_RULES: [string, RegExp][] = [
   ['security', /^src\/(components\/security\/|pages\/AdminSecurity|lib\/security-api)/],
@@ -63,7 +65,8 @@ export function readsAsWords(text: string) {
     if (/[_./@=]|^[A-Z0-9-]+$|^[a-z]+[A-Z]|^[A-Z][a-z0-9]+[A-Z]/.test(core)) return false;
     return /^[A-Z][a-z]/.test(core);
   }
-  return /[A-Z][a-z]/.test(s) || /\b[a-z]{2,}\s+[a-z]{2,}\b/.test(s);
+  // The last: an acronym with one word ("PIN required", "2FA code"), but no date pattern.
+  return /[A-Z][a-z]/.test(s) || /\b[a-z]{2,}\s+[a-z]{2,}\b/.test(s) || /^[A-Z0-9]*[A-Z]{2,}s?\s+(?!y+\b)[a-z]{2,}\b/.test(s);
 }
 
 // What React renders for a JSX text: lines trimmed and joined by one space.
@@ -346,7 +349,7 @@ export function check(root: string, pending: Set<string> = PENDING) {
   for (const scan of tree.client) {
     problems.push(...scan.problems);
     if (pending.has(areaOf(scan.file))) continue;
-    for (const p of scan.places) problems.push(`${p.file}:${p.line}: text outside t(): ${quote(p.key)}`);
+    for (const p of scan.places) if (!KNOWN.has(p.key)) problems.push(`${p.file}:${p.line}: text outside t(): ${quote(p.key)}`);
     for (const line of scan.formats) problems.push(`${scan.file}:${line}: format dates and numbers with src/i18n/format.ts`);
   }
   const catalogues = clientCatalogues(root);

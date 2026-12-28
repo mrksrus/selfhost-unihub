@@ -130,8 +130,8 @@ test('sync keeps both sides of a catalogue conflict and refuses what it cannot r
 });
 
 test('words, not classes, keys or technical strings', () => {
-  for (const text of ['Cancel', 'Done.', 'joined the chat', 'Move to In progress']) assert.ok(readsAsWords(text), text);
-  for (const text of ['flex items-center gap-2', 'data-[state=open]:opacity-100 [&_svg]:size-3.5', 'application/json', 'MailPage', 'en-GB', 'GET', '/api/mail', 'd MMM yyyy']) assert.ok(!readsAsWords(text), text);
+  for (const text of ['Cancel', 'Done.', 'joined the chat', 'Move to In progress', 'AI access is off', 'PIN required', '2FA code']) assert.ok(readsAsWords(text), text);
+  for (const text of ['flex items-center gap-2', 'data-[state=open]:opacity-100 [&_svg]:size-3.5', 'application/json', 'MailPage', 'en-GB', 'GET', '/api/mail', 'd MMM yyyy', 'MMMM yyyy']) assert.ok(!readsAsWords(text), text);
 });
 
 test('server sentences and Android strings need German once their area is open', () => {
