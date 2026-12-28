@@ -7,7 +7,7 @@ import { db } from '../state';
 import { badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { log } from '../log';
 import { withTransaction } from './transactions';
-import { accessLevel, assertReach, grantsOn, setGrant, shareCounts } from './access';
+import { accessLevel, assertReach, grantsOn, setGrant, shareCounts, sharedNow } from './access';
 import { membershipOf } from './groups';
 import { isModuleEnabled } from './module-settings';
 import { recordAudit } from './audit';
@@ -295,13 +295,12 @@ async function sharedCalendarsOf(userId: string): Promise<SharedCalendarRef[]> {
  * organisation, so whoever it is shared with keeps it. Answers their ids.
  */
 async function leaveSharedCalendars(cx: SqlExecutor, userId: string, req: AuthRequest | null): Promise<string[]> {
-  // A share is given under its calendar's lock: with these held, a locking read sees every one.
+  // A share is given under its calendar's lock: with these held, sharedNow() sees every one.
   const [own] = await cx.execute<RowDataPacket[]>('SELECT id FROM calendar_calendars WHERE user_id = ? ORDER BY id FOR UPDATE', [userId]);
   const kept: string[] = [];
   for (const { id } of own) {
     const row = await lockCalendar(cx, String(id));
-    const [shares] = await cx.execute<RowDataPacket[]>("SELECT 1 FROM grants WHERE resource_kind = 'calendar' AND resource_id = ? LIMIT 1 LOCK IN SHARE MODE", [id]);
-    if (!row?.local || !shares.length) continue;
+    if (!row?.local || !await sharedNow(cx, { kind: 'calendar', id: row.id })) continue;
     await handOver(cx, row, null, userId, null);
     await recordAudit({ action: 'calendar.handed_over', actorId: userId, targetUserId: userId, req, details: { calendar: row.id, to: 'organisation' } }, cx);
     kept.push(row.id);
