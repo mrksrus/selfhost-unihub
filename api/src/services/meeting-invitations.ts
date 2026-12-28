@@ -63,6 +63,10 @@ export async function inviteGuests(userId: string, input: Record<string, unknown
         start: { dateTime: new Date(startMs).toISOString() }, end: { dateTime: new Date(endMs).toISOString() },
         reminders: { useDefault: false, overrides: reminders.map(minutes => ({ method: 'popup', minutes })) },
         ...(conference ? { conferenceData: { createRequest: { requestId: id, conferenceSolutionKey: { type: 'hangoutsMeet' } } } } : {}),
+      }).catch((error: { answered?: number }) => {
+        // The id is this invitation's own: Google has it from an earlier try whose answer was lost.
+        if (error.answered === 409) return { id, hangoutLink: undefined };
+        throw error;
       });
     if (!result.id) throw new Error('Unconfirmed meeting');
     return !conference || !!result.hangoutLink;

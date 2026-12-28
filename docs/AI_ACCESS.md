@@ -146,6 +146,11 @@ decision, as the responsibility note above says. Where the administrator's
 browser is set to a European time zone (`Europe/…`), the rule shows a note
 on the EU AI Act; the time zone is read in the browser and sent nowhere.
 
+An invitation whose sending the calendar's server did not confirm keeps its id:
+the assistant is told to make the same call again, and the server knows the
+invitation by the id, so it goes out once. The id is kept in memory for a day,
+so a restart of UniHub in between forgets it.
+
 Inside UniHub, a task given or a shared calendar changed through an assistant
 says so in its notification.
 

@@ -35,7 +35,7 @@ async function call<T>(login: Login, method: string, path: string, body?: unknow
   if (response.status === 403 && reasons.some(reason => reason === 'accessNotConfigured' || reason === 'SERVICE_DISABLED')) throw failure(API_OFF, 403, 'GOOGLE_CALENDAR_API_OFF');
   if (response.status === 401) throw failure('Google refused the sign-in of this mailbox. Sign in with Google again.', 409, 'GOOGLE_SIGN_IN_REFUSED');
   if (response.status >= 500 || response.status === 429) throw failure('Google could not be reached. Try again later.', 502, 'GOOGLE_UNREACHABLE');
-  throw failure('Google refused the change.', 403, 'GOOGLE_CALENDAR_REFUSED');
+  throw Object.assign(failure('Google refused the change.', 403, 'GOOGLE_CALENDAR_REFUSED'), { answered: response.status });
 }
 
 /**

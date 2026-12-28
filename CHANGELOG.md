@@ -63,6 +63,8 @@ Fixes for accounts, groups and Admin.
 - An invitation an AI assistant sends keeps to the longest title of 255
   characters with UniHub's mark in front; a longer one is refused instead of
   reaching the calendar's server.
+- An invitation sent again after its answer was lost does not go out twice, also
+  when an AI assistant sends it; Google Calendar no longer calls it refused.
 
 ## 0.49.2 Calendar and ToDo
 

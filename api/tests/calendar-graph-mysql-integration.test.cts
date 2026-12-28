@@ -283,10 +283,18 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
     assert.equal(await tool('calendar_create_item', { ...invite, title: 'x'.repeat(230) }), 'AI_TITLE_TOO_LONG', 'UniHub\'s mark counts in the 255 characters');
     assert.equal((await tool('calendar_create_item', invite)).submitted, true);
     assert.equal(writes().at(-1)?.body?.subject, '[AI assistant for Blair Member] Review with AI');
+    // The answer is lost: the same call again carries the same id, by which Microsoft knows it; a later invitation has its own.
+    const again = { ...invite, title: 'Lost answer' };
+    graph.loseNextCreate = true;
+    assert.equal(await tool('calendar_create_item', again), 'INTERNAL');
+    assert.equal((await tool('calendar_create_item', again)).submitted, true);
+    assert.equal((await tool('calendar_create_item', again)).submitted, true);
+    const ids = writes().filter(request => String(request.body?.subject).endsWith('Lost answer')).map(request => request.body!.transactionId);
+    assert.deepEqual([ids.length, ids[0] === ids[1], ids[1] === ids[2]], [3, true, false]);
     assert.equal(await tool('calendar_share_at_provider', { calendar_id, email: 'reader@example.test', role: 'read' }), 'AI_PROVIDER_SHARE_REFUSED');
     assert.equal((await policies({ 'ai.outgoing': 'drafts' })).status, 200);
     assert.equal(await tool('calendar_create_item', invite), 'AI_DRAFTS_ONLY');
-    assert.equal(writes().length, before + 1, 'one invitation went out');
+    assert.equal(writes().length, before + 4, 'nothing more went out');
     await sync();
   });
 

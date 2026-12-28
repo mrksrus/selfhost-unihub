@@ -177,13 +177,14 @@ test('a Google mailbox\'s token serves mail and calendar; "sign in again" only w
     const sent: { url: string; version: string | null; body: unknown }[] = [];
     // The test uses no CalDAV server. Do not start a network sync after the response.
     service.syncCalendarAccountInBackground = () => {};
-    let summary = 'Appointment';
+    let summary = 'Appointment', known = false;
     oauth.googleFetch = async (url: string, init: RequestInit) => {
       if (!url.startsWith('https://www.googleapis.com/calendar/v3/')) return originalFetch(url, init);
       if (init.method === 'GET') return Response.json({ items: [{ id: 'guestcopy', iCalUID: 'meeting-one', etag: '"rest-version"', summary,
         organizer: { email: 'host@example.test' }, attendees: [{ email: address, self: true, responseStatus: 'needsAction' }, { email: 'other@example.test' }],
         start: { dateTime: '2031-02-02T09:00:00Z' }, end: { dateTime: '2031-02-02T10:00:00Z' } }] });
       sent.push({ url, version: new Headers(init.headers).get('if-match'), body: JSON.parse(String(init.body)) });
+      if (known) return Response.json({ error: { errors: [{ reason: 'duplicate' }] } }, { status: 409 });
       return Response.json({ id: 'meeting-one', role: 'reader' });
     };
     try {
@@ -211,6 +212,13 @@ test('a Google mailbox\'s token serves mail and calendar; "sign in again" only w
       assert.equal(created.status, 200, JSON.stringify(created.body));
       assert.match(sent[1].url, /sendUpdates=all/);
       assert.equal((sent[1].body as FixtureValue).conferenceData.createRequest.conferenceSolutionKey.type, 'hangoutsMeet');
+      // Sent again after a lost answer: Google has the id, so it went out.
+      known = true;
+      const repeated = await client.request('POST', '/api/calendar/events', { calendar_id: calendar, title: 'Review',
+        start_time: '2031-02-02T09:00:00Z', end_time: '2031-02-02T10:00:00Z', invitation: invite });
+      assert.deepEqual([repeated.status, repeated.body.submitted], [200, true], JSON.stringify(repeated.body));
+      known = false;
+      sent.pop();
       const share = `/api/calendar/calendars/${calendar}/provider-share`;
       const recipient = { mailbox: address, email: 'reader@example.test' };
       assert.equal((await client.request('POST', share, { ...recipient, role: 'subjectAndLocation' })).status, 400);
