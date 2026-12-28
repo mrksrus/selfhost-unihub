@@ -151,6 +151,7 @@ test('a link does not switch a server in use by itself, and never names a develo
     await screenUntil('the check refusing the link\'s server', nodes => nodes.some(n => /^Could not reach this address/.test(n.text)), 60_000);
     assert.equal(savedServer(), saved, 'a server that failed the check is not used');
 
+    adb('shell', 'am', 'force-stop', PACKAGE);
     adb('shell', `am start -a android.intent.action.VIEW -d '${`unihub://connect?server=${encodeURIComponent('http://10.0.2.2:9')}`}' ${PACKAGE}`);
     await sleep(8000);
     const nodes = screenNodes();
