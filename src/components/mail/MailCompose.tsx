@@ -615,7 +615,7 @@ function RichToolbar({ compose, editorRef, attachments, features, className, scr
         <ListOrdered className="h-4 w-4" />
       </Button>
       <div className="h-5 w-px shrink-0 bg-border mx-1" />
-      <label className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md touch:h-10 touch:w-10 text-muted-foreground hover:bg-accent hover:text-accent-foreground" title={t('Text color')}>
+      <label className="relative inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md touch:h-10 touch:w-10 text-muted-foreground hover:bg-accent hover:text-accent-foreground" title={t('Text color')}>
         <Palette className="h-4 w-4" />
         <input
           type="color"

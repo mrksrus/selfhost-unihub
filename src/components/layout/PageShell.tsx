@@ -159,12 +159,12 @@ const widths = {
   full: 'max-w-none',
 } as const;
 
-/** The scrolling area below the header. Leaves room for the phone bottom bar and, under its last row, for a floating action. */
+/** The scrolling area below the header; `relative`, so what is placed absolutely in it scrolls with it. Leaves room for the phone bottom bar and, under its last row, for a floating action. */
 export function PageBody({ children, width = 'wide', className, padded = true }: {
   children: ReactNode; width?: keyof typeof widths; className?: string; padded?: boolean;
 }) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto pb-mobile-nav md:pb-0">
+    <div className="relative min-h-0 flex-1 overflow-y-auto pb-mobile-nav md:pb-0">
       <div className={cn('w-full group-has-[[data-floating-action]]/page:pb-24', widths[width], padded && 'px-4 py-5 md:px-6 md:py-6', className)}>{children}</div>
     </div>
   );
