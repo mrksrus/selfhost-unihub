@@ -137,7 +137,7 @@ export = defineRoutes({
           id: `recording:${recording.id}`,
           type: 'recording',
           title: recording.title,
-          subtitle: recording.description || isoDate(recording.recorded_at || recording.created_at) || tr(lang, 'Recording'),
+          subtitle: recording.description || '',
           href: `/recordings?search=${encodeURIComponent(q)}`,
           entity_id: recording.id,
           date: isoDate(recording.recorded_at || recording.created_at),

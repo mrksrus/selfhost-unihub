@@ -42,9 +42,9 @@ type SearchResult = {
   undated?: boolean;
 };
 
-// An event's or a task's second line: its day as elsewhere, in the person's zone; an all-day one without a time.
+// The second line of an event, a task or a recording without a description: its day as elsewhere, in the person's zone; an all-day one without a time.
 function secondLine(result: SearchResult, timezone: string | null) {
-  if (result.type !== 'calendar' && result.type !== 'todo') return result.subtitle;
+  if (result.type !== 'calendar' && result.type !== 'todo' && (result.type !== 'recording' || result.subtitle)) return result.subtitle;
   if (result.undated || !result.date) return t('No date');
   const day = new Date(result.date).getFullYear() === new Date().getFullYear() ? 'EEE d MMM' : 'EEE d MMM yyyy';
   if (result.all_day) return result.start_date ? formatPattern(parseISO(result.start_date), day) : formatEventTime(result.date, day, timezone);

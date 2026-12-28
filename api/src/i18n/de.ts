@@ -848,7 +848,6 @@ export default {
   'Reconciliation requires a Sync operation': 'Das Abgleichen braucht einen Vorgang im Abgleich-Modus',
   'Reconnect by providing and verifying the account credentials again.': 'Verbinde das Konto erneut, indem du die Zugangsdaten noch einmal eingibst und bestätigst.',
   'Record not found': 'Eintrag nicht gefunden',
-  'Recording': 'Aufnahme',
   'Recording chunk failed its integrity check. Please retry the upload.': 'Ein Teil der Aufnahme hat die Integritätsprüfung nicht bestanden. Versuche den Upload erneut.',
   'Recording exceeds the 500 MB limit': 'Die Aufnahme überschreitet die Grenze von 500\u00a0MB',
   'Recording not found': 'Aufnahme nicht gefunden',
