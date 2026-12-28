@@ -55,6 +55,9 @@ Fixes for accounts, groups and Admin.
   fails is asked again.
 - An AI assistant can change a contact it has read; sending back what it was
   given was refused.
+- An AI assistant can move one date of a repeating event or the whole series to
+  the bin; before, it was offered choices the server refused, and on a synced
+  calendar it removed one date and reported the series gone.
 
 ## 0.49.2 Calendar and ToDo
 

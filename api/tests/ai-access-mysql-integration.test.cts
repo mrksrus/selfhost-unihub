@@ -549,6 +549,17 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.equal((await query('SELECT title FROM recordings WHERE id = ?', [caseyMemo.id]))[0].title, 'Casey memo');
   assert.equal((await query('SELECT COUNT(*) AS n FROM contacts WHERE id = ?', [caseyContact]))[0].n, 1);
 
+  // One date of a series, or all of it, to the bin.
+  const weekly = new Date(Date.now() + 2 * 86_400_000);
+  const repeating = await blair.request('POST', '/api/calendar/events', { title: 'Weekly review', start_time: weekly.toISOString(), end_time: new Date(weekly.getTime() + 3_600_000).toISOString(), repeat: { freq: 'WEEKLY', count: 4 } });
+  assert.equal(repeating.status, 200, JSON.stringify(repeating.body));
+  const dates = () => query("SELECT id FROM calendar_events WHERE user_id = ? AND title = 'Weekly review' ORDER BY start_time", [ids.member]);
+  assert.equal((await dates()).length, 4);
+  assert.equal((await tool(mine, 'calendar_move_to_bin', { id: (await dates())[1].id, scope: 'occurrence' })).bin_item_ids?.length, 1);
+  assert.equal((await dates()).length, 3);
+  assert.equal((await tool(mine, 'calendar_move_to_bin', { id: (await dates())[0].id, scope: 'series' })).bin_item_ids?.length, 1);
+  assert.equal((await dates()).length, 0);
+
   // A shared calendar follows its permission; a member who left loses it.
   const share = (permission: string) => alex.request('PUT', `/api/calendar/calendars/${alexEvent.calendar_id}/shares`, { principal: { kind: 'group', id: support }, permission });
   assert.equal((await share('read')).status, 200);

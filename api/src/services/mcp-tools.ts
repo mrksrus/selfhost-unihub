@@ -283,7 +283,7 @@ const TOOLS: Tool[] = [
     description: 'Moves an event or task to another calendar or task list. A move between servers can stay pending until the new server confirms it.',
     run: async (args, { route }) => route('POST /api/calendar/events/:id/move', { params: { id: String(args.id) }, body: { calendar_id: args.calendar_id } }) },
   { name: 'calendar_move_to_bin', title: 'Move an event or task to the bin', module: 'calendar', need: 'read_write', destructive: true,
-    input: object({ id: id('event or task'), scope: { type: 'string', enum: ['this', 'following', 'all'], description: 'For one date of a repeating series: this date, this and the following, or the whole series.' } }, ['id']),
+    input: object({ id: id('event or task'), scope: { type: 'string', enum: ['occurrence', 'series'], description: 'For a date of a repeating event: occurrence moves only this date to the bin (also when left out), series the whole series with all its dates.' } }, ['id']),
     description: 'Moves an event or task to the bin, where the person can restore it. A synced event is removed at its calendar server too. Nothing is deleted for good.',
     run: async (args, { route }) => route('DELETE /api/calendar/events/:id', { params: { id: String(args.id) }, query: { scope: args.scope } }) },
   { name: 'calendar_share_candidates', title: 'Find people to share with', module: 'calendar', need: 'read',
