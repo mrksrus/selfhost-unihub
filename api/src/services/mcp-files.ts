@@ -103,7 +103,7 @@ async function textOfFile(file: string, html: boolean): Promise<FileText> {
   if (written.includes('\0')) throw refuse(415, 'AI_ATTACHMENT_UNSUPPORTED', 'This file says it is text but is not. The person can open it in UniHub.'); // i18n-skip: the model reads it
   const text = html ? textOf(written.slice(0, HTML_CHARS)) : written;
   // A copy: a slice would keep the whole file in memory with it.
-  return { text: structuredClone(text.slice(0, boundary(text, FILE_CHARS))), truncated: text.length > FILE_CHARS || (html && written.length > HTML_CHARS) };
+  return { text: Buffer.from(text.slice(0, boundary(text, FILE_CHARS)), 'utf16le').toString('utf16le'), truncated: text.length > FILE_CHARS || (html && written.length > HTML_CHARS) };
 }
 
 /** The picture as a JPEG of the size models look at, without its place and camera data; refused by its header before a pixel is decoded. */

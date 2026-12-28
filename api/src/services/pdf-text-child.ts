@@ -16,12 +16,14 @@ async function read(root: string, maxPages: number, maxChars: number): Promise<P
       cMapUrl: `${path.join(root, 'cmaps')}/`, cMapPacked: true,
     }).promise;
     if (document.numPages > maxPages) return { problem: 'pages' };
+    // Reading the annotations of a long document full of links takes seconds: only where there is a form.
+    const form = await document.getFieldObjects();
     let text = '';
     for (let number = 1; number <= document.numPages && text.length <= maxChars; number++) {
       const page = await document.getPage(number);
       for (const item of (await page.getTextContent()).items) if ('str' in item) text += item.str + (item.hasEOL ? '\n' : '');
       // What a person filled into a form is not part of the page's text; buttons of one choice repeat its value.
-      const filled = (await page.getAnnotations()).flatMap(({ alternativeText, fieldName, fieldValue }) =>
+      const filled = (form ? await page.getAnnotations() : []).flatMap(({ alternativeText, fieldName, fieldValue }) =>
         [fieldValue].flat().filter(value => typeof value === 'string' && value.trim()).map(value => `${alternativeText || fieldName}: ${value}`));
       if (filled.length) text += `\n${[...new Set(filled)].join('\n')}`;
       text += '\n\n';

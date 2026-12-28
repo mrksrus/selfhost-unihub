@@ -71,7 +71,7 @@ function buildPersonalServer(caller: AiCaller, original: IncomingMessage) {
     const content = await tool.run(args, context(module));
     // A file can wait in line for a minute: the connection and its levels are checked again before it goes out.
     const now = await aiCaller(original.headers.authorization);
-    if (!now || await toolRefusal(now, module, tool.need)) throw forbidden('AI_ACCESS_CHANGED', 'This connection lost its access while UniHub prepared the file.'); // i18n-skip: the model reads it
+    if (!now || await toolRefusal(now, module, tool.need)) throw forbidden('AI_ACCESS_CHANGED', 'This connection lost its access, or its token ran out, while UniHub prepared the file. Ask once more.'); // i18n-skip: the model reads it
     return content;
   });
   return server;
