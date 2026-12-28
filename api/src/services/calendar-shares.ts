@@ -20,6 +20,8 @@ import { groupExists, groupMemberIds, groupNames, membershipOf } from './groups'
 import { log } from '../log';
 import { publishCalendarChanged } from './realtime';
 import { resolvePolicy } from './settings';
+import { currentLanguage } from '../i18n/language';
+import { calendarName } from './built-in-names';
 
 // Shared, group and organisation calendars (F4): shares at five levels, a
 // person's own view of a calendar they reach, and the calendars no person
@@ -396,13 +398,14 @@ function calendarInput(input: unknown, { partial = false } = {}) {
 
 /** The calendars by name and counts, never their content; with `ids`, only those. */
 async function summaries(where: string, params: string[], executor: SqlExecutor = db): Promise<SharedCalendarSummary[]> {
-  const [rows] = await executor.execute<RowDataPacket[]>(`SELECT c.id, c.name, c.color, c.user_id, c.group_id, c.archived_at, c.deleted_at, c.created_at, u.full_name, u.email,
+  const [rows] = await executor.execute<RowDataPacket[]>(`SELECT c.id, c.name, c.external_id, c.color, c.user_id, c.group_id, c.archived_at, c.deleted_at, c.created_at, u.full_name, u.email,
       (SELECT COUNT(*) FROM calendar_events e WHERE e.calendar_id = c.id) AS event_count
     FROM calendar_calendars c LEFT JOIN users u ON u.id = c.user_id WHERE ${where} ORDER BY c.name, c.id`, params);
   const counts = await shareCounts('calendar', rows.map(row => String(row.id)), executor);
   const groups = await groupNames(rows.flatMap(row => row.group_id == null ? [] : [String(row.group_id)]), executor);
+  const lang = await currentLanguage();
   return rows.map(row => ({
-    id: String(row.id), name: String(row.name), color: String(row.color || '#2563eb'),
+    id: String(row.id), name: calendarName(lang, row), color: String(row.color || '#2563eb'),
     owner_kind: row.user_id != null ? 'user' : row.group_id != null ? 'group' : 'organisation',
     owner: row.user_id == null ? null : { id: String(row.user_id), full_name: row.full_name ?? null, email: String(row.email) },
     group: row.group_id == null ? null : { id: String(row.group_id), name: groups.get(String(row.group_id)) ?? '' },

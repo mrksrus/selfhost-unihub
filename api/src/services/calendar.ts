@@ -12,6 +12,7 @@ import { attachRanks } from './task-order';
 import { attachMoveState, refuseWhileMoving, refuseIfMoved, fenceTaskLocks } from './calendar-move-state';
 import type { WritebackIdentity } from './calendar-move-state';
 import { s, trMaybe, type Lang } from '../i18n';
+import { calendarAccountName, calendarName } from './built-in-names';
 
 const CALENDAR_PROVIDER_DEFAULT_CAPABILITIES = {
   local: {
@@ -129,7 +130,7 @@ function serializeCalendarAccount(row: CalendarAccount & { mail_connected?: unkn
     user_id: row.user_id,
     provider,
     account_email: row.account_email || null,
-    display_name: row.display_name || null,
+    display_name: calendarAccountName(lang, row),
     username: row.username || null,
     discovery_url: row.discovery_url || null,
     base_url: row.base_url || null,
@@ -147,12 +148,12 @@ function serializeCalendarAccount(row: CalendarAccount & { mail_connected?: unkn
   };
 }
 
-function serializeCalendarCalendar(row: CalendarCalendar) {
+function serializeCalendarCalendar(row: CalendarCalendar, lang: Lang = 'en') {
   return {
     id: row.id,
     user_id: row.user_id,
     account_id: row.account_id,
-    name: row.name,
+    name: calendarName(lang, row),
     external_id: row.external_id || null,
     color: row.color || '#2563eb',
     is_visible: !!row.is_visible,
@@ -613,7 +614,7 @@ async function resolveCalendarDefaults(userId: string, executor: SqlExecutor = d
  * their view, with what each can take (GET /api/calendar/calendars and the AI
  * tool calendar_list_calendars, which reads without `create`: the person's own UniHub calendar is made on their first use of the app).
  */
-async function listCalendars(userId: string, { create = true } = {}) {
+async function listCalendars(userId: string, { create = true, lang = 'en' as Lang } = {}) {
   const shares = require('./calendar-shares') as typeof import('./calendar-shares');
   const providers = require('./calendar-providers') as typeof import('./calendar-providers');
   if (create) await ensureDefaultLocalCalendarForUser(userId);
@@ -639,7 +640,7 @@ async function listCalendars(userId: string, { create = true } = {}) {
     const writes = access.permission === 'edit' || access.permission === 'manage';
     if (!mine) {
       return {
-        ...serializeCalendarCalendar(row as CalendarCalendar),
+        ...serializeCalendarCalendar(row as CalendarCalendar, lang),
         is_visible: access.view.is_visible,
         color: access.view.color,
         account_provider: row.provider ?? 'local',
@@ -657,11 +658,11 @@ async function listCalendars(userId: string, { create = true } = {}) {
     }
     const choice = choices.get(row.id);
     return {
-      ...serializeCalendarCalendar(row as CalendarCalendar),
+      ...serializeCalendarCalendar(row as CalendarCalendar, lang),
       color: access.view.color,
       ...providers.colorFields(row.provider, ownColor.has(String(row.id))),
       account_provider: row.provider,
-      account_display_name: row.account_display_name || null,
+      account_display_name: calendarAccountName(lang, { provider: row.provider, display_name: row.account_display_name }),
       account_email: row.account_email || null,
       default_for_tasks: row.id === defaults.taskListId,
       default_for_events: row.id === defaults.calendarId,

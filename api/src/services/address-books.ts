@@ -21,6 +21,8 @@ import { attachContactPhoto, photoPath, withContactPhotoLock, writePhotoFiles } 
 import { recordDraft } from './contacts-import';
 import { utcIso as iso } from './sql';
 import { msg } from '../i18n';
+import { currentLanguage } from '../i18n/language';
+import { companyName } from './built-in-names';
 
 // Shared address books (F4): a book belongs to the organisation, its
 // creator manages it through a grant, and administrators with
@@ -72,7 +74,7 @@ async function companyBook(userId: string, executor: SqlExecutor = db): Promise<
     FROM users WHERE is_active = TRUE`);
   const limit = await directoryLimit(userId, executor);
   const people = limit ? (await listDirectory(userId, executor)).length : Number(row.people);
-  return { id: COMPANY, name: 'Company', description: limit, permission: 'read', contact_count: people, created_at: iso(row.created_at), updated_at: iso(row.updated_at) };
+  return { id: COMPANY, name: companyName(await currentLanguage()), description: limit, permission: 'read', contact_count: people, created_at: iso(row.created_at), updated_at: iso(row.updated_at) };
 }
 
 /** GET /api/address-books: Company, then the books a grant reaches the person through, by name. */
@@ -307,7 +309,7 @@ async function alsoIn(userId: string, contact: Pick<ContactRecord, 'emails' | 'p
   if (!emails.length && !phones.length) return [];
   const found: AlsoIn[] = [];
   const matches = (await listDirectory(userId)).some(entry => emails.includes(valueKey('email', entry.email)) || (!!entry.phone && phones.includes(valueKey('phone', entry.phone))));
-  if (matches) found.push({ book_id: COMPANY, name: 'Company' });
+  if (matches) found.push({ book_id: COMPANY, name: companyName(await currentLanguage()) });
   const books = await visible(userId, 'address_book');
   if (!books.length) return found;
   const list = (items: readonly string[]) => items.map(() => '?').join(', ');
@@ -324,7 +326,8 @@ async function withAlsoIn(userId: string, contact: ContactDetail): Promise<Conta
 
 /** For /api/search: matching entries of Company and the visible books, each naming its book. */
 async function searchBooks(userId: string, q: string, limit: number) {
-  const company = (await companyContacts(userId, { q, limit })).contacts.map(contact => ({ book: { id: COMPANY, name: 'Company' },
+  const name = companyName(await currentLanguage());
+  const company = (await companyContacts(userId, { q, limit })).contacts.map(contact => ({ book: { id: COMPANY, name },
     contact: { id: contact.id, display_name: contact.display_name, email: contact.emails[0]?.value ?? null, phone: contact.phones[0]?.value ?? null, company: null } }));
   const books = await visible(userId, 'address_book');
   if (!books.length) return company;

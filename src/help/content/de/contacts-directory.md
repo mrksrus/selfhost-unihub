@@ -9,7 +9,7 @@ search: Kollegen, Kolleginnen, Mitarbeiterliste, Mitarbeitende, Teamliste, Telef
 ## user
 
 1. Öffne **Kontakte**.
-2. Wähle unter **Geteilt** den Eintrag **Company**. Auf dem Telefon tippst du zuerst auf **Alle Kontakte** oder den Namen der Liste unter dem Seitentitel.
+2. Wähle unter **Geteilt** den Eintrag **Firma**. Auf dem Telefon tippst du zuerst auf **Alle Kontakte** oder den Namen der Liste unter dem Seitentitel.
 3. Wähle eine Person.
 
 Du siehst Name, E-Mail-Adresse, Telefonnummer, Position, Abteilung und Gruppen der Person. Ändern oder löschen kannst du hier keinen Eintrag. Jede Person füllt ihren eigenen aus.
@@ -34,7 +34,7 @@ Verwandt: [Einen Kontakt finden, anrufen oder anschreiben](help:contacts-find-ca
 
 ## admin
 
-Kontakte › Geteilt › **Company**. Jede Person pflegt ihren Eintrag unter Einstellungen › Profil › Firmenverzeichnis. Einen Eintrag korrigierst du unter Verwaltung › Personen › die Person › Firmenverzeichnis; der Hinweis lautet „Verzeichniseintrag von <Name> korrigiert“.
+Kontakte › Geteilt › **Firma**. Jede Person pflegt ihren Eintrag unter Einstellungen › Profil › Firmenverzeichnis. Einen Eintrag korrigierst du unter Verwaltung › Personen › die Person › Firmenverzeichnis; der Hinweis lautet „Verzeichniseintrag von <Name> korrigiert“.
 
 ### So funktioniert es
 

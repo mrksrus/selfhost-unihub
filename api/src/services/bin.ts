@@ -13,6 +13,7 @@ import { recordActivity } from './activity';
 import type { Activity } from './activity';
 import { msg, s, trMaybe } from '../i18n';
 import { currentLanguage } from '../i18n/language';
+import { calendarName } from './built-in-names';
 
 // The bin (0.28, D13, P-31): what a person deletes in UniHub that has no
 // trash of its own at a provider. Contacts, events and tasks (also those of a
@@ -367,19 +368,26 @@ async function listBin(userId: string, moduleInput?: unknown, beforeInput?: unkn
   const next_cursor = last && page.length < units.length ? cursorOf({ at: last.at, unit: last.unit }) : null;
   if (!page.length) return { items: [], retention, next_cursor: null };
   const order = new Map(page.map((unit, index) => [unit.unit, index]));
-  const [found] = await db.execute<(BinRow & { unit: string; provider: string | null; origin: string | null })[]>(
+  const [found] = await db.execute<(BinRow & { unit: string; provider: string | null; origin: string | null; mark: string | null; calendar_id: string | null })[]>(
     `SELECT id, module, item_type, title, reason, group_id, deleted_at, purge_after, ${UNIT} AS unit,
-       JSON_VALUE(payload, '$.provider') AS provider, JSON_VALUE(payload, '$.origin') AS origin
+       JSON_VALUE(payload, '$.provider') AS provider, JSON_VALUE(payload, '$.origin') AS origin,
+       JSON_VALUE(payload, '$.calendar.external_id') AS mark, JSON_VALUE(payload, '$.event.calendar_id') AS calendar_id
      FROM bin_items WHERE ${open} AND ${UNIT} IN (${placeholders(page)})
      ORDER BY deleted_at DESC, id`, [ownerId, ...enabled, ...page.map(unit => unit.unit)]);
   // A unit's items together, in the units' order.
   const rows = [...found].sort((a, b) => order.get(a.unit)! - order.get(b.unit)!);
   const { restoringBinItems } = require('./calendar-move') as typeof import('./calendar-move');
   const pending = only ? new Set<string>() : await restoringBinItems(db, userId);
+  // The calendar UniHub named reads in the reader's language (built-in-names.ts), as the entry's title and as where an entry came from.
+  const lang = await currentLanguage();
+  const from = rows.filter(row => row.origin === 'Default' && row.calendar_id).map(row => String(row.calendar_id));
+  const [named] = from.length ? await db.execute<RowDataPacket[]>(`SELECT id FROM calendar_calendars WHERE external_id = 'local-default' AND id IN (${placeholders(from)})`, from) : [[]];
+  const builtIn = new Set(named.map(row => String(row.id)));
   const items: BinItem[] = rows.map(row => ({
-    id: row.id, module: row.module, item_type: row.item_type, title: row.title, reason: row.reason, group_id: row.group_id,
+    id: row.id, module: row.module, item_type: row.item_type, title: row.item_type === 'calendar' ? calendarName(lang, { name: row.title, external_id: row.mark }) : row.title, reason: row.reason, group_id: row.group_id,
     deleted_at: iso(row.deleted_at), purge_after: shownPurgeAfter(row, retention),
-    provider: row.provider === 'caldav' ? 'caldav' : 'local', origin: row.origin || null,
+    provider: row.provider === 'caldav' ? 'caldav' : 'local',
+    origin: row.origin && builtIn.has(String(row.calendar_id)) ? calendarName(lang, { name: row.origin, external_id: 'local-default' }) : row.origin || null,
     ...(pending.has(row.id) ? { restoring: true as const } : {}),
   }));
   return { items, retention, next_cursor };

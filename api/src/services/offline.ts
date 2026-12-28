@@ -79,7 +79,7 @@ const groupByEvent = <T extends { event_id: string }>(rows: readonly T[]) => {
  * view, with their events as the calendar page shows them (free/busy
  * redacted, no tasks); a revoked calendar is gone from the next copy.
  */
-async function offlineReached(connection: SqlExecutor, userId: string) {
+async function offlineReached(connection: SqlExecutor, userId: string, lang: Lang) {
   const reached = await calendarsWithAccess(userId, [], connection);
   if (!reached.length) return { calendars: [], events: [] };
   const levels = new Map(reached.map(({ row, access }) => [String(row.id), access.permission]));
@@ -87,7 +87,7 @@ async function offlineReached(connection: SqlExecutor, userId: string) {
   const [rows] = await connection.execute<RowDataPacket[]>(`SELECT e.*, ${seriesKeySql('e')} AS series_key FROM calendar_events e
     WHERE e.calendar_id IN (${ids.map(() => '?').join(', ')}) ORDER BY e.start_time, e.id`, ids);
   return {
-    calendars: reached.map(({ row, access }) => ({ ...projectRows([serializeCalendarCalendar(row as unknown as CalendarCalendar)], SECTIONS.calendars)[0],
+    calendars: reached.map(({ row, access }) => ({ ...projectRows([serializeCalendarCalendar(row as unknown as CalendarCalendar, lang)], SECTIONS.calendars)[0],
       is_visible: access.view.is_visible, color: access.view.color, account_provider: 'local', default_for_tasks: false, default_for_events: false,
       write_block: atLeast(access.permission, 'edit') ? null : 'read_only', takes_undated_tasks: atLeast(access.permission, 'edit') && (!row.group_id || !!Number(row.auto_todo_enabled)),
       takes_assignees: atLeast(access.permission, 'read') && !!Number(row.auto_todo_enabled),
@@ -142,7 +142,7 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string, l
   // falls back to date order.
   // A move not finished yet shows as such offline too (move_pending).
   const own = await attachAssignees(await attachMoveState(userId, await attachRanks(userId, (await inCalendarColours(userId, data.events, connection)).map(row => serializeCalendarEvent(row, subtasks.get(row.id) || [], attendees.get(row.id) || [])), connection), connection), connection);
-  const reached = modules.get('calendar') ? await offlineReached(connection, userId) : { calendars: [], events: [] };
+  const reached = modules.get('calendar') ? await offlineReached(connection, userId, lang) : { calendars: [], events: [] };
   const events = [...own, ...reached.events];
   let attachmentRows: Record<string, unknown>[] = [];
   if (data.emails.length) {
@@ -177,11 +177,14 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string, l
   const local = new Set<unknown>(data.calendarAccounts.filter(row => row.provider === 'local').map(row => row.id));
   // An own calendar in the person's own colour where they have one (calendar-providers.ts).
   const ownViews = await viewsOfCalendars(userId, data.calendars.map(row => String(row.id)), connection);
+  // The calendar UniHub named reads in the reader's language; its external id (a provider's address on other calendars) stays out of the copy.
+  const [marked] = data.calendars.length ? await connection.execute<RowDataPacket[]>("SELECT id FROM calendar_calendars WHERE user_id = ? AND external_id = 'local-default'", [userId]) : [[]];
+  const builtIn = new Set(marked.map(row => String(row.id)));
   const snapshot = { version: 1, userId, savedAt: new Date().toISOString(), modules: moduleStates,
     pages: await getUserPages(userId, connection),
     contacts: (await loadContacts(connection, userId, data.contacts.map(row => String(row.id)))).map(contact => ({ ...contact, photo: null })), events,
     books: shared.books, directory: shared.directory,
-    calendars: [...projectRows(data.calendars.map(serializeCalendarCalendar), SECTIONS.calendars).map(row => ({ ...row,
+    calendars: [...projectRows(data.calendars.map(row => serializeCalendarCalendar({ ...row, external_id: builtIn.has(String(row.id)) ? 'local-default' : null }, lang)), SECTIONS.calendars).map(row => ({ ...row,
       color: ownViews.get(String(row.id))?.color ?? row.color, takes_assignees: local.has(row.account_id) && !!row.auto_todo_enabled })), ...reached.calendars],
     calendarAccounts: projectRows(data.calendarAccounts.map(row => serializeCalendarAccount(row, lang)), SECTIONS.calendarAccounts),
     mailAccounts: data.mailAccounts.map(row => ({ ...row, is_active: !!row.is_active })),

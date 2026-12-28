@@ -238,7 +238,10 @@ refusals, notifications and UniHub's own mails follow the person's
 language; a change reloads the page. German addresses people with "du".
 Dates and numbers follow the language. What people named themselves
 (calendars, folders, lists) is never translated; folders UniHub recognises
-by role show the role's name in the person's language. The phone apps' own
+by role show the role's name in the person's language, and so do the three
+names UniHub gives itself (the book "Company", the calendar account "Local
+Calendar" and its calendar "Default") while they are unchanged; nothing
+stored changes (2026-12-27, for 0.49.4). The phone apps' own
 screens follow the phone's language. Documentation, logs and the API's
 machine fields stay English.
 

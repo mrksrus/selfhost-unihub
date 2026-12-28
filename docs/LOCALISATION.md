@@ -43,6 +43,16 @@ Translated: every text UniHub itself writes on a page, in a refusal, a
 policy reason, a notification, a server mail, and the role names of system
 folders (Inbox, Sent, Trash), which the page names by role.
 
+Three names UniHub gives are stored in English and shown in the reader's
+language for as long as they are unchanged: the company directory's book
+"Company" (Firma), a person's built-in calendar account "Local Calendar"
+(Lokaler Kalender) and the calendar made with it, "Default" (Standard). The
+server puts them into the reader's language where it answers a page, a
+notification or an AI app (`api/src/services/built-in-names.ts`); Export my
+data keeps the stored name. The calendar is known by its mark
+`local-default`, so a second calendar somebody calls "Default" is their own
+word and stays as typed.
+
 Never translated:
 
 - Data a person typed or a provider sent: names, subjects, messages, the

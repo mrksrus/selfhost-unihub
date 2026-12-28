@@ -10,6 +10,7 @@ import { badRequest, forbidden } from '../http/errors';
 import { assertAllowed, policyForEveryone } from './settings';
 import { ensureDefaultLocalCalendarForUser, listCalendars } from './calendar';
 import { textOf } from './html-text';
+import { currentLanguage } from '../i18n/language';
 import { getRecordingForUser, serializeRecording } from './recordings';
 
 // The personal tools of /api/mcp (services/mcp.ts registers them). Each tool
@@ -223,7 +224,7 @@ const TOOLS: Tool[] = [
   { name: 'calendar_list_calendars', title: 'List calendars', module: 'calendar', need: 'read', input: NONE,
     description: 'The calendars and task lists the person has or that others share with them: id, name, whose it is (owner_kind: user, group or organisation; owner null when it is the person\'s own), the person\'s permission (manage, edit, contribute, read, titles, freebusy), whether it is shown, read_only, in_todo (its tasks show in ToDo), and account_email (the mailbox of an account calendar).',
     run: async (_args, { caller }) => ({
-      calendars: (await listCalendars(caller.userId, { create: false })).map(calendar => {
+      calendars: (await listCalendars(caller.userId, { create: false, lang: await currentLanguage() })).map(calendar => {
         const entry = calendar as Json & { owner?: { full_name?: string | null; email?: string | null } | null; group?: { name?: string } | null };
         return { id: entry.id, name: entry.name, permission: entry.permission, owner_kind: entry.owner_kind, owner: entry.owner ? entry.owner.full_name || entry.owner.email || null : null,
           group: entry.group?.name ?? null, is_visible: !!entry.is_visible, in_todo: !!entry.auto_todo_enabled, read_only: entry.write_block === 'read_only', provider: entry.account_provider ?? null,

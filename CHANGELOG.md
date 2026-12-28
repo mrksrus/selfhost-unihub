@@ -6,6 +6,15 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.49.4 German and wording
+
+German texts, cut-off labels and wording. No database upgrade.
+
+- The names UniHub gives are in your language: the address book **Company**
+  is **Firma** in German, and the calendar account **Local Calendar** with its
+  calendar **Default** are **Lokaler Kalender** and **Standard**. Nothing
+  stored changes, and a calendar you named yourself keeps its name.
+
 ## 0.49.3 People, administration, backups and AI access
 
 Fixes for accounts, groups, Admin, backups and AI access. No database upgrade.

@@ -416,7 +416,7 @@ export = {
     if (!userId) return { error: 'Unauthorized', status: 401 };
     if (!CALENDAR_MULTI_ENABLED) return { error: 'Calendar multi-account feature disabled', status: 503 };
     try {
-      const calendars = await listCalendars(userId);
+      const calendars = await listCalendars(userId, { lang: await currentLanguage() });
       return { calendars };
     } catch (error) {
       console.error('Get calendars error:', error);
@@ -536,7 +536,7 @@ export = {
       const fields = ['name', 'color', 'auto_todo_enabled'].filter(key => has(body, key) && !(key === 'name' && remote));
       if (fields.length) await recordActivity({ module: 'calendar', action: 'changed', itemType: 'calendar', ownerId: userId, itemId: id, resource: { kind: 'calendar', id }, details: { fields } });
       const [rows] = await db.execute<CalendarRecordRow[]>('SELECT * FROM calendar_calendars WHERE id = ? AND user_id = ? LIMIT 1', [id, userId]);
-      if (!remote) return { calendar: serializeCalendarCalendar(rows[0]) };
+      if (!remote) return { calendar: serializeCalendarCalendar(rows[0], await currentLanguage()) };
       const [[view]] = await db.execute<RowDataPacket[]>('SELECT color FROM calendar_views WHERE calendar_id = ? AND user_id = ? AND color IS NOT NULL', [id, userId]);
       return { calendar: { ...serializeCalendarCalendar(rows[0]), color: view?.color ?? rows[0].color, ...calendarProviders.colorFields(owner?.provider, !!view) } };
     } catch (error) {

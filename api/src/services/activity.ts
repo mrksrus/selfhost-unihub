@@ -7,6 +7,8 @@ import { db } from '../state';
 import { currentRequestId, log, requestOrigin } from '../log';
 import { badRequest } from '../http/errors';
 import { msg } from '../i18n';
+import { currentLanguage } from '../i18n/language';
+import { calendarName } from './built-in-names';
 
 // The Activity log: what people, mail rules, the sync and background jobs
 // changed, recorded at the services' write functions while the policy
@@ -123,7 +125,7 @@ interface ActivityRow extends RowDataPacket {
   id: string; created_at: Date | string; owner_id: string | null; owner_email: string | null; owner_name: string | null;
   actor_id: string | null; actor_email: string | null; actor_name: string | null; source: ActivitySource; ip_address: string | null; device_id: string | null;
   module: ActivityModule; action: ActivityAction; item_type: string; item_id: string | null; item_count: number; item_ids: unknown;
-  from_ref: string | null; to_ref: string | null; from_label: string | null; to_label: string | null; resource_kind: ActivityResourceKind | null; resource_id: string | null; request_id: string | null; details: unknown;
+  from_ref: string | null; to_ref: string | null; from_label: string | null; to_label: string | null; from_mark: string | null; to_mark: string | null; resource_kind: ActivityResourceKind | null; resource_id: string | null; request_id: string | null; details: unknown;
 }
 
 interface ActivityQuery {
@@ -164,10 +166,11 @@ async function listEntries(where: string, values: unknown[], query: ActivityQuer
   }
   // A calendar's or list's current name for its id in from/to (null once it is gone).
   const [rows] = await db.query<ActivityRow[]>(`SELECT a.*, o.email AS owner_email, o.full_name AS owner_name, u.email AS actor_email, u.full_name AS actor_name,
-      cf.name AS from_label, ct.name AS to_label
+      cf.name AS from_label, ct.name AS to_label, cf.external_id AS from_mark, ct.external_id AS to_mark
     FROM activity_log a LEFT JOIN users o ON o.id = a.owner_id LEFT JOIN users u ON u.id = a.actor_id
       LEFT JOIN calendar_calendars cf ON a.module = 'calendar' AND cf.id = a.from_ref LEFT JOIN calendar_calendars ct ON a.module = 'calendar' AND ct.id = a.to_ref
     WHERE ${conditions.join(' AND ')} ORDER BY a.created_at DESC, a.id DESC LIMIT ${size + 1}`, values);
+  const lang = await currentLanguage();
   const entries: ActivityEntry[] = rows.slice(0, size).map(row => ({
     id: row.id,
     created_at: new Date(row.created_at).toISOString(),
@@ -183,7 +186,7 @@ async function listEntries(where: string, values: unknown[], query: ActivityQuer
     item_ids: json(row.item_ids),
     from_ref: row.from_ref,
     to_ref: row.to_ref,
-    ...(row.module === 'calendar' ? { from_label: row.from_label, to_label: row.to_label } : {}),
+    ...(row.module === 'calendar' ? { from_label: row.from_label && calendarName(lang, { name: row.from_label, external_id: row.from_mark }), to_label: row.to_label && calendarName(lang, { name: row.to_label, external_id: row.to_mark }) } : {}),
     resource: row.resource_kind && row.resource_id ? { kind: row.resource_kind, id: row.resource_id } : null,
     request_id: row.request_id,
     details: json(row.details),

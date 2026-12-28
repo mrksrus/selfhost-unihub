@@ -48,6 +48,24 @@ test('the server answers, notifies and mails in each person\'s language', { skip
     assert.equal(signin.body.language, 'de', 'a sign-in tells the page the person\'s own language');
   });
 
+  await t.test('the names UniHub gives read in the reader\'s language; a name a person typed never does', async () => {
+    // blair reads German and alex English (above).
+    const shown = async (client: Client) => {
+      const calendars = (await client.request('GET', '/api/calendar/calendars')).body.calendars.map((calendar: FixtureValue) => [calendar.name, calendar.account_display_name]);
+      const [account] = (await client.request('GET', '/api/calendar/accounts')).body.accounts;
+      return { calendars, account: account.display_name, book: (await client.request('GET', '/api/address-books')).body.books[0].name, accountId: account.id };
+    };
+    const german = await shown(blair);
+    assert.deepEqual([german.calendars, german.account, german.book], [[['Standard', 'Lokaler Kalender']], 'Lokaler Kalender', 'Firma']);
+    const english = await shown(alex);
+    assert.deepEqual([english.calendars, english.account, english.book], [[['Default', 'Local Calendar']], 'Local Calendar', 'Company']);
+    // A second calendar the person calls "Default" is their own word.
+    assert.equal((await blair.request('POST', '/api/calendar/calendars', { account_id: german.accountId, name: 'Default' })).status, 200);
+    assert.deepEqual((await shown(blair)).calendars.map(([name]: string[]) => name).sort(), ['Default', 'Standard']);
+    const [stored] = await pool.query<RowDataPacket[]>('SELECT name FROM calendar_calendars WHERE user_id = ?', [ids.member]);
+    assert.deepEqual(stored.map(row => row.name), ['Default', 'Default'], 'nothing stored changes');
+  });
+
   await t.test('with "auto" the page\'s language applies and is kept as the one last seen; without one the last seen applies', async () => {
     assert.equal(await refused(casey, lang('de')), GERMAN);
     assert.equal(await seen(ids.stranger), 'de');

@@ -6,6 +6,8 @@ import { isModuleEnabled } from './module-settings';
 import { assertMayChangeAdmin } from './invites';
 import { managedBooksOf } from './address-books';
 import { sharedCalendarsOf } from './calendar-ownership';
+import { currentLanguage } from '../i18n/language';
+import { calendarAccountName } from './built-in-names';
 
 // The administrator's path for one person (F13, accounts.admin_manage): a
 // policy that forbids the person an action never makes it impossible. Each
@@ -55,6 +57,7 @@ async function personAccounts(userId: string): Promise<AdminUserAccountsResponse
     db.execute<RowDataPacket[]>(`SELECT id, provider, account_email, display_name, is_active, sync_status, last_synced_at, mail_account_id
       FROM calendar_accounts WHERE user_id = ? ORDER BY created_at, id`, [userId]),
   ]);
+  const lang = await currentLanguage();
   return {
     user_id: userId,
     mail_accounts: mail.map((row): AdminMailAccount => ({
@@ -63,7 +66,7 @@ async function personAccounts(userId: string): Promise<AdminUserAccountsResponse
       is_active: !!Number(row.is_active), sync_status: row.sync_status ?? null, last_synced_at: iso(row.last_synced_at), disconnected_at: iso(row.disconnected_at),
     })),
     calendar_accounts: calendar.map((row): AdminCalendarAccount => ({
-      id: row.id, provider: row.provider, account_email: row.account_email ?? null, display_name: row.display_name ?? null,
+      id: row.id, provider: row.provider, account_email: row.account_email ?? null, display_name: calendarAccountName(lang, row),
       is_active: !!Number(row.is_active), sync_status: row.sync_status ?? null, last_synced_at: iso(row.last_synced_at), mail_account_id: row.mail_account_id ?? null,
     })),
     managed_books: await managedBooksOf(userId),

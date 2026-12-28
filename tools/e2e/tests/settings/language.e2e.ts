@@ -48,12 +48,12 @@ test('the default language reaches a device set to neither language, a person\'s
     await signInButton.click();
     await french.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Kalender/ }).first().waitFor({ timeout: TIMEOUT });
 
-    // The week's label beside the all-day events is whole in German too.
+    // The week's label beside the all-day events is whole in German too; the strip carries the built-in calendar's German name.
     const day = new Date().toISOString().slice(0, 10);
     ok(await api('POST', '/api/calendar/events', { title: 'Betriebsausflug', all_day: true, start_time: `${day}T00:00:00.000Z`, end_time: `${day}T23:59:00.000Z` }), 'an all-day event');
     await french.goto(`${stack.url}/calendar`);
     await french.getByRole('radio', { name: 'Woche', exact: true }).click();
-    const label = french.getByRole('region', { name: 'Default' }).getByText('Ganztägig', { exact: true });
+    const label = french.getByRole('region', { name: 'Standard' }).getByText('Ganztägig', { exact: true });
     await label.waitFor({ timeout: TIMEOUT });
     expect(await label.evaluate(element => {
       const text = document.createRange();

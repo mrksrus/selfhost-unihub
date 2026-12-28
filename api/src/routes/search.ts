@@ -102,7 +102,7 @@ export = defineRoutes({
         ...shared.map(({ book, contact }) => ({
           id: `contact:${book.id}:${contact.id}`,
           type: 'contact',
-          title: contact.display_name || 'Contact',
+          title: contact.display_name || tr(lang, 'Contact'),
           subtitle: [book.name, contact.email || contact.company || contact.phone].filter(Boolean).join(' • '),
           href: `/contacts?book=${encodeURIComponent(book.id)}&search=${encodeURIComponent(q)}`,
           entity_id: contact.id,
