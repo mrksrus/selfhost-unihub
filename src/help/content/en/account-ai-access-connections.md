@@ -31,6 +31,8 @@ A connection also ends on its date, and when you change your password or sign ou
 
 An email the app sends starts with "An AI assistant sent this message on behalf of …". Your administrator can change that. A draft that you open and send yourself has no such line.
 
+An app can listen to a recording of up to 8 MiB, about 9 minutes at 128 kbit/s. A larger one it gets without the sound.
+
 No app can delete for good, empty the bin or change your password.
 
 Related: [Connect an AI app to your UniHub](help:account-ai-access) · [Get back something you deleted](help:account-bin)

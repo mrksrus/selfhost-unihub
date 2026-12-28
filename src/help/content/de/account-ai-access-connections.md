@@ -31,6 +31,8 @@ Eine Verbindung endet auch am festgelegten Tag und wenn du dein Passwort änders
 
 Eine E-Mail, die die App sendet, beginnt mit „Ein KI-Assistent hat diese Nachricht im Auftrag von … gesendet.“ Deine Administration kann das ändern. Ein Entwurf, den du selbst öffnest und sendest, hat diese Zeile nicht.
 
+Eine App kann eine Aufnahme bis 8 MiB anhören, das sind etwa 9 Minuten bei 128 kbit/s. Von einer größeren bekommt sie nur die Angaben, nicht den Ton.
+
 Keine App kann endgültig löschen, den Papierkorb leeren oder dein Passwort ändern.
 
 Verwandt: [Eine KI-App mit deinem UniHub verbinden](help:account-ai-access) · [Etwas Gelöschtes zurückholen](help:account-bin)
