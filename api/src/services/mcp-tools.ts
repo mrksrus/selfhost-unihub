@@ -115,7 +115,10 @@ async function assertAccount(args: Args, { caller }: Context) {
 async function assertFolder({ folder }: Args, { caller }: Context) {
   if (!folder || ['all', 'starred', 'snoozed'].includes(String(folder))) return;
   const wanted = String(folder).toLowerCase();
-  if (!(await loadMailFoldersForUser(caller.userId)).some(({ slug }) => slug.toLowerCase() === wanted)) throw notFound('NOT_FOUND', 'Folder not found');
+  if ((await loadMailFoldersForUser(caller.userId)).some(({ slug }) => slug.toLowerCase() === wanted)) return;
+  // A folder only old mail names is listed too, without a row of its own.
+  const [[mail]] = await db.execute<RowDataPacket[]>('SELECT id FROM emails WHERE user_id = ? AND folder = ? LIMIT 1', [caller.userId, String(folder)]);
+  if (!mail) throw notFound('NOT_FOUND', 'Folder not found');
 }
 async function assertCalendars(wanted: unknown[], { caller }: Context) {
   if (!wanted.length) return;
@@ -378,7 +381,7 @@ const TOOLS: Tool[] = [
   { name: 'calendar_update_item', title: 'Change an event or task', module: 'calendar', need: 'read_write', destructive: true,
     input: object({ id: id('event or task'), title: str('A new title.', { minLength: 1, maxLength: 255 }), start_time: str('A new start (ISO 8601).'), end_time: str('A new end (ISO 8601).'),
       all_day: bool('All day or not; all day, start and end are midnights with the person\'s own UTC offset, not Z.'), description: str('New notes.', NOTES), location: str('A new place.', { maxLength: 500 }) }, ['id']),
-    description: 'Changes the fields you send of an event or task; the others stay. A task without a date gets one with start_time and end_time together. One date of a repeating series changes that date.',
+    description: 'Changes the fields you send of an event or task; the others stay. A task without a date (is_todo_only) gets one with start_time and end_time together: leave both out to keep it without one, also when it was read with times. One date of a repeating series changes that date.',
     run: async (args, { caller, route }) => {
       assertTimes(args, 'start_time', 'end_time');
       const params = { id: String(args.id) }, body: Json = pick(args, ['title', 'start_time', 'end_time', 'all_day', 'description', 'location']);

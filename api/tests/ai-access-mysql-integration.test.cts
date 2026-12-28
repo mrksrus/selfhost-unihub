@@ -600,6 +600,9 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   await pool.execute("INSERT INTO mail_folders (id, user_id, mail_account_id, slug, display_name) VALUES (UUID(), ?, ?, 'casey_only', 'Casey only')", [ids.stranger, caseyAccount]);
   for (const folder of ['no_such_folder', 'casey_only']) assert.equal((await tool(mine, 'mail_search_messages', { folder })).refused, 'NOT_FOUND', folder);
   assert.deepEqual((await tool(mine, 'mail_search_messages', { folder: 'INBOX' })).messages.map((row: FixtureValue) => row.id), [blairMail]);
+  await pool.execute("UPDATE emails SET folder = 'old_projects', is_legacy = TRUE WHERE id = ?", [blairMail]);
+  assert.deepEqual((await tool(mine, 'mail_search_messages', { folder: 'old_projects' })).messages.map((row: FixtureValue) => row.id), [blairMail], 'a folder only old mail names');
+  await pool.execute("UPDATE emails SET folder = 'inbox', is_legacy = FALSE WHERE id = ?", [blairMail]);
   for (const folder of ['drafts', 'starred', 'all']) assert.equal((await tool(mine, 'mail_search_messages', { folder })).refused, undefined, folder);
   const week = { start: new Date(Date.now()).toISOString(), end: new Date(Date.now() + 7 * 86_400_000).toISOString() };
   for (const wanted of [crypto.randomUUID(), caseyEvent.calendar_id]) {
