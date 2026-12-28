@@ -98,8 +98,14 @@ class MainActivity : Activity() {
     // through connecting and signing in; the lock keeps it behind the cover.
     private var compose: String? = null
     private var composeAfterSignIn = false
+    // The page at `compose` has loaded; what the page before it still reports does not count as having moved on.
+    private var composeLoaded = false
     // What another app shared (Share), read by the page at Share.PATH; it waits like an email link's composer.
     private var shared: Share? = null
+    // The last share, which a next one joins until the page has asked for it and SHARE_JOIN_MS passed: loading
+    // the page again would lose what it had just begun with it.
+    private var joinable: Share? = null
+    private var sharedTakenAt: Long? = null
     private val shareReader by lazy { Share.Reader(this) }
     // Chat is never captured: no screenshots and no recent-apps picture while the page is under /chat.
     private var inChat = false
@@ -116,6 +122,7 @@ class MainActivity : Activity() {
         applyLockWindow()
         if (saved != null) PageTheme.saved(this)?.let { (dark, background) -> applyTheme(dark, background) }
         shared = if (savedInstanceState == null) Share.from(intent, FileActions.authority(this)) else Share.restore(savedInstanceState)
+        joinable = shared
         compose = if (savedInstanceState != null) savedInstanceState.getString(STATE_COMPOSE) else if (shared != null) Share.PATH else mailtoPath(intent)
         val opened = notificationPath(intent, saved)?.takeIf { savedInstanceState == null }
         if (saved != null) showWeb(saved, savedInstanceState, opened) else showConnect()
@@ -132,12 +139,18 @@ class MainActivity : Activity() {
         // A tapped notification of a locked app opens behind the cover; the page asks first.
         lockCheck()
         notificationPath(intent, server)?.let { path -> if (server != null) openInPage(server, path) }
-        val share = Share.from(intent, FileActions.authority(this))
+        val share = Share.from(intent, FileActions.authority(this))?.let { next ->
+            val waiting = joinable?.takeIf { sharedTakenAt.let { taken -> taken == null || SystemClock.elapsedRealtime() - taken < SHARE_JOIN_MS } }
+            waiting?.plus(next) ?: next
+        }
         (if (share != null) Share.PATH else mailtoPath(intent))?.let { path ->
             shareReader.release()
             shared = share
+            joinable = share
+            sharedTakenAt = null
             compose = path
             composeAfterSignIn = false
+            composeLoaded = false
             if (server != null) webView?.loadUrl(server + path)
         }
     }
@@ -369,7 +382,10 @@ class MainActivity : Activity() {
         }, onNotifications = { action, answer -> notifications(server, action, answer) },
             onAppLock = { data, answer -> appLock(server, data, answer) },
             onCall = { data, answer -> call(server, data, answer) },
-            onShared = { data, answer -> shareReader.answer(shared, data, answer) })
+            onShared = { data, answer ->
+                if (shared != null) sharedTakenAt = SystemClock.elapsedRealtime()
+                shareReader.answer(shared, data, answer)
+            })
         pageBridge.attach(web)
         bridge = pageBridge
 
@@ -394,6 +410,7 @@ class MainActivity : Activity() {
                 hideError()
                 pageBridge.cancelFiles()
                 filePick.cancel()
+                if (compose?.let { atCompose(it, url) } == true) composeLoaded = true
             }
 
             // Also after signing in, which changes the page without loading one.
@@ -412,26 +429,30 @@ class MainActivity : Activity() {
                 }
                 // The page reads the link (or the share) and moves on; a sign-in page in between brings it back after.
                 compose?.let { path ->
-                    val shown = url?.let(Uri::parse)
                     when {
                         isSignInPage(url) -> composeAfterSignIn = true
                         // The page itself brings the composer (or the share) back after signing in.
-                        shown != null && (if (path == Share.PATH) shown.path == Share.PATH else shown.getQueryParameter("action") == "compose") ->
+                        atCompose(path, url) -> {
+                            if (composeAfterSignIn) composeLoaded = true
                             composeAfterSignIn = false
+                        }
                         composeAfterSignIn -> {
                             composeAfterSignIn = false
                             view.loadUrl(server + path)
                         }
-                        else -> {
+                        composeLoaded -> {
                             compose = null
                             // Offered once: what was shared goes once the page has left it.
                             if (shared != null) {
                                 shared = null
                                 shareReader.release()
+                                // The composer has it, but no draft of it yet.
+                                if (atCompose("", url)) sharedTakenAt = SystemClock.elapsedRealtime() else joinable = null
                             }
                         }
                     }
                 }
+                if (isSignInPage(url) && shared == null) joinable = null
                 offerContacts(server)
                 offerNotifications(server)
                 resumeNotifications()
@@ -870,6 +891,12 @@ class MainActivity : Activity() {
         view.requestApplyInsets()
     }
 
+    // Whether the page shows [path]: the share page, or for an email link the composer.
+    private fun atCompose(path: String, url: String?): Boolean {
+        val shown = url?.let(Uri::parse) ?: return false
+        return if (path == Share.PATH) shown.path == Share.PATH else shown.getQueryParameter("action") == "compose"
+    }
+
     private fun isSignInPage(url: String?) =
         url != null && Uri.parse(url).path.let { it == "/auth" || it?.startsWith("/auth/") == true }
 
@@ -1268,6 +1295,7 @@ class MainActivity : Activity() {
         private const val REQUEST_BACKGROUND = 5
         private const val REQUEST_CALL_MICROPHONE = 6
         private const val CONTACTS_CHECK_INTERVAL_MS = 15_000L
+        private const val SHARE_JOIN_MS = 10_000L
         private const val STATE_CONNECT_ASKED = "connectAsked"
         private const val STATE_COMPOSE = "compose"
         // What the page may ask of WebBridge, announced in the user agent:
