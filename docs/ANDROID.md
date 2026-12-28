@@ -32,7 +32,8 @@ its own connection to the server (no push service; see
 
 - **Open in app** opens `unihub://connect?server=<this server>`. Because any
   website could send such a link, it never switches by itself. With no server
-  set yet, the app asks before connecting. With a server in use, a link to
+  set yet, the app asks before connecting, then checks the address like a typed
+  one; nothing is saved before. With a server in use, a link to
   another one only fills in the connect screen, which names the server in use
   and offers to stay on it; Connect there checks the new address like a typed
   one. A link takes only HTTPS addresses: the plain-HTTP development hosts
@@ -44,7 +45,9 @@ its own connection to the server (no push service; see
 - Opening the app directly shows a connect screen. The address is checked
   against `GET /api/version` (below) before it is saved: from 0.23.0 a server
   speaking another handshake `protocol`, or whose `minApp` is newer than the
-  app, is refused with a hint to install the app from that server. HTTPS is required;
+  app, is refused with a hint to install the app from that server. A name with
+  other letters (`müller.example`) is kept as the browser writes it
+  (`xn--mller-kva.example`). HTTPS is required;
   plain HTTP only works for `localhost`, `127.0.0.1` and the emulator's
   `10.0.2.2` (development).
 - You sign in inside the app as in the browser, including two-factor codes.
@@ -141,8 +144,9 @@ addresses with the read permission that came with the intent, and the
 shared text and subject, and opens the page `/share`. The page reads the
 files through the bridge's `shared` message in pieces and uses its usual
 paths; the app copies, uploads and keeps nothing itself, and the session
-never leaves the page. A `file://` address or one of the app's own is not
-read. The page offers:
+never leaves the page. A `file://` address, one of the app's own, or an entry
+of the phone's contacts other than such a vCard is not read, shared or
+picked. The page offers:
 
 - **Text, links and files: a new email.** The text is the start of the
   message, a shared subject its subject, and the files are attached. Nothing
@@ -164,7 +168,9 @@ limit again as it does for a picked file.
 
 The share waits while the app connects to its server and while the person
 signs in, as an email link does, and opens behind the app lock until it is
-unlocked. It is offered once: when the page leaves `/share`, the app forgets
+unlocked. A share that arrives before the page has asked for the one before
+it, or within 10 seconds after, is added to it: both texts and all files
+come in together. It is offered once: when the page leaves `/share`, the app forgets
 it. A calendar or contact file left on its choice when the person signs out
 is offered to whoever signs in next on that phone. With Mail, Contacts or Calendar and ToDo turned off, or without a mail
 account for an email, the page says so and nothing is imported or written.
@@ -336,7 +342,8 @@ contacts with an older server; the apps up to 0.40.1 synced its 3+3 fields.
   passes a renewed cookie on to its pages, except while a page is signing in
   (the `/auth` page and five minutes after), so it never replaces a new
   session.
-- **Removal.** Signing out in the app, a session that ended (for example
+- **Removal.** Signing out in the app (also
+  [without a connection](#signing-out-without-a-connection)), a session that ended (for example
   signed out on every device), or the Contacts module turned off removes
   UniHub's contacts from the phone at the next sync; signing in again brings
   them back. A contact the phone had not sent yet, or one holding something
@@ -437,7 +444,7 @@ connection to it, and no Google, Apple or other push service sees anything.
   [contacts](#contacts-on-the-phone), and its requests keep that session in use,
   so the app stays signed in while notifications are on, up to the longest
   session lifetime. Signing out in the
-  app, signing out every device, or an ended session closes the connection
+  app (also [without a connection](#signing-out-without-a-connection)), signing out every device, or an ended session closes the connection
   within a heartbeat, removes the shown notifications and stops the service;
   signing in again as the same user resumes it. Another user on the same phone
   gets them only after turning them on.
@@ -625,6 +632,16 @@ car.
   of chats and contacts, would need a car app, and Android Auto shows a car
   app only when it was installed from Google Play. UniHub's app comes from
   the server, so there is none.
+
+## Signing out without a connection
+
+Only the server can end a session, so without a connection the page notes the
+sign-out and the WebView keeps the session cookie until the server has been
+told. The app sees that note on the sign-in page (a server from 0.49.0) and its own
+parts stop using that session at once: UniHub's contacts leave the phone at the
+next sync, the notification connection closes and its notifications go, the
+widgets are emptied, and nothing is sent for a call. The next sign-in is a new
+session, which they use again.
 
 ## Home-screen widgets
 

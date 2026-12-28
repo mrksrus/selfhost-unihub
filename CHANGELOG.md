@@ -6,6 +6,41 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.49.5 Apps
+
+Fixes for the Android app and the iPhone app. No database upgrade. **There is a
+new iPhone app to install.** The Android app offers its update by itself.
+
+Android:
+
+- An email link with a very long text opens at once, with as much of the text
+  as fits.
+- The first server you connect to from a link is checked before the app uses
+  it, as an address you type is.
+- Two things shared to UniHub right after one another both arrive, also while
+  the app is still starting.
+- Signing out without a connection also stops contacts, notifications and
+  widgets on the phone, not only the page. The iPhone app does the same.
+- A server whose name has letters such as "ü" opens.
+- On a phone without a screen lock the settings say that the UniHub PIN is set
+  for this phone, not for a browser.
+- Another app can share a contact card with UniHub, but not hand it other
+  entries of the phone's contacts as a file.
+
+iPhone:
+
+- The first start after the server moved to 0.44 or later asks for your PIN.
+- After **Change server** Face ID asks once, and an older question that was
+  still open no longer unlocks UniHub.
+- Signing out while UniHub has no access to contacts no longer leaves its
+  contacts on the iPhone for good: they go as soon as it has access again.
+- Turning contacts off holds, also when a sync starts at that moment.
+- A card you merged with one of your own in the Contacts app is no longer
+  deleted when UniHub's contacts leave the iPhone.
+- The widgets show nothing from before a sign-out, keep the newest answer, and
+  no longer say that a task could not be marked done when it was.
+- "Not connected" in the iPhone's Settings follows its language.
+
 ## 0.49.5 Black page in Admin
 
 One fix for the pages. No database upgrade.

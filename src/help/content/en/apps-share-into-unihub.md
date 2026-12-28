@@ -20,6 +20,8 @@ If the web app cannot tell where a share comes from, it shows what it holds and 
 
 On Android, a calendar or contact file can also be opened with UniHub.
 
+On Android, two shares right after one another come in together.
+
 One share brings in at most 20 files and 64 MB in all. An email takes at most 15 MB a file and 25 MB together.
 
 ### If it does not work

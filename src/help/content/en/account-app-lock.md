@@ -56,6 +56,6 @@ Admin › Policies › App lock has three rules: require the lock for the whole 
 
 ### When it fails
 
-- "The PIN kept in this browser is gone. Sign out, then sign in again to set a new one.": the person presses **Forgot PIN? Sign out**, then **Sign out**.
+- "The PIN kept in this browser is gone. Sign out, then sign in again to set a new one." (in an app: "on this phone" or "on this iPhone"): the person presses **Forgot PIN? Sign out**, then **Sign out**.
 - "The phone has locked fingerprint and face unlock after too many tries. Try again later, or use the phone's PIN.": Android's own limit, not UniHub's.
 - "Update the UniHub app to unlock with your fingerprint." or "Update the UniHub app to lock Chat.": the installed Android app is too old.
