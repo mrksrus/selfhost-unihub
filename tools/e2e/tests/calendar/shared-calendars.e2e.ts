@@ -171,7 +171,7 @@ test('[32-02 32-06] alex adds, changes, deletes and restores an event in a calen
 test('an all-day event in a shared calendar is on the same date for a person in another time zone, repeating or not', { session: 'alex', timeout: 240_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop');
   const [blair, alex] = [await signIn('blair'), await signIn('alex')];
-  const zone = async (api: typeof blair, name: string, timezone: string | null) => ok(await api('PUT', '/api/auth/profile', { full_name: name, timezone }), `${name} in ${timezone}`);
+  const zone = async (api: typeof blair, name: string, timezone: string) => ok(await api('PUT', '/api/auth/profile', { full_name: name, timezone }), `${name} in ${timezone}`);
   await clean();
   try {
     await zone(blair, people.blair.name, 'Europe/Berlin');
@@ -201,8 +201,8 @@ test('an all-day event in a shared calendar is on the same date for a person in 
     await expect(before.getByRole('button', new RegExp(run))).toHaveCount(0);
   } finally {
     await clean();
-    await zone(blair, people.blair.name, null);
-    await zone(alex, people.alex.name, null);
+    // As seeded: the tests after this one run in the zone they have alone.
+    for (const [api, name] of [[blair, people.blair.name], [alex, people.alex.name]] as const) await zone(api, name, 'Europe/Berlin');
   }
 });
 
