@@ -70,6 +70,8 @@ Fixes for accounts, groups and Admin.
 - While AI access is off, a connected AI app is offered no tools.
 - **Settings › AI access** says at a connection when a rule of the administrator
   blocks it now, for everything or for some kinds of data.
+- The first start of a new version writes one line to the app log: from which
+  version, to which, and which database steps ran.
 
 ## 0.49.2 Calendar and ToDo
 

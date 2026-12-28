@@ -19,6 +19,7 @@ const NO_BASELINE: Baseline = { history: [], up: async () => {}, verify: async (
 // Append numbered steps. DDL commits implicitly: up() must detect work already
 // done after a crash, and verify() must reject an incomplete result. Never
 // reuse an ID or change a completed step's meaning.
+/** Answers the steps this start ran after the first setup. */
 async function runMigrations(pool: Pick<Pool, 'getConnection'>, migrations: readonly Migration[], baseline: Baseline = NO_BASELINE) {
   const history = [...baseline.history, ...migrations];
   let previous = 0;
@@ -63,7 +64,8 @@ async function runMigrations(pool: Pick<Pool, 'getConnection'>, migrations: read
         throw new Error(`Database setup failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
       }
     }
-    for (const migration of migrations.slice(Math.max(0, completed.length - baseline.history.length))) {
+    const pending = migrations.slice(Math.max(0, completed.length - baseline.history.length));
+    for (const migration of pending) {
       try {
         await migration.up(connection);
         await migration.verify(connection);
@@ -72,6 +74,7 @@ async function runMigrations(pool: Pick<Pool, 'getConnection'>, migrations: read
         throw new Error(`Database upgrade ${migration.id} (${migration.name}) failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
       }
     }
+    return pending;
   } finally {
     try {
       if (locked) await connection.execute("SELECT RELEASE_LOCK(SHA2(CONCAT('unihub-upgrades:', DATABASE()), 256))");

@@ -27,8 +27,8 @@ test('ordered upgrades skip completed data rewrites on successive restarts', asy
   const calls: FixtureValue[] = [];
   const step = (id: FixtureValue) => ({ id, name: `step-${id}`, up: async () => calls.push(`up-${id}`), verify: async () => calls.push(`verify-${id}`) });
   await runMigrations(db as FixtureValue, [step(1)]);
-  await runMigrations(db as FixtureValue, [step(1), step(2)]);
-  await runMigrations(db as FixtureValue, [step(1), step(2)]);
+  assert.deepEqual((await runMigrations(db as FixtureValue, [step(1), step(2)])).map(ran => ran.name), ['step-2']);
+  assert.deepEqual(await runMigrations(db as FixtureValue, [step(1), step(2)]), []);
   assert.deepEqual(calls, ['up-1', 'verify-1', 'up-2', 'verify-2']);
   assert.equal(db.state.writes, 2);
   assert.equal(db.state.locked, false);

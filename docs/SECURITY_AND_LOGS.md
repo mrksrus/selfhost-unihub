@@ -284,6 +284,11 @@ counts, codes and an error's stack. A mail or calendar server's own error
 text stays in the line, never message content. Warnings and errors of older
 code that still writes to the console are copied in as area `CONSOLE`.
 
+**Upgrades.** The first start of another version writes one line of area
+`STARTUP`, "First start of a new version", with `from`, `to` and
+`database_steps`, the upgrade steps it ran. `from` is "not recorded" when the
+version before was 0.49.2 or older. A new installation writes none.
+
 **Level.** Admin › Logs › App log › Level: **Normal** writes information,
 warnings and errors. **Debug** adds a line per request (the route as
 declared, status, milliseconds, person), mail engine jobs, IMAP connections,
