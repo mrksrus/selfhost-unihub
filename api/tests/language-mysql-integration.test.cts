@@ -51,9 +51,9 @@ test('the server answers, notifies and mails in each person\'s language', { skip
   await t.test('the names UniHub gives read in the reader\'s language; a name a person typed never does', async () => {
     // blair reads German and alex English (above).
     const shown = async (client: Client) => {
-      const calendars = (await client.request('GET', '/api/calendar/calendars')).body.calendars.map((calendar: FixtureValue) => [calendar.name, calendar.account_display_name]);
-      const [account] = (await client.request('GET', '/api/calendar/accounts')).body.accounts;
-      return { calendars, account: account.display_name, book: (await client.request('GET', '/api/address-books')).body.books[0].name, accountId: account.id };
+      const calendars = ((await client.request('GET', '/api/calendar/calendars')).body.calendars as FixtureValue[]).map(calendar => [calendar.name, calendar.account_display_name]);
+      const [account] = (await client.request('GET', '/api/calendar/accounts')).body.accounts as FixtureValue[];
+      return { calendars, account: account.display_name, book: ((await client.request('GET', '/api/address-books')).body.books as FixtureValue[])[0].name, accountId: account.id };
     };
     const german = await shown(blair);
     assert.deepEqual([german.calendars, german.account, german.book], [[['Standard', 'Lokaler Kalender']], 'Lokaler Kalender', 'Firma']);
