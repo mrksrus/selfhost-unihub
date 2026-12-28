@@ -17,7 +17,7 @@ This needs two-factor authentication on your UniHub account.
 
 **What you allow**
 
-With **Read**, the app passes what it reads to the company behind it. With **Read and write**, it also changes entries in your name. It sends email in your name too, unless your administrator allows drafts only. Hidden instructions in an email can make it do this unasked. Allow as little as it needs, for a short time. Chat stays closed to it.
+With **Read**, the app passes what it reads to the company behind it. For **Mail**, that includes the attachments. With **Read and write**, it also changes entries in your name. It sends email in your name too, unless your administrator allows drafts only. Hidden instructions in an email can make it do this unasked. Allow as little as it needs, for a short time. Chat stays closed to it.
 
 5. Under **What it may do**, choose **Off**, **Read** or **Read and write** for each kind of data.
 
@@ -43,7 +43,7 @@ Admin › Policies › **AI access**.
 
 - **AI access**: on or off, installation only. Needs the Activity log on. Turning it on asks for the address AI apps reach UniHub at, from `ALLOWED_ORIGINS`. Turning it off revokes nothing; calls are refused while it is off.
 - **Most a connection may do**: Read (default) or Read and write. The four rows below it can only lower it.
-- **Mail for AI**, **Contacts for AI**, **Calendar and ToDo for AI**, **Recordings for AI**: Read and write (default), Read or Off. Recordings include the audio.
+- **Mail for AI**, **Contacts for AI**, **Calendar and ToDo for AI**, **Recordings for AI**: Read and write (default), Read or Off. Mail includes the attachments, also for connections made before 0.50.0. Recordings include the audio.
 - **May AI assistants send mail and invitations?**: drafts only, with UniHub's notice (default), or without notice. The notice is the first line "An AI assistant sent this message on behalf of <name>."
 - **Administrator AI access**: off by default, installation only.
 - **Longest connection**: 7, 30, 90 (default) or 180 days.

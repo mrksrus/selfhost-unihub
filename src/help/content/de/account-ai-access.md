@@ -17,7 +17,7 @@ Dafür brauchst du die Zwei-Faktor-Authentifizierung für dein UniHub-Konto.
 
 **Was du erlaubst**
 
-Mit **Lesen** gibt die App das, was sie liest, an das Unternehmen hinter ihr weiter. Mit **Lesen und schreiben** ändert sie außerdem Einträge in deinem Namen. Sie sendet auch E-Mails in deinem Namen, außer deine Administration erlaubt nur Entwürfe. Versteckte Anweisungen in einer E-Mail können sie dazu bringen, ohne dass du es willst. Erlaube so wenig, wie sie braucht, und nur für kurze Zeit. Chat bleibt für sie geschlossen.
+Mit **Lesen** gibt die App das, was sie liest, an das Unternehmen hinter ihr weiter. Bei **E-Mail** gehören die Anhänge dazu. Mit **Lesen und schreiben** ändert sie außerdem Einträge in deinem Namen. Sie sendet auch E-Mails in deinem Namen, außer deine Administration erlaubt nur Entwürfe. Versteckte Anweisungen in einer E-Mail können sie dazu bringen, ohne dass du es willst. Erlaube so wenig, wie sie braucht, und nur für kurze Zeit. Chat bleibt für sie geschlossen.
 
 5. Wähle unter **Was sie darf** für jede Art von Daten **Aus**, **Lesen** oder **Lesen und schreiben**.
 
@@ -43,7 +43,7 @@ Verwaltung › Richtlinien › **KI-Zugriff**.
 
 - **KI-Zugriff**: ein oder aus, nur für die ganze Installation. Braucht das eingeschaltete Aktivitätsprotokoll. Beim Einschalten fragt UniHub nach der Adresse, unter der KI-Apps UniHub erreichen, aus `ALLOWED_ORIGINS`. Ausschalten widerruft nichts; Aufrufe werden abgelehnt, solange er aus ist.
 - **Was eine Verbindung höchstens darf**: Lesen (Standard) oder Lesen und schreiben. Die vier Zeilen darunter können das nur senken.
-- **E-Mail für KI**, **Kontakte für KI**, **Kalender und Aufgaben für KI**, **Aufnahmen für KI**: Lesen und schreiben (Standard), Lesen oder Aus. Zu den Aufnahmen gehört der Ton.
+- **E-Mail für KI**, **Kontakte für KI**, **Kalender und Aufgaben für KI**, **Aufnahmen für KI**: Lesen und schreiben (Standard), Lesen oder Aus. Zu E-Mail gehören die Anhänge, auch bei Verbindungen von vor 0.50.0. Zu den Aufnahmen gehört der Ton.
 - **Dürfen KI-Assistenten E-Mails und Einladungen senden?**: nur Entwürfe, mit dem Hinweis von UniHub (Standard) oder ohne Hinweis. Der Hinweis ist die erste Zeile „Ein KI-Assistent hat diese Nachricht im Auftrag von <Name> gesendet.“
 - **KI-Zugriff für die Administration**: standardmäßig aus, nur für die ganze Installation.
 - **Längste Verbindung**: 7, 30, 90 (Standard) oder 180 Tage.

@@ -1,0 +1,36 @@
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const fs = require('node:fs') as typeof import('node:fs');
+const os = require('node:os') as typeof import('node:os');
+const path = require('node:path') as typeof import('node:path');
+const { pdfText } = require('../dist/src/services/pdf-text') as typeof import('../src/services/pdf-text');
+const { syntheticPdf } = require('./helpers/synthetic-pdf.cts') as import('./helpers/synthetic-pdf.cts').SyntheticPdfHelpers;
+
+// The process that reads a stranger's PDF: its text, and the ends a file made to do harm meets.
+const folder = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'unihub-pdf-'));
+process.on('exit', () => fs.rmSync(folder, { recursive: true, force: true }));
+const read = (bytes: Buffer | string, limits: { maxPages?: number; maxChars?: number; timeoutMs?: number } = {}) => {
+  const file = path.join(folder, 'file.pdf');
+  fs.writeFileSync(file, bytes);
+  return pdfText(file, { maxPages: 3, maxChars: 1000, ...limits });
+};
+
+test('a PDF is read as text, up to the characters asked for', async () => {
+  const two = syntheticPdf([['Invoice 4711', 'Total 12 euros'], ['Page two']]);
+  assert.deepEqual(await read(two), { text: 'Invoice 4711\nTotal 12 euros\n\nPage two', truncated: false });
+  assert.deepEqual(await read(two, { maxChars: 7 }), { text: 'Invoice', truncated: true });
+  assert.deepEqual(await read(syntheticPdf([[]])), { text: '', truncated: false });
+});
+
+test('a PDF that is locked, broken, too long or made to use up time or memory is refused, and the next one is read', async () => {
+  assert.deepEqual(await read(syntheticPdf([['x']], { locked: true })), { problem: 'locked' });
+  assert.deepEqual(await read('%PDF-1.4 cut off'), { problem: 'broken' });
+  assert.deepEqual(await read(syntheticPdf([['1'], ['2'], ['3'], ['4']])), { problem: 'pages' });
+  // A megabyte that unpacks to one gigabyte: memory first, then with a short time.
+  const swollen = syntheticPdf([], { unpacked: Buffer.alloc(1_000_000_000, ' ') });
+  assert.deepEqual(await read(swollen), { problem: 'limits' });
+  const started = performance.now();
+  assert.deepEqual(await read(swollen, { timeoutMs: 1000 }), { problem: 'limits' });
+  assert.ok(performance.now() - started < 3000);
+  assert.deepEqual(await read(syntheticPdf([['Still here']])), { text: 'Still here', truncated: false });
+});

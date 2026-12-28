@@ -263,6 +263,9 @@ Accepted 2026-12-23 (maintainer, for 0.43.0). Built in 0.43.0
   it, and a person chooses within that for each connection. One person is
   left out by a group ("No AI"), not by a per-person setting. Limits that
   get stricter reach existing connections.
+- **Files as text, pictures and sound**, never as the bytes of a document or a
+  link. "Mail for AI: Read" covers attachments, also for connections that exist
+  already: no rule or choice of its own (accepted 2026-12-28, for 0.50.0).
 - **No chat in any form**: no messages, calls, activity or notifications.
 - **The never-list.** No tool deletes for good, empties the bin, deletes data
   or removes accounts, and none reaches passwords, two-factor

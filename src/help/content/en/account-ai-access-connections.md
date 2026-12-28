@@ -35,6 +35,10 @@ A connection also ends on its date, and when you change your password or sign ou
 
 An email the app sends starts with "An AI assistant sent this message on behalf of …". Your administrator can change that. A draft that you open and send yourself has no such line.
 
+**Which attachments it can read**
+
+With **Read** for Mail, an app reads attached text files and PDFs and sees pictures (PNG, JPEG, GIF, WebP). It cannot open Word or Excel files, ZIP files, scanned PDFs or PDFs with a password.
+
 An app can listen to a recording of up to 8 MiB, about 9 minutes at 128 kbit/s. A larger one it gets without the sound.
 
 No app can delete for good, empty the bin or change your password.
@@ -46,7 +50,7 @@ Related: [Connect an AI app to your UniHub](help:account-ai-access) · [Get back
 ### Prompt injection
 
 - What an AI app reads goes to its AI provider.
-- Mail, events, contacts and recordings hold text that other people wrote. Such text can carry instructions, and the app may follow them with the person's rights. UniHub cannot prevent that.
+- Mail and its attachments, events, contacts and recordings hold text that other people wrote. Such text can carry instructions, and the app may follow them with the person's rights. UniHub cannot prevent that.
 - In practice: an incoming email can get an app with Read and write to change or bin things in the person's name, and to send mail where sending is allowed.
 - To limit it, set Read instead of Read and write, allow drafts only and choose a short **Longest connection**. Tell people to approve only a connection they started themselves, to allow the least and to revoke when done.
 - The Policies page says it too: the organisation must check that its use of AI follows the AI Act, the GDPR and local rules. UniHub does not check that.
@@ -63,6 +67,11 @@ Needs the rule **Administrator AI access**. An administrator then chooses **Admi
 ### What people are told
 
 A new connection shows "An AI app was connected to your account" on the person's other devices that have notifications on, not on the one that approved it. No setting turns it off. Once the connection is over, a notification not yet delivered is dropped.
+
+### Files
+
+- An attachment reaches the app as text or as a scaled-down picture, never as a file or a link. Limits: 30 MiB, 500 PDF pages, 40 megapixels.
+- A connection gets at most 120 files, pages of them or recordings an hour. The app is then told how many minutes to wait.
 
 ### What is logged
 

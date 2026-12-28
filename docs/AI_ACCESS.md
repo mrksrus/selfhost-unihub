@@ -129,7 +129,7 @@ pages of at most 200 and say in `has_more` whether more follow.
 
 | Module | Read | Read and write adds |
 | --- | --- | --- |
-| Mail | Accounts, folders, list and search, a message as text with its attachments listed and the address answers go to | Drafts, sending ([below](#mail-and-invitations-an-assistant-sends)), read and starred, moving, Trash, Mail's own settings |
+| Mail | Accounts, folders, list and search, a message as text with its attachments listed and the address answers go to, [an attachment](#files-and-recordings) | Drafts, sending ([below](#mail-and-invitations-an-assistant-sends)), read and starred, moving, Trash, Mail's own settings |
 | Contacts | Address books, search, a contact | Create, change, favourite, move to the bin, Contacts' own settings |
 | Calendar and ToDo | Calendars (each says whether it shows in ToDo), events, tasks, people to share with or give a task to | Create, change, move, set a task's state, move to the bin; create calendars and task lists and change their name, colour and ToDo; share calendars and task lists; give tasks to people; the module's own settings |
 | Recordings | List, details, the audio up to 8 MiB | Change details, move to the bin |
@@ -148,6 +148,42 @@ to someone; an event of a calendar that ToDo does not show is refused
 (`AI_NOT_A_TASK`), and so is a new task with a date in such a calendar. Without a
 calendar a new task goes to the person's default task list. A task without a date
 gets one with a start and an end sent together.
+
+### Files and recordings
+
+An AI app gets a file as something its model can use, never the bytes of a
+document and never a link: each part is answered by a call of its own, which
+checks the connection, its level, the rules and the owner again. Reading a file
+needs Read and is not in the Activity log, like every read.
+
+**An attachment** (`mail_read_attachment`) needs Mail at Read, the level that
+reads messages; there is no rule or choice of its own, and a connection made
+before 0.50.0 reads attachments too. The app gets:
+
+- the text of text files, HTML, CSV, JSON, XML, calendar and contact files, and
+  the text of a PDF, 50,000 characters at a time (`offset`, `next_offset`,
+  `has_more`, `total_chars`);
+- a PNG, JPEG, GIF or WebP picture as a JPEG of at most 1568 pixels on its
+  longest side, without the place and camera data of a photo.
+
+Everything else is refused with the reason: Office files, archives, forwarded
+messages, and a PDF that is only scanned, needs a password or is damaged. The
+person can open the file in UniHub. A locked S/MIME message lists no files; a
+file that does not exist, is another person's or is gone from the disk is
+`ATTACHMENT_NOT_FOUND`.
+
+| Limit | |
+| --- | --- |
+| Text in one answer | 50,000 characters |
+| Text of one file | 2,000,000 characters, of HTML the first 5,000,000 of its source; `truncated` says that more was left out |
+| Size of an attachment | 30 MiB, a PDF of up to 500 pages, a picture of up to 40 megapixels (`AI_ATTACHMENT_TOO_LARGE`) |
+| Time | 30 seconds for a PDF, 10 for a picture |
+| Files an hour | 120 answers for each connection, attachments, pages of them and recordings together; then `AI_FILE_LIMIT` with the minutes left. A restart of UniHub begins a new hour. |
+
+A PDF is read by a process of its own that has no network, writes nothing, sees
+no other file and ends at its limits of time and memory; UniHub goes on. Its
+text is kept in memory for ten minutes for the next page, only for the person it
+belongs to. Nothing is stored.
 
 **Never reachable**, whatever anyone allows: chat in any form (messages,
 calls, who wrote when, notifications); deleting for good, emptying the bin,
@@ -276,8 +312,8 @@ groups), so it cannot lift its own limits. Text from logs and people comes back 
 
 ## Prompt injection
 
-What an app reads goes to its AI provider. Text in mail, events, contacts,
-recordings and logs is written by others and can carry instructions that
+What an app reads goes to its AI provider. Text in mail and its attachments, events, contacts,
+recordings and logs, also inside a PDF or a picture, is written by others and can carry instructions that
 trick the app into doing what nobody asked for. UniHub cannot prevent that.
 The Connect page and Settings › AI access warn about it, the agent guide
 tells the app to treat such text as data and to show a message to the person

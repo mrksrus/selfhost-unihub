@@ -35,6 +35,10 @@ Eine Verbindung endet auch am festgelegten Tag und wenn du dein Passwort änders
 
 Eine E-Mail, die die App sendet, beginnt mit „Ein KI-Assistent hat diese Nachricht im Auftrag von … gesendet.“ Deine Administration kann das ändern. Ein Entwurf, den du selbst öffnest und sendest, hat diese Zeile nicht.
 
+**Welche Anhänge sie lesen kann**
+
+Mit **Lesen** bei E-Mail liest eine App angehängte Textdateien und PDFs und sieht Bilder (PNG, JPEG, GIF, WebP). Word- und Excel-Dateien, ZIP-Dateien, eingescannte PDFs und PDFs mit Passwort kann sie nicht öffnen.
+
 Eine App kann eine Aufnahme bis 8 MiB anhören, das sind etwa 9 Minuten bei 128 kbit/s. Von einer größeren bekommt sie nur die Angaben, nicht den Ton.
 
 Keine App kann endgültig löschen, den Papierkorb leeren oder dein Passwort ändern.
@@ -46,7 +50,7 @@ Verwandt: [Eine KI-App mit deinem UniHub verbinden](help:account-ai-access) · [
 ### Prompt Injection
 
 - Was eine KI-App liest, geht an ihren KI-Anbieter.
-- E-Mails, Termine, Kontakte und Aufnahmen enthalten Text, den andere geschrieben haben. Solcher Text kann Anweisungen enthalten, und die App folgt ihnen möglicherweise mit den Rechten der Person. UniHub kann das nicht verhindern.
+- E-Mails und ihre Anhänge, Termine, Kontakte und Aufnahmen enthalten Text, den andere geschrieben haben. Solcher Text kann Anweisungen enthalten, und die App folgt ihnen möglicherweise mit den Rechten der Person. UniHub kann das nicht verhindern.
 - In der Praxis: Eine eingehende E-Mail kann eine App mit Lesen und schreiben dazu bringen, im Namen der Person etwas zu ändern oder in den Papierkorb zu legen, und E-Mails zu senden, wo das Senden erlaubt ist.
 - Begrenze das mit den Regeln: Lesen statt Lesen und schreiben, nur Entwürfe und eine kurze **Längste Verbindung**. Rate den Personen, nur eine Verbindung zu bestätigen, die sie selbst begonnen haben, so wenig wie möglich zu erlauben und zu widerrufen, wenn sie fertig sind.
 - Auch die Seite Richtlinien sagt es: Die Organisation muss prüfen, dass ihr Einsatz von KI der KI-Verordnung der EU (AI Act), der DSGVO und den vor Ort geltenden Vorschriften entspricht. UniHub prüft das nicht.
@@ -63,6 +67,11 @@ Braucht die Regel **KI-Zugriff für die Administration**. Wer Administratorrecht
 ### Was die Person erfährt
 
 Eine neue Verbindung zeigt „Eine KI-App wurde mit deinem Konto verbunden“ auf den anderen Geräten der Person, die Benachrichtigungen eingeschaltet haben, nicht auf dem Gerät, das sie bestätigt hat. Keine Einstellung schaltet das aus. Ist die Verbindung vorbei, wird eine noch nicht zugestellte Benachrichtigung verworfen.
+
+### Dateien
+
+- Einen Anhang bekommt die App als Text oder als verkleinertes Bild, nie als Datei oder Link. Grenzen: 30 MiB, 500 PDF-Seiten, 40 Megapixel.
+- Eine Verbindung bekommt höchstens 120 Dateien, Seiten davon oder Aufnahmen pro Stunde. Danach erfährt die App, wie viele Minuten sie warten muss.
 
 ### Was protokolliert wird
 

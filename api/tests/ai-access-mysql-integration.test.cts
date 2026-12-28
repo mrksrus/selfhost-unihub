@@ -17,6 +17,7 @@ process.env.MAIL_ATTACHMENT_UPLOAD_ROOT = path.join(files, 'attachments');
 process.on('exit', () => fs.rmSync(files, { recursive: true, force: true }));
 const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 const { seedPeople } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
+const { syntheticPdf } = require('./helpers/synthetic-pdf.cts') as import('./helpers/synthetic-pdf.cts').SyntheticPdfHelpers;
 const { trySelfSigned, listen, smtpPeer } = require('./helpers/mail-peers.cts') as import('./helpers/mail-peers.cts').MailPeerHelpers;
 
 // AI access over MCP through the real request handler: UniHub as its own
@@ -616,6 +617,76 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     assert.equal(text, await refusalText(name, 'ids' in args ? { ids: [missing] } : { ...args, id: missing }), name);
     assert.match(JSON.parse(text).error.code, /^([A-Z]+_)?NOT_FOUND$/, name);
   }
+  // An attachment as what a model can use: text in pages, HTML and a PDF as their text, a picture as a picture.
+  const attach = async (userId: string, emailId: string, filename: string, contentType: string, bytes: Buffer | string) => {
+    const id = crypto.randomUUID(), file = path.join(process.env.MAIL_ATTACHMENT_UPLOAD_ROOT!, userId, `${emailId}-${id}`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, bytes);
+    await pool.execute('INSERT INTO email_attachments (id, email_id, user_id, filename, content_type, size_bytes, storage_path) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [id, emailId, userId, filename, contentType, Buffer.byteLength(bytes), file]);
+    return { message_id: emailId, attachment_id: id, file };
+  };
+  const mailed = (filename: string, contentType: string, bytes: Buffer | string) => attach(ids.member, blairMail, filename, contentType, bytes);
+  const open = async ({ message_id, attachment_id }: { message_id: string; attachment_id: string }, offset?: number, who = mine) => tool(who, 'mail_read_attachment', { message_id, attachment_id, ...(offset === undefined ? {} : { offset }) });
+  // The first page would end between the two halves of a character: it ends before it.
+  const long = `${'a'.repeat(49_999)}\u{1F600}${'b'.repeat(20)}`, longText = await mailed('long.txt', 'text/plain', long);
+  const first = await open(longText), rest = await open(longText, first.next_offset);
+  assert.deepEqual([first.has_more, first.next_offset, first.total_chars, first.filename, rest.has_more, rest.next_offset], [true, 49_999, long.length, 'long.txt', false, undefined]);
+  assert.equal(first.text + rest.text, long);
+  assert.equal((await open(await mailed('page.html', 'text/html', '<style>p{}</style><p>Offer &amp; terms</p><p>Second</p>'))).text, 'Offer & terms\nSecond');
+  assert.equal((await open(await mailed('prices.csv', 'application/octet-stream', Buffer.from('Gr\u00f6\u00dfe;5', 'latin1')))).text, 'Gr\u00f6\u00dfe;5', 'the older encoding of an office program');
+  const invoice = await mailed('invoice.pdf', 'application/octet-stream', syntheticPdf([['Invoice 4711', 'Total 12 euros'], ['Page two']]));
+  assert.equal((await open(invoice)).text, 'Invoice 4711\nTotal 12 euros\n\nPage two');
+  const sharp = require('sharp') as typeof import('sharp');
+  const photo = await mailed('photo.png', 'image/png', await sharp({ create: { width: 3000, height: 1500, channels: 4, background: '#ff000080' } }).png().toBuffer());
+  const seen = await open(photo);
+  const { format, width, height } = await sharp(Buffer.from(seen.data, 'base64')).metadata();
+  assert.deepEqual([seen.type, seen.mimeType, format, width, height], ['image', 'image/jpeg', 'jpeg', 1568, 784]);
+
+  // What cannot be handed over says why; a file made to use up the server ends the same way, and UniHub goes on.
+  const hugePicture = await sharp({ create: { width: 10, height: 10, channels: 3, background: '#fff' } }).png().toBuffer();
+  hugePicture.writeUInt32BE(100_000, 16);
+  hugePicture.writeUInt32BE(100_000, 20);
+  hugePicture.writeUInt32BE((require('node:zlib') as typeof import('node:zlib')).crc32(hugePicture.subarray(12, 29)), 29);
+  for (const [filename, contentType, bytes, code] of [
+    ['report.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'PK', 'AI_ATTACHMENT_UNSUPPORTED'],
+    ['program.txt', 'text/plain', 'MZ\0\0', 'AI_ATTACHMENT_UNSUPPORTED'],
+    ['drawing.png', 'image/png', '<svg xmlns="http://www.w3.org/2000/svg"/>', 'AI_ATTACHMENT_UNSUPPORTED'],
+    ['huge.png', 'image/png', hugePicture, 'AI_ATTACHMENT_TOO_LARGE'],
+    ['broken.pdf', 'application/pdf', '%PDF-1.4 cut off', 'AI_ATTACHMENT_UNSUPPORTED'],
+    ['scan.pdf', 'application/pdf', syntheticPdf([[]]), 'AI_ATTACHMENT_NO_TEXT'],
+    ['atlas.pdf', 'application/pdf', syntheticPdf(Array.from({ length: 501 }, () => ['x'])), 'AI_ATTACHMENT_TOO_LARGE'],
+    ['swollen.pdf', 'application/pdf', syntheticPdf([], { unpacked: Buffer.alloc(1_000_000_000, ' ') }), 'AI_ATTACHMENT_UNSUPPORTED'],
+  ] as const) assert.equal((await open(await mailed(filename, contentType, bytes))).refused, code, filename);
+  const heavy = await mailed('heavy.txt', 'text/plain', 'x');
+  fs.truncateSync(heavy.file, 30 * 1024 * 1024 + 1);
+  assert.equal((await open(heavy)).refused, 'AI_ATTACHMENT_TOO_LARGE');
+
+  // Another person's file, one of another message, one gone from the disk and one that never was are the same: not there. Nor has a locked message any.
+  const caseyFile = await attach(ids.stranger, caseyMail, 'private.txt', 'text/plain', 'Casey only');
+  const gone = await mailed('gone.txt', 'text/plain', 'x');
+  fs.rmSync(gone.file);
+  const missingFile = await refusalText('mail_read_attachment', { message_id: blairMail, attachment_id: crypto.randomUUID() });
+  assert.equal(JSON.parse(missingFile).error.code, 'ATTACHMENT_NOT_FOUND');
+  for (const args of [{ message_id: blairMail, attachment_id: caseyFile.attachment_id }, { message_id: largeMail, attachment_id: invoice.attachment_id }, { message_id: blairMail, attachment_id: gone.attachment_id }]) {
+    assert.equal(await refusalText('mail_read_attachment', args), missingFile);
+  }
+  assert.equal(await refusalText('mail_read_attachment', { message_id: caseyMail, attachment_id: caseyFile.attachment_id }), await refusalText('mail_read_attachment', { message_id: crypto.randomUUID(), attachment_id: caseyFile.attachment_id }));
+  const caseyAi = await connect(ids.stranger, all);
+  assert.equal((await open(invoice, undefined, caseyAi)).refused, 'NOT_FOUND', 'also while its text is kept for the person it belongs to');
+  await pool.execute("UPDATE emails SET smime_encryption = 'locked' WHERE id = ?", [blairMail]);
+  assert.equal((await open(invoice)).refused, 'ATTACHMENT_NOT_FOUND');
+  await pool.execute('UPDATE emails SET smime_encryption = NULL WHERE id = ?', [blairMail]);
+  assert.equal((await open(longText, undefined, await connect(ids.member, 'recordings:read_write'))).refused, 'AI_CONNECTION_LIMIT');
+
+  // Revoked between two pages, the second is not answered; at 120 files in an hour the connection waits, another one does not.
+  const pager = await connect(ids.member, 'mail:read,recordings:read');
+  const { next_offset } = await open(longText, undefined, pager);
+  for (let read = 1; read < 120; read++) assert.equal((await open(heavy, undefined, pager)).refused, 'AI_ATTACHMENT_TOO_LARGE');
+  assert.deepEqual([(await open(longText, next_offset, pager)).refused, (await tool(pager, 'recordings_get_audio', { id: blairMemo.id })).refused, (await open(longText, next_offset)).has_more], ['AI_FILE_LIMIT', 'AI_FILE_LIMIT', false]);
+  assert.equal((await blair.request('DELETE', `/api/ai/connections/${pager.id}`)).status, 200);
+  assert.ok((await post(pager.token, { jsonrpc: '2.0', id: ++rpc, method: 'tools/call', params: { name: 'mail_read_attachment', arguments: { message_id: blairMail, attachment_id: longText.attachment_id, offset: next_offset } } })).result === undefined);
+
   // So is a filter by an account or a calendar the person does not have: an empty list would say there is nothing.
   for (const wanted of [crypto.randomUUID(), caseyAccount]) {
     for (const name of ['mail_list_folders', 'mail_search_messages']) assert.equal((await tool(mine, name, { account_id: wanted })).refused, 'NOT_FOUND', name);

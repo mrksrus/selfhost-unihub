@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
-import { outside, runId, signInPassword, stack } from '../support/env.ts';
+import { apiRequire, outside, runId, signInPassword, stack } from '../support/env.ts';
 import { authenticatorCode, ok, pageApi, signIn } from '../support/api.ts';
 import { createProviderMailbox, receive, sendMail } from '../support/mail.ts';
 import { onlyOn } from '../support/ui.ts';
@@ -13,7 +13,7 @@ import { acknowledge, addPerson, createGroup, dialogPassword, setRules, sweep } 
 // with its address; a person connects a synthetic AI client from its own
 // authorize link (signing in with two-factor authentication on the way) at
 // Mail: read; the client finds the address by OAuth discovery, exchanges the
-// code with PKCE, lists the tools and reads a message. Sending is refused
+// code with PKCE, lists the tools and reads a message and the PDF attached to it. Sending is refused
 // until the person raises Mail under Settings › AI access, then the mail
 // arrives with UniHub's notice first. A "No AI" group leaves the person only
 // the connection to revoke there, which says that a rule blocks it. With AI
@@ -134,7 +134,8 @@ test('[43-01] a person connects an AI client through sign-in with two-factor aut
   const accountId = account.account?.id ?? account.id!;
   const code = await withTwoFactor(own);
   const subject = `For the assistant ${runId()}`;
-  await sendMail({ from: outside.sam, to: [mailbox], subject, text: 'Please answer Sam about the synthetic report.' });
+  await sendMail({ from: outside.sam, to: [mailbox], subject, text: 'Please answer Sam about the synthetic report.',
+    attachments: [{ filename: 'report.pdf', contentType: 'application/pdf', content: apiRequire('./tests/helpers/synthetic-pdf.cts').syntheticPdf([['Synthetic report 4711']]) }] });
   const confirmRules = async () => {
     const rules = ok(await own<{ revision: number; acknowledged_revision: number }>('GET', '/api/policies/effective'), 'the person\'s rules');
     if (rules.acknowledged_revision < rules.revision) ok(await own('POST', '/api/policies/acknowledge', { revision: rules.revision }), 'the person confirms the rules');
@@ -198,6 +199,8 @@ test('[43-01] a person connects an AI client through sign-in with two-factor aut
     const [listed] = (await client.tool('mail_search_messages', { folder: 'inbox', search: subject })).messages;
     const message = await client.tool('mail_read_message', { id: listed.id });
     expect([message.subject, message.from_address, message.text]).toEqual([subject, outside.sam, expect.stringContaining('synthetic report')]);
+    const report = await client.tool('mail_read_attachment', { message_id: listed.id, attachment_id: message.attachments[0].id });
+    expect([report.filename, report.text]).toEqual(['report.pdf', 'Synthetic report 4711']);
 
     // Sending needs more than reading: the refusal says where to change it, and the person raises Mail there with a fresh code.
     const reply = { account_id: accountId, to: outside.sam, subject: `Re: ${subject}`, body: 'The synthetic report is attached in UniHub.' };
