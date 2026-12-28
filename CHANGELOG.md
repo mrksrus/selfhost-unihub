@@ -48,6 +48,11 @@ German texts, cut-off labels and wording. No database upgrade.
   and the notification area's name in your language.
 - The notice that a recovery code was used, with how many remain, is no longer
   lost when the sign-in reloads the page into your language.
+- A group's page calls its section **Calendars and task lists** and its button
+  **New calendar or list**; the window asks first what to make and is headed
+  "New group calendar" or "New group task list" accordingly.
+- **Add calendar account**: the type that also imports a calendar file is called
+  **Subscription or calendar file**.
 
 ## 0.49.3 People, administration, backups and AI access
 

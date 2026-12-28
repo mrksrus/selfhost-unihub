@@ -19,7 +19,7 @@ On the group's page:
 - **Manager**, the switch in a member's row: a manager adds and removes members and renames the group.
 - **Remove** in a member's row: the group's rules stop applying to them at once.
 - **Rules**: [Rules for everyone and for groups](help:admin-rules).
-- **New calendar** (shown while Calendar and ToDo is on for you) and **New group chat** (while Chat is on for you): [Group calendars and group ToDo lists](help:groups-take-task).
+- **New calendar or list** (shown while Calendar and ToDo is on for you) and **New group chat** (while Chat is on for you): [Group calendars and group ToDo lists](help:groups-take-task).
 
 **Delete a group**
 

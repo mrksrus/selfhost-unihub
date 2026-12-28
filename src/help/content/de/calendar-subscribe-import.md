@@ -10,7 +10,7 @@ search: webcal, Feed, URL, Feiertage, Schulferien, Ferienkalender, Müllabfuhr, 
 **Einen Link abonnieren**
 
 1. Öffne **Kalender** und tippe auf **Kalenderkonto hinzufügen**. Auf dem Telefon tippst du zuerst auf **Alle Kalender** oder die Kalenderanzahl unter dem Seitentitel.
-2. Wähle unter **Typ** den Eintrag **Abonnement (schreibgeschützt)**.
+2. Wähle unter **Typ** den Eintrag **Abonnement oder Kalenderdatei**.
 3. Füge den Link unter **Abo-Adresse** ein.
 4. Tippe auf **Verbinden**.
 
@@ -18,7 +18,7 @@ UniHub ruft den Kalender alle 15 Minuten neu ab. Du kannst seine Termine lesen, 
 
 **Eine Datei importieren**
 
-1. Folge den Schritten 1 und 2 oben. Auch der Import steht unter **Abonnement (schreibgeschützt)**.
+1. Folge den Schritten 1 und 2 oben. Auch eine Datei importierst du unter **Abonnement oder Kalenderdatei**.
 2. Wähle unter **Oder wähle eine iCalendar- oder HTML-Datei** die .ics-Datei aus.
 
 ![Unter „Anzeigename“ und dem Dateifeld nennt die Schaltfläche „Importieren · team.ics“ die gewählte Kalenderdatei.](img:calendar-subscribe-import-file)

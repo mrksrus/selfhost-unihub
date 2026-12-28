@@ -38,7 +38,7 @@ import { rich } from '@/i18n/rich';
 const providerOptions: { value: CalendarProvider; label: string; description: string }[] = [
   { value: 'local', label: t('On this server'), description: t('Stored only in UniHub.') },
   { value: 'caldav', label: t('CalDAV server'), description: t('Two-way sync. The server is found from the address; enter it only if it is not found.') },
-  { value: 'ics', label: t('Subscription (read-only)'), description: t('An iCalendar address (.ics or webcal://), for example the secret address of a Google calendar.') },
+  { value: 'ics', label: t('Subscription or calendar file'), description: t('An iCalendar address (.ics or webcal://) to read, for example the secret address of a Google calendar. Or a calendar file (.ics), imported once.') },
 ];
 
 const emptyAccount: NewCalendarAccount = { provider: 'local', account_email: '', display_name: '', username: '', password: '', url: '' };

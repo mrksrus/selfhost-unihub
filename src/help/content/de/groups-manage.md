@@ -22,20 +22,20 @@ Um jemanden herauszunehmen, tippe neben dem Namen auf **Entfernen**. Die Person 
 
 **Der Gruppe einen Kalender, eine Aufgabenliste oder einen Chat geben**
 
-- Tippe unter **Kalender** auf **Neuer Kalender**. Wähle **Gruppenkalender** für Termine, die alle kennen sollen. Wähle **Aufgabenliste der Gruppe** für Aufgaben, die die Mitglieder verteilen und übernehmen.
+- Tippe unter **Kalender und Aufgabenlisten** auf **Kalender oder Liste erstellen**. Wähle unter **Erstellen** den Eintrag **Gruppenkalender** für Termine, die alle kennen sollen. Wähle **Aufgabenliste der Gruppe** für Aufgaben, die die Mitglieder verteilen und übernehmen.
 - Tippe unter **Chat** auf **Neuer Gruppenchat** und gib ihm einen Namen. Er hat immer genau die Mitglieder der Gruppe.
 
 ### Wenn es nicht klappt
 
 - Jemanden aus der Leitung kannst du nicht entfernen: **Nur die Administration entfernt jemanden aus der Leitung.**
-- Auf der Seite der Gruppe fehlt **Kalender** oder **Chat**: Diese Seite von UniHub ist für dich ausgeschaltet. Schalte sie unter **Einstellungen** › **Seiten und Module** ein.
+- Auf der Seite der Gruppe fehlt **Kalender und Aufgabenlisten** oder **Chat**: Diese Seite von UniHub ist für dich ausgeschaltet. Schalte sie unter **Einstellungen** › **Seiten und Module** ein.
 - Du möchtest eine neue Gruppe, eine weitere Leitung oder andere Regeln für die Gruppe: Frage deine Administration.
 
 Verwandt: [Deine Gruppen ansehen](help:groups-your-groups) · [Eine Aufgabe aus der Liste deiner Gruppe übernehmen](help:groups-take-task) · [Einen Gruppenchat beginnen](help:chat-group)
 
 ## admin
 
-Die Seite einer Gruppe für ihre Leitung: Einstellungen › **Deine Gruppen** › die Gruppe, mit **Mitglieder** (**Hinzufügen**, **Entfernen**, **Umbenennen**), **Kalender** (**Neuer Kalender**) und **Chat** (**Neuer Gruppenchat**).
+Die Seite einer Gruppe für ihre Leitung: Einstellungen › **Deine Gruppen** › die Gruppe, mit **Mitglieder** (**Hinzufügen**, **Entfernen**, **Umbenennen**), **Kalender und Aufgabenlisten** (**Kalender oder Liste erstellen**) und **Chat** (**Neuer Gruppenchat**).
 
 ### So funktioniert es
 
@@ -50,7 +50,7 @@ Die Seite einer Gruppe für ihre Leitung: Einstellungen › **Deine Gruppen** �
 
 ### Grenzen
 
-- **Kalender** erscheint nur, solange Kalender für die Leitung eingeschaltet ist, **Chat** nur, solange Chat eingeschaltet ist.
+- **Kalender und Aufgabenlisten** erscheint nur, solange Kalender für die Leitung eingeschaltet ist, **Chat** nur, solange Chat eingeschaltet ist.
 - Eine Gruppe ohne Leitung sagt ihren Mitgliedern: „Diese Gruppe hat keine Leitung. Die Administration kümmert sich um sie.“
 - Was Mitglieder in einem Gruppenkalender und in einer Aufgabenliste der Gruppe dürfen: siehe [Eine Aufgabe aus der Liste deiner Gruppe übernehmen](help:groups-take-task).
 

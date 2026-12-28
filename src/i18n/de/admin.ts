@@ -107,7 +107,7 @@ export default {
   'Calendar accounts': 'Kalenderkonten',
   'Calendar is switched off for your account. Switch it on under Settings › Pages and modules to manage calendars here.': 'Kalender ist für dein Konto ausgeschaltet. Schalte ihn unter Einstellungen › Seiten und Module ein, um hier Kalender zu verwalten.',
   'Calendar subscription (ICS)': 'Kalenderabonnement (ICS)',
-  'Calendars of the organisation and of its groups. They belong to nobody in person, so they stay when people leave. A group\'s calendar is also managed by the group\'s managers.': 'Kalender der Organisation und ihrer Gruppen. Sie gehören niemandem persönlich und bleiben deshalb, wenn Personen gehen. Den Kalender einer Gruppe verwaltet auch deren Leitung.',
+  'Calendars and task lists of the organisation and of its groups. They belong to nobody in person, so they stay when people leave. A group\'s calendar or task list is also managed by the group\'s managers.': 'Kalender und Aufgabenlisten der Organisation und ihrer Gruppen. Sie gehören niemandem persönlich und bleiben deshalb, wenn Personen gehen. Den Kalender oder die Aufgabenliste einer Gruppe verwaltet auch deren Leitung.',
   'Calendars shared by people': 'Von Personen geteilte Kalender',
   'Calendars they share': 'Kalender, die die Person teilt',
   'Calls between networks: blocked by the reverse proxy': 'Anrufe zwischen Netzwerken: vom Reverse-Proxy blockiert',

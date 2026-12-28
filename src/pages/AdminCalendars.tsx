@@ -51,7 +51,7 @@ const AdminCalendars = () => {
             <div className="mb-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <div className="min-w-0">
                 <h2 className="sr-only">{t('Calendars')}</h2>
-                <p className="max-w-prose text-sm text-muted-foreground">{t('Calendars of the organisation and of its groups. They belong to nobody in person, so they stay when people leave. A group\'s calendar is also managed by the group\'s managers.')}</p>
+                <p className="max-w-prose text-sm text-muted-foreground">{t('Calendars and task lists of the organisation and of its groups. They belong to nobody in person, so they stay when people leave. A group\'s calendar or task list is also managed by the group\'s managers.')}</p>
               </div>
               <Button onClick={() => actions.open({ action: 'new', groupId: null, groups: groups.data ?? [] })}><Plus aria-hidden="true" />{t('New calendar')}</Button>
             </div>
