@@ -25,7 +25,7 @@ The steps on the page, with the `.uhib` file and its backup key, are in [Backups
 2. `docker compose run --rm --no-deps unihub node /app/api/src/instance-restore.js --file /app/uploads/instance-backups/<file>.uhib --key-file <key file>`
 3. `docker compose up -d`
 
-The command runs only with `ENCRYPTION_KEY` in its environment. It refuses a database with tables or storage with files. `--verify-only` only checks a backup with the key.
+`<key file>` is the file from **Save as file**, or one with only the key in it. The command runs only with `ENCRYPTION_KEY` in its environment. It refuses a database with tables or storage with files. `--verify-only` only checks a backup with the key.
 
 ### How it works
 

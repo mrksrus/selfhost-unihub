@@ -518,9 +518,16 @@ async function publish(partialPath: string, finalPath: string, name: string) {
 async function checkDestination(settings: InstanceBackupConfig, syncedMail: boolean, signal: AbortSignal) {
   const { problem } = destinationState(settings);
   if (problem) throw new InstanceBackupError(PROBLEMS[problem]);
-  // A run needs about as much as the last one, or the database and the stored files it copies, whichever is more.
+  // A run needs about as much as the last one, or what it copies of the database and the stored files, whichever is more.
   const [[last]] = await db.execute<RowDataPacket[]>("SELECT size_bytes FROM instance_backups WHERE status = 'succeeded' ORDER BY completion_seq DESC LIMIT 1");
-  const [[size]] = await db.execute<RowDataPacket[]>('SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0) AS bytes FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()');
+  const [[size]] = await db.query<RowDataPacket[]>(`SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0) AS bytes, COALESCE(SUM(IF(TABLE_NAME IN (?), DATA_LENGTH + INDEX_LENGTH, 0)), 0) AS mail
+    FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()`, [KEPT_MAIL_TABLES]);
+  let database = Number(size.bytes);
+  if (!syncedMail) {
+    // The mail tables count with the share of the messages the run copies.
+    const [[mail]] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS total, COALESCE(SUM(${keptRowsWhere('emails')}), 0) AS kept FROM emails`);
+    database -= Number(size.mail) * (1 - Number(mail.kept) / (Number(mail.total) || 1));
+  }
   let files = 0;
   for await (const { root, relative } of storedFiles(syncedMail, signal)) {
     files += (await fs.promises.lstat(path.join(root.dir, relative)).catch(() => null))?.size ?? 0;
@@ -528,7 +535,7 @@ async function checkDestination(settings: InstanceBackupConfig, syncedMail: bool
   const space = await fs.promises.statfs(settings.dir);
   // In the default folder the backups share the disk with the installation's data: it keeps room to work.
   const reserve = settings.dirSource === 'default' ? Math.max(SHARED_DISK_RESERVE.bytes, Number(space.blocks) * Number(space.bsize) * SHARED_DISK_RESERVE.share) : 0;
-  const needed = Math.ceil(Math.max(Number(last?.size_bytes) || 0, (Number(size?.bytes) || 0) + files) * 1.1 + reserve) + MIN_FREE_BYTES;
+  const needed = Math.ceil(Math.max(Number(last?.size_bytes) || 0, database + files) * 1.1 + reserve) + MIN_FREE_BYTES;
   const free = Number(space.bavail) * Number(space.bsize);
   if (free < needed) throw new InstanceBackupError(String(reserve
     ? msg`Not enough free space in the backup folder: about ${Math.ceil(needed / 1048576)} MiB needed (with room left for the installation), ${Math.floor(free / 1048576)} MiB free. Nothing was written.`
@@ -975,8 +982,14 @@ function latestSlot(now: Date, timeUtc: string) {
   return slot;
 }
 
-// One scheduled run a UTC day: a slot is due while no scheduled run started
-// on its day, so a time moved later after the day's run waits for tomorrow.
+// One scheduled run a UTC day: a slot is due while no scheduled run of its day
+// succeeded or is running, so a time moved later after the day's run waits for
+// tomorrow. A failed one is tried again until the next slot.
+const RETRIES = 3;
+const RETRY_GAP_MS = 60 * 60 * 1000;
+// Administrators are told once no backup has succeeded for this long.
+const OVERDUE_MS = 2 * 24 * 60 * 60 * 1000;
+interface ScheduledRun { failed: boolean; started: Date; finished: Date }
 const utcDay = (time: Date) => new Date(Date.UTC(time.getUTCFullYear(), time.getUTCMonth(), time.getUTCDate()));
 
 /** The first slot after `now` on a UTC day without a scheduled run (`lastScheduled`: when the latest one started). */
@@ -985,6 +998,27 @@ function nextRun(now: Date, timeUtc: string, lastScheduled: Date | null = null) 
   next.setUTCDate(next.getUTCDate() + 1);
   if (lastScheduled && lastScheduled >= utcDay(next)) next.setUTCDate(next.getUTCDate() + 1);
   return next;
+}
+
+/** The scheduled runs since the day of the latest slot, newest first: they decide when the next one is due. */
+async function scheduledRuns(now: Date, timeUtc: string, executor: SqlExecutor = db): Promise<ScheduledRun[]> {
+  const [rows] = await executor.execute<RunRow[]>("SELECT status, started_at, finished_at FROM instance_backups WHERE trigger_kind = 'schedule' AND started_at >= ? ORDER BY started_at DESC",
+    [utcDay(latestSlot(now, timeUtc)).toISOString().slice(0, 19).replace('T', ' ')]);
+  return rows.map(row => ({ failed: row.status === 'failed', started: new Date(iso(row.started_at)!), finished: new Date(iso(row.finished_at ?? row.started_at)!) }));
+}
+
+/** When the latest slot's run is due: at its time, or an hour after a failed run ended; null once it is done or was tried often enough. */
+function slotDue(now: Date, timeUtc: string, runs: readonly ScheduledRun[]) {
+  const slot = latestSlot(now, timeUtc);
+  if (runs.some(run => !run.failed) || runs.filter(run => run.started >= slot).length > RETRIES) return null;
+  return new Date(Math.max(slot.getTime(), ...runs.map(run => run.finished.getTime() + RETRY_GAP_MS)));
+}
+
+/** The run the page names as the next one: a failed one's next try, or the next slot. */
+function nextScheduledRun(now: Date, timeUtc: string, runs: readonly ScheduledRun[]) {
+  const retry = slotDue(now, timeUtc, runs);
+  const next = nextRun(now, timeUtc, runs.find(run => !run.failed)?.started ?? null);
+  return retry && retry > now && retry < next ? retry : next;
 }
 
 // ── The administrator's schedule ──────────────────────────────────────
@@ -1053,7 +1087,7 @@ async function updateInstanceBackupSchedule(adminId: string, input: unknown, { r
   return getInstanceBackupStatus();
 }
 
-/** The schedule's tick (background-work.ts): one scheduled run per day, also when the server was down at the time. */
+/** The schedule's tick (background-work.ts): one scheduled run per day, also when the server was down at the time, and again after a failed one. */
 async function runDueInstanceBackup(now = new Date()) {
   if (current || !isWorkerOwner()) return null;
   // The key is made once the first run is over, which may happen without a restart.
@@ -1061,10 +1095,8 @@ async function runDueInstanceBackup(now = new Date()) {
   if (!runSettings().ok || await firstRunOpen()) return null;
   const schedule = await scheduleSettings();
   if (!schedule.scheduled) return null;
-  const day = utcDay(latestSlot(now, schedule.timeUtc));
-  const [[done]] = await db.execute<RowDataPacket[]>("SELECT 1 AS done FROM instance_backups WHERE trigger_kind = 'schedule' AND started_at >= ? LIMIT 1",
-    [day.toISOString().slice(0, 19).replace('T', ' ')]);
-  if (done) return null;
+  const due = slotDue(now, schedule.timeUtc, await scheduledRuns(now, schedule.timeUtc));
+  if (!due || due > now) return null;
   return runInstanceBackup({ trigger: 'schedule' }).catch(error => {
     if ((error as { code?: string }).code !== 'INSTANCE_BACKUP_RUNNING') throw error;
     return null;
@@ -1085,7 +1117,7 @@ async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackup
   const schedule = await scheduleSettings();
   const [syncedMail, shown, firstRun, lastRestore] = await Promise.all([includesSyncedMail(), keyShown(), firstRunOpen(),
     (require('./instance-restore-here') as typeof import('./instance-restore-here')).lastRestore()]);
-  const { rows, success, kept, runningRows, lastScheduled } = await inTransaction(SNAPSHOT, async connection => {
+  const { rows, success, kept, runningRows, scheduled, setUpAt } = await inTransaction(SNAPSHOT, async connection => {
     const [runs] = await connection.execute<RunRow[]>(`SELECT b.*, u.email AS actor_email FROM instance_backups b LEFT JOIN users u ON u.id = b.actor_id
       ORDER BY b.started_at DESC, b.id DESC LIMIT ${RUNS_SHOWN}`);
     const [[latest]] = await connection.execute<RunRow[]>(`SELECT b.*, u.email AS actor_email FROM instance_backups b LEFT JOIN users u ON u.id = b.actor_id
@@ -1094,8 +1126,9 @@ async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackup
         COALESCE(SUM(${LEGACY} AND completion_seq < (SELECT MAX(completion_seq) FROM instance_backups WHERE status = 'succeeded' AND removed_at IS NULL)), 0) AS legacy
       FROM instance_backups WHERE status = 'succeeded' AND removed_at IS NULL`);
     const [[running]] = await connection.execute<RowDataPacket[]>("SELECT COUNT(*) AS count FROM instance_backups WHERE status = 'running'");
-    const [[scheduled]] = await connection.execute<RowDataPacket[]>("SELECT MAX(started_at) AS started FROM instance_backups WHERE trigger_kind = 'schedule'");
-    return { rows: runs, success: latest as RunRow | undefined, kept: keptRow, runningRows: running, lastScheduled: scheduled.started ? new Date(iso(scheduled.started)!) : null };
+    const [[history]] = await connection.execute<RowDataPacket[]>('SELECT MIN(completed_at) AS at FROM schema_migrations');
+    return { rows: runs, success: latest as RunRow | undefined, kept: keptRow, runningRows: running, scheduled: await scheduledRuns(now, schedule.timeUtc, connection),
+      setUpAt: history.at as Date | string };
   });
   return {
     enabled: on,
@@ -1114,7 +1147,9 @@ async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackup
     scheduled: schedule.scheduled,
     schedule_source: schedule.source,
     schedule_defaults: { time_utc: config.timeUtc, keep: config.keep },
-    next_run_at: on && schedule.scheduled && !firstRun ? nextRun(now, schedule.timeUtc, lastScheduled).toISOString() : null,
+    next_run_at: on && schedule.scheduled && !firstRun ? nextScheduledRun(now, schedule.timeUtc, scheduled).toISOString() : null,
+    // Never one yet: counted from the installation's first start.
+    overdue: on && schedule.scheduled && !firstRun && now.getTime() - Date.parse(iso(success?.finished_at ?? setUpAt)!) > OVERDUE_MS,
     last_run: rows[0] ? serializeRun(rows[0], lang) : null,
     last_success: success ? serializeRun(success, lang) : null,
     kept: { count: Number(kept.count), bytes: Number(kept.bytes), legacy: Number(kept.legacy) },

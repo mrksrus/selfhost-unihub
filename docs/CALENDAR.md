@@ -739,7 +739,8 @@ no owner change.
   administrators unarchive; the administrator's `bin` target still bins an
   archived calendar, and deleting the person removes it with their data.
 - **When a person leaves**, an administrator decides for each of their
-  shared calendars before Deactivate or Delete
+  shared calendars before Deactivate or Delete; who deletes their own account
+  leaves every shared one to the organisation
   ([Auth and admin](AUTH_ADMIN_SETTINGS.md#deactivate-delete-and-devices)).
 
 ## Team tasks: assigning, projects and boards

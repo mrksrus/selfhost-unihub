@@ -58,4 +58,5 @@ A manager's page of a group: Settings › **Your groups** › the group, with **
 
 - "How do I join a group?" A manager of the group or an administrator adds the person.
 - "I was removed. Is my work gone?" No. The access ends; nothing is deleted.
+- "Our group was deleted. Where is its calendar?" It became an organisation calendar, with everything in it. An administrator finds it under Admin › Calendars and can share it again. [Groups: members, managers and deleting](help:admin-groups)
 - "No such group" / "It was deleted, or you are no longer in it.": the person opened a group that was deleted or that they left.

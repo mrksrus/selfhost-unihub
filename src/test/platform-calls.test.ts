@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { appPlacesGroupCalls, callSupport } from '@/lib/platform';
-import { useHandCallsToApp } from '@/hooks/use-chat-calls';
+import { useChatCalls, useHandCallsToApp } from '@/hooks/use-chat-calls';
 import { chatApi } from '@/lib/chat-api';
 import type { ChatCall } from '../../api/src/contracts/chat';
 
@@ -9,6 +9,8 @@ import type { ChatCall } from '../../api/src/contracts/chat';
 // the main page of an app that takes calls leaves them to the app and hands it
 // a call it hears of first.
 vi.mock('@/contexts/useAuth', () => ({ useAuth: () => ({ user: { id: 'user-ada' } }) }));
+const chat = vi.hoisted(() => ({ joined: true }));
+vi.mock('@/hooks/use-chat-engine', () => ({ useJoinedChat: () => chat.joined }));
 vi.mock('@/hooks/use-modules', () => ({ useModules: () => ({ isEnabled: () => true }) }));
 vi.mock('@/hooks/use-app-lock', () => ({ useAppLock: () => ({ locked: () => false }) }));
 vi.mock('@/hooks/use-settings', () => ({ useUserSettings: () => ({ values: { chat_notification_detail: 'full' } }) }));
@@ -53,6 +55,26 @@ describe('calls at the device boundary', () => {
     userAgent(APP);
     expect(callSupport()).toBe('page');
     window.history.pushState({}, '', '/');
+  });
+
+  it.each(['page', 'app'])('asks for no call before this device joined Chat, and at once when it has (%s)', async where => {
+    vi.stubGlobal('RTCPeerConnection', function RTCPeerConnection() {});
+    vi.stubGlobal('RTCRtpScriptTransform', function RTCRtpScriptTransform() {});
+    vi.stubGlobal('isSecureContext', true);
+    if (where === 'app') { userAgent(`${APP} UniHubCalls`); bridge(); }
+    expect(callSupport()).toBe(where);
+    const current = vi.spyOn(chatApi, 'currentCall').mockResolvedValue(null);
+    chat.joined = false;
+    const { rerender, unmount } = renderHook(() => { useHandCallsToApp(); useChatCalls(chat.joined); });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(current).not.toHaveBeenCalled();
+    chat.joined = true;
+    rerender();
+    await waitFor(() => expect(current).toHaveBeenCalledTimes(1));
+    unmount();
+    // The page's calls stop a step after their last user.
+    await new Promise(resolve => setTimeout(resolve, 20));
   });
 
   it('the main page of an app that takes calls hands a ringing call to the app, and its end once it stops ringing', async () => {

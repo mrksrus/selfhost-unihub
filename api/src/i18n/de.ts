@@ -1317,7 +1317,7 @@ export default {
   'Your Exchange password has expired. Change it in Outlook on the web, then enter it in the mail account.': 'Dein Exchange-Passwort ist abgelaufen. Ändere es in Outlook im Web und gib es dann im E-Mail-Konto ein.',
   'Your UniHub account at {0}': 'Dein UniHub-Konto bei {0}',
   'Your UniHub password was changed': 'Dein UniHub-Passwort wurde geändert',
-  'Your account is pending admin approval': 'Dein Konto wartet auf die Freigabe durch die Administration',
+  'Your account is not active. Ask an administrator.': 'Dein Konto ist nicht aktiv. Frage deine Administration.',
   'Your administrator allows at most 1 minute in the background before UniHub locks again.': 'Deine Administration erlaubt höchstens 1 Minute im Hintergrund, bevor sich UniHub wieder sperrt.',
   'Your administrator allows at most 15 minutes in the background before UniHub locks again.': 'Deine Administration erlaubt höchstens 15 Minuten im Hintergrund, bevor sich UniHub wieder sperrt.',
   'Your administrator allows at most 5 minutes in the background before UniHub locks again.': 'Deine Administration erlaubt höchstens 5 Minuten im Hintergrund, bevor sich UniHub wieder sperrt.',

@@ -90,6 +90,20 @@ describe('the chat engine in group chats', { timeout: 120_000 }, () => {
     expect(texts(blair, chat).at(-1)).toBe('after casey left');
     expect(lines(blair, chat)).toEqual(['Drew Example joined', 'Casey Example left']);
 
+    // She left the chat, not the server; once she is deleted, a reload still marks what she wrote.
+    const mark = () => message(reloaded, chat, 'hi from casey')?.former_colleague;
+    reloaded.as(engine => engine.members(chat));
+    await until(reloaded, engine => engine.members(chat) !== null);
+    expect(mark()).toBe(false);
+    server.messages.filter(item => item.sender_user_id === CASEY).forEach(item => { item.sender_user_id = null as never; });
+    reloaded.engine.stop();
+    const again = tab(blair2.browser);
+    await settled(again);
+    again.as(engine => engine.members(chat));
+    await until(again, () => message(again, chat, 'hi from casey')?.former_colleague === true);
+    expect(message(again, chat, 'hi from casey')).toMatchObject({ sender_name: 'Casey Example', from_me: false });
+    expect(message(again, chat, 'Hello @Blair Example and everyone')?.former_colleague).toBe(false);
+
     // Search on this device: a chat by its name, a message by a word.
     expect(blair.engine.search('PLAN')).toMatchObject([{ conversation_id: chat, message_id: null, line: 'Planning', match: [0, 4] }]);
     expect(blair.engine.search('second')).toMatchObject([

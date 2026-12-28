@@ -14,6 +14,7 @@ Zeigt UniHub einen Fehler, den du nicht loswirst, nenne deiner Administration de
 Der gelbe Streifen oben in der Liste der Verwaltung und die Glocke nennen, was wartet.
 
 - „Backups sind aus: …“ (Glocke, Streifen, Verwaltung › Backups): Der Satz nennt die Ursache, ein Volume oder einen Ordner. Bei „Der Server hat seine Backup-Einstellungen abgelehnt. Sein Protokoll nennt den Grund.“ lies Verwaltung › Protokolle › App-Protokoll mit **Bereich** auf **Backup**. Siehe [Backups und Wiederherstellung](help:admin-backups).
+- „Seit mehr als zwei Tagen kein Backup“ (Glocke, Streifen): Das tägliche Backup ist fehlgeschlagen oder nicht gelaufen. **Letzter Lauf** unter Verwaltung › Backups nennt den Grund; der Eintrag verschwindet mit dem nächsten gelungenen Backup. Er steht dort nicht, solange das tägliche Backup ausgeschaltet ist.
 - „Backup-Schlüssel speichern“ (Glocke, Streifen): Der erzeugte Schlüssel wurde noch nie angezeigt. Verwaltung › Backups › **Schlüssel anzeigen…**.
 - „Sicherheit: <n> Einträge zu prüfen“ (Glocke, Streifen): [Sicherheit: Prüfen, Ereignisse, Netzwerke und Prüfungen](help:admin-security).
 - „Reverse-Proxy prüfen“ oder „Jede Anmeldung kommt von einer Adresse“ (Sicherheit › Prüfen): Dem äußeren Proxy wird nicht vertraut; UniHub sieht deshalb für alle dessen Adresse. Siehe [Vertrauenswürdige Proxys: die echte Adresse der Besucher](help:admin-trusted-proxies).

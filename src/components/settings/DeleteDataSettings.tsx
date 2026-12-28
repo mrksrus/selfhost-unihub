@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ApiError, unwrap } from '@/lib/api-error';
 import { deleteOwnAccount } from '@/lib/auth-api';
 import type { ModuleId } from '@/lib/modules';
-import { invalidateCalendarQueries } from '@/lib/calendar-api';
+import { calendarApi, calendarQueryKeys, invalidateCalendarQueries, isRemoteCalendarAccount } from '@/lib/calendar-api';
 import { invalidateContactQueries } from '@/lib/contacts-api';
 import { invalidateMailQueries } from '@/lib/mail-api';
 import { recordingsQueryKeys } from '@/lib/recordings-api';
@@ -18,6 +18,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
+import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 import { usePolicy } from '@/hooks/use-policies';
 import { useSecretMutation } from '@/hooks/use-secret-mutation';
@@ -54,7 +55,7 @@ const TARGETS: Target[] = [
 
 // Deleting the account asks for the password again, as every action
 // on an account through the admin path does.
-const ACCOUNT_CONSEQUENCE = t('Your account and all of its UniHub data are deleted permanently: mail copies, contacts, calendars, tasks, recordings and backups kept on this server. This cannot be undone.');
+const ACCOUNT_CONSEQUENCE = t('Your account and all of its UniHub data are deleted permanently: mail copies, contacts, calendars, tasks and recordings. This cannot be undone.');
 
 /** What a refused account deletion says: the password missing, wrong, or asked too often; anything else in the server's words. Nothing was deleted in any case. */
 function accountDeleteFailure(error: Error): { title: string; description: string } {
@@ -96,6 +97,13 @@ export default function DeleteDataSettings() {
     onError: (error: Error) => toast({ variant: 'destructive', ...accountDeleteFailure(error) }),
   });
 
+  // What happens to calendars is said by name before the person confirms; without the module they are not readable, and the sentences stand without names.
+  const calendarOn = isEnabled('calendar');
+  const calendars = useQuery({ queryKey: calendarQueryKeys.calendars, queryFn: ({ signal }) => calendarApi.fetchCalendars(signal), enabled: deletingAccount && calendarOn });
+  const own = calendars.data?.filter(calendar => calendar.owner_kind === 'user' && !calendar.owner) ?? [];
+  const shared = own.filter(calendar => !!calendar.own_shares);
+  const remote = own.some(calendar => isRemoteCalendarAccount({ provider: calendar.account_provider ?? 'local' }));
+
   return (
     <>
       <SettingsSection title={t('Delete data')} description={t('Only a backup can bring it back.')}>
@@ -128,7 +136,20 @@ export default function DeleteDataSettings() {
         </AlertDialogContent>
       </AlertDialog>
       <PasswordConfirmDialog open={deletingAccount} onClose={() => { if (!removeAccount.isPending) setDeletingAccount(false); }} title={t('Delete your account?')}
-        description={ACCOUNT_CONSEQUENCE} actionLabel={t('Delete account')} destructive pending={removeAccount.isPending} onConfirm={password => removeAccount.mutate(password)} />
+        description={ACCOUNT_CONSEQUENCE} actionLabel={t('Delete account')} destructive pending={removeAccount.isPending}
+        confirmDisabled={calendarOn && !calendars.data} onConfirm={password => removeAccount.mutate(password)}>
+        {calendarOn && !calendars.data && (calendars.error
+          ? <ErrorState title={t('Could not load your calendars')} error={calendars.error} onRetry={() => void calendars.refetch()} retrying={calendars.isFetching} />
+          : <LoadingState label={t('Loading your calendars…')} compact />)}
+        {(shared.length > 0 || !calendarOn) && (
+          <div className="text-sm" data-testid="own-shared-calendars">
+            <p className="font-medium">{t('Calendars and lists you share')}</p>
+            {shared.length > 0 && <ul className="mt-1 list-disc pl-5 text-muted-foreground">{shared.map(calendar => <li key={calendar.id} className="break-words">{calendar.name}</li>)}</ul>}
+            <p className="mt-1 text-muted-foreground">{t('They become organisation calendars; the people you share them with keep them.')}</p>
+          </div>
+        )}
+        {(remote || !calendarOn) && <p className="text-sm text-muted-foreground">{t('Calendars from Google, Microsoft 365 or another server are only removed from UniHub. They stay there as they are.')}</p>}
+      </PasswordConfirmDialog>
     </>
   );
 }

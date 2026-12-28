@@ -738,8 +738,18 @@ async function ensureSchema() {
   }
   // Read before the upgrade writes.
   const existing = await setUpBefore();
-  await runMigrations(getDb()!, MIGRATIONS, BASELINE);
+  const steps = await runMigrations(getDb()!, MIGRATIONS, BASELINE);
   await (require('./instance-backup-key') as typeof import('./instance-backup-key')).recordFirstRun(!existing);
+  await recordVersion(existing, steps);
+}
+
+/** One line in the app log at the first start of another version; a new installation only keeps its version. */
+async function recordVersion(existing: boolean, steps: readonly Migration[]) {
+  const { version } = require('../../package.json') as { version: string };
+  const [[kept]] = await db.query<(RowDataPacket & { setting_value: string })[]>("SELECT setting_value FROM system_settings WHERE setting_key = 'app_version'");
+  if (kept?.setting_value === version) return;
+  if (existing) log.info('STARTUP', 'First start of a new version', { from: kept?.setting_value ?? 'not recorded', to: version, database_steps: steps.map(step => `${step.id} ${step.name}`) });
+  await db.execute("INSERT INTO system_settings (setting_key, setting_value) VALUES ('app_version', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)", [version]);
 }
 
 // CalDAV accounts of a mail account: linked; marked and not linked again yet

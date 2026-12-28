@@ -8,9 +8,7 @@ search: register, registration, self-registration, self-service, open registrati
 
 ## user
 
-**Your account is pending admin approval** means that an administrator has not activated your account yet. Tell them that you are waiting. Once they have activated it, sign in with your email and password.
-
-You see the same message when an administrator has deactivated your account.
+**Your account is not active. Ask an administrator.** means one of two things: an administrator has not activated your new account yet, or an administrator has deactivated it. Ask them. Once they have activated it, sign in with your email and password.
 
 ## admin
 
@@ -34,7 +32,7 @@ To refuse instead, choose **Delete person** in the same menu and confirm with yo
 - The setting takes effect at once, without a restart. A change is the security entry `admin.signup_mode_changed`.
 - An account that waits is inactive and has its password. It is in no group, so only Everyone's rules apply to it.
 - Nothing tells administrators that someone waits: no bell item, no mail, no push. Look at People.
-- People does not tell a waiting sign-up from a deactivated person. Both read "Inactive", and both are told "Your account is pending admin approval" when they sign in.
+- People does not tell a waiting sign-up from a deactivated person. Both read "Inactive", and both are told "Your account is not active. Ask an administrator." when they sign in.
 - The password has to meet Everyone's rule **Shortest password**, 12 characters by default.
 - One network address can sign up at most 10 times an hour.
 - [Add a person](help:admin-add-person) works whatever is chosen here.
@@ -42,5 +40,5 @@ To refuse instead, choose **Delete person** in the same menu and confirm with yo
 ### When it fails
 
 - The person sees "New account signups are currently disabled. Contact an administrator if you need access.": the choice is **Nobody**.
-- "Sign in failed" / "Your account is pending admin approval": activate the account under Admin › People.
+- "Sign in failed" / "Your account is not active. Ask an administrator.": activate the account under Admin › People.
 - "Account created" / "Your account is pending admin approval. You will be able to sign in once an administrator activates your account.": no error. The notice shows for 8 seconds and the form empties.

@@ -176,7 +176,11 @@ test('chat: conversations, groups, messages in order, edits and deletes, marks a
   const caseyDevice = (await call(alex, 'GET', `/api/chat/conversations/${withCasey}/devices`)).devices.find((item: FixtureValue) => item.user_id === ids.stranger).chat_device_id;
   const g3 = await group(alex, withCasey, null, [a1, caseyDevice]);
   await send(alex, withCasey, message(g3));
+  // An open page hears of it, so the marks there change without a reload.
+  const open = await stream(alex, '/api/events');
+  const hears = async (id: string, what: string) => { for (let hint = await open.next('chat.changed'); hint?.conversation_id !== id; hint = await open.next('chat.changed')) assert.ok(hint, what); };
   await call(admin, 'PUT', `/api/admin/users/${ids.stranger}/activate`, { is_active: false, current_password: password });
+  await hears(withCasey, 'Casey was deactivated');
   assert.deepEqual([(await listed(alex, withCasey)).peer.can_write, await refused(alex, 'POST', `/api/chat/conversations/${withCasey}/messages`, message(g3))], [false, [403, 'CHAT_UNAVAILABLE']]);
   assert.match((await listed(alex, withCasey)).peer.reason, /deactivated/);
   assert.equal((await call(alex, 'GET', `/api/chat/conversations/${withCasey}/messages`)).messages.length, 1);
@@ -185,6 +189,8 @@ test('chat: conversations, groups, messages in order, edits and deletes, marks a
   const g4 = await group(drew, withDrew, null, [a1, drewDevice]);
   const fromDrew = await send(drew, withDrew, message(g4));
   await call(admin, 'DELETE', `/api/admin/users/${ids.revoked}`, { current_password: password });
+  await hears(withDrew, 'Drew was deleted');
+  open.close();
   const kept = (await call(alex, 'GET', `/api/chat/conversations/${withDrew}/messages`)).messages;
   assert.deepEqual(kept.map((item: FixtureValue) => [item.id, item.ciphertext, item.sender_user_id, item.sender_chat_device_id]), [[fromDrew.id, fromDrew.ciphertext, null, null]],
     'the conversation stays for Alex, with the sender empty');

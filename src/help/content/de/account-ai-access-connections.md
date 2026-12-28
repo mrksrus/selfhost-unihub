@@ -8,7 +8,7 @@ search: trennen, Zugriff entziehen, entkoppeln, abklemmen, Berechtigungen, Scope
 
 ## user
 
-Öffne **Einstellungen** und wähle **KI-Zugriff**. Unter **Verbindungen** steht bei jeder App, was sie darf, wann sie zuletzt verwendet wurde und an welchem Tag ihre Verbindung endet.
+Öffne **Einstellungen** und wähle **KI-Zugriff**. Unter **Verbindungen** steht bei jeder App, was sie darf, wann sie zuletzt verwendet wurde und an welchem Tag ihre Verbindung endet. Hält eine Regel deiner Administration sie gerade auf, steht dort auch „Gerade blockiert“.
 
 **Ändern, was sie darf**
 
@@ -30,6 +30,8 @@ Eine Verbindung endet auch am festgelegten Tag und wenn du dein Passwort änders
 - Aufnahmen: Details ändern und in den Papierkorb legen.
 
 Eine E-Mail, die die App sendet, beginnt mit „Ein KI-Assistent hat diese Nachricht im Auftrag von … gesendet.“ Deine Administration kann das ändern. Ein Entwurf, den du selbst öffnest und sendest, hat diese Zeile nicht.
+
+Eine App kann eine Aufnahme bis 8 MiB anhören, das sind etwa 9 Minuten bei 128 kbit/s. Von einer größeren bekommt sie nur die Angaben, nicht den Ton.
 
 Keine App kann endgültig löschen, den Papierkorb leeren oder dein Passwort ändern.
 

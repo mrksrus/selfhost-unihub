@@ -24,7 +24,7 @@ Verwaltung › Servereinstellungen › E-Mails von UniHub › E-Mail-Versand ›
 ### So funktioniert es
 
 - UniHub sendet reinen Text, nur an eine gespeicherte Anmeldeadresse: die Einladung mit einem Einrichtungslink, den Link zum Zurücksetzen des Passworts (gilt einmal, 60 Minuten lang), „Dein UniHub-Passwort wurde geändert“ und die Test-E-Mail. Jede wird in der Sprache der Person verschickt: ihre eigene Wahl; bei **Wie dieses Gerät** die Sprache, die eines ihrer Geräte zuletzt verwendet hat; solange noch kein Gerät gesehen wurde, die Standardsprache.
-- Warnungen sendet es nicht. Auffälligkeiten und ein ablaufender oder abgelehnter Clientschlüssel erreichen die Administration in der Glocke und als Benachrichtigung; ein fehlgeschlagener Backup-Lauf steht nur unter Verwaltung › Backups.
+- Warnungen sendet es nicht. Auffälligkeiten und ein ablaufender oder abgelehnter Clientschlüssel erreichen die Administration in der Glocke und als Benachrichtigung; „Seit mehr als zwei Tagen kein Backup“ steht in der Glocke, ein einzelner fehlgeschlagener Lauf nur unter Verwaltung › Backups.
 - Ein Link zum Zurücksetzen braucht außerdem die Regel **Vergessenes Passwort per E-Mail zurücksetzen** (Verwaltung › Richtlinien › Anmeldung); standardmäßig ist sie aus.
 - Ohne E-Mail-Versand ist **Link zusätzlich per E-Mail senden** grau, die Anmeldeseite hat kein **Passwort vergessen?**, und nur die Administration setzt ein Passwort zurück.
 - UniHub verbindet sich verschlüsselt oder gar nicht. An eine Adresse gehen höchstens 6 E-Mails pro Stunde.

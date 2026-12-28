@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import AdminUsers from '@/pages/AdminUsers';
 import AdminUserDetail from '@/pages/AdminUserDetail';
+import { DirectoryEntryForm } from '@/components/settings/DirectoryEntryForm';
 import type { User } from '@/contexts/auth-context';
 import { SERVER_OWNER, mountSignedIn, person, policiesAnswer, stubBrowserApis } from './helpers/data-safety';
 
@@ -104,6 +105,23 @@ describe('Server › People › a person', () => {
     mountPerson('user-blair', 'groups');
     fireEvent.click(await screen.findByRole('switch', { name: 'Support: manager' }, { timeout: 10_000 }));
     await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not change the groups', description: expect.stringContaining('cannot hold together for Blair Example'), variant: 'destructive' })));
+  });
+
+  it('what is typed into the directory entry stays when the entry changes on the server meanwhile', async () => {
+    const form = (entry: { phone: string | null; job_title: string | null; department: string | null }) =>
+      <DirectoryEntryForm id="entry" entry={entry} pending={false} saveLabel="Save" onSave={save} />;
+    const save = vi.fn();
+    const view = render(form({ phone: '1', job_title: null, department: null }));
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '+49 30 1234' } });
+    // The person saved a job title of their own; the page reads the entry again.
+    view.rerender(form({ phone: '1', job_title: 'Engineer', department: null }));
+    expect([screen.getByLabelText('Phone'), screen.getByLabelText('Job title')].map(field => (field as HTMLInputElement).value)).toEqual(['+49 30 1234', 'Engineer']);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(save).toHaveBeenCalledExactlyOnceWith({ phone: '+49 30 1234' });
+    // Saved, the field follows the entry again.
+    view.rerender(form({ phone: '+49 30 1234', job_title: 'Engineer', department: null }));
+    view.rerender(form({ phone: '+49 30 9', job_title: 'Engineer', department: null }));
+    expect(screen.getByLabelText('Phone')).toHaveValue('+49 30 9');
   });
 
   it('the owner hands ownership to an active administrator with their password; nobody else is offered it', { timeout: 30_000 }, async () => {

@@ -212,9 +212,15 @@ function keyReadings(value: string): Buffer[] {
   return readings.filter(reading => reading.length);
 }
 
-/** 32 random bytes or more, written as hex or base64 (base64url too). */
+/** The key in a text: all of it, or what follows the last label, as in the file Admin › Backups saves ("…\nKey: <key>", the label in the reader's language). */
+function keyIn(value: string) {
+  const text = value.trim();
+  return /:\s*(\S+)$/.exec(text)?.[1] ?? text;
+}
+
+/** 32 random bytes or more, written as hex or base64 (base64url too), alone or in the saved key file. */
 function decodeKeyText(value: string): Buffer | null {
-  return spelledKeys(value.trim())[0] ?? null;
+  return spelledKeys(keyIn(value))[0] ?? null;
 }
 
 function parseInstanceBackupConfig(env: NodeJS.ProcessEnv = process.env, others: Record<string, string | undefined> | null = null): InstanceBackupConfig {
@@ -238,7 +244,7 @@ function parseInstanceBackupConfig(env: NodeJS.ProcessEnv = process.env, others:
       // A key written another way is the same key: base64(ENCRYPTION_KEY),
       // or a hex secret's base64 reading written as hex. Every reading of the
       // instance key is compared with every reading of each other secret.
-      const mine = [decoded, ...keyReadings(keyText)];
+      const mine = [decoded, ...keyReadings(keyIn(keyText))];
       const sameKey = (other: string) => keyReadings(other).some(theirs => mine.some(reading => reading.equals(theirs)));
       const reused = Object.entries(others ?? {
         JWT_SECRET, ENCRYPTION_KEY, ENCRYPTION_KEY_PREVIOUS, BACKUP_MASTER_KEY: BACKUP_MASTER_KEY_SET,

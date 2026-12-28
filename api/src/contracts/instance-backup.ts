@@ -75,6 +75,8 @@ export interface InstanceBackupStatus {
   /** What holds without the administrator's values. Always sent since 0.28 C2. */
   schedule_defaults?: { time_utc: string; keep: number };
   next_run_at: string | null;
+  /** The daily run is on and no backup has succeeded for more than two days (the administrators' bell says so). */
+  overdue: boolean;
   /** The latest run of any status; null before the first. */
   last_run: InstanceBackupRun | null;
   /** The latest successful run. */

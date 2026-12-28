@@ -74,6 +74,15 @@ test('production schema startup is repeatable, preserves encrypted VAPID keys an
       (SELECT COUNT(*) FROM calendar_accounts WHERE provider = 'local') AS local_accounts,
       (SELECT COUNT(*) FROM calendar_calendars) AS calendars`);
   assert.deepEqual([setup.users, setup.local_accounts, setup.calendars].map(Number), [1, 1, 1]);
+  // The first start of another version writes one line to the log; a new installation and an ordinary start write none.
+  const { version } = require('../package.json') as { version: string };
+  const upgraded = async (from: string | null) => {
+    await (from ? db.execute("UPDATE system_settings SET setting_value = ? WHERE setting_key = 'app_version'", [from]) : db.execute("DELETE FROM system_settings WHERE setting_key = 'app_version'"));
+    return startWith('admin').stdout.split('\n').filter((line: string) => line.startsWith('[STARTUP]'));
+  };
+  assert.deepEqual(await upgraded(version), []);
+  assert.deepEqual(await upgraded('0.1.0'), [`[STARTUP] First start of a new version from=0.1.0 to=${version} database_steps=[]`]);
+  assert.deepEqual(await upgraded(null), [`[STARTUP] First start of a new version from="not recorded" to=${version} database_steps=[]`]);
   const kept = startWith('admin');
   assert.equal(kept.status, 0, kept.stderr);
   // An existing installation keeps starting with a short data key, which stored passwords and backups depend on, and is warned.
@@ -84,7 +93,7 @@ test('production schema startup is repeatable, preserves encrypted VAPID keys an
   assert.equal(longKeys.status, 0, longKeys.stderr);
   assert.doesNotMatch(longKeys.stderr, /shorter than/);
   const [settings] = await db.query<RowDataPacket[]>('SELECT setting_key, setting_value FROM system_settings ORDER BY setting_key');
-  assert.deepEqual(settings.map((row) => [row.setting_key, row.setting_value]), [['first_run', 'open'], ['signup_mode', 'disabled'], ['signup_secure_default_applied', 'true']],
+  assert.deepEqual(settings.map((row) => [row.setting_key, row.setting_value]), [['app_version', version], ['first_run', 'open'], ['signup_mode', 'disabled'], ['signup_secure_default_applied', 'true']],
     'a new installation starts with the current defaults, its first run open and no rules notice');
   const [progress] = await db.query<RowDataPacket[]>('SELECT source_table, last_id, processed FROM mail_engine_migration_progress ORDER BY source_table');
   assert.deepEqual(progress.map((row) => [row.source_table, row.last_id, Number(row.processed)]), [['emails', '', 0], ['mail_writebacks', '', 0]]);

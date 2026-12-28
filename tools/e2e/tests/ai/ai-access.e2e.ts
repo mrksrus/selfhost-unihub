@@ -16,7 +16,9 @@ import { acknowledge, addPerson, createGroup, dialogPassword, setRules, sweep } 
 // code with PKCE, lists the tools and reads a message. Sending is refused
 // until the person raises Mail under Settings › AI access, then the mail
 // arrives with UniHub's notice first. A "No AI" group leaves the person only
-// the connection to revoke there; after Revoke the client's call is refused.
+// the connection to revoke there, which says that a rule blocks it. With AI
+// access off for everyone the client is offered nothing and refused, and the
+// page still lets the person revoke; after that the client's call is refused.
 // The rules behind each step are the database tests' (ai-access-mysql-integration).
 
 const NOTICE = (name: string) => `An AI assistant sent this message on behalf of ${name}.`;
@@ -213,6 +215,15 @@ test('[43-01] a person connects an AI client through sign-in with two-factor aut
     await browser.goto(`${origin}/settings?section=ai-access`);
     await expect(screen.getByRole('button', 'Revoke Synthetic Agent')).toBeVisible();
     await expect(screen.getByText('Connect an AI app', { exact: true })).toHaveCount(0);
+    await expect(screen.getByText(/^Blocked now: Mail\./)).toBeVisible();
+
+    // AI access off for everyone, with the connection still live: it says why, and Revoke works.
+    await setRules({ 'ai.access': 'off' });
+    await confirmRules();
+    expect((await client.tool('mail_search_messages', { folder: 'inbox' })).refused?.code).toBe('AI_ACCESS_OFF');
+    expect((await client.mcp('tools/list')).body.result.tools).toEqual([]);
+    await browser.goto(`${origin}/settings?section=ai-access`);
+    await expect(screen.getByText('Blocked now: your administrator has turned AI access off.', { exact: true })).toBeVisible();
     await screen.getByRole('button', 'Revoke Synthetic Agent').tap();
     const revoke = screen.getByRole('alertdialog', 'Revoke Synthetic Agent?');
     await revoke.getByRole('button', 'Revoke', { exact: true }).tap();

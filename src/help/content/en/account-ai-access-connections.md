@@ -8,7 +8,7 @@ search: disconnect, remove access, unlink, cut off, permissions, scopes, read-on
 
 ## user
 
-Open **Settings** and choose **AI access**. Under **Connections**, each app shows what it may do, when it was last used and the day its connection ends.
+Open **Settings** and choose **AI access**. Under **Connections**, each app shows what it may do, when it was last used and the day its connection ends. If a rule of your administrator stops it at the moment, "Blocked now" stands there too.
 
 **Change what it may do**
 
@@ -30,6 +30,8 @@ A connection also ends on its date, and when you change your password or sign ou
 - Recordings: change details and move to the bin.
 
 An email the app sends starts with "An AI assistant sent this message on behalf of …". Your administrator can change that. A draft that you open and send yourself has no such line.
+
+An app can listen to a recording of up to 8 MiB, about 9 minutes at 128 kbit/s. A larger one it gets without the sound.
 
 No app can delete for good, empty the bin or change your password.
 

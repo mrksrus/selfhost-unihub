@@ -42,6 +42,33 @@ describe('policy greying', () => {
     expect(screen.getByText('Contacts')).toBeInTheDocument();
   });
 
+  it('deleting the account waits for the calendars, then names the shared ones and says what stays at a provider', async () => {
+    let answer!: (value: unknown) => void;
+    const calendar = { user_id: 'user-ada', owner_kind: 'user', owner: null, account_provider: 'local', own_shares: 0 };
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/policies/effective') return policiesAnswer();
+      if (path === '/calendar/calendars') return new Promise(resolve => { answer = resolve; }) as never;
+      throw new Error(`unexpected GET ${path}`);
+    });
+    mountSignedIn(<DeleteDataSettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete your account?' });
+    fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'typed-password' } });
+    expect(within(dialog).getByRole('button', { name: 'Delete account' })).toBeDisabled();
+    answer({ error: 'Not reachable', status: 503 });
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.filter(([path]) => path === '/calendar/calendars')).toHaveLength(2));
+    answer({ data: { calendars: [
+      { ...calendar, id: 'rota', name: 'Team rota', own_shares: 2 }, { ...calendar, id: 'own', name: 'Just mine' },
+      { ...calendar, id: 'google', name: 'At Google', account_provider: 'caldav' },
+      { ...calendar, id: 'boss', name: 'Someone else\'s', user_id: 'user-bea', owner: { id: 'user-bea', full_name: null, email: 'bea@example.com' } },
+    ] } });
+    const shared = await within(dialog).findByTestId('own-shared-calendars');
+    expect(within(shared).getAllByRole('listitem').map(item => item.textContent)).toEqual(['Team rota']);
+    expect(within(dialog).getByText(/only removed from UniHub/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Delete account' })).toBeEnabled();
+  });
+
   // Deleting one's own account asks for the password again and sends it with the request.
 
   // The three refusals of an account deletion, each in plain words; the dialog stays for another try and nothing is deleted.
@@ -57,6 +84,7 @@ describe('policy greying', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete your account?' });
     fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'typed-password' } });
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Delete account' })).toBeEnabled());
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete account' }));
     await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Your password was changed meanwhile. Sign in again.' })));
     await waitFor(() => expect(signOut).toHaveBeenCalled());

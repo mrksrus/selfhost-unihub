@@ -22,9 +22,11 @@ const valuesOf = (entry: Entry) => ({ phone: entry.phone ?? '', job_title: entry
 export function DirectoryEntryForm({ id, entry, pending, saveLabel, onSave }: {
   id: string; entry: Entry; pending: boolean; saveLabel: string; onSave: (input: DirectoryEntryInput) => void;
 }) {
-  const [values, setValues] = useState(() => valuesOf(entry));
-  useEffect(() => { setValues(valuesOf(entry)); }, [entry.phone, entry.job_title, entry.department]); // eslint-disable-line react-hooks/exhaustive-deps
   const saved = valuesOf(entry);
+  // Only what was typed: a refresh of the entry changes the other fields. Once the entry holds it, the field follows the entry again.
+  const [typed, setTyped] = useState<Partial<typeof saved>>({});
+  useEffect(() => { setTyped(current => Object.fromEntries(FIELDS.flatMap(({ key }) => current[key] === undefined || current[key].trim() === saved[key] ? [] : [[key, current[key]]]))); }, [entry.phone, entry.job_title, entry.department]); // eslint-disable-line react-hooks/exhaustive-deps
+  const values = { ...saved, ...typed };
   const changed = FIELDS.filter(field => values[field.key].trim() !== saved[field.key]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -35,7 +37,7 @@ export function DirectoryEntryForm({ id, entry, pending, saveLabel, onSave }: {
       {FIELDS.map(field => (
         <SettingsRow key={field.key} label={field.label} htmlFor={`${id}-${field.key}`}>
           <Input id={`${id}-${field.key}`} className="w-full sm:w-64" maxLength={field.max} autoComplete={field.autoComplete} type={field.key === 'phone' ? 'tel' : 'text'}
-            value={values[field.key]} onChange={event => setValues(current => ({ ...current, [field.key]: event.target.value }))} />
+            value={values[field.key]} onChange={event => setTyped(current => ({ ...current, [field.key]: event.target.value }))} />
         </SettingsRow>
       ))}
       <SettingsBlock className="flex justify-end">

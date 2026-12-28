@@ -25,7 +25,8 @@ import { t } from '@/i18n';
  */
 export default function CallPage() {
   const { user, loading } = useAuth();
-  const held = useChatCalls();
+  // Opened for a call, by a device that was told of one: it asks without waiting for Chat to start.
+  const held = useChatCalls(true);
   const { call, name, connected } = useCallScreen(held);
   const id = useSearchParams()[0].get('id') ?? undefined;
   const navigate = useNavigate();

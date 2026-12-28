@@ -85,7 +85,9 @@ restored, by anyone; with it, everything in the backup can be read.
   Backups asks an administrator to **save the backup key**: "Show the key…"
   asks for the password and shows the key once, with Copy and Save as file; the
   dialog closes only after "I have saved the key" is ticked. Keep it in a
-  password manager, away from the server. The bell asks every administrator
+  password manager, away from the server. The saved file is taken as it is
+  wherever the key is asked for: by the restore command's `--key-file`, as
+  `INSTANCE_BACKUP_KEY_FILE`, and pasted whole into the first run's field. The bell asks every administrator
   until it has been shown.
 - **Replace the key…** (password) makes a new key and shows it once. Backups
   already written keep needing the earlier key and are marked "Needs the
@@ -177,12 +179,12 @@ installation is open. **Back up now** runs one at once
 
 The worker owner runs one at a time: daily while the daily run is on, once
 the set time has passed without a scheduled run (a server that was down at
-that time catches up when it starts), and on Back up now. Each run is a row of
+that time catches up when it starts), again after one that failed, and on Back up now. Each run is a row of
 `instance_backups`.
 
 1. It checks the folder and its free space: about 1.1 times the larger of the
-   last backup and the database with the stored files it copies, plus 64 MiB,
-   and in the default folder also 1 GiB or 5 % of the disk, whichever is
+   last backup and what it copies of the database and the stored files (synced
+   mail it leaves out does not count), plus 64 MiB, and in the default folder also 1 GiB or 5 % of the disk, whichever is
    more, left free for the installation. A run that does not fit is refused
    before it writes anything and the page shows the numbers. In the default
    folder a run that would write into that room while it runs (the disk
@@ -216,8 +218,17 @@ A failed run (no space, a missing mount, a dump error, a stop) removes its
 partial file and records the reason; it never counts, and nothing is removed
 for it. A run that a stopped process left running is recorded as failed, and
 its partial file removed, when the next worker owner starts. A run is stopped
-after 12 hours. A failed scheduled run is not tried again until the next day's
-time; Back up now runs one at once.
+after 12 hours. A failed or interrupted scheduled run is tried again an hour
+after it ended, up to three times before the next day's time, and the page
+names that moment as the next run. Back up now runs one at once and changes
+nothing about the retries.
+
+**The bell** tells every administrator "No backup for more than two days" while
+the last success, scheduled or by hand, is older than that (`overdue` of
+`GET /api/admin/instance-backup`), until the next one succeeds. A new
+installation has two days for its first; nothing shows while the daily backup
+is switched off, and "Backups are off" says it when the folder or the key is
+missing.
 
 **Consistency.** Each dump is one snapshot; the files are copied after them.
 The snapshots of a run that left synced mail out are minutes apart on a large
@@ -288,8 +299,10 @@ for the backup key and the administrator's password.
    dropped and the backup is restored.
 3. The outcome goes to `.last-restore.json` in the backup folder and the
    server process exits. The restart policy starts the restored installation,
-   which runs the upgrades of an older backup. The page waits for the server
-   and opens the sign-in page: sign in with an account from the backup.
+   which runs the upgrades of an older backup. The page keeps asking for the
+   restore's state, also after an answer that is lost, and opens the sign-in
+   page once the restored server answers (401: it knows no session of the new
+   installation): sign in with an account from the backup.
 
 After a failure in step 2 the database is empty again and the next start is a
 first start; the first-run page and Admin › Backups show "The restore of
@@ -417,8 +430,13 @@ The old installation's sessions and credentials of the moment:
   cleared.
 - **Instance backup runs**: the run that wrote this backup shows as
   succeeded with this file; any other run still marked running shows as
-  failed. The security log gains `admin.instance_backup_restored`, with no
-  person of the old installation as its actor.
+  failed. A backup whose file is not in this server's backup folder shows as
+  "file removed" and is not offered for download. The security log gains
+  `admin.instance_backup_restored`, with no person of the old installation as
+  its actor.
+- **Old personal backups** (`legacy_personal_backups`): recorded files that are
+  not on this server go from the list, and so does the count of files the last
+  clean-up left.
 - **The first run** is over.
 
 Provider work the old installation had accepted is never replayed: it may

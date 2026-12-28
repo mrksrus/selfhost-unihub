@@ -117,7 +117,7 @@ const GroupPage = ({ admin = false }: { admin?: boolean }) => {
             )}
             {admin && can(user, 'groups.manage') && (
               <SettingsSection title={t('Delete group')}>
-                <SettingsRow label={t('Delete this group')} tone="destructive" description={t('Its memberships and its rules go with it, so its members may get looser rules. Nobody\'s account or data is deleted.')}>
+                <SettingsRow label={t('Delete this group')} tone="destructive" description={t('Its members lose its calendars and lists, whatever is shared with it, and its rules, so theirs may get looser. Nobody\'s account or data is deleted.')}>
                   <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => setDeleting(true)}>{t('Delete group')}</Button>
                 </SettingsRow>
               </SettingsSection>
@@ -143,8 +143,10 @@ const GroupPage = ({ admin = false }: { admin?: boolean }) => {
       {newChat && chat && group && <NewGroupDialog engine={chat} follow={{ id, name: group.name }} onClose={() => setNewChat(false)} />}
       <GroupDialog open={renaming} group={group} pending={rename.isPending} onClose={() => setRenaming(false)} onSubmit={input => rename.mutate(input)} />
       <PasswordConfirmDialog open={deleting} onClose={() => setDeleting(false)} title={group ? t('Delete {name}?', { name: group.name }) : t('Delete this group?')}
-        description={t('The group, its memberships and its rules are deleted. People who were in it keep their accounts and data; only the rules for everyone and of their other groups still apply to them, which may be looser.')}
-        actionLabel={t('Delete group')} destructive pending={remove.isPending} onConfirm={password => remove.mutate({ groupId: id, password })} />
+        description={t('The group, its memberships and its rules are deleted. Its members keep their accounts and data; only the rules for everyone and of their other groups still apply to them, which may be looser.')}
+        actionLabel={t('Delete group')} destructive pending={remove.isPending} onConfirm={password => remove.mutate({ groupId: id, password })}>
+        <p className="text-sm text-muted-foreground">{t('Its members lose the group\'s calendars and lists, and every calendar and address book shared with it. The group\'s own stay, with everything in them, as organisation calendars under Admin › Calendars, where you can share them again.')}</p>
+      </PasswordConfirmDialog>
     </SettingsShell>
   );
 };

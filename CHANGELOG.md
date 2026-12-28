@@ -6,6 +6,73 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.49.3 People, administration, backups and AI access
+
+Fixes for accounts, groups, Admin, backups and AI access. No database upgrade.
+
+- When you delete your own account, the UniHub calendars and task lists you
+  share stay with the people you share them with, as organisation calendars.
+  The window names them before you confirm, and says that calendars from
+  Google, Microsoft 365 or another server are only removed from UniHub.
+- Signing in to a deactivated account no longer says that the account waits
+  for approval: "Your account is not active. Ask an administrator."
+- **Delete group** says what the members lose, the group's calendars and lists
+  and what is shared with it, and where an administrator finds its calendars
+  afterwards.
+- **Deactivate** no longer promises that activating brings everything back: a
+  calendar handed over or deleted while deactivating stays so.
+- **Deactivate** and **Delete person** say when the list of what the person
+  shares is loading or could not be loaded, and offer to try again.
+- A window that asks for your password scrolls when it is taller than the
+  screen, so its buttons stay within reach on a phone.
+- **Search contacts** works in a shared address book's bin, by name.
+- In a chat, "former colleague" stays on a deleted person's messages after a
+  reload, and appears or goes at once when a colleague is deactivated or
+  activated.
+- A directory entry you are typing keeps your text when the entry changes on
+  the server meanwhile.
+- **Admin › Security › Events** has words for every entry, such as a downloaded
+  backup, and says that a rule was removed instead of "to ?".
+- **Admin › S/MIME** opens on Safari before 16.4.
+- The notice about changed rules no longer says that a rule for one group
+  applies to everyone on the server.
+- Opening UniHub no longer makes two needless requests: for a call on a browser
+  that is not in Chat, and for settings before anybody is signed in.
+- The key file saved under **Admin › Backups** with **Save as file** is accepted
+  by the restore command, and its text by the first run, as it is; before, only
+  the bare key was.
+- A daily backup that fails or is interrupted, for example by a restart, is
+  tried again the same day: an hour later, up to three times.
+- When no backup has succeeded for more than two days, administrators see it in
+  the bell, until the next good one. Not while the daily backup is switched off.
+- After a restore, **Admin › Backups** counts and offers only the backups that
+  are in this server's folder, no longer those of the old server; the same for
+  **Old personal backups**.
+- With **Include synced mail** off, a backup is no longer refused for lack of
+  space because of the mail it leaves out.
+- Restoring a backup on a new installation no longer opens the sign-in page
+  before the server is back when one request is lost, and a first request that
+  fails is asked again.
+- An AI assistant can change a contact it has read; sending back what it was
+  given was refused.
+- An AI assistant can move one date of a repeating event or the whole series to
+  the bin; before, it was offered choices the server refused, and on a synced
+  calendar it removed one date and reported the series gone.
+- When a shorter **Longest connection** ends AI connections at once, the
+  security log says so for each.
+- An invitation an AI assistant sends keeps to the longest title of 255
+  characters with UniHub's mark in front; a longer one is refused instead of
+  reaching the calendar's server.
+- An invitation sent again after its answer was lost does not go out twice, also
+  when an AI assistant sends it; Google Calendar no longer calls it refused.
+- When the **Connect** page refuses an AI app, it offers the way back to the
+  app, which is told that it was refused.
+- While AI access is off, a connected AI app is offered no tools.
+- **Settings › AI access** says at a connection when a rule of the administrator
+  blocks it now, for everything or for some kinds of data.
+- The first start of a new version writes one line to the app log: from which
+  version, to which, and which database steps ran.
+
 ## 0.49.2 Calendar and ToDo
 
 Fixes for the calendar, tasks and their reminders. The first start runs a

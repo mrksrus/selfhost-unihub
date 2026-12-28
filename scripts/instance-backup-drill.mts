@@ -185,12 +185,12 @@ try {
   console.log(`Backed up and downloaded ${bytes.length} bytes; the source installation, its database and storage are deleted.`);
 
   /** 4. A restored installation against the source: the whole installation, and each person's data minus the left-out provider copies. */
-  async function compareRestored(target: Installation, restore: { from: Date; to: Date }) {
+  async function compareRestored(target: Installation, restore: { from: Date; to: Date }, inFolder: boolean) {
     assert.notEqual(target.keys.ENCRYPTION_KEY, keys.ENCRYPTION_KEY);
     assert.notEqual(target.keys.JWT_SECRET, keys.JWT_SECRET);
     const targetState = state(target);
     assert.deepEqual(targetState.users, sourceState.users, 'Every person comes back with their account as it was (role, password, two-step sign-in)');
-    assert.deepEqual(installationProblems(sourceState.installation, targetState.installation, { backupFile: file, restore }), [],
+    assert.deepEqual(installationProblems(sourceState.installation, targetState.installation, { backupFile: file, inFolder, restore }), [],
       'What belongs to the installation (activity log, settings, policies, push identity, backup runs, upgrade history, organisation, chat) comes back, with only the documented changes');
     assert.deepEqual(targetState.resets, { sessions: 0, devices: 0, chatDevices: 0, invites: 0, fileTickets: 0, signInChallenges: 0, leases: 0, runnableEngineJobs: 0, runnableWritebacks: 0,
       calendarMoves: 0, scheduledSends: 0, providerDeletions: 0 }, 'Nothing of the old installation\'s running life or provider work is left');
@@ -256,7 +256,7 @@ try {
   }
   await inApp.start();
   const inAppRestore = { ...inAppWindow, to: new Date() };
-  const { targetState, sessions } = await compareRestored(inApp, inAppRestore);
+  const { targetState, sessions } = await compareRestored(inApp, inAppRestore, true);
   await new Session(inApp.url).send('POST', '/api/auth/signin', { email: restorer.email, password: restorer.password }, { expected: [400, 401] });
   const user = sessions.get(admin.email)!;
   // The server loads the key once it runs its background work, a little after it answers.
@@ -315,7 +315,7 @@ try {
   const again = byCommand.instanceRestore({ file: copied, keyFile });
   assert.equal(again.status, 1, `A second restore into the now full installation is refused:\n${again.output}`);
   await byCommand.start();
-  await compareRestored(byCommand, commandRestore);
+  await compareRestored(byCommand, commandRestore, false);
 
   evidence.restored = { people: people.length, paths: ['in-app', 'command'], installation_rows: Object.fromEntries(Object.entries(targetState.installation).map(([table, { rows }]) => [table, rows.length])),
     mail_accounts: targetState.mailAccounts.length, recovery_rows: people.map(person => Object.values(scopedTables(person.server)).reduce((sum, count) => sum + count, 0)),

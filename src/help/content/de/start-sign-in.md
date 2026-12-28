@@ -30,7 +30,7 @@ Mit einem Google-Konto kannst du dich bei UniHub nicht anmelden. Du meldest dich
 ### Wenn es nicht klappt
 
 - **E-Mail-Adresse oder Passwort ist falsch. Versuche es erneut.**: Prüfe beides. Hat dir deine Administration einen Einrichtungslink geschickt, öffne zuerst diesen Link.
-- **Dein Konto wartet auf die Freigabe durch die Administration**: Dein Konto ist noch nicht aktiv, oder es wurde deaktiviert. Frage deine Administration.
+- **Dein Konto ist nicht aktiv. Frage deine Administration.**: Dein neues Konto ist noch nicht aktiviert, oder es wurde deaktiviert. Deine Administration kann es aktivieren.
 - **Zu viele Versuche. Versuche es in … Sekunden erneut.**: Warte so lange und melde dich dann noch einmal an.
 
 Verwandt: [Dein Passwort ändern oder ein vergessenes ersetzen](help:account-password) · [Mit einem Einrichtungslink oder Anfangspasswort beginnen](help:start-first-sign-in) · [Prüfen, wo du angemeldet bist](help:account-devices)
@@ -60,7 +60,7 @@ Angemeldet wird mit E-Mail-Adresse und Passwort, dazu mit einem TOTP-Code oder e
 Der Hinweis lautet „Anmeldung fehlgeschlagen“ (nach dem Passwort) oder „Prüfung fehlgeschlagen“ (nach dem Code), dazu einer dieser Texte:
 
 - „E-Mail-Adresse oder Passwort ist falsch. Versuche es erneut.“: falsche E-Mail-Adresse oder falsches Passwort. Die API antwortet mit dem Code `INVALID_CREDENTIALS`. Denselben Text bekommt eine Person, die mit einem Einrichtungslink hinzugefügt wurde und noch kein Passwort festgelegt hat.
-- „Dein Konto wartet auf die Freigabe durch die Administration“: Das Konto wartet auf die Freigabe, oder es ist deaktiviert.
+- „Dein Konto ist nicht aktiv. Frage deine Administration.“: Das Konto wartet auf die Freigabe, oder es ist deaktiviert.
 - „Zu viele Versuche. Versuche es in <n> Sekunden erneut.“: das Limit oben.
 - „Fehler bei der Datenbankverbindung. Versuche es erneut.“: Die API hat die Datenbank nicht erreicht.
 - „Ungültiger Authentifizierungscode“: ein falscher Zwei-Faktor-Code, oder dieselben 6 Ziffern ein zweites Mal.

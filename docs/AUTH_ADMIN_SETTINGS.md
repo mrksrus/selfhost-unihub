@@ -177,7 +177,7 @@ Signup mode is stored in `system_settings.signup_mode`.
 | Mode | Behavior |
 | --- | --- |
 | `open` | New users are active immediately |
-| `approval` | New users are created inactive and require admin approval |
+| `approval` | New users are created inactive and require admin approval; until then sign-in answers as for a deactivated person: "Your account is not active. Ask an administrator." |
 | `disabled` | Signup is rejected |
 
 The secure default is `disabled`. Startup also migrates older installs that had
@@ -487,12 +487,15 @@ changed, and a manager's `group.renamed`,
 `group.member_added`, `group.member_removed`; a policy change names its
 target, the installation or the group), a calendar's change of owner
 (`admin.calendar_handed_over`, `admin.calendar_binned`,
-`admin.calendar_archived`, `admin.calendar_unarchived`, and a group
-manager's hand-over at once, `calendar.handed_over`, each with the
+`admin.calendar_archived`, `admin.calendar_unarchived`, and `calendar.handed_over`
+for a group manager's hand-over at once and for the calendars left by a person
+who deletes their own account, each with the
 calendar's id and the person whose calendar it was), and the removal of a person's mail
 data: disconnecting a mail account (`mail.account_disconnected`) and deleting
 it with UniHub's copy of its mail (`mail.account_purged`), and AI connections
-made, changed, revoked, refused and used (`ai.*`, [AI access](AI_ACCESS.md#logging)). Each entry names
+made, changed, revoked, refused and used (`ai.*`, [AI access](AI_ACCESS.md#logging)). Every action
+of `AUDIT_ACTIONS` has its sentence in the page's list (`src/lib/admin-api.ts`,
+a test compares the two). Each entry names
 the actor, the account concerned, the address and the request id; details hold
 only a role or mode, or for mail the account's id and the numbers of messages
 and calendar events removed, never a password, code, token or mail address. Entries about an account that later
@@ -535,8 +538,8 @@ Safety checks:
   `403 PASSWORD_CHANGED`, and nothing changes
 - admins cannot reset their own 2FA through the admin endpoint
 - deactivating a user deletes their sessions, so every device of theirs is
-  signed out; their data, groups and manager roles stay, and activating them
-  gives everything back
+  signed out; their data, groups and manager roles stay and are back when they
+  are activated, except calendars handed over or binned while deactivating
 - deleting a user removes their rows and their files (mail attachments, raw
   mail, recordings, exports) through the same
   `services/user-lifecycle.ts` as self-deletion
@@ -630,7 +633,9 @@ later; no change is forced. Adding a person works whatever the sign-up mode.
 ### Deactivate, delete and devices
 
 Deactivating keeps the person's data, groups and manager roles and ends all
-their sessions; activating them gives everything back. Deleting removes them
+their sessions; activating them gives that back. A calendar handed over, made
+an organisation calendar or deleted to their bin while deactivating stays so:
+activating undoes none of it. Deleting removes them
 and their data ([Admin Endpoints](#admin-endpoints)). Both dialogs first name
 the shared address books the person manages: the books stay, and
 administrators keep managing them.
@@ -653,6 +658,14 @@ Deactivating withdraws the pending offers to the person, by them and of
 their calendars. Deleting a person also removes every share of their
 calendars that go with them.
 
+A person who deletes their own account (Settings › Delete data) is not asked:
+every UniHub calendar and task list of theirs that is shared by the time the
+deletion runs becomes an organisation calendar with its shares, by the same
+hand-over and in the transaction that deletes the person
+(`calendar.handed_over` in the security log). The dialog names them first and
+can be confirmed only once it has them. Calendars synced from a provider go
+from UniHub alone; the dialog says so when there are any.
+
 An administrator sees a person's devices (`GET /api/admin/users/:id/devices`)
 and signs one or all of them out with their password. Live connections
 close, the Android app finds itself signed out at its next request, and the
@@ -670,8 +683,10 @@ change and again in the transaction that writes it.
 
 Administrators with `groups.manage` create and delete groups, add and remove
 members and name managers. Deleting a group removes its memberships and its
-rules in one transaction; nobody's data changes, but its members may get
-looser rules, which the page says before the password.
+rules and every share given to it in one transaction. Nobody's data changes,
+but its members may get looser rules and lose the group's calendars and lists
+and what was shared with it; its own calendars become organisation calendars
+(Admin > Calendars). The page says so before the password.
 
 A **manager** is no role, only a membership: they manage their own groups
 from Settings > Your groups (`/api/groups`). They may:
@@ -1265,7 +1280,7 @@ These routes are for the current user and require CSRF:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| DELETE | `/api/settings/account` | Delete current user and associated uploaded files; needs `{ "current_password": "..." }` (`account.delete`) |
+| DELETE | `/api/settings/account` | Delete current user and associated uploaded files; their shared UniHub calendars go to the organisation; needs `{ "current_password": "..." }` (`account.delete`) |
 | POST | `/api/settings/clear-contacts` | Delete all contacts in the list; contacts in the bin stay until it is emptied (`data.clear`) |
 | POST | `/api/settings/clear-calendar` | Delete calendar/to-do data and recreate default local calendar; events and tasks in the bin stay until it is emptied (`data.clear`, `accounts.remove`) |
 | POST | `/api/settings/clear-mail-accounts` | Delete all mail accounts with their attachment files and stored raw messages (`data.clear`, `accounts.remove`, `accounts.reset`); `409 MAIL_OPERATIONS_UNRESOLVED` while a provider change has an unresolved outcome; with calendars connected from mail, also Calendar's module switch |

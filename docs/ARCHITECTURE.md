@@ -244,8 +244,9 @@ Everything else waits until the page has shown.
    push registration, the lock's "open" report, Contacts' duplicates, merges
    and bin, the offline copy's refresh, and Chat
    except on `/chat` and `/call`, so Chat's unread count and its approval
-   prompt come a moment after the first screen. `/api/chat/calls/current` is
-   not behind it: a call rings at once. Chat keeps the chat list as the
+   prompt come a moment after the first screen. `/api/chat/calls/current` waits
+   for Chat to say that this device joined, as the server refuses any other; the
+   call page (`/call`) asks at once. Chat keeps the chat list as the
    server last gave it in its store and shows it at the next start
    ([Chat](CHAT.md#messages)). Its encryption module and device state start in
    a module worker of their own, so opening messages does not hold the page.

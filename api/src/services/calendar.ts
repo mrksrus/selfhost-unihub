@@ -632,6 +632,8 @@ async function listCalendars(userId: string, { create = true } = {}) {
   // Own calendars whose colour is the person's own (calendar-providers.ts).
   const [ownColors] = await db.execute<RowDataPacket[]>('SELECT calendar_id FROM calendar_views WHERE user_id = ? AND color IS NOT NULL', [userId]);
   const ownColor = new Set(ownColors.map(row => String(row.calendar_id)));
+  const { shareCounts } = require('./access') as typeof import('./access');
+  const shareCount = await shareCounts('calendar', rows.map(row => String(row.id)));
   // Then the calendars others share with the person, at their level and in their view (contracts/calendar-shares.ts).
   const calendars = (await shares.calendarsWithAccess(userId, rows, db, { offers: true })).map(({ row, mine, access }) => {
     const writes = access.permission === 'edit' || access.permission === 'manage';
@@ -666,6 +668,7 @@ async function listCalendars(userId: string, { create = true } = {}) {
       write_block: !writes ? 'read_only' : choice ? calendarWriteBlock(choice) : 'read_only',
       takes_undated_tasks: writes && choice ? takesUndatedTasks(choice) : false,
       takes_assignees: row.provider === 'local' && !!Number(row.auto_todo_enabled),
+      own_shares: shareCount.get(String(row.id)) ?? 0,
       ...access,
     };
   });

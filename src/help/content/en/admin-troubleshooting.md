@@ -14,6 +14,7 @@ If UniHub shows an error you cannot clear, tell your administrator its exact wor
 The yellow strip at the top of the Admin list and the bell name what waits.
 
 - "Backups are off: …" (bell, strip, Admin › Backups): the sentence names the cause, a volume or a folder. For "the server refused its backup settings. Its log says why.", read Admin › Logs › App log with **Section** on **Backup**. See [Backups and restore](help:admin-backups).
+- "No backup for more than two days" (bell, strip): the daily backup failed or did not run. **Last run** on Admin › Backups names the reason; the entry goes with the next backup that succeeds. It does not show while the daily backup is switched off.
 - "Save the backup key" (bell, strip): the generated key was never shown. Admin › Backups › **Show the key…**.
 - "Security: <n> items to review" (bell, strip): [Security: review, events, networks and checks](help:admin-security).
 - "Check the reverse proxy" or "Every sign-in comes from one address" (Security › Review): the outer proxy is not trusted, so UniHub sees its address for everyone. See [Trusted proxies: the visitor's real address](help:admin-trusted-proxies).

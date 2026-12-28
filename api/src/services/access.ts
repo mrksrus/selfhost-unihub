@@ -224,6 +224,12 @@ async function shareCounts(kind: AccessKind, ids: readonly string[] | null, exec
   return new Map(rows.map(row => [String(row.resource_id), Number(row.shares)]));
 }
 
+/** Whether the resource is shared with anyone, as last committed and not as the transaction first saw it. */
+async function sharedNow(cx: SqlExecutor, resource: Resource): Promise<boolean> {
+  const [rows] = await cx.execute<RowDataPacket[]>('SELECT 1 FROM grants WHERE resource_kind = ? AND resource_id = ? LIMIT 1 LOCK IN SHARE MODE', [resource.kind, resource.id]);
+  return rows.length > 0;
+}
+
 /** The principal's grant on the resource, locked for the caller's transaction; null when none. */
 async function lockGrant(cx: SqlExecutor, resource: Resource, principal: Principal): Promise<string | null> {
   const [rows] = await cx.execute<RowDataPacket[]>('SELECT permission FROM grants WHERE resource_kind = ? AND resource_id = ? AND principal_kind = ? AND principal_id = ? FOR UPDATE',
@@ -342,7 +348,7 @@ async function conversationsReach(ids: readonly string[], executor: SqlExecutor 
 }
 
 /** The resources of a kind a principal holds a grant on (the chats that follow a group). */
-async function grantedTo(kind: AccessKind, principal: Exclude<Principal, { kind: 'everyone' }>, executor: SqlExecutor = db): Promise<string[]> {
+async function grantedTo(kind: AccessKind, principal: Principal, executor: SqlExecutor = db): Promise<string[]> {
   const [rows] = await executor.execute<RowDataPacket[]>('SELECT resource_id FROM grants WHERE resource_kind = ? AND principal_kind = ? AND principal_id = ? ORDER BY resource_id',
     [kind, ...principalKey(principal)]);
   return rows.map(row => String(row.resource_id));
@@ -392,7 +398,7 @@ async function reachCandidates(userId: string, query: string, adminPermission: P
 }
 
 export {
-  principalsOf, accessLevel, can, assertCan, visible, conversationPeople, conversationFollows, conversationManagers, conversationsReach, grantedTo, grantsOn, namedGrants, shareCounts, lockGrant, setGrant, removeGrantsOf, removeGrantsOnCalendarsOf, removeGrantsOn, assertNoneArchived, heldBy,
+  principalsOf, accessLevel, can, assertCan, visible, conversationPeople, conversationFollows, conversationManagers, conversationsReach, grantedTo, grantsOn, namedGrants, shareCounts, sharedNow, lockGrant, setGrant, removeGrantsOf, removeGrantsOnCalendarsOf, removeGrantsOn, assertNoneArchived, heldBy,
   assertReach, reachCandidates,
 };
 export type { Resource, Grant, ConversationReach };

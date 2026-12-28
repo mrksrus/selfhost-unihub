@@ -9,11 +9,12 @@ import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useToast } from '@/hooks/use-toast';
 import { lastActiveLabel } from '@/lib/account-api';
 import {
-  AI_MODULES, aiAccessOffered, aiConnectionsQueryKey, aiRank, changeAiConnection, connectionRef, fetchAiConnections, fetchMcpAddress, levelLines, mcpAddressQueryKey, revokeAiConnection,
+  AI_MODULE_NAMES, AI_MODULES, aiAccessOffered, aiConnectionsQueryKey, aiRank, changeAiConnection, connectionRef, fetchAiConnections, fetchMcpAddress, levelLines, mcpAddressQueryKey, revokeAiConnection,
   type AiConnection, type AiConnections, type AiLevel, type AiLevels, type AiModule,
 } from '@/lib/ai-access-api';
 import { hasCode } from '@/lib/api-error';
 import { copyText } from '@/lib/platform';
+import type { EffectivePolicies } from '@/lib/policies-api';
 import { ROW_LINK } from '@/components/admin/person-words';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -56,6 +57,19 @@ export function connectionFacts(connection: AiConnection) {
       <span className="block">{rich('In the logs: connection <ref>{ref}</ref>', { ref: text => <span className="font-mono text-xs">{text}</span> }, { ref: connectionRef(connection.id) })}</span>
     </>
   );
+}
+
+/** What the rules refuse the connection now, although its levels allow it. */
+function blockedNow(connection: AiConnection, policies: EffectivePolicies, ceilings: Record<AiModule, AiLevel>): string | undefined {
+  if (policies['ai.access'].value !== 'on') return t('Blocked now: your administrator has turned AI access off.');
+  if (connection.kind === 'admin') return policies['ai.admin'].value === 'on' ? undefined : t('Blocked now: your administrator does not allow AI apps to use the administration tools.');
+  const cut = AI_MODULES.filter(module => aiRank(connection.levels[module] ?? 'off') > aiRank(ceilings[module]));
+  const names = (level: AiLevel) => cut.filter(module => ceilings[module] === level).map(module => AI_MODULE_NAMES[module]).join(', ');
+  const [off, read] = [names('off'), names('read')];
+  return [
+    off && t('Blocked now: {modules}. Your administrator\'s rules do not allow it, or the page is turned off.', { modules: off }),
+    read && t('Your administrator\'s rules allow only reading now: {modules}.', { modules: read }),
+  ].filter(Boolean).join(' ') || undefined;
 }
 
 /**
@@ -139,7 +153,8 @@ export default function AiAccessSettings() {
   const [copied, setCopied] = useState<boolean | null>(null);
   const limit = usePolicy('ai.connections_per_person').value;
   // With a connection left but nothing to connect any more, the page is only for revoking.
-  const offered = aiAccessOffered(usePolicies().policies, user, useModules().isEnabled);
+  const { policies, loaded } = usePolicies();
+  const offered = aiAccessOffered(policies, user, useModules().isEnabled);
   const query = useQuery({ queryKey: aiConnectionsQueryKey, queryFn: ({ signal }) => fetchAiConnections(signal) });
   const address = useQuery({ queryKey: mcpAddressQueryKey, queryFn: ({ signal }) => fetchMcpAddress(signal), staleTime: 5 * 60 * 1000, enabled: offered });
   // The row as the list has it now, so the dialog shows what was saved; gone from the list, the dialog goes too.
@@ -167,7 +182,8 @@ export default function AiAccessSettings() {
           </SettingsBlock>
         )}
         {query.data?.connections.map(connection => (
-          <SettingsRow key={connection.id} label={connectionLabel(connection)} description={connectionFacts(connection)}>
+          <SettingsRow key={connection.id} label={connectionLabel(connection)} description={connectionFacts(connection)}
+            lock={loaded ? blockedNow(connection, policies, query.data.ceilings) : undefined}>
             {/* An administration connection has no module levels. */}
             {connection.kind === 'personal' && <Button variant="outline" onClick={() => setChangingId(connection.id)} disabled={revoke.isPending} aria-label={t('Change {client_name}', { client_name: connection.client_name })}>{t('Change')}</Button>}
             <Button variant="destructive" onClick={() => setRevoking(connection)} disabled={revoke.isPending} aria-label={t('Revoke {client_name}', { client_name: connection.client_name })}>{t('Revoke')}</Button>

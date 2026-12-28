@@ -58,7 +58,8 @@ test('the instance backup copies the installation, keeps only verified runs, ref
   const destination = path.join(scratch, 'destination');
   fs.mkdirSync(destination);
   const key = crypto.randomBytes(32);
-  const keyFile = write(path.join(scratch, 'keys', 'instance.key'), `${key.toString('base64')}\n`);
+  // As Admin › Backups saves it, then saved again by a Windows editor.
+  const keyFile = write(path.join(scratch, 'keys', 'instance.key'), `\uFEFFUniHub-Backup-Schlüssel\r\nFingerabdruck: 0123456789abcdef\r\nSchlüssel: ${key.toString('base64')}\r\n`);
   const settings = { dir: destination, dirSource: 'environment' as const, key, timeUtc: '03:30', keep: 2, errors: [] as string[] };
 
   // Three people: the admin, alex with data and files, blair.
@@ -250,6 +251,8 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.deepEqual(fs.readdirSync(destination), []);
     const status = await admin.request('GET', '/api/admin/instance-backup');
     assert.deepEqual([status.body.kept, status.body.last_success, (status.body.last_run as FixtureValue).status], [{ count: 0, bytes: 0, legacy: 0 }, null, 'failed']);
+    // Never a success: a new installation has its first two days.
+    assert.deepEqual([status.body.overdue, (await backup.getInstanceBackupStatus(new Date(Date.now() + 2.1 * 24 * 60 * 60 * 1000))).overdue], [false, true]);
   });
 
   await t.test('on the shared disk a first run keeps the installation\'s room: refused when the stored files do not fit, stopped when the disk fills meanwhile', async t2 => {
@@ -424,11 +427,12 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.deepEqual([unchanged.time_utc, unchanged.keep, unchanged.scheduled, unchanged.schedule_source, unchanged.schedule_defaults], ['03:30', 2, true, 'environment', { time_utc: '03:30', keep: 2 }]);
 
     // Days far from the real runs. At 02:00 on the 15th, the 03:30 run of the
-    // day is not due yet, and the 14th had its scheduled run (failed).
-    const seeded = [crypto.randomUUID(), crypto.randomUUID()];
-    const seed = (id: string, started: string) => pool.execute(`INSERT INTO instance_backups (id, trigger_kind, status, app_version, migration_id, started_at, finished_at, error)
-      VALUES (?, 'schedule', 'failed', '0.0.0', 0, ?, ?, 'synthetic')`, [id, started, started]);
-    await seed(seeded[0], '2030-01-14 04:00:00');
+    // day is not due yet, and the 14th had its scheduled run. The seeded
+    // successes are of files long removed, before every real run.
+    const seed = (started: string, finished: string | null = started, status = 'failed', trigger = 'schedule') => pool.execute(`INSERT INTO instance_backups
+      (id, trigger_kind, status, app_version, migration_id, started_at, finished_at, removed_at) VALUES (UUID(), ?, ?, '0.0.0', 0, ?, ?, ?)`,
+    [trigger, status, started, finished, status === 'succeeded' ? started : null]);
+    await seed('2030-01-14 04:00:00', undefined, 'succeeded');
     assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-15T02:00:00Z')), null);
     const saved = await put({ time_utc: '01:00', keep: 1, scheduled: false, current_password: password }, 200);
     assert.deepEqual([saved.time_utc, saved.keep, saved.scheduled, saved.schedule_source, saved.next_run_at], ['01:00', 1, false, 'admin', null]);
@@ -447,12 +451,34 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.equal(fs.readdirSync(destination).length, 1);
     // That run, as started on the 15th (the real one started today). Moved
     // later the same day, the time waits for the 16th: one scheduled run a day.
-    await seed(seeded[1], '2030-01-15 01:05:00');
+    await seed('2030-01-15 01:05:00', undefined, 'succeeded');
     await put({ time_utc: '11:00', keep: 1, current_password: password }, 200);
     assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-15T12:00:00Z')), null, 'no second scheduled run on the 15th');
     assert.equal((await backup.getInstanceBackupStatus(new Date('2030-01-15T10:00:00Z'))).next_run_at, '2030-01-16T11:00:00.000Z');
+    // A failed run is tried again an hour after it ended, three times at most; a run made by hand counts for nothing here.
+    const next = async (now: string) => (await backup.getInstanceBackupStatus(new Date(now))).next_run_at;
+    await seed('2030-01-16 11:00:00', '2030-01-16 11:20:00');
+    await seed('2030-01-16 11:40:00', '2030-01-16 11:41:00', 'succeeded', 'manual');
+    assert.equal(await next('2030-01-16T12:00:00Z'), '2030-01-16T12:20:00.000Z');
+    assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-16T12:19:00Z')), null, 'not within the hour');
+    assert.equal((await backup.runDueInstanceBackup(new Date('2030-01-16T12:20:00Z')))?.status, 'succeeded', 'tried again the same day');
+    for (const [started, finished] of [['12:20:00', '12:21:00'], ['13:21:00', '13:22:00'], ['14:22:00', '14:23:00']]) await seed(`2030-01-16 ${started}`, `2030-01-16 ${finished}`);
+    assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-16T18:00:00Z')), null, 'after the third retry the next day\'s time');
+    assert.equal(await next('2030-01-16T18:00:00Z'), '2030-01-17T11:00:00.000Z');
+    // A restart in the middle of the run: failed at the next start, and tried again.
+    await seed('2030-01-17 11:00:00', null, 'running');
+    assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-17T13:00:00Z')), null, 'never two at once');
+    await backup.recoverInterruptedInstanceBackups();
+    assert.equal((await backup.runDueInstanceBackup(new Date('2030-01-17T13:00:00Z')))?.status, 'succeeded', 'the interrupted run is made up for');
+    // The bell's entry: more than two days after the last success, while the daily run is on.
+    const overdue = async (now: Date) => (await backup.getInstanceBackupStatus(now)).overdue;
+    const after = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    assert.deepEqual([await overdue(after(1.9)), await overdue(after(2.1))], [false, true]);
+    await put({ time_utc: '11:00', keep: 1, scheduled: false, current_password: password }, 200);
+    assert.equal(await overdue(after(2.1)), false, 'not while the daily backup is switched off');
+    await put({ time_utc: '11:00', keep: 1, scheduled: true, current_password: password }, 200);
     await pool.execute("DELETE FROM system_settings WHERE setting_key IN ('instance_backup_time_utc', 'instance_backup_keep', 'instance_backup_scheduled')");
-    await pool.execute(`DELETE FROM instance_backups WHERE id IN (?, ?)`, seeded);
+    await pool.execute("DELETE FROM instance_backups WHERE app_version = '0.0.0'");
     assert.equal(((await admin.request('GET', '/api/admin/instance-backup')).body as FixtureValue).keep, 2, 'the environment\'s again');
   });
 
@@ -1107,7 +1133,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.match(JSON.stringify(contacts.body), /casey@example\.test/);
   });
 
-  await t.test('a backup made while data changes between its snapshots restores without the Sync mail the providers hold, under another ENCRYPTION_KEY, with its bin', async () => {
+  await t.test('a backup made while data changes between its snapshots restores without the Sync mail the providers hold, under another ENCRYPTION_KEY, with its bin', async t2 => {
     const { encrypt, deriveKey } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
     const admin2 = await signIn('admin'), alex2 = await signIn('alex');
     const id = () => crypto.randomUUID();
@@ -1175,6 +1201,22 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.equal((await put(false)).body.include_synced_mail, false);
     const [switched] = await q("SELECT details FROM audit_log WHERE action = 'admin.instance_backup_settings_changed' ORDER BY created_at DESC LIMIT 1");
     assert.equal((typeof switched.details === 'string' ? JSON.parse(switched.details) : switched.details).include_synced_mail, false);
+
+    // The room a run asks for: 24 MiB of provider copies count only when they are in the backup.
+    const copies: string[] = [];
+    for (let n = 0; n < 24; n++) copies.push(await message('sync', { file: false }));
+    await pool.query('UPDATE emails SET body_text = REPEAT(?, 1048576) WHERE id IN (?)', ['x', copies]);
+    await pool.query('ANALYZE TABLE emails');
+    const statfs = t2.mock.method(fs.promises, 'statfs', async () => ({ bsize: 4096, blocks: 4096, bavail: 0, bfree: 0 }));
+    const needed = async (include: boolean) => {
+      await put(include);
+      const refused = await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin });
+      return Number(/about (\d+) MiB needed/.exec(String(refused!.error))![1]);
+    };
+    const [withMail, without] = [await needed(true), await needed(false)];
+    statfs.mock.restore();
+    assert.ok(withMail - without >= 10, `${withMail} MiB with the synced mail, ${without} MiB without`);
+    await pool.query('DELETE FROM emails WHERE id IN (?)', [copies]);
 
     // A draft with an attachment, saved again between the snapshots with another body and attachment.
     const attachment = (name: string) => ({ filename: name, contentType: 'text/plain', dataBase64: Buffer.from(`${name} bytes`).toString('base64') });
@@ -1320,6 +1362,11 @@ test('the first run: its owner restores a backup from the folder in place of the
   assert.equal((await owner.request('POST', '/api/auth/signin', { email: process.env.BOOTSTRAP_ADMIN_EMAIL, password })).status, 200);
   assert.equal((await owner.request('GET', '/api/start')).body.first_run, true);
   assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-15T12:00:00Z')), null, 'no daily run during the first run');
+  // What the old server had besides: a backup and an old personal backup file, neither of them on the new one.
+  await pool.execute(`INSERT INTO instance_backups (id, trigger_kind, status, file_name, size_bytes, app_version, migration_id, started_at, finished_at, completion_seq)
+    VALUES (UUID(), 'schedule', 'succeeded', 'unihub-instance-elsewhere.uhib', 4096, '0.0.0', 0, '2026-01-01 03:30:00', '2026-01-01 03:31:00', 1)`);
+  await pool.execute("INSERT INTO legacy_personal_backups (path_hash, path, kind) VALUES (REPEAT('a', 64), ?, 'file')", [path.join(rootDirs.backups, 'elsewhere.zip')]);
+  await pool.execute("INSERT INTO system_settings (setting_key, setting_value) VALUES ('legacy_backup_leftovers', '3')");
   const made = (await backup.runInstanceBackup({ trigger: 'manual', actorId: null }))!;
   assert.equal(made.status, 'succeeded', String(made.error));
   const status = await owner.request('GET', '/api/admin/instance-backup/restore');
@@ -1376,5 +1423,10 @@ test('the first run: its owner restores a backup from the folder in place of the
   assert.equal((await owner.request('GET', '/health')).status, 200);
   const [[firstRun]] = await pool.query<RowDataPacket[]>("SELECT setting_value FROM system_settings WHERE setting_key = 'first_run'");
   assert.equal(firstRun.setting_value, 'done', 'the restored installation is past its first run');
+  // Admin › Backups lists what is in this server's folder.
+  const listed = await backup.getInstanceBackupStatus();
+  assert.deepEqual([listed.kept.count, listed.runs.map(run => [run.file_name, run.downloadable])], [1, [[made.file_name, true], ['unihub-instance-elsewhere.uhib', false]]]);
+  const { personalBackupsStatus } = require('../dist/src/services/legacy-personal-backups') as typeof import('../src/services/legacy-personal-backups');
+  assert.deepEqual(await personalBackupsStatus(), { files: 0, left: null });
   assert.equal(Number((await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM instance_backups WHERE id = ? AND status = 'succeeded'", [made.id]))[0][0].n), 1);
 });

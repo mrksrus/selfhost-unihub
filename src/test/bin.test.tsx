@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { BinView } from '@/components/bin/BinView';
 import Recordings from '@/pages/Recordings';
 import CalendarPage from '@/pages/CalendarPage';
+import Contacts from '@/pages/Contacts';
 import { SessionQueryProvider } from '@/components/SessionQueryProvider';
 import { AuthContext, type AuthContextType } from '@/contexts/auth-context';
 import type { BinItem } from '@/lib/bin-api';
@@ -389,6 +390,21 @@ const INVALID = { status: 400, error: 'This link to older bin items is not valid
 
 describe('the bin in pages', () => {
   const PAGES: BinPage[] = [{ items: [ITEMS[0], ITEMS[3]], next_cursor: 'cursor-1' }, { items: [ITEMS[1], ITEMS[2]], next_cursor: null }];
+
+  it('the search of a shared book finds a contact in its bin by name, in the older pages too', { timeout: 20_000 }, async () => {
+    answerPages([{ items: [ITEMS[0]], next_cursor: 'cursor-1' }, { items: [ITEMS[1], ITEMS[2]], next_cursor: null }]);
+    const gets = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (path: string, ...rest) => (path === '/address-books'
+      ? { data: { books: [{ id: 'book-1', name: 'Suppliers', description: null, permission: 'edit', contact_count: 0, created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z' }] } } as never
+      : path === '/modules' ? { data: { modules: [{ id: 'contacts', enabled: true, visible: true }] } } as never : gets(path, ...rest)));
+    mountSignedIn(<Contacts />, { path: '/contacts?book=book-1&view=bin' });
+    expect(await screen.findByText('Alan Turing', {}, { timeout: 10_000 })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search contacts' }), { target: { value: 'j. do' } });
+    expect(await screen.findByText('Jane Doe')).toBeInTheDocument();
+    expect(screen.queryByText('Alan Turing')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search contacts' }), { target: { value: 'nobody' } });
+    expect(await screen.findByText('Nothing in the bin matches')).toBeInTheDocument();
+  });
 
   it('shows the newest page with "Show older items", appends the next page, and hides the row on the last page', { timeout: 20_000 }, async () => {
     answerPages(PAGES);

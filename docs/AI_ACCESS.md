@@ -50,7 +50,8 @@ To try AI with a few people first, put everyone else in that group.
 
 Every change of these rules reaches existing connections at their next
 call. A shorter longest connection also ends each live connection that long
-after it was made, at the latest; it never makes one longer. Fewer
+after it was made, at the latest, with a security event for each one it ends at
+once; it never makes one longer. Fewer
 connections per person revoke each person's excess at once, the least
 recently used first, counting personal and administration connections, each
 a security event.
@@ -78,7 +79,12 @@ Settings › AI access shows: `https://<UniHub's address>/api/mcp`. Then:
    for its tokens.
 
 A person without two-factor authentication, at their limit of connections,
-or with nothing they may connect gets the reason instead of the form.
+or with nothing they may connect gets the reason instead of the form. Cancel,
+and "Back to the AI app at …" under a refusal, answer the app as OAuth says
+(`error`, `state` and `iss`; `access_denied`, or what was wrong with its
+request). UniHub never goes there by itself, because any app can register an
+address, and offers it only for an address the app registered. While AI access
+is off for everyone there is no way back.
 
 **What a client needs.** UniHub is its own OAuth 2.1 authorisation server;
 there is no outside identity service and no pasted token.
@@ -127,7 +133,7 @@ to people outside UniHub that an assistant sends, at read and write:
 | Choice | What happens |
 | --- | --- |
 | Let assistants save drafts but not send | The assistant saves drafts; a person sends them from UniHub. Sending, outside invitations and sharing a calendar through Google or Microsoft are refused with the reason. |
-| Let assistants send with UniHub's notice (the default) | Every message starts with "An AI assistant sent this message on behalf of {name}.", in the plain-text part and the HTML part, and in the copy under Sent; an outside invitation's title starts with "[AI assistant for {name}]". Sharing a calendar through Google or Microsoft, where the notice cannot go, is refused. |
+| Let assistants send with UniHub's notice (the default) | Every message starts with "An AI assistant sent this message on behalf of {name}.", in the plain-text part and the HTML part, and in the copy under Sent; an outside invitation's title starts with "[AI assistant for {name}]", which counts in its 255 characters. Sharing a calendar through Google or Microsoft, where the notice cannot go, is refused. |
 | Let assistants send without UniHub adding a notice | Messages and invitations go out as the assistant wrote them. |
 
 A draft the person opens and sends in UniHub is the person's message and
@@ -145,6 +151,11 @@ decision, as the responsibility note above says. Where the administrator's
 browser is set to a European time zone (`Europe/…`), the rule shows a note
 on the EU AI Act; the time zone is read in the browser and sent nowhere.
 
+An invitation whose sending the calendar's server did not confirm keeps its id:
+the assistant is told to make the same call again, and the server knows the
+invitation by the id, so it goes out once. The id is kept in memory for a day,
+so a restart of UniHub in between forgets it.
+
 Inside UniHub, a task given or a shared calendar changed through an assistant
 says so in its notification.
 
@@ -157,7 +168,10 @@ revoke. It shows:
 - **Connections**, each with the app's name and return address,
   "Administration" for an administration connection, what it may do, when it
   was made, last used and ends, and the name the logs know it by
-  ("connection" and the first eight characters of its id);
+  ("connection" and the first eight characters of its id), and what is blocked
+  now although the connection allows it: everything while AI access is off, an
+  administration connection while its rule is off, or the kinds of data the
+  administrator's rules or a page that is off take away;
 - **Change**: the Connect page's "What it may do" for that connection. Less
   is saved at once; more needs the password and an authentication code, and
   nothing goes above the administrator's levels. The app follows at its
@@ -190,7 +204,7 @@ A connection ends:
 - at an instance restore, which brings back no connection.
 
 Turning AI access off revokes nothing: every call is refused while it is
-off, and the connections work again when it is turned back on, unless they
+off and the list of tools is empty, and the connections work again when it is turned back on, unless they
 ended meanwhile. Revoked and expired connections are deleted after 30 days,
 and so are registered apps that never connected.
 
@@ -203,7 +217,7 @@ code itself.
 | Where | What |
 | --- | --- |
 | Activity log | Every change an app makes, with the source "AI assistant" (`ai`) and the connection. Reads are not noted. |
-| Security log | `ai.connection_made`, `ai.connection_changed`, `ai.connection_revoked` (with the reason: the person, an administrator, the app, a reused code or token, a lower limit, ended sessions), `ai.connection_refused` at the Connect page, and `ai.token_used` once per connection and hour. |
+| Security log | `ai.connection_made`, `ai.connection_changed`, `ai.connection_revoked` (with the reason: the person, an administrator, the app, a reused code or token, a lower limit, a shorter longest connection, ended sessions), `ai.connection_refused` at the Connect page, and `ai.token_used` once per connection and hour. |
 
 Admin › Security › Events filters by the source "AI assistant", and Admin ›
 Logs › Activity and Your activity name the connection of an entry made

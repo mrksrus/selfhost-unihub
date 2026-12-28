@@ -1,7 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthContext, type AuthContextType } from '@/contexts/auth-context';
+import { useUserSettings } from '@/hooks/use-settings';
 import { api } from '@/lib/api';
 import type { MailAccount, MailFolder } from '@/lib/mail-api';
 import type { MailTemplate } from '@/lib/mail-essentials-api';
@@ -79,6 +81,19 @@ beforeEach(() => {
   vi.mocked(api.delete).mockResolvedValue({ data: { deleted: true } });
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+it('asks for the settings once the person is known, and never for nobody', async () => {
+  let user: AuthContextType['user'] = null;
+  const client = new QueryClient();
+  const { rerender } = renderHook(() => useUserSettings(), { wrapper: ({ children }) => (
+    <AuthContext.Provider value={{ user } as AuthContextType}><QueryClientProvider client={client}>{children}</QueryClientProvider></AuthContext.Provider>
+  ) });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  expect(api.get).not.toHaveBeenCalled();
+  user = { id: 'user-ada' } as AuthContextType['user'];
+  rerender();
+  await waitFor(() => expect(api.get).toHaveBeenCalledTimes(1));
+});
 
 describe('mail settings', () => {
 

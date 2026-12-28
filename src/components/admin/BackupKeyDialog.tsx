@@ -4,7 +4,7 @@ import { Copy, Download } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { useSecretMutation } from '@/hooks/use-secret-mutation';
-import { instanceBackupQueryKey, markKeyLost, revealInstanceKey, shortFingerprint, type KeyLost } from '@/lib/instance-backup-api';
+import { instanceBackupQueryKey, keyFileText, markKeyLost, revealInstanceKey, shortFingerprint, type KeyLost } from '@/lib/instance-backup-api';
 import { RevealAlreadyShown, RevealUncertain } from '@/lib/reveal-once';
 import { copyText, saveFile } from '@/lib/platform';
 import { Button } from '@/components/ui/button';
@@ -74,7 +74,7 @@ export function BackupKeyDialog({ how, open, onClose, onLost }: { how: 'reveal' 
   const copy = () => { if (shown) keep(copyText(shown.key).then(copied => { toast({ title: copied ? t('Copied') : t('Could not copy'), variant: copied ? undefined : 'destructive' }); return copied; })); };
   const save = () => {
     if (!shown) return;
-    const blob = new Blob([t('UniHub backup key\nFingerprint: {fingerprint}\nKey: {key}\n', { fingerprint: shown.key_fingerprint, key: shown.key })], { type: 'text/plain;charset=utf-8' });
+    const blob = new Blob([keyFileText(shown)], { type: 'text/plain;charset=utf-8' });
     keep(saveFile(blob, `unihub-backup-key-${shown.key_fingerprint.slice(0, 8)}.txt`).then(() => true, () => { toast({ title: t('Could not save the file'), variant: 'destructive' }); return false; }));
   };
   const text = TEXT[how];

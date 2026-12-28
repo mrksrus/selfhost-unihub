@@ -88,7 +88,7 @@ export function createMockChatEngine(options: MockChatOptions = {}): MockChatEng
   let readiness = options.readiness ?? { state: 'ready' as const };
   let approvals = options.approvals ?? [];
   const publish = () => {
-    snapshot = { readiness, conversations, holds_history_key: options.holdsHistoryKey ?? readiness.state === 'ready', restore: options.restore ?? null, resealing: options.resealing ?? false, approvals, new_key_refused: options.newKeyRefused ?? null };
+    snapshot = { readiness, joined: readiness.state === 'ready' || readiness.state === 'enter-passphrase', conversations, holds_history_key: options.holdsHistoryKey ?? readiness.state === 'ready', restore: options.restore ?? null, resealing: options.resealing ?? false, approvals, new_key_refused: options.newKeyRefused ?? null };
     for (const subscriber of [...subscribers]) subscriber();
   };
   publish();

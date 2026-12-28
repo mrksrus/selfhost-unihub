@@ -97,6 +97,15 @@ function draftBody(args: Args): Json {
   return { ...pick(args, ['account_id', 'to', 'cc', 'bcc', 'subject', 'in_reply_to_email_id']),
     ...(typeof args.body_html === 'string' ? { isHtml: true, body: args.body_html, text: args.body ?? '' } : { isHtml: false, body: args.body ?? '' }) };
 }
+// An invitation whose sending was not confirmed keeps its id for a day: the same one sent again is known to the provider and goes out once.
+// shortcut: remembered in this process; a restart between the two tries forgets it.
+const unconfirmed = new Map<string, { id: string; at: number }>();
+function invitationId(key: string, now = Date.now()) {
+  for (const [other, { at }] of unconfirmed) if (at < now - 86_400_000) unconfirmed.delete(other);
+  const id = unconfirmed.get(key)?.id ?? crypto.randomBytes(16).toString('hex');
+  unconfirmed.set(key, { id, at: now });
+  return id;
+}
 const bookPath = (args: Args) => (typeof args.book_id === 'string' && args.book_id ? args.book_id : null);
 
 const TOOLS: Tool[] = [
@@ -259,13 +268,17 @@ const TOOLS: Tool[] = [
       description: str('Notes.', { maxLength: 100_000 }), location: str('Where.', { maxLength: 500 }), is_task: bool('A task (shown in ToDo) rather than an event.'),
       guests: { type: 'array', items: str('An email address.'), maxItems: 200, description: 'People outside UniHub to invite: only on the person\'s own Microsoft 365 or primary Google calendar, which sends the invitations.' },
       online_meeting: bool('With guests: add a Teams or Meet link.') }, ['title']),
-    description: 'Creates an event or a task. With guests, the calendar\'s provider sends invitations outside UniHub: show the person the invitation first. UniHub marks such an invitation as sent by an AI assistant, unless the administrator decided otherwise; under "drafts only" it is refused.',
+    description: 'Creates an event or a task. With guests, the calendar\'s provider sends invitations outside UniHub: show the person the invitation first. UniHub marks such an invitation as sent by an AI assistant, unless the administrator decided otherwise; under "drafts only" it is refused. If UniHub could not confirm that an invitation went out, make the same call again unchanged: it does not go out twice.',
     run: async (args, { route, caller }) => {
       const body: Json = { ...pick(args, ['calendar_id', 'title', 'start_time', 'end_time', 'all_day', 'description', 'location']), ...(args.is_task ? { is_todo_only: true } : {}) };
       if (Array.isArray(args.guests) && args.guests.length) {
         await assertCanSend();
         const calendar = (await listCalendars(caller.userId, { create: false })).find(entry => entry.id === args.calendar_id) as Json | undefined;
-        body.invitation = { guests: args.guests, conference: !!args.online_meeting, requestId: crypto.randomBytes(16).toString('hex'), mailbox: String(calendar?.account_email ?? '').toLowerCase() };
+        const key = JSON.stringify([caller.userId, body, args.guests, !!args.online_meeting]);
+        const invitation = { guests: args.guests, conference: !!args.online_meeting, requestId: invitationId(key), mailbox: String(calendar?.account_email ?? '').toLowerCase() };
+        const answer = await route('POST /api/calendar/events', { body: { ...body, invitation } });
+        unconfirmed.delete(key);
+        return answer;
       }
       return route('POST /api/calendar/events', { body });
     } },
@@ -283,7 +296,7 @@ const TOOLS: Tool[] = [
     description: 'Moves an event or task to another calendar or task list. A move between servers can stay pending until the new server confirms it.',
     run: async (args, { route }) => route('POST /api/calendar/events/:id/move', { params: { id: String(args.id) }, body: { calendar_id: args.calendar_id } }) },
   { name: 'calendar_move_to_bin', title: 'Move an event or task to the bin', module: 'calendar', need: 'read_write', destructive: true,
-    input: object({ id: id('event or task'), scope: { type: 'string', enum: ['this', 'following', 'all'], description: 'For one date of a repeating series: this date, this and the following, or the whole series.' } }, ['id']),
+    input: object({ id: id('event or task'), scope: { type: 'string', enum: ['occurrence', 'series'], description: 'For a date of a repeating event: occurrence moves only this date to the bin (also when left out), series the whole series with all its dates.' } }, ['id']),
     description: 'Moves an event or task to the bin, where the person can restore it. A synced event is removed at its calendar server too. Nothing is deleted for good.',
     run: async (args, { route }) => route('DELETE /api/calendar/events/:id', { params: { id: String(args.id) }, query: { scope: args.scope } }) },
   { name: 'calendar_share_candidates', title: 'Find people to share with', module: 'calendar', need: 'read',

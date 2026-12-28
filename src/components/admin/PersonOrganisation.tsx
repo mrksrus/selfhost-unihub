@@ -281,7 +281,7 @@ export function PersonAccount({ person, actions }: { person: Person; actions: Ac
   return (
     <SettingsSection title={t('Account')}>
       {person.is_active ? (
-        <SettingsRow label={t('Deactivate')} description={t('Signs them out everywhere and stops sign-in. Their data, groups and manager roles stay, so activating brings everything back.')}>
+        <SettingsRow label={t('Deactivate')} description={t('Signs them out everywhere and stops sign-in. Activating brings back their data, groups and manager roles, but not a calendar you hand over or delete while deactivating.')}>
           <Button variant="outline" disabled={!!able.protectedLock} onClick={() => actions.open('deactivate', person)}>{t('Deactivate')}</Button>
         </SettingsRow>
       ) : (

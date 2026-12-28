@@ -226,21 +226,28 @@ test('the instance drill compares every installation-owned row in full and allow
     ...Object.fromEntries(Object.keys(INSTALLATION_RULES).map(table => [table, { owner: 'installation', rows: [row('r1', { id: 'h-id', value: 'h-value' })] }])),
     audit_log: { owner: 'installation', rows: [row('a1', { id: 'h-a1', actor_id: 'h-admin', action: 'h-role', details: 'h-details' }, { action: 'admin.role_change' })] },
     instance_backups: { owner: 'installation', rows: [
-      row('b1', { id: 'h-b1', status: 'h-succeeded', finished_at: 'h-backup-end' }, { status: 'succeeded', file_name: file, finished_at: '2026-11-01 10:00:05' }),
-      row('b0', { id: 'h-b0', status: 'h-failed', finished_at: 'h-old-end' }, { status: 'failed', file_name: null, finished_at: '2026-10-01 03:31:00' })] },
+      row('b1', { id: 'h-b1', status: 'h-succeeded', finished_at: 'h-backup-end' }, { status: 'succeeded', file_name: file, finished_at: '2026-11-01 10:00:05', removed_at: null }),
+      row('b0', { id: 'h-b0', status: 'h-failed', finished_at: 'h-old-end' }, { status: 'failed', file_name: null, finished_at: '2026-10-01 03:31:00' }),
+      row('b2', { id: 'h-b2', removed_at: 'h-null' }, { status: 'succeeded', file_name: 'older.uhib', removed_at: null })] },
     notification_config: { owner: 'installation', rows: [row('1', { public_key: 'h-key', encrypted_private_key: 'h-private', reminder_revision: 'h-3' })] },
     chat_call_signals: { owner: 'organisation', rows: [] },
     ai_clients: { owner: 'installation', rows: [] },
   });
   // The restore command ran from 10:20:00.400 to 10:20:03.700.
-  const context = { backupFile: file, restore: { from: new Date('2026-11-01T10:20:00.400Z'), to: new Date('2026-11-01T10:20:03.700Z') } };
-  // The restore clears the sign-in attempt budgets.
-  const check = (change: (report: InstallationReport) => void) => { const target = source(); target.login_attempts.rows = []; change(target); return installationProblems(source(), target, context); };
+  const context = { backupFile: file, inFolder: true, restore: { from: new Date('2026-11-01T10:20:00.400Z'), to: new Date('2026-11-01T10:20:03.700Z') } };
+  // The restore clears the sign-in attempt budgets and the old personal backup files that are not there.
+  const check = (change: (report: InstallationReport) => void) => { const target = source(); target.login_attempts.rows = []; target.legacy_personal_backups.rows = []; change(target); return installationProblems(source(), target, context); };
   const finishedAt = (report: InstallationReport, value: string | null) => {
     report.instance_backups.rows[0].columns.finished_at = `h-${value}`;
     report.instance_backups.rows[0].plain.finished_at = value;
   };
+  const removedAt = (index: number, value: string) => (report: InstallationReport) => {
+    report.instance_backups.rows[index].columns.removed_at = `h-${value}`; report.instance_backups.rows[index].plain.removed_at = value;
+  };
   assert.deepEqual(check(() => {}), []);
+  assert.deepEqual(check(removedAt(2, '2026-11-01 10:20:01')), [], 'a backup of the old server is marked removed');
+  const byCommand = source(); byCommand.login_attempts.rows = []; byCommand.legacy_personal_backups.rows = []; removedAt(0, '2026-11-01 10:20:01')(byCommand);
+  assert.deepEqual(installationProblems(source(), byCommand, { ...context, inFolder: false }), [], 'so is this backup when its file is not in the folder');
   // A call's signals exist only while it is set up.
   assert.match(check(report => { report.chat_call_signals.rows = [row('s1', { id: 'h-s1' })]; }).join('\n'), /chat_call_signals: has rows/);
   // The documented changes: this backup's run is finished by the restore (to the second), the push reminder cursors move.
@@ -267,6 +274,9 @@ test('the instance drill compares every installation-owned row in full and allow
     'this backup run finished before the restore': report => finishedAt(report, '2026-11-01 10:19:59'),
     'this backup run finished after the restore': report => finishedAt(report, '2026-11-01 10:20:05'),
     'this backup run with a malformed completion time': report => finishedAt(report, '2026-11-01T10:20:01Z'),
+    'this backup marked removed': removedAt(0, '2026-11-01 10:20:01'),
+    'a failed run marked removed': removedAt(1, '2026-11-01 10:20:01'),
+    'an old backup removed before the restore': removedAt(2, '2026-11-01 10:19:59'),
     'an earlier run finished during the restore': report => {
       report.instance_backups.rows[1].columns.finished_at = 'h-restore'; report.instance_backups.rows[1].plain.finished_at = '2026-11-01 10:20:01';
     },

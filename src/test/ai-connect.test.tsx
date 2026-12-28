@@ -77,6 +77,20 @@ describe('the Connect page of AI access', () => {
     expect(screen.getByText('assistant.example')).toBeInTheDocument();
   });
 
+  it('a refusal goes back to the app only when the person presses for it', { timeout: 20_000 }, async () => {
+    const location = window.location, assign = vi.fn();
+    vi.mocked(api.get).mockImplementation(async (path: string) => (path === '/policies/effective' ? policiesAnswer() : { status: 403, code: 'AI_CONNECTION_LIMIT', error: 'You have as many as allowed.',
+      details: { return_url: 'https://assistant.example/callback?error=access_denied&state=xyz+123', redirect_host: 'assistant.example' } }) as never);
+    render(<App user={ADA} />);
+    const back = await screen.findByRole('button', { name: 'Back to the AI app at assistant.example' }, { timeout: 10_000 });
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...location, assign } });
+    try {
+      expect(assign).not.toHaveBeenCalled();
+      fireEvent.click(back);
+      expect(assign).toHaveBeenCalledExactlyOnceWith('https://assistant.example/callback?error=access_denied&state=xyz+123');
+    } finally { Object.defineProperty(window, 'location', { configurable: true, value: location }); }
+  });
+
   it('keeps the way back for ten minutes and for the Connect page only', () => {
     const state = connectReturnState(QUERY, 1_000);
     expect(connectReturnPath(state, 1_000 + 9 * 60_000)).toBe(`/ai/connect${QUERY}`);
@@ -104,6 +118,24 @@ describe('the Connect page of AI access', () => {
     expect(screen.queryByText(/Assistant asked as Ada/)).not.toBeInTheDocument();
     expect(screen.getByText('Blair Example (blair@example.com)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Connect' })).toBeDisabled();
+  });
+});
+
+describe('Settings › AI access, a connection a rule blocks', () => {
+  const connection = { id: '7c1d2e3f-0000-4000-8000-000000000002', client_name: 'Synthetic assistant', redirect_host: 'assistant.example', kind: 'personal',
+    levels: { mail: 'read_write', contacts: 'read_write', calendar: 'read' }, created_at: '2026-06-01T09:00:00.000Z', expires_at: '2026-08-30T09:00:00.000Z', last_used_at: null };
+  const off = { value: 'off' as const, reason: '' }, on = { value: 'on' as const, allowed: true, reason: '' };
+  const open = { mail: 'read_write', contacts: 'read_write', calendar: 'read_write', recordings: 'read_write' };
+  it.each([
+    ['AI access off', {}, connection, open, 'Blocked now: your administrator has turned AI access off.'],
+    ['some kinds of data', { 'ai.access': on }, connection, { ...open, mail: 'off', contacts: 'read', recordings: 'off' },
+      'Blocked now: Mail. Your administrator\'s rules do not allow it, or the page is turned off. Your administrator\'s rules allow only reading now: Contacts.'],
+    ['the administration tools', { 'ai.access': on, 'ai.admin': off }, { ...connection, kind: 'admin', levels: {} }, open, 'Blocked now: your administrator does not allow AI apps to use the administration tools.'],
+  ])('says so: %s', { timeout: 20_000 }, async (_name, rules, row, ceilings, text) => {
+    window.history.replaceState(null, '', '/settings');
+    vi.mocked(api.get).mockImplementation(async (asked: string) => (asked === '/policies/effective' ? policiesAnswer(rules) : { data: { connections: [row], ceilings } }) as never);
+    render(<App user={ADA} />);
+    expect(await screen.findByText(text, {}, { timeout: 10_000 })).toBeInTheDocument();
   });
 });
 

@@ -47,4 +47,5 @@ Deleting removes the account with all of its data for good. Only a backup of the
 
 - "Cannot deactivate the last active admin", "Cannot delete the last active admin": make someone else an administrator first.
 - Greyed buttons: the person is the owner, or another administrator and you are not the owner.
+- "Could not load the calendars and address books they share": press **Try again**. The button stays grey until the list is there, so that no shared calendar is missed.
 - A calendar handed over before a refusal stays handed over. The dialog lists what is left.

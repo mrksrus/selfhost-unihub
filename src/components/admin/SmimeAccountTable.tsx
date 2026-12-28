@@ -27,7 +27,7 @@ const COLUMNS = 'block lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minm
 const BOX = 'w-4 shrink-0 touch:w-5';
 
 /** An address or a host name that wraps after a dot or the @ before it breaks inside a word. */
-const soft = (text: string) => text.split(/(?<=[.@])/).flatMap((part, index) => index ? [<wbr key={index} />, part] : [part]);
+const soft = (text: string) => (text.match(/[^.@]*[.@]|[^.@]+/g) ?? []).flatMap((part, index) => index ? [<wbr key={index} />, part] : [part]);
 
 // Spans throughout: a row that can be chosen is a label, which holds no blocks.
 function Cell({ label, value, note }: { label: string; value: string | null; note?: string }) {

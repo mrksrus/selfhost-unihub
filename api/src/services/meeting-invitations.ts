@@ -32,6 +32,8 @@ export async function inviteGuests(userId: string, input: Record<string, unknown
   const outgoing = await ai.aiOutgoing(userId);
   if (outgoing?.mode === 'drafts') throw ai.draftsOnly();
   const title = outgoing?.mode === 'notice' ? `${ai.aiInvitationPrefix(outgoing.name, outgoing.lang)} ${input.title.trim()}` : input.title.trim();
+  // i18n-skip: only an AI client's call reaches it, and the model reads it
+  if (title.length > 255) throw badRequest('AI_TITLE_TOO_LONG', `The title is longer than 255 characters with "${title.slice(0, title.indexOf(']') + 1)}" in front of it. Shorten it.`);
   const description = String(input.description ?? ''), location = String(input.location ?? '');
   const reminders: number[] = Array.isArray(input.reminders) ? input.reminders : [];
   if (reminders.length > 3 || reminders.some(m => !Number.isInteger(m) || m < 0 || m > 40320)) throw invalid();
@@ -61,6 +63,10 @@ export async function inviteGuests(userId: string, input: Record<string, unknown
         start: { dateTime: new Date(startMs).toISOString() }, end: { dateTime: new Date(endMs).toISOString() },
         reminders: { useDefault: false, overrides: reminders.map(minutes => ({ method: 'popup', minutes })) },
         ...(conference ? { conferenceData: { createRequest: { requestId: id, conferenceSolutionKey: { type: 'hangoutsMeet' } } } } : {}),
+      }).catch((error: { answered?: number }) => {
+        // The id is this invitation's own: Google has it from an earlier try whose answer was lost.
+        if (error.answered === 409) return { id, hangoutLink: undefined };
+        throw error;
       });
     if (!result.id) throw new Error('Unconfirmed meeting');
     return !conference || !!result.hangoutLink;

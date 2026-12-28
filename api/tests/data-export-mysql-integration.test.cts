@@ -195,6 +195,37 @@ test('Export my data: own data only, provider copies when ticked, the policy, th
   assert.equal((await call(blair, 'POST', '/api/export/jobs', { sections: ['contacts'] }, 409)).code, 'EXPORT_IN_PROGRESS');
   await pool.execute('DELETE FROM data_export_jobs WHERE id = ?', [busy]);
 
+  // Stop: an export that waits its turn ends at once; one being written ends when the writer notices, and leaves no file.
+  const partial = (jobId: string) => path.join(dirs.exports, ids.manager, `${jobId}.zip.partial`);
+  let release!: () => void;
+  const released = new Promise<void>(resolve => { release = resolve; });
+  const { rename } = fs.promises;
+  const held = new Promise<void>(resolve => {
+    t.mock.method(fs.promises, 'rename', async (from: string, to: string) => { resolve(); await released; return rename(from, to); });
+  });
+  const stopped = (await call(alex, 'POST', '/api/export/jobs', { sections: ['contacts'] }, 202)).job;
+  await held;
+  assert.ok(fs.existsSync(partial(stopped.id)), 'the archive is written, not yet finished');
+  const waiting = (await call(blair, 'POST', '/api/export/jobs', { sections: ['contacts'] }, 202)).job;
+  assert.equal((await call(blair, 'POST', `/api/export/jobs/${waiting.id}/cancel`, undefined, 202)).job.status, 'cancelled');
+  assert.equal((await call(alex, 'POST', `/api/export/jobs/${stopped.id}/cancel`, undefined, 202)).job.status, 'cancelling');
+  release();
+  for (let attempt = 0; attempt < 100 && (await call(alex, 'GET', `/api/export/jobs/${stopped.id}`)).job.status === 'cancelling'; attempt++) await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal((await call(alex, 'GET', `/api/export/jobs/${stopped.id}`)).job.status, 'cancelled');
+  assert.deepEqual(fs.readdirSync(path.join(dirs.exports, ids.manager)), []);
+  t.mock.restoreAll();
+
+  // The next start after a restart: the export being made is made again, one asked to stop has ended.
+  const [interrupted, stopping] = [id(), id()];
+  await pool.execute(`INSERT INTO data_export_jobs (id, user_id, status, phase, progress, requested_sections, cancel_requested)
+    VALUES (?, ?, 'running', 'encrypting', 80, '["contacts"]', 0), (?, ?, 'cancelling', 'cancelling', 80, '["contacts"]', 1)`, [interrupted, ids.manager, stopping, ids.member]);
+  write(partial(interrupted), 'half an archive');
+  await (require('../dist/src/services/export-jobs') as typeof import('../src/services/export-jobs')).resumePendingDataExportJobs();
+  await finished(alex, interrupted);
+  assert.match(opened(ids.manager, interrupted, (await call(alex, 'POST', `/api/export/jobs/${interrupted}/password`)).password).get('Contacts/Contacts.vcf')!, /Morgan/);
+  assert.equal(fs.existsSync(partial(interrupted)), false);
+  assert.equal((await call(blair, 'GET', `/api/export/jobs/${stopping}`)).job.status, 'cancelled');
+
   // Deleting a person takes their exports with them.
   const blairs = (await call(blair, 'POST', '/api/export/jobs', { sections: ['contacts'] }, 202)).job;
   await finished(blair, blairs.id);

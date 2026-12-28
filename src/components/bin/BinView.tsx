@@ -153,8 +153,9 @@ function DestinationDialog({ ask, titles, pending, onClose, onChoose, returnFocu
  * With `book` it is that shared book's bin, which everyone who may edit the
  * book sees; how long it keeps items is the server's, not the person's. With
  * `calendar` it is the bin of a calendar the person reaches, in the same way.
+ * `search` shows only what has it in its name, in the older pages too.
  */
-export function BinView({ module, showSettingsLink = true, book, calendar }: { module?: BinModule; showSettingsLink?: boolean; book?: { id: string; name: string }; calendar?: { id: string; name: string } }) {
+export function BinView({ module, showSettingsLink = true, book, calendar, search = '' }: { module?: BinModule; showSettingsLink?: boolean; book?: { id: string; name: string }; calendar?: { id: string; name: string }; search?: string }) {
   const isOffline = !!useContext(AuthContext)?.isOffline;
   const client = useQueryClient();
   const { toast } = useToast();
@@ -173,6 +174,10 @@ export function BinView({ module, showSettingsLink = true, book, calendar }: { m
     void client.resetQueries({ queryKey, exact: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invalidCursor, client, module, of?.id, toast]);
+  // The server answers a page at a time and does not search: a search reads the rest first.
+  const wanted = search.trim().toLowerCase();
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = query;
+  useEffect(() => { if (wanted && hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage({ cancelRefetch: false }); }, [wanted, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
   const [ask, setAsk] = useState<DestinationAsk | null>(null);
   const actions = useBinActions(module, { onDestinationAsked: setAsk, book: book?.id, calendar: calendar?.id });
   const deletePolicy = usePolicy('bin.delete');
@@ -204,7 +209,7 @@ export function BinView({ module, showSettingsLink = true, book, calendar }: { m
   if (query.error && !query.isFetchNextPageError) return <ErrorState title={t('Could not load the bin')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
   const binItems = items ?? [];
   const retention = query.data!.pages[0].retention;
-  const groups = groupBinItems(binItems);
+  const groups = groupBinItems(binItems).filter(group => group.some(item => item.title.toLowerCase().includes(wanted)));
   const shownAsk = liveAsk && liveAsk.ids.length > 0 ? liveAsk : null;
   const askedTitles = shownAsk ? shownAsk.ids.map(id => { const item = binItems.find(entry => entry.id === id); return item?.title || KINDS[item?.item_type ?? 'event'].a; }) : [];
   const moduleLabel = (id: BinModule) => BIN_MODULES.find(entry => entry.id === id)?.label ?? id;
@@ -237,7 +242,9 @@ export function BinView({ module, showSettingsLink = true, book, calendar }: { m
         <Button variant="outline" size="sm" className="shrink-0 text-destructive hover:text-destructive" onClick={confirmEmpty}
           disabled={!!deletePolicy.lock || binItems.length === 0 || actions.empty.isPending}>{t('Empty bin')}</Button>
       </div>
-      {groups.length === 0 ? (
+      {groups.length === 0 && wanted && binItems.length > 0 ? (
+        query.hasNextPage ? null : <EmptyState icon={Trash2} title={t('Nothing in the bin matches')} description={t('Only names are searched here.')} />
+      ) : groups.length === 0 ? (
         <EmptyState icon={Trash2} title={t('The bin is empty')} description={of ? of.words.waiting(of.name) : module ? MODULE_BIN[module].waiting : t('Deleted contacts, events, tasks and recordings wait here before they are gone for good.')} />
       ) : (
         <ul ref={list} tabIndex={-1} aria-label={t('Deleted items')} className="rounded-card bg-card p-1.5 outline-none">

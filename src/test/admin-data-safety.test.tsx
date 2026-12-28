@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from 
 import { api } from '@/lib/api';
 import AdminPolicies from '@/pages/AdminPolicies';
 import AdminBackups from '@/pages/AdminBackups';
+import FirstRun from '@/pages/FirstRun';
 import AdminUserDetail from '@/pages/AdminUserDetail';
 import AdminUsers from '@/pages/AdminUsers';
 import { SessionQueryProvider } from '@/components/SessionQueryProvider';
@@ -31,7 +32,7 @@ const adminPolicies = (): AdminPoliciesResponse => ({
 });
 const instanceStatus = (fields: Partial<InstanceBackupStatus> = {}): InstanceBackupStatus => ({
   enabled: false, destination: '/app/uploads/instance-backups', destination_source: 'default', destination_problem: 'not_mounted', destination_warning: null,
-  key_source: null, key_shown: false, key_fingerprint: null, include_synced_mail: false, first_run: false, last_restore: null, time_utc: '03:30', keep: 14, scheduled: false, schedule_source: 'environment', schedule_defaults: { time_utc: '03:30', keep: 14 }, next_run_at: null, last_run: null, last_success: null,
+  key_source: null, key_shown: false, key_fingerprint: null, include_synced_mail: false, first_run: false, last_restore: null, time_utc: '03:30', keep: 14, scheduled: false, schedule_source: 'environment', schedule_defaults: { time_utc: '03:30', keep: 14 }, next_run_at: null, overdue: false, last_run: null, last_success: null,
   kept: { count: 0, bytes: 0, legacy: 0 }, running: false, runs: [], restore_command: 'node /app/api/dist/scripts/instance-restore.js --file <backup.uhib> --key-file <key>', ...fields,
 });
 const USERS = [person({ id: 'user-admin', email: 'admin@example.com', full_name: 'Avery Admin', role: 'admin' }),
@@ -443,6 +444,37 @@ describe('Admin → Backups', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove 2 backups' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/instance-backup/remove-legacy', { current_password: 'admin-pw' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+describe('The first run\'s restore', () => {
+  it('asks again after a lost answer, and opens the sign-in only once the restored server answers', { timeout: 20_000 }, async () => {
+    const location = window.location;
+    const assign = vi.fn();
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...location, href: location.href, assign } });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const status = (state: string) => ({ data: { candidates: [], state, error: null, last_restore: null } });
+      const lost = { error: 'Could not reach the UniHub API.' };
+      // The first question is lost too; then the check, a lost answer in its middle, the restore, the restart.
+      const answers = [lost, status('checking'), status('checking'), lost, status('checking'), { status: 503, error: 'Restoring', code: 'RESTORE_IN_PROGRESS' }, { status: 502, error: 'Bad gateway' }, lost];
+      let asked = 0;
+      vi.mocked(api.get).mockImplementation(async (path: string) => {
+        if (path === '/admin/instance-backup/restore') return answers[asked++] ?? { status: 401, error: 'Sign in' };
+        if (path === '/admin/instance-backup') return { data: instanceStatus({ first_run: true }) };
+        return { data: {} };
+      });
+      mountSignedIn(<FirstRun />, { user: ADMIN });
+      expect(await screen.findByText('Checking the whole backup…', undefined, { timeout: 5000 })).toBeInTheDocument();
+      while (asked < answers.length) await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(assign).not.toHaveBeenCalled();
+      expect(screen.getByText(/^Restoring\./)).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(2500));
+      expect(assign).toHaveBeenCalledExactlyOnceWith('/auth');
+    } finally {
+      vi.useRealTimers();
+      Object.defineProperty(window, 'location', { configurable: true, value: location });
+    }
   });
 });
 

@@ -235,9 +235,9 @@ async function ceilings(userId: string, policies: Policies): Promise<Record<AiMo
 }
 
 // Refused at the consent page, with a security entry (bounded per address: the page can be reloaded).
-async function refuseConsent(userId: string, code: string, message: string, reason: string) {
+async function refuseConsent(userId: string, code: string, message: string, reason: string, back?: object) {
   await recordBounded({ action: 'ai.connection_refused', actorId: userId, targetUserId: userId, details: { reason } });
-  return forbidden(code, message);
+  return forbidden(code, message, back);
 }
 
 /**
@@ -245,6 +245,9 @@ async function refuseConsent(userId: string, code: string, message: string, reas
  * consent page received it and answers what the page shows and may offer.
  * Nothing is stored; the page keeps the request in its address (also
  * through a sign-in) and sends it back with the person's choices.
+ * Once the client and its return address are known to belong together, a
+ * refusal carries the address that answers the client as OAuth says; the page
+ * offers it as a button and never follows it by itself (RFC 9700, 4.11).
  */
 async function readAuthorizeRequest(userId: string, params: AuthorizeParams) {
   const origin = await aiOrigin();
@@ -258,34 +261,36 @@ async function readAuthorizeRequest(userId: string, params: AuthorizeParams) {
   if (!redirectUri || !registered.some(uri => redirectMatches(uri, redirectUri))) {
     throw badRequest('AI_REDIRECT_MISMATCH', 'The AI app asked to return to an address it did not register. Start connecting again from the AI app.');
   }
-  const challenge = text(params.code_challenge);
-  if (params.response_type !== 'code' || params.code_challenge_method !== 'S256' || !challenge || !/^[A-Za-z0-9._~-]{43,128}$/.test(challenge)) {
-    throw badRequest('AI_REQUEST_INVALID', 'The AI app sent an incomplete request (it needs the code flow with PKCE S256). Update the AI app or start again.');
-  }
-  const resource = text(params.resource);
-  if (resource !== undefined && resource !== resourceOf(origin)) throw badRequest('AI_RESOURCE_UNKNOWN', 'The AI app asked for access to another server. Start connecting again from the AI app.');
   const state = text(params.state)?.slice(0, 1024);
-
-  const [[person]] = await db.execute<PersonRow[]>('SELECT role, is_active, two_factor_enabled FROM users WHERE id = ?', [userId]);
-  if (!Number(person?.two_factor_enabled)) throw await refuseConsent(userId, 'AI_TWO_FACTOR_REQUIRED', s('AI access needs two-factor authentication. Turn it on in Settings › Security, then connect again.'), 'two_factor');
-  const policies = await resolvePolicies(userId);
-  const limit = policies['ai.connections_per_person'].value;
-  if (await liveCount(userId, db) >= limit) {
-    throw await refuseConsent(userId, 'AI_CONNECTION_LIMIT', s('You have as many AI connections as your administrator allows. Revoke one in Settings › AI access, then connect again.'), 'limit');
-  }
-  const allowed = await ceilings(userId, policies);
-  const adminAvailable = policies['ai.admin'].value === 'on' && can(person.role, 'server.settings');
-  // A "No AI" group: nothing a connection could reach, so no connection.
-  if (!adminAvailable && AI_MODULES.every(module => allowed[module] === 'off')) {
-    throw await refuseConsent(userId, 'AI_ACCESS_OFF', s('Your administrator has not allowed AI access for you.'), 'off');
-  }
-  const maxDays = policies['ai.connection_max_days'].value;
-  const lifetimes = LIFETIMES.filter(days => days <= maxDays);
   const back = (query: Record<string, string>) => {
     const url = new URL(redirectUri);
     for (const [key, value] of Object.entries({ ...query, ...(state !== undefined ? { state } : {}), iss: origin })) url.searchParams.set(key, value);
     return url.href;
   };
+  const answer = (error: string) => ({ return_url: back({ error }), redirect_host: new URL(redirectUri).host });
+  const challenge = text(params.code_challenge);
+  if (params.response_type !== 'code' || params.code_challenge_method !== 'S256' || !challenge || !/^[A-Za-z0-9._~-]{43,128}$/.test(challenge)) {
+    throw badRequest('AI_REQUEST_INVALID', 'The AI app sent an incomplete request (it needs the code flow with PKCE S256). Update the AI app or start again.',
+      answer(params.response_type !== 'code' ? 'unsupported_response_type' : 'invalid_request'));
+  }
+  const resource = text(params.resource);
+  if (resource !== undefined && resource !== resourceOf(origin)) throw badRequest('AI_RESOURCE_UNKNOWN', 'The AI app asked for access to another server. Start connecting again from the AI app.', answer('invalid_target'));
+
+  const [[person]] = await db.execute<PersonRow[]>('SELECT role, is_active, two_factor_enabled FROM users WHERE id = ?', [userId]);
+  if (!Number(person?.two_factor_enabled)) throw await refuseConsent(userId, 'AI_TWO_FACTOR_REQUIRED', s('AI access needs two-factor authentication. Turn it on in Settings › Security, then connect again.'), 'two_factor', answer('access_denied'));
+  const policies = await resolvePolicies(userId);
+  const limit = policies['ai.connections_per_person'].value;
+  if (await liveCount(userId, db) >= limit) {
+    throw await refuseConsent(userId, 'AI_CONNECTION_LIMIT', s('You have as many AI connections as your administrator allows. Revoke one in Settings › AI access, then connect again.'), 'limit', answer('access_denied'));
+  }
+  const allowed = await ceilings(userId, policies);
+  const adminAvailable = policies['ai.admin'].value === 'on' && can(person.role, 'server.settings');
+  // A "No AI" group: nothing a connection could reach, so no connection.
+  if (!adminAvailable && AI_MODULES.every(module => allowed[module] === 'off')) {
+    throw await refuseConsent(userId, 'AI_ACCESS_OFF', s('Your administrator has not allowed AI access for you.'), 'off', answer('access_denied'));
+  }
+  const maxDays = policies['ai.connection_max_days'].value;
+  const lifetimes = LIFETIMES.filter(days => days <= maxDays);
   return {
     client: { id: client.id, name: client.name, redirect_host: new URL(redirectUri).host },
     ceilings: allowed,
@@ -604,6 +609,9 @@ async function changeConnectionLevels(userId: string, connectionId: string, inpu
  */
 async function applyConnectionRule(cx: SqlExecutor, key: 'ai.connection_max_days' | 'ai.connections_per_person', value: number, actorId: string) {
   if (key === 'ai.connection_max_days') {
+    const [over] = await cx.execute<RowDataPacket[]>(`SELECT id, user_id FROM ai_connections
+      WHERE revoked_at IS NULL AND expires_at > UTC_TIMESTAMP() AND created_at + INTERVAL ? DAY <= UTC_TIMESTAMP()`, [value]);
+    for (const row of over) await revokeConnections(cx, { userId: String(row.user_id), id: String(row.id) }, 'lifetime_lowered', actorId);
     await cx.execute('UPDATE ai_connections SET expires_at = created_at + INTERVAL ? DAY WHERE revoked_at IS NULL AND expires_at > created_at + INTERVAL ? DAY', [value, value]);
     return;
   }

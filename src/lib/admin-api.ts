@@ -242,6 +242,14 @@ const ACTIONS: Record<string, string> = {
   'admin.bin_item_deleted': t('Deleted an item from the bin for good'),
   'admin.data_cleared': t('Deleted data'),
   'admin.instance_backup_started': t('Started an instance backup'),
+  'admin.instance_backup_settings_changed': t('Changed the backup settings'),
+  'admin.instance_backup_downloaded': t('Downloaded a backup'),
+  'admin.instance_backup_key_shown': t('Displayed the backup key'),
+  'admin.instance_backup_key_replaced': t('Replaced the backup key'),
+  'admin.instance_backup_restored': t('This server was restored from a backup'),
+  'admin.instance_backup_legacy_removed': t('Removed the backups that hold chats under the old encryption'),
+  'admin.personal_backups_removed': t('Removed the old personal backups'),
+  'admin.export_deleted': t('Deleted an export'),
   'admin.microsoft_registration_changed': t('Changed the Microsoft 365 registration'),
   'admin.microsoft_registration_removed': t('Removed the Microsoft 365 registration'),
   'admin.google_registration_changed': t('Changed the Google registration'),
@@ -283,6 +291,8 @@ const ACTIONS: Record<string, string> = {
   'admin.calendar_unarchived': t('Unarchived a calendar'),
   'admin.calendar_binned': t('Deleted a calendar to its owner\'s bin'),
   'admin.chat_retention_applied': t('Started deleting old chat messages without the 24 hours'),
+  'chat.new_key': t('Started a new chat key'),
+  'chat.key_upgraded': t('Strengthened their chat key'),
   'admin.address_book_restored': t('Restored a shared address book'),
   'admin.calendar_restored': t('Restored a calendar'),
   // Security and logs.
@@ -316,6 +326,7 @@ const AI_ENDED: Record<string, string> = {
   refresh_reused: t('An AI connection ended: an old key of it was used again'),
   client: t('An AI app ended its own connection'),
   limit_lowered: t('An AI connection ended: the administrator lowered the number of connections per person'),
+  lifetime_lowered: t('An AI connection ended: the administrator shortened the longest connection'),
 };
 const AI_REFUSED: Record<string, string> = {
   off: t('An AI app was refused a connection: AI access is off for this person'),
@@ -331,8 +342,12 @@ export function auditActionLabel(entry: Pick<AuditEntry, 'action' | 'details'>) 
   if (entry.action === 'admin.signup_mode_changed' && entry.details?.mode) return t('Changed sign-up to {mode}', { mode: String(entry.details.mode) });
   if (entry.action === 'admin.default_language_changed' && entry.details?.to) return t('Changed the default language to {language}', { language: entry.details.to === 'de' ? 'Deutsch' : 'English' }); // i18n-skip: a language's own name
   if (entry.action === 'admin.policy_changed' && entry.details?.key) {
-    const values = { key: String(entry.details.key), value: String(entry.details.to ?? '?') };
-    return entry.details.target && entry.details.target !== 'installation' ? t('Changed a policy for a group: {key} to {value}', values) : t('Changed a policy: {key} to {value}', values);
+    const key = String(entry.details.key);
+    const group = !!entry.details.target && entry.details.target !== 'installation';
+    // No new value: the rule is gone and Everyone's, or the default, applies again.
+    if (entry.details.to == null) return group ? t('Removed a policy for a group: {key}', { key }) : t('Removed a policy: {key}', { key });
+    const values = { key, value: String(entry.details.to) };
+    return group ? t('Changed a policy for a group: {key} to {value}', values) : t('Changed a policy: {key} to {value}', values);
   }
   // A connection is named as the connection lists and the logs' origin name it.
   const connection = typeof entry.details?.connection === 'string' ? connectionRef(entry.details.connection) : null;
@@ -343,6 +358,8 @@ export function auditActionLabel(entry: Pick<AuditEntry, 'action' | 'details'>) 
   if (entry.action === 'ai.connection_changed' && connection) return t('Changed what the AI connection {connection} may do', { connection });
   if (entry.action === 'ai.connection_revoked') return AI_ENDED[String(entry.details?.reason)] ?? (connection ? t('Revoked the AI connection {connection}', { connection }) : label);
   if (entry.action === 'ai.connection_refused') return AI_REFUSED[String(entry.details?.reason)] ?? label;
+  // Who deletes their own account leaves the calendars they share to the organisation.
+  if (entry.action === 'calendar.handed_over' && entry.details?.to === 'organisation') return t('Left a shared calendar to the organisation');
   if (entry.action === 'admin.data_cleared' && entry.details?.module) return `${label}: ${entry.details.module}`;
   if (entry.action === 'admin.invitation_mailed' && entry.details?.sent === false) return t('Could not mail a setup link');
   return label;

@@ -63,6 +63,15 @@ async function recordLegacyFiles(connection: SqlExecutor, tables: readonly ('dat
   }
 }
 
+/** After a restore of the whole installation: the recorded files are the old server's, so those not on this one go from the list, and what its last removal left. */
+async function forgetMissingLegacyFiles(connection: SqlExecutor) {
+  const [rows] = await connection.query<RowDataPacket[]>('SELECT path_hash, path FROM legacy_personal_backups');
+  for (const row of rows) {
+    if (!fs.existsSync(String(row.path))) await connection.execute('DELETE FROM legacy_personal_backups WHERE path_hash = ?', [row.path_hash]);
+  }
+  await connection.execute('DELETE FROM system_settings WHERE setting_key = ?', [LEFTOVERS_KEY]);
+}
+
 const spooled = async () => {
   const folder = path.join(root(), 'imports');
   const names = await fs.promises.readdir(folder).catch(() => [] as string[]);
@@ -150,4 +159,4 @@ async function removeLegacyPersonalBackups(adminId: string, req: AuthRequest | n
   return counts;
 }
 
-export { recordLegacyFiles, removeLegacyPersonalBackups, personalBackupsStatus };
+export { recordLegacyFiles, forgetMissingLegacyFiles, removeLegacyPersonalBackups, personalBackupsStatus };

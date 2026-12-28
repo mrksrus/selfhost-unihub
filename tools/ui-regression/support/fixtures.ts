@@ -581,7 +581,7 @@ const INSTANCE_RUNS = [
 export const INSTANCE_BACKUP = {
   enabled: true, destination: '/app/uploads/instance-backups', destination_source: 'default', destination_problem: null, destination_warning: null,
   key_source: 'generated', key_shown: true, key_fingerprint: '3f9a12c477e0a1b2', include_synced_mail: false, first_run: false, last_restore: null,
-  time_utc: '03:30', keep: 14, scheduled: true, schedule_source: 'environment', schedule_defaults: { time_utc: '03:30', keep: 14 }, next_run_at: at('06-16T03:30:00.000Z'),
+  time_utc: '03:30', keep: 14, scheduled: true, schedule_source: 'environment', schedule_defaults: { time_utc: '03:30', keep: 14 }, next_run_at: at('06-16T03:30:00.000Z'), overdue: false,
   last_run: INSTANCE_RUNS[0], last_success: INSTANCE_RUNS[0], kept: { count: 14, bytes: 5_600_000_000, legacy: 0 }, running: false, runs: INSTANCE_RUNS,
   restore_command: 'node /app/api/src/instance-restore.js --file <backup.uhib> --key-file <key>',
 };

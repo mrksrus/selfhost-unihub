@@ -58,7 +58,7 @@ const hash = (value: unknown) => crypto.createHash('sha256').update(JSON.stringi
 })).digest('hex');
 // The columns an instance restore resets on a mail account (docs/DATA_RECOVERY.md#after-an-instance-restore).
 // Plain values the comparison's rules and the drill read; none is a secret.
-const PLAIN: Record<string, string[]> = { audit_log: ['action'], instance_backups: ['status', 'file_name', 'finished_at'], mail_engine_migration_progress: ['processed'], chat_devices: ['device_id'] };
+const PLAIN: Record<string, string[]> = { audit_log: ['action'], instance_backups: ['status', 'file_name', 'finished_at', 'removed_at'], mail_engine_migration_progress: ['processed'], chat_devices: ['device_id'] };
 const ACCOUNT_RESETS = ['is_active', 'delete_emails_on_server', 'server_delete_enabled_at', 'server_delete_grace_until', 'sync_policy_confirmed_at', 'updated_at'];
 
 async function main() {

@@ -19,6 +19,7 @@ import { NewOwnerSelect } from '@/components/calendar/SharedCalendarActions';
 import { personName, personTarget } from '@/components/admin/person-words';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { t, tn } from '@/i18n';
 
@@ -140,7 +141,8 @@ export function usePersonActions({ people = [], onDeleted }: { people?: readonly
   const email = person?.email ?? '';
   // The shared address books the person manages, named before they are deactivated or deleted.
   const leaving = dialog?.action === 'deactivate' || dialog?.action === 'delete' ? dialog.person.id : '';
-  const leavingWith = useQuery({ queryKey: adminUserQueryKeys.accounts(leaving), queryFn: ({ signal }) => fetchAdminUserAccounts(leaving, signal), enabled: !!leaving && can(user, 'users.manage') }).data;
+  const leavingQuery = useQuery({ queryKey: adminUserQueryKeys.accounts(leaving), queryFn: ({ signal }) => fetchAdminUserAccounts(leaving, signal), enabled: !!leaving && can(user, 'users.manage') });
+  const leavingWith = leavingQuery.data;
   const managedBooks = leavingWith?.managed_books ?? [];
   // Their calendars shared with someone. Deactivating leaves one as it is unless told otherwise; deleting takes it along unless it goes to the organisation (the default) or a colleague.
   const sharedCalendars = can(user, 'calendars.manage') ? leavingWith?.shared_calendars ?? [] : [];
@@ -161,14 +163,16 @@ export function usePersonActions({ people = [], onDeleted }: { people?: readonly
     transfer: { title: t('Hand over ownership?'), description: t('The new owner alone makes and removes administrators. You stay an administrator and cannot take ownership back yourself.'), action: t('Hand over ownership'), destructive: true },
   };
   const shown = dialog ? copy[dialog.action] : null;
-  // Deleting or deactivating waits for the person's books and calendars: without them no calendar would be handed over.
-  const incomplete = dialog?.action === 'password' ? !newPassword : dialog?.action === 'transfer' ? !heir : !!leaving && can(user, 'users.manage') && !leavingWith;
+  // Deleting or deactivating waits for the person's books and calendars as they are now: one missing from an older list would not be handed over.
+  const incomplete = dialog?.action === 'password' ? !newPassword : dialog?.action === 'transfer' ? !heir : !!leaving && can(user, 'users.manage') && (!leavingWith || leavingQuery.isFetching || leavingQuery.isError);
 
   const dialogs = (
     <>
       <PasswordConfirmDialog open={!!dialog} onClose={() => setDialog(null)} title={shown?.title ?? ''} description={shown?.description ?? ''} actionLabel={shown?.action ?? ''}
         target={person && dialog?.action !== 'transfer' ? personTarget(person) : undefined} destructive={shown?.destructive} pending={run.isPending} confirmDisabled={incomplete}
         onConfirm={password => { if (dialog) run.mutate({ ...dialog, password, newPassword, heir, mail, handOvers: leaving ? handOvers : [] }); }}>
+        {!!leaving && leavingQuery.isError ? <ErrorState title={t('Could not load the calendars and address books they share')} error={leavingQuery.error} onRetry={() => void leavingQuery.refetch()} retrying={leavingQuery.isFetching} />
+          : !!leaving && leavingQuery.isLoading && <LoadingState label={t('Loading the calendars and address books they share…')} compact />}
         {!!leaving && managedBooks.length > 0 && (
           <div className="text-sm" data-testid="managed-books">
             <p className="font-medium">{t('Shared address books they manage')}</p>

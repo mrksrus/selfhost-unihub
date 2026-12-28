@@ -130,4 +130,20 @@ describe('deleting and deactivating someone', () => {
     await waitFor(() => expect(screen.queryByText('Delete plain@example.test?')).not.toBeInTheDocument());
   });
 
+  it('a list that fails says so and is asked for again; until it is there nothing can be confirmed', { timeout: 20_000 }, async () => {
+    const before = vi.mocked(api.get).getMockImplementation()!;
+    let lists: unknown = { error: 'Not reachable', status: 503 };
+    vi.mocked(api.get).mockImplementation(async (path: string, ...rest) => (path === '/admin/users/user-3/accounts' ? lists : before(path, ...rest)) as never);
+    mount();
+    await choose('plain@example.test', 'Deactivate');
+    const submit = await screen.findByRole('button', { name: 'Deactivate' });
+    fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'synthetic-admin-password' } });
+    expect(await screen.findByText('Could not load the calendars and address books they share')).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+    lists = { data: { mail_accounts: [], calendar_accounts: [], managed_books: [{ id: 'book-1', name: 'Suppliers' }], shared_calendars: [] } };
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Suppliers')).toBeInTheDocument();
+    expect(submit).toBeEnabled();
+  });
+
 });

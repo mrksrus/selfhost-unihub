@@ -247,7 +247,8 @@ function parseContactBody(body: unknown, { create }: { create: boolean }): Parse
     if (!Number.isSafeInteger(input.version) || (input.version as number) < 1) throw invalid('version must be a positive whole number');
     version = input.version as number;
   }
-  if (input.kept_properties !== undefined && input.kept_properties !== 'clear') throw invalid('kept_properties can only be "clear"');
+  // A number is the count a contact is answered with: sent back, nothing changes.
+  if (input.kept_properties !== undefined && typeof input.kept_properties !== 'number' && input.kept_properties !== 'clear') throw invalid('kept_properties can only be "clear"');
   return { draft, version, clearKept: input.kept_properties === 'clear' };
 }
 

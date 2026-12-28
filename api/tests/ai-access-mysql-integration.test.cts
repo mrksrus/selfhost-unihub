@@ -112,10 +112,17 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.deepEqual([shown.body.client, shown.body.ceilings, shown.body.lifetimes], [{ id: clientId, name: 'Synthetic Agent', redirect_host: '127.0.0.1:53999' },
     { mail: 'read_write', contacts: 'read_write', calendar: 'read_write', recordings: 'read_write' }, [7, 30, 90]], 'up to the default maximum of 90 days');
   assert.equal('grant' in shown.body, false);
-  assert.equal((await read(blair, request('v'.repeat(43), { redirect_uri: 'https://elsewhere.example.test/cb' }))).body.code, 'AI_REDIRECT_MISMATCH');
-  assert.equal((await read(blair, request('v'.repeat(43), { code_challenge_method: 'plain' }))).body.code, 'AI_REQUEST_INVALID');
+  // A refusal says how to answer the client as OAuth does, but only to an address the client registered.
+  const answered = (reply: { body: FixtureValue }) => {
+    const url = new URL(reply.body.details.return_url);
+    return [reply.body.code, url.origin + url.pathname, ...['error', 'state', 'iss', 'code'].map(name => url.searchParams.get(name))];
+  };
+  const mismatch = await read(blair, request('v'.repeat(43), { redirect_uri: 'https://elsewhere.example.test/cb' }));
+  assert.deepEqual([mismatch.body.code, mismatch.body.details], ['AI_REDIRECT_MISMATCH', undefined]);
+  assert.deepEqual(answered(await read(blair, request('v'.repeat(43), { code_challenge_method: 'plain' }))),
+    ['AI_REQUEST_INVALID', 'http://127.0.0.1:53999/callback', 'invalid_request', 'synthetic-state', origin, null]);
   await pool.execute('UPDATE users SET two_factor_enabled = FALSE WHERE id = ?', [ids.manager]);
-  assert.equal((await read(alex, request('v'.repeat(43)))).body.code, 'AI_TWO_FACTOR_REQUIRED');
+  assert.deepEqual(answered(await read(alex, request('v'.repeat(43)))), ['AI_TWO_FACTOR_REQUIRED', 'http://127.0.0.1:53999/callback', 'access_denied', 'synthetic-state', origin, null]);
   await pool.execute('UPDATE users SET two_factor_enabled = TRUE WHERE id = ?', [ids.manager]);
 
   // A member of two groups gets the stricter level.
@@ -214,6 +221,7 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.equal(refusalOf(await listCalendars(access)), null);
   assert.equal((await policies({ 'ai.access': 'off' })).status, 200);
   assert.equal(refusalOf(await listCalendars(access)), 'AI_ACCESS_OFF');
+  assert.deepEqual((await mcp(access, 'tools/list')).body.result.tools, [], 'no tool is offered meanwhile');
   assert.equal((await call('GET', '/.well-known/oauth-authorization-server')).status, 404);
   assert.equal((await policies({ 'ai.access': 'on' }, { ai_origin: origin })).status, 200);
   assert.equal(refusalOf(await listCalendars(access)), null);
@@ -417,6 +425,9 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   const daysLeft = async (value: string) => Number((await pool.query<RowDataPacket[]>('SELECT TIMESTAMPDIFF(DAY, UTC_TIMESTAMP(), expires_at + INTERVAL 1 HOUR) AS days FROM ai_connections WHERE access_hash = ?', [hash(value)]))[0][0].days);
   assert.deepEqual([await daysLeft(recent), await daysLeft(personal)], [10, 1], 'made 20 days ago: 10 days left; one that ends sooner keeps its day');
   assert.deepEqual([(await mcp(recent, 'tools/list')).status, (await mcp(early, 'tools/list')).status], [200, 401], 'made 40 days ago: over');
+  const [[ended]] = await pool.query<RowDataPacket[]>("SELECT id FROM ai_connections WHERE user_id = ? AND created_at < UTC_TIMESTAMP() - INTERVAL 39 DAY", [bootstrap.id]);
+  assert.deepEqual((await audit('ai.connection_revoked')).filter(row => detailsOf(row).reason === 'lifetime_lowered').map(row => [row.actor_id, row.target_user_id, detailsOf(row).connection]),
+    [[ids.admin, bootstrap.id, ended.id]], 'the one that ended is in the security log');
   assert.equal((await policies({ 'ai.connection_max_days': 90 })).status, 200);
   assert.equal(await daysLeft(recent), 10, 'a longer time gives nothing back');
   const another = await seeded(bootstrap.id);
@@ -527,6 +538,9 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.ok(performance.now() - readingSince < 2000, `took ${Math.round(performance.now() - readingSince)} ms`);
   assert.deepEqual((await tool(mine, 'mail_search_messages', { folder: 'inbox' })).messages.map((row: FixtureValue) => row.id), [blairMail]);
   assert.equal((await tool(mine, 'contacts_get', { id: blairContact })).contact.name.given, 'Robin');
+  // What contacts_get answers goes back changed.
+  const { contact: robin } = await tool(mine, 'contacts_get', { id: blairContact });
+  assert.equal((await tool(mine, 'contacts_update', { id: blairContact, contact: { ...robin, notes: 'Met in spring' } })).contact?.notes, 'Met in spring');
   assert.equal((await tool(mine, 'calendar_get_item', { id: blairEvent.id })).item.title, 'Blair review');
   assert.equal((await tool(mine, 'recordings_get', { id: blairMemo.id })).recording.title, 'Blair memo');
   const audio = await tool(mine, 'recordings_get_audio', { id: blairMemo.id });
@@ -541,10 +555,26 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     const answer = await tool(mine, name, args);
     assert.ok(answer.refused, `${name}: ${JSON.stringify(answer).slice(0, 200)}`);
   }
+  // A refused move is the app's to read, not a failure for the server's log.
+  const logged = t.mock.method(console, 'error', () => {});
+  assert.ok((await tool(mine, 'mail_move', { ids: [caseyMail], folder: 'archive' })).refused);
+  assert.equal(logged.mock.callCount(), 0);
+  logged.mock.restore();
   assert.deepEqual((await query('SELECT folder, is_starred FROM emails WHERE id = ?', [caseyMail]))[0], { folder: 'inbox', is_starred: 0 });
   assert.equal((await query('SELECT title FROM calendar_events WHERE id = ?', [caseyEvent.id]))[0].title, 'Casey review');
   assert.equal((await query('SELECT title FROM recordings WHERE id = ?', [caseyMemo.id]))[0].title, 'Casey memo');
   assert.equal((await query('SELECT COUNT(*) AS n FROM contacts WHERE id = ?', [caseyContact]))[0].n, 1);
+
+  // One date of a series, or all of it, to the bin.
+  const weekly = new Date(Date.now() + 2 * 86_400_000);
+  const repeating = await blair.request('POST', '/api/calendar/events', { title: 'Weekly review', start_time: weekly.toISOString(), end_time: new Date(weekly.getTime() + 3_600_000).toISOString(), repeat: { freq: 'WEEKLY', count: 4 } });
+  assert.equal(repeating.status, 200, JSON.stringify(repeating.body));
+  const dates = () => query("SELECT id FROM calendar_events WHERE user_id = ? AND title = 'Weekly review' ORDER BY start_time", [ids.member]);
+  assert.equal((await dates()).length, 4);
+  assert.equal((await tool(mine, 'calendar_move_to_bin', { id: (await dates())[1].id, scope: 'occurrence' })).bin_item_ids?.length, 1);
+  assert.equal((await dates()).length, 3);
+  assert.equal((await tool(mine, 'calendar_move_to_bin', { id: (await dates())[0].id, scope: 'series' })).bin_item_ids?.length, 1);
+  assert.equal((await dates()).length, 0);
 
   // A shared calendar follows its permission; a member who left loses it.
   const share = (permission: string) => alex.request('PUT', `/api/calendar/calendars/${alexEvent.calendar_id}/shares`, { principal: { kind: 'group', id: support }, permission });

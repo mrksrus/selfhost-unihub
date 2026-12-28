@@ -8,3 +8,4 @@ const options = (window as { uiRegressionChat?: MockChatOptions }).uiRegressionC
 const engine = options ? createFixtureChatEngine(options) : null;
 
 export const useChatEngine = () => engine;
+export const useJoinedChat = () => !!engine?.snapshot().joined;

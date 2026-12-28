@@ -58,4 +58,5 @@ Die Seite einer Gruppe für ihre Leitung: Einstellungen › **Deine Gruppen** �
 
 - „Wie komme ich in eine Gruppe?“ Die Leitung der Gruppe oder die Administration nimmt die Person auf.
 - „Ich wurde entfernt. Ist meine Arbeit weg?“ Nein. Der Zugriff endet; gelöscht wird nichts.
+- „Unsere Gruppe wurde gelöscht. Wo ist ihr Kalender?“ Er ist jetzt ein Kalender der Organisation, mit allem, was darin war. Die Administration findet ihn unter Verwaltung › Kalender und kann ihn neu teilen. [Gruppen: Mitglieder, Leitung und Löschen](help:admin-groups)
 - „Keine solche Gruppe“ / „Sie wurde gelöscht, oder du bist nicht mehr darin.“: Die Person hat eine Gruppe geöffnet, die gelöscht wurde oder die sie verlassen hat.

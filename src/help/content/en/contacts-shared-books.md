@@ -29,7 +29,7 @@ Open one of your contacts, press **⋯** and choose **Copy to …** with the boo
 
 **Delete**
 
-A contact you delete in the book goes to the book's own bin. Anyone who can edit the book can restore it under **Deleted**.
+A contact you delete in the book goes to the book's own bin. Anyone who can edit the book can restore it under **Deleted**. **Search contacts** finds it there by name.
 
 **Delete book** in the book's **⋯** menu takes the book and its contacts away from everyone. Only an administrator can bring it back, for at least 30 days.
 

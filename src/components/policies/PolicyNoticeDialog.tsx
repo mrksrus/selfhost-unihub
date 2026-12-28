@@ -53,7 +53,7 @@ export function PolicyNoticeDialog() {
         <DialogHeader className="shrink-0">
           <DialogTitle>{firstTime ? t('Rules on this server') : t('Your administrator changed the data rules')}</DialogTitle>
           <DialogDescription>
-            {firstTime ? t('Your administrator set these rules for everyone on this server.') : t('These rules apply to everyone on this server from now on. Nothing of yours was deleted.')}
+            {firstTime ? t('Your administrator set these rules, for everyone on this server or for a group you are in.') : t('These rules apply to you from now on: those for everyone on this server and those of your groups. Nothing of yours was deleted.')}
           </DialogDescription>
         </DialogHeader>
         {/* Focusable, so Tab reaches the rules and PageDown and the arrows scroll them without a pointer; OK keeps the initial focus. */}

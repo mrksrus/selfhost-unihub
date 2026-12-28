@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Phone } from 'lucide-react';
 import { useChatCalls, useHandCallsToApp } from '@/hooks/use-chat-calls';
+import { useJoinedChat } from '@/hooks/use-chat-engine';
 import { AlertDialog, AlertDialogContent } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { CallBody } from '@/components/chat/CallScreen';
@@ -24,7 +25,7 @@ const focusDialog = (event: Event) => { event.preventDefault(); (event.currentTa
  */
 export function ChatCallLayer() {
   useHandCallsToApp();
-  const held = useChatCalls();
+  const held = useChatCalls(useJoinedChat());
   const { call, name, connected } = useCallScreen(held);
   const navigate = useNavigate();
   // The call whose screen was put aside.

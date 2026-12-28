@@ -711,7 +711,10 @@ Settings › Chat tells each person how long their messages are kept.
   encryption. A message whose sender is deactivated or deleted shows that
   name with "former colleague". A 1:1 chat with such a person is read-only,
   with the reason in place of the composer; a deleted person's 1:1 chats
-  show them as "Deleted person".
+  show them as "Deleted person". Open pages hear of a deactivation, an
+  activation and a deletion at once. In a group chat a device asks the server
+  about someone who wrote there and is no member any more: whoever only left
+  the chat gets no mark.
 
 ## Presence and read receipts
 
@@ -1119,8 +1122,6 @@ is in [Android](ANDROID.md#calls).
   so a message written after a large file waits until that file is through.
 - **Upload progress** shows only in the tab that sends; the device's other
   tabs show "Sending…".
-- **A deleted person in a group chat.** Their earlier messages can lose the
-  "former colleague" mark after a reload; the name stays.
 - **Browsers.** Chat needs WebAssembly and a browser that honours
   `'wasm-unsafe-eval'` in the security policy (Chrome and Edge 97, Firefox
   114, Safari 16.4 or later; Firefox 114 for the module worker Chat runs in).
