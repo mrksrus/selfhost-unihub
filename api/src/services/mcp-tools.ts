@@ -172,8 +172,9 @@ const TOOLS: Tool[] = [
     } },
   { name: 'mail_set_flags', title: 'Mark read or starred', module: 'mail', need: 'read_write', destructive: true,
     input: object({ id: id('message'), read: bool('Read (true) or unread (false).'), starred: bool('Starred or not.') }, ['id']),
-    description: 'Marks a message read or unread, starred or not. A Sync account passes the change on to its mail server.',
+    description: 'Marks a message read or unread, starred or not: give read, starred or both. A Sync account passes the change on to its mail server.',
     run: async (args, { route }) => {
+      if (args.read === undefined && args.starred === undefined) throw invalidInput('Give read, starred or both.');
       const params = { id: String(args.id) };
       if (typeof args.read === 'boolean') await route('PUT /api/mail/emails/:id/read', { params, body: { is_read: args.read } });
       if (typeof args.starred === 'boolean') await route('PUT /api/mail/emails/:id/star', { params, body: { is_starred: args.starred } });

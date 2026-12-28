@@ -571,6 +571,7 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.deepEqual([await page(200), await page(120)], [[150, false], [120, true]]);
   for (const limit of [0, -1, 201]) for (const name of ['mail_search_messages', 'contacts_search']) assert.match(await refusalText(name, { limit }), /limit must be [<>]= (1|200)/);
   assert.match(await refusalText('calendar_create_item', { title: 'Long', is_task: true, description: 'x'.repeat(16_001) }), /must NOT have more than 16000 characters/);
+  assert.equal((await tool(mine, 'mail_set_flags', { id: blairMail })).refused, 'AI_INPUT_INVALID', 'neither read nor starred');
   for (const wrong of [{ start: 'yesterday' }, { end: 'tomorrow' }, { start: 'yesterday', end: 'tomorrow' }, { start: '2026-02-30T00:00:00Z' }, { start: week.end, end: week.start }]) {
     assert.equal((await tool(mine, 'calendar_list_events', { ...week, ...wrong })).refused, 'AI_INPUT_INVALID', JSON.stringify(wrong));
   }
