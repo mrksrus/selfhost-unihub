@@ -36,6 +36,22 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# An emulator can drop its connection for a moment. When adb says that it found
+# no device, the command was never run on it, so trying once more cannot do
+# anything twice; any other failure is the command's own and is passed on.
+adb() {
+  local error status=0
+  { error="$(command adb "$@" 2>&1 1>&3)"; } 3>&1 || status=$?
+  if (( status != 0 )) && [[ ! -e "$work/no-device" && "$error" =~ (device offline|no devices/emulators found|device .* not found) ]]; then
+    echo "adb: $error; waiting for the emulator" >&2
+    timeout 60 adb wait-for-device || touch "$work/no-device"
+    command adb "$@"
+    return
+  fi
+  [[ -z "$error" ]] || echo "$error" >&2
+  return "$status"
+}
+
 cat > "$work/stub.mjs" <<'JS'
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -220,7 +236,7 @@ tap_id() {
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 
-where() { # the centre of the first element showing this text (any case), or nothing
+where() { # the centre of the first element showing this text (any case); without one the test fails
   local bounds x1 y1 x2 y2
   for _ in $(seq 1 20); do
     bounds="$(screen | grep -i -o "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | grep -o 'bounds="[^"]*"' | head -n 1 || true)"
@@ -232,7 +248,22 @@ where() { # the centre of the first element showing this text (any case), or not
   echo "$(((x1 + x2) / 2)) $(((y1 + y2) / 2))"
 }
 
-tap_text() { adb shell input tap $(where "$1"); }
+# `fail` in "$(...)" ends only that subshell, so its caller has to stop too.
+tap_text() {
+  local point
+  point="$(where "$1")" || exit 1
+  adb shell input tap $point
+}
+
+# On its way to the launcher the phone can miss a request to open the shade.
+open_shade() { # the text of a notification in it
+  for _ in $(seq 1 10); do
+    adb shell cmd statusbar expand-notifications
+    sleep 1
+    screen | contains "text=\"$1\"" && return 0
+  done
+  fail "the notification shade does not show \"$1\""
+}
 
 # The centre of the action nearest below a notification's text, or nothing:
 # the shade can hold Android's own actions of the same name (Android 16's
@@ -251,9 +282,10 @@ action_below() { # notification text, action text
 # and Android 16 under another notification): pull it down, unless its action
 # is already in view.
 expand_notification() { # notification text, action text
-  local x y
+  local point x y
   [[ -n "$(action_below "$1" "$2")" ]] && return 0
-  read -r x y <<<"$(where "$1")"
+  point="$(where "$1")" || exit 1
+  read -r x y <<<"$point"
   adb shell input swipe "$x" "$y" "$x" $((y + 250)) 300
   sleep 1
 }
@@ -303,7 +335,8 @@ send() { # id title body url
 # The notifications UniHub shows (not the connection's), by their text.
 shown() { adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep -A40 "pkg=$package" | grep -c "android.title=String ($1)" || true; }
 expect_shown() { for _ in $(seq 1 30); do (( $(shown "$1") > 0 )) && return 0; sleep 1; done; fail "\"$1\" is not shown ($2)"; }
-expect_not_shown() { (( $(shown "$1") == 0 )) || fail "\"$1\" is shown ($2)"; }
+# Android takes a notification away a moment after it was asked to.
+expect_not_shown() { for _ in $(seq 1 10); do (( $(shown "$1") == 0 )) && return 0; sleep 1; done; fail "\"$1\" is shown ($2)"; }
 # The connection itself, not its watchdog job (NotificationService$Watchdog).
 service_running() { adb shell dumpsys activity services "$package" 2>/dev/null | contains '/.NotificationService}'; }
 
@@ -361,7 +394,7 @@ if [[ "$dump" == *'publicNotification='* && "$dump" != *'android.text=String (Ne
 echo 'Tapping it opens its page in the app'
 adb shell input keyevent KEYCODE_HOME
 sleep 1
-adb shell cmd statusbar expand-notifications
+open_shade 'New Email'
 tap_text 'New Email'
 wait_for 'pages.includes("/mail?email=e-1")' 'tapping the notification did not open /mail?email=e-1'
 expect_not_shown 'New Email' 'a tapped notification goes away'
@@ -443,8 +476,7 @@ if [[ "$bridge" == true ]]; then
 fi
 
 echo "The ongoing notification's Turn off does the same"
-adb shell cmd statusbar expand-notifications
-sleep 1
+open_shade 'Connected to 10.0.2.2'
 expand_notification 'Connected to 10.0.2.2' 'Turn off'
 tap_action_below 'Connected to 10.0.2.2' 'Turn off'
 wait_for "unsubscribed.length === $((turned_off + 1))" 'Turn off did not unregister'
