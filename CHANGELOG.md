@@ -37,8 +37,9 @@ iPhone:
 - Signing out while UniHub has no access to contacts no longer leaves its
   contacts on the iPhone for good: they go as soon as it has access again.
 - Turning contacts off holds, also when a sync starts at that moment.
-- A card you merged with one of your own in the Contacts app is no longer
-  deleted when UniHub's contacts leave the iPhone.
+- A card you merged with one of your own in the Contacts app stays when
+  UniHub's contacts leave the iPhone, as long as it holds something UniHub has
+  not taken over. What UniHub has taken over is in UniHub.
 - The widgets show nothing from before a sign-out, keep the newest answer, and
   no longer say that a task could not be marked done when it was.
 - "Not connected" in the iPhone's Settings follows its language.

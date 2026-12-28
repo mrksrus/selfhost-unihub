@@ -480,7 +480,10 @@ numbers or addresses, does reach UniHub.
   removed as a whole. When the Contacts app's Merge has put the person's own card
   into a marked one, or an edit has not reached UniHub yet, the card is not
   removed: it stays, without the mark and outside the group (how iOS merges is
-  to be confirmed on a device). A reinstall or a second iPhone on the same iCloud account
+  to be confirmed on a device). Once a sync has taken the person's own number or
+  email over into UniHub and nothing else of theirs is left on the card, it is
+  removed like any other. Two iPhones on one iCloud account can leave such unmarked
+  copies when one of them signs out before it has seen the other's changes. A reinstall or a second iPhone on the same iCloud account
   recognises them instead of adding copies. The person's own cards are never
   joined, uploaded or removed because an email or number matches.
 - **UniHub → iPhone.** New, changed and deleted contacts, with the fields of
