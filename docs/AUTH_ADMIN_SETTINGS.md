@@ -241,7 +241,7 @@ Endpoints:
 | POST | `/api/auth/2fa/recovery-codes/regenerate` | Require second factor and return new recovery codes |
 | POST | `/api/auth/2fa/login` | Complete sign-in challenge |
 
-Setup in **Settings > Security** shows a QR code, the setup key and an **Open
+Setup in **Settings > Security and devices** shows a QR code, the setup key and an **Open
 in authenticator app** link (the `otpauth://` URI, for an authenticator on the
 same device). The QR code is drawn in the browser, so the secret is not sent to
 any other service. Enabling and disabling 2FA both delete all other sessions of
@@ -353,7 +353,7 @@ Then sign in with the password and set up 2FA again.
 | POST | `/api/auth/password-reset/request`, `/check`, `/complete` | Public: ask for a reset link by mail, check one, set the new password without signing in ([Server mail](SERVER_MAIL.md#password-reset-by-mail)) |
 
 A session stores the address and user agent it signed in from, for Settings >
-Security > Signed-in devices. It renews at most once a day, so "last active" is
+Security and devices > Signed-in devices. It renews at most once a day, so "last active" is
 known to the day.
 
 Passwords must be at least 12 characters, or the longer minimum of the
@@ -870,7 +870,7 @@ before a notification leaves it ([notifications](PWA.md)).
 
 A mail account's signature is a column of the account, not a setting:
 `PUT /api/mail/accounts/:id/signature` with `{ "html", "text" }` stores the
-formatted version and its plain-text version (Settings → Mail → Signatures
+formatted version and its plain-text version (Settings → Mail and rules → Signatures
 derives the text from the formatted editor). Mail templates are rows of their
 own under `/api/mail/templates` (`api/src/routes/mail-essentials.ts`).
 
@@ -916,7 +916,7 @@ Removing a device needs no policy key: it deletes no data, only a sign-in.
 The security log records it as `device.removed`. A device without a session
 that was last used more than 30 days ago is removed by the hourly cleanup.
 An instance restore deletes devices.
-Settings → Security → Devices shows the list in place of the signed-in
+Settings → Security and devices → Devices shows the list in place of the signed-in
 sessions; `GET /api/auth/sessions` stays for pages from before 0.29. A device
 that holds chat keys carries `chat: true` and the mark "Chat"; signing it out
 also removes it from the person's chats ([Chat](CHAT.md#devices)).
@@ -1210,7 +1210,7 @@ lists them from `GET /api/auth/signup-mode`.
 `services/sign-in-policies.ts` enforces the three sign-in rules for one
 person.
 
-**Two-factor authentication required** (`auth.two_factor`). A person without
+**Two-factor authentication** set to Required (`auth.two_factor`). A person without
 2FA gets 7 days from the first time the rule applies to them
 (`users.two_factor_required_since`, set by a policy save or membership
 change, or by the request gate for someone added later; only while empty, so
@@ -1234,11 +1234,11 @@ the grace start with `users`.
 then on, by the person or an administrator, needs at least that many
 characters; sign-up uses Everyone's value.
 
-**Longest session** (`auth.session_max_days`): counted from the session's
+**Longest time signed in** (`auth.session_max_days`): counted from the session's
 sign-in, on top of the 21-day idle expiry. It applies to existing sessions
 too: an older one ends at its next request (`401`).
 
-**Password reset by email** (`auth.password_reset_email`): forbidden by
+**Resetting a forgotten password by email** (`auth.password_reset_email`): forbidden by
 default. Allowed for Everyone and with server mail set up, the sign-in page
 offers "Forgot password?"; a group's rule can forbid it again for its
 members, who then get no mail and the same answer. It applies to

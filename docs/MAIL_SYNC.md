@@ -950,7 +950,7 @@ the snoozed messages.
 
 ### When a message counts as read
 
-The person's `mail_mark_read` (Settings › Mail › Reading) decides when an
+The person's `mail_mark_read` (Settings › Mail and rules › Reading) decides when an
 unread message becomes read ([User scope](AUTH_ADMIN_SETTINGS.md#user-scope)).
 `open`, the default, is the page's: opening a message, also from a
 notification or unfolded in a conversation, sends `PUT …/read`. With `reply`
@@ -1122,7 +1122,7 @@ second are ordered by id ascending (the order of `idx_emails_user_date`, so a
 page reads only the index entries it needs). `include_count=true` also counts
 the view's conversations; unlike the message list this is off by default,
 because it reads the whole view. The message list itself is unchanged; the
-app asks for conversations when the user turned on **Threaded view**
+app asks for conversations when the user turned on **Conversations**
 (`mail_threaded_view`). `GET /api/mail/emails/:id/thread` returns
 `{ thread_key, messages, truncated }`: the user's messages of that message's
 conversation in every folder and account, oldest first, at most the newest

@@ -148,7 +148,7 @@ any such answer.
 Each browser profile and app installation is a device record (`devices`).
 Signing in names the device by a random key the page keeps in local storage
 (the server stores only its hash), so a new sign-in in the same browser joins
-its device. **Settings → Security → Devices** lists the person's devices with
+its device. **Settings → Security and devices → Devices** lists the person's devices with
 a live session: the kind, browser or app version, last use, the lock it
 reports and whether it gets notifications. An app's kind (`android`, `ios`),
 version and bridge level come from its user agent, at sign-in and again at

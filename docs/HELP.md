@@ -71,7 +71,7 @@ no HTML from a file reaches the page.
 | `**Send later**` | the name of a control, exactly as on the screen |
 | `` `LOG_LEVEL` `` | something to type or find, in fixed-width letters |
 | `[Title](help:id)` | a link to another article |
-| `[Settings › Mail](app:/settings?section=mail)` | a link to a place in the app |
+| `[Settings › Mail and rules](app:/settings?section=mail)` | a link to a place in the app |
 | `![What it shows](img:name)` | a picture, on a line of its own after the step it belongs to |
 | `Related: [Title](help:id) · [Title](help:id)` | the links at the end of a version |
 

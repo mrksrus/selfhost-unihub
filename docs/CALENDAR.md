@@ -539,7 +539,7 @@ limits still apply.
 | Level | Shown as | May |
 | --- | --- | --- |
 | `freebusy` | Sees busy times | Start, end and all-day of each event as "Busy"; no tasks, no titles |
-| `titles` | Busy times and titles | As busy times, with the title. No notes, location, task details or undated tasks |
+| `titles` | Times and titles | As busy times, with the title. No notes, location, task details or undated tasks |
 | `read` | Can read | Everything; their own reminders and change notifications. A task or subtask given to them: its state (To do, In progress, Done) and handing it back |
 | `contribute` | Can add subtasks | Read, and add subtasks to events and tasks; the subtasks they added are theirs to change, tick and remove. Not: create, change the time, title or any other field, tick the item, touch another person's subtask, reorder, delete. Their own subtasks: also give them to someone and set their due day |
 | `edit` | Can edit | Create, change, tick and delete events and tasks (one date or all), every subtask, the calendar's bin; give tasks and subtasks to people |
