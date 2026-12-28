@@ -153,6 +153,8 @@ final class ContactsSync {
     /// Off leaves the phone's copies; `remove` also deletes them from the phone (never from UniHub).
     private func turnOff(remove: Bool) async -> Problem? {
         guard let me = try? await who() else { return .signedOut }
+        // A sync that began meanwhile (UniHub opened or left) holds the old answer: it ends first.
+        while let running { _ = await running.value; await Task.yield() }
         saved.people[me]?.on = false
         write()
         problem = nil

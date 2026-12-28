@@ -305,6 +305,26 @@ final class ContactsSyncTests: XCTestCase {
         XCTAssertEqual(try mine(first).count, 0)
     }
 
+    func testASyncThatBeginsWhileTurningOffDoesNotTurnItOnAgain() async throws {
+        server.add("c-1", given: "Ada", family: "Example", phone: "+15550100")
+        _ = await sync.answer("enable")
+        server.change("c-1") { $0["job_title"] = "Engineer" }
+        var overtaking: Task<Void, Never>?
+        // UniHub is left while the page's question waits for its first answer.
+        server.whileAnswering = { [weak self] in
+            guard overtaking == nil, let sync = self?.sync else { return }
+            overtaking = Task { await sync.sync() }
+        }
+        let answer = await sync.answer("remove")
+        await overtaking?.value
+        XCTAssertNotNil(overtaking)
+        XCTAssertEqual((answer["state"] as? [String: Any])?["enabled"] as? Bool, false)
+        await sync.sync()
+        let state = await sync.answer("status")["state"] as? [String: Any]
+        XCTAssertEqual(state?["enabled"] as? Bool, false)
+        XCTAssertEqual(try mine().count, 0)
+    }
+
     // MARK: Helpers
 
     private func save(_ build: (CNSaveRequest) -> Void) throws {
@@ -381,6 +401,8 @@ final class FakeUniHub: ContactsServer {
     var partialListing = false
     /// Requests ("PUT /api/…") lost on the network.
     var fail: ((String) -> Bool)?
+    /// Runs while a request is on its way.
+    var whileAnswering: (() -> Void)?
     var log: [String] = []
     private var next = 100
 
@@ -405,6 +427,10 @@ final class FakeUniHub: ContactsServer {
     func request(_ method: String, _ path: String, body: Data?, type: String) async throws -> AppSession.Answer {
         log.append("\(method) \(path)")
         if let fail, fail("\(method) \(path)") { throw URLError(.networkConnectionLost) }
+        if let whileAnswering {
+            whileAnswering()
+            for _ in 0..<3 { await Task.yield() }
+        }
         let parts = path.split(separator: "?")[0].split(separator: "/").map(String.init)
         let sent = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         // Ids become placeholders: "api/contacts/:id/photo", "api/address-books/:book/contacts/:id".
