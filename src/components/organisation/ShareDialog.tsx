@@ -111,7 +111,7 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
                       <li key={principalKey(share.principal)} className="flex flex-wrap items-center justify-end gap-2 py-2 touch:gap-3">
                         <Who name={share.name} detail={share.email ?? (share.principal.kind === 'group' ? t('Group') : share.principal.kind === 'everyone' ? t('Every active person on this server') : null)} />
                         {at === -1 ? <span className="shrink-0 text-sm text-muted-foreground">{fixed}</span> : (
-                          <span className="flex items-center gap-2 touch:gap-3">
+                          <span className="flex max-w-full flex-wrap items-center justify-end gap-2 touch:gap-3">
                             {levelSelect(share.permission as L, t('What {name} may do', { name: share.name }), offered, permission => onChange({ principal: share.principal, permission, name: share.name }), pending)}
                             <Button variant="outline" size="sm" disabled={pending} aria-label={t('Stop sharing with {name}', { name: share.name })}
                               onClick={() => onChange({ principal: share.principal, permission: null, name: share.name })}>{t('Remove')}</Button>
