@@ -185,10 +185,10 @@ final class ContactsSync {
             guard let me = try await who() else { return .signedOut }
             // After a reinstall nothing says whose cards are on the phone: a sign-out must still find them.
             if saved.onPhone == nil, try !markedCards(scope: me, container: nil).isEmpty { saved.onPhone = me; write() }
+            // Another person's cards leave the phone before this one's come, and also when this one wants none.
+            if let other = saved.onPhone, other != me { try removeFromPhone(other) }
             guard let mine = saved.people[me], mine.on else { return nil }
             guard try await supported() else { return .unsupported }
-            // Another person's cards leave the phone before this one's come.
-            if let other = saved.onPhone, other != me { try removeFromPhone(other) }
             guard try !store.containers(matching: CNContainer.predicateForContainers(withIdentifiers: [mine.container])).isEmpty else { return .accountGone }
             guard try store.groups(matching: CNGroup.predicateForGroups(withIdentifiers: [mine.group])).contains(where: { $0.identifier == mine.group }) else { return .groupGone }
             guard let remote = try await listing() else {
@@ -403,6 +403,7 @@ final class ContactsSync {
         let phone = try readPhone(pass)
         // Recorded before the first write: a sign-out must find every card this sync makes.
         saved.onPhone = pass.scope
+        saved.sessionEnded = nil
         write()
 
         // Cards UniHub wrote: merged, or gone from the phone when gone from UniHub.
@@ -619,7 +620,7 @@ final class ContactsSync {
         }
         saved.people[who]?.links = [:]
         saved.people[who]?.pending = [:]
-        if saved.onPhone == who { saved.onPhone = nil }
+        if saved.onPhone == who { (saved.onPhone, saved.sessionEnded) = (nil, nil) }
     }
 
     /// Signing out, another server, a revoked session: the end of a session takes UniHub's cards off the phone.
@@ -627,9 +628,17 @@ final class ContactsSync {
     static func sessionEnded(store: CNContactStore = CNContactStore(), file: URL = defaultFile,
                              access: CNAuthorizationStatus = CNContactStore.authorizationStatus(for: .contacts)) {
         var saved = load(file)
-        guard access == .authorized, let who = saved.onPhone else { return }
-        try? remove(who, from: &saved, store: store)
+        guard let who = saved.onPhone else { return }
+        // Without full access they stay for now: `removeLeftBehind`.
+        saved.sessionEnded = true
+        if access == .authorized { try? remove(who, from: &saved, store: store) }
         write(saved, to: file)
+    }
+
+    /// At every start: cards of an ended session that could not be removed then. iOS starts the app anew when its access changes.
+    static func removeLeftBehind(store: CNContactStore = CNContactStore(), file: URL = defaultFile,
+                                 access: CNAuthorizationStatus = CNContactStore.authorizationStatus(for: .contacts)) {
+        if load(file).sessionEnded == true { sessionEnded(store: store, file: file, access: access) }
     }
 
     // MARK: Saved state
@@ -657,6 +666,8 @@ final class ContactsSync {
         var people: [String: Person] = [:]
         /// Whose cards are on the phone now.
         var onPhone: String?
+        /// Their session is over and the cards are still to be removed.
+        var sessionEnded: Bool?
     }
 
     private func write() { Self.write(saved, to: file) }

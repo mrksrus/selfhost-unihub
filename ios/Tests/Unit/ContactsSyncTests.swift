@@ -280,6 +280,31 @@ final class ContactsSyncTests: XCTestCase {
         XCTAssertEqual(try mine().count, 1, "Allowed again: back")
     }
 
+    func testCardsLeftWithoutAccessGoAtTheNextStartThatHasIt() async throws {
+        server.add("c-1", given: "Ada", family: "Example", phone: "+15550100")
+        _ = await sync.answer("enable")
+        ContactsSync.removeLeftBehind(store: store, file: file, access: .authorized)
+        XCTAssertEqual(try mine().count, 1, "A session still on keeps them")
+        // Access taken away before the sign-out.
+        scope.end()
+        ContactsSync.sessionEnded(store: store, file: file, access: .denied)
+        XCTAssertEqual(try mine().count, 1)
+        ContactsSync.removeLeftBehind(store: store, file: file, access: .limited)
+        XCTAssertEqual(try mine().count, 1)
+        ContactsSync.removeLeftBehind(store: store, file: file, access: .authorized)
+        XCTAssertEqual(try mine().count, 0)
+        XCTAssertEqual(server.contacts.count, 1)
+    }
+
+    func testAnotherPersonWithoutContactsHereStillClearsTheLastOnes() async throws {
+        server.add("c-1", given: "Ada", family: "Example", phone: "+15550100")
+        _ = await sync.answer("enable")
+        let first = server.person
+        server.person = "p-2"
+        await sync.sync()
+        XCTAssertEqual(try mine(first).count, 0)
+    }
+
     // MARK: Helpers
 
     private func save(_ build: (CNSaveRequest) -> Void) throws {

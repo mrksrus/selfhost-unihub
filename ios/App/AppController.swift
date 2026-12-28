@@ -40,6 +40,7 @@ final class AppController: UIViewController {
             return true
         }
         removeContactsWhenSessionEnds()
+        ContactsSync.removeLeftBehind()
         if Storage.takeChangeServer(), let current = Storage.server {
             changeServer(from: current)
         } else if let saved = Storage.server {
