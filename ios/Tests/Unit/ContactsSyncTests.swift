@@ -280,6 +280,85 @@ final class ContactsSyncTests: XCTestCase {
         XCTAssertEqual(try mine().count, 1, "Allowed again: back")
     }
 
+    /// The person's own card of the same contact, merged into UniHub's in the Contacts app.
+    func testACardMergedWithThePersonsOwnStaysAsTheirs() async throws {
+        server.add("c-1", given: "Ada", family: "Example", phone: "+15550100")
+        server.add("c-2", given: "Ben", family: "Example", phone: "+15550101", photo: "e1")
+        server.photos["c-2"] = picture(.systemTeal)
+        server.add("c-3", given: "Cy", family: "Example", phone: "+15550102")
+        _ = await sync.answer("enable")
+        func merge(_ name: String) throws {
+            let card = try XCTUnwrap(try mine().first { $0.givenName == name }).mutableCopy() as! CNMutableContact
+            card.emailAddresses = [CNLabeledValue(label: CNLabelHome, value: "\(name.lowercased()).own@example.com" as NSString)]
+            card.socialProfiles = [CNLabeledValue(label: nil, value: CNSocialProfile(urlString: nil, username: name, userIdentifier: nil, service: "Example"))]
+            try save { $0.update(card) }
+        }
+        // UniHub has got what it takes of Ada's by now, and no longer has the contact.
+        try merge("Ada")
+        await sync.sync()
+        XCTAssertEqual((server.contacts["c-1"]?["emails"] as? [Any])?.count, 1)
+        server.contacts["c-1"] = nil
+        await sync.sync()
+        // Cy's was merged just before the sign-out.
+        try merge("Cy")
+        scope.end()
+        ContactsSync.sessionEnded(store: store, file: file, access: .authorized)
+
+        XCTAssertEqual(try mine().count, 0, "Nothing of UniHub's is left")
+        let own = try raw(ContactPhone.fetchKeys).filter { $0.emailAddresses.contains { ($0.value as String).hasSuffix(".own@example.com") } }
+        XCTAssertEqual(Set(own.map(\.givenName)), ["Ada", "Cy"])
+        XCTAssertTrue(own.allSatisfy { $0.socialProfiles.count == 1 && $0.phoneNumbers.count == 1 })
+        // Out of the group, so the next person's sync does not take them for new cards.
+        XCTAssertTrue(Set(try inGroup()).isDisjoint(with: own.map(\.identifier)))
+    }
+
+    func testCardsLeftWithoutAccessGoAtTheNextStartThatHasIt() async throws {
+        server.add("c-1", given: "Ada", family: "Example", phone: "+15550100")
+        _ = await sync.answer("enable")
+        ContactsSync.removeLeftBehind(store: store, file: file, access: .authorized)
+        XCTAssertEqual(try mine().count, 1, "A session still on keeps them")
+        // Access taken away before the sign-out.
+        scope.end()
+        ContactsSync.sessionEnded(store: store, file: file, access: .denied)
+        XCTAssertEqual(try mine().count, 1)
+        ContactsSync.removeLeftBehind(store: store, file: file, access: .limited)
+        XCTAssertEqual(try mine().count, 1)
+        ContactsSync.removeLeftBehind(store: store, file: file, access: .authorized)
+        XCTAssertEqual(try mine().count, 0)
+        XCTAssertEqual(server.contacts.count, 1)
+    }
+
+    func testAnotherPersonWithoutContactsHereStillClearsTheLastOnes() async throws {
+        server.add("c-1", given: "Ada", family: "Example", phone: "+15550100")
+        _ = await sync.answer("enable")
+        let first = server.person
+        server.person = "p-2"
+        await sync.sync()
+        XCTAssertEqual(try mine(first).count, 0)
+    }
+
+    func testASyncThatBeginsWhileTurningOffDoesNotTurnItOnAgain() async throws {
+        server.add("c-1", given: "Ada", family: "Example", phone: "+15550100")
+        _ = await sync.answer("enable")
+        server.change("c-1") { $0["job_title"] = "Engineer" }
+        server.log.removeAll()
+        var overtaking: Task<Void, Never>?
+        // UniHub is left while the page's question waits for its first answer; the sync is at the listing by then.
+        server.whileAnswering = { [server, sync] in
+            guard overtaking == nil else { return }
+            overtaking = Task { await sync?.sync() }
+            for _ in 0..<1000 where server?.log.contains(where: { $0.hasPrefix("GET /api/contacts?") }) == false { await Task.yield() }
+        }
+        let answer = await sync.answer("remove")
+        await overtaking?.value
+        XCTAssertNotNil(overtaking)
+        XCTAssertEqual((answer["state"] as? [String: Any])?["enabled"] as? Bool, false)
+        await sync.sync()
+        let state = await sync.answer("status")["state"] as? [String: Any]
+        XCTAssertEqual(state?["enabled"] as? Bool, false)
+        XCTAssertEqual(try mine().count, 0)
+    }
+
     // MARK: Helpers
 
     private func save(_ build: (CNSaveRequest) -> Void) throws {
@@ -356,6 +435,8 @@ final class FakeUniHub: ContactsServer {
     var partialListing = false
     /// Requests ("PUT /api/…") lost on the network.
     var fail: ((String) -> Bool)?
+    /// Runs while a request is on its way.
+    var whileAnswering: (() async -> Void)?
     var log: [String] = []
     private var next = 100
 
@@ -380,6 +461,10 @@ final class FakeUniHub: ContactsServer {
     func request(_ method: String, _ path: String, body: Data?, type: String) async throws -> AppSession.Answer {
         log.append("\(method) \(path)")
         if let fail, fail("\(method) \(path)") { throw URLError(.networkConnectionLost) }
+        if let whileAnswering {
+            await whileAnswering()
+            await Task.yield()
+        }
         let parts = path.split(separator: "?")[0].split(separator: "/").map(String.init)
         let sent = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         // Ids become placeholders: "api/contacts/:id/photo", "api/address-books/:book/contacts/:id".

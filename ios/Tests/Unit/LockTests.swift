@@ -54,6 +54,41 @@ final class LockTests: XCTestCase {
         XCTAssertTrue(clock.locked)
     }
 
+    /// The server grew past 0.44: the page had its own PIN as a browser, and the app has no settings of it yet.
+    func testAPageThatNeverSaidWhatItLocksHasToAsk() {
+        var clock = LockClock(nil)
+        XCTAssertTrue(clock.due)
+        // The page shows its lock screen and hands over its settings: still locked, also for the next page.
+        clock.configure(everyReturn)
+        XCTAssertTrue(clock.due)
+        XCTAssertTrue(clock.locked)
+        clock.unlocked(5)
+        XCTAssertFalse(clock.due)
+
+        // No lock there, or the person has just signed in: nothing to ask.
+        clock = LockClock(nil)
+        clock.configure(.off)
+        XCTAssertFalse(clock.due)
+        clock = LockClock(nil)
+        clock.unlocked(5)
+        clock.configure(everyReturn)
+        XCTAssertFalse(clock.due)
+    }
+
+    func testAPromptFromBeforeTheAppLockedUnlocksNothing() async {
+        let lock = AppLock()
+        // Face ID recognises the person only after the app has locked again (the connect screen, a return that was due).
+        lock.evaluate = { [weak lock] _, _ in
+            lock?.lockNow()
+            return true
+        }
+        let late = await lock.authenticate(reason: nil)
+        XCTAssertEqual(late, "cancelled")
+        lock.evaluate = { _, _ in true }
+        let next = await lock.authenticate(reason: nil)
+        XCTAssertEqual(next, "ok")
+    }
+
     func testTheContinuousClockMovesForward() {
         let first = LockClock.now()
         XCTAssertGreaterThanOrEqual(LockClock.now(), first)

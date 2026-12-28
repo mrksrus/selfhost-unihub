@@ -16,6 +16,9 @@ enum ContactPhone {
         CNContactNameSuffixKey, CNContactNicknameKey, CNContactOrganizationNameKey, CNContactDepartmentNameKey, CNContactJobTitleKey,
         CNContactBirthdayKey, CNContactDatesKey, CNContactPhoneNumbersKey, CNContactEmailAddressesKey, CNContactPostalAddressesKey,
         CNContactUrlAddressesKey, CNContactInstantMessageAddressesKey, CNContactRelationsKey,
+        // UniHub never writes these (see `holdsOwn`).
+        CNContactPreviousFamilyNameKey, CNContactPhoneticGivenNameKey, CNContactPhoneticMiddleNameKey, CNContactPhoneticFamilyNameKey,
+        CNContactPhoneticOrganizationNameKey, CNContactNonGregorianBirthdayKey, CNContactSocialProfilesKey, CNContactImageDataAvailableKey,
     ] as [CNKeyDescriptor]
 
     static func marker(scope: String, key: String) -> String { markerPrefix + scope + "/" + key }
@@ -29,6 +32,24 @@ enum ContactPhone {
     /// Whether UniHub wrote the card, for whichever server or person.
     static func isMarked(_ contact: CNContact) -> Bool {
         contact.urlAddresses.contains { ($0.value as String).hasPrefix(markerPrefix) }
+    }
+
+    /// Whether a card UniHub wrote also holds something it did not write: iOS's Merge puts the person's own card of the
+    /// same contact into it and keeps the marker. `links` are what UniHub last wrote; without one, only the fields it
+    /// never writes tell. A note does not show here (it needs an entitlement).
+    static func holdsOwn(_ contact: CNContact, _ links: [ContactsSync.ContactLink]) -> Bool {
+        let phonetic = [contact.phoneticGivenName, contact.phoneticMiddleName, contact.phoneticFamilyName, contact.phoneticOrganizationName]
+        if !contact.previousFamilyName.isEmpty || phonetic.contains(where: { !$0.isEmpty }) { return true }
+        if contact.nonGregorianBirthday != nil || !contact.socialProfiles.isEmpty { return true }
+        if contact.dates.contains(where: { $0.label != CNLabelDateAnniversary }) { return true }
+        guard !links.isEmpty else { return false }
+        if contact.imageDataAvailable && links.allSatisfy({ $0.phonePhoto.isEmpty && $0.photoComing != true }) { return true }
+        return card(contact).holdsMore(than: links.map(\.phone))
+    }
+
+    /// The person's own card from now on.
+    static func unmark(_ contact: CNMutableContact) {
+        contact.urlAddresses = contact.urlAddresses.filter { !($0.value as String).hasPrefix(markerPrefix) }
     }
 
     /// The picture's identity: a hash of what the phone holds, '' for none.

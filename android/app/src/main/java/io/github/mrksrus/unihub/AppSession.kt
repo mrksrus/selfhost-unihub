@@ -9,6 +9,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 /**
  * The app's session on its server, as native code uses it: contacts sync
@@ -21,11 +22,28 @@ object AppSession {
     // Kept where 0.22.0 kept it (ContactsSync), so a renewal saved before an update is not lost.
     private const val PREFS = "contacts"
     private const val KEY_RENEWAL = "renewal"
+    private const val KEY_SIGNED_OUT = "signedOut"
     private const val MAX_BODY = 16 * 1024 * 1024
 
-    // The WebView's cookies for the server, including the session.
-    fun cookie(origin: String): String? =
-        CookieManager.getInstance().getCookie(origin)?.takeIf { it.isNotBlank() }
+    /** The WebView's cookies for the server, including the session; null once the person signed out of it. */
+    fun cookie(context: Context, origin: String): String? =
+        CookieManager.getInstance().getCookie(origin)?.takeIf { it.isNotBlank() && prefs(context).getString(KEY_SIGNED_OUT, null) != key(it) }
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Which session the cookies hold, as a hash: enough to tell another sign-in. */
+    fun key(cookies: String): String =
+        MessageDigest.getInstance("SHA-256").digest(sessionOf(cookies)!!.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /**
+     * The person signed out and the server has not confirmed it yet
+     * (src/lib/sign-out.ts). Only the server can end the session, with the
+     * cookie the WebView keeps for that; the app's own parts use it no more.
+     * The next sign-in brings another session.
+     */
+    fun signedOut(context: Context, origin: String) {
+        cookie(context, origin)?.let { prefs(context).edit().putString(KEY_SIGNED_OUT, key(it)).commit() }
+    }
 
     // The session cookie (api/src/config.ts, AUTH_COOKIE_NAME) among them;
     // the CSRF cookie may change without the session changing.
@@ -87,7 +105,7 @@ object AppSession {
         try {
             val renewal = JSONObject(saved)
             val origin = renewal.getString("origin")
-            if (sessionOf(cookie(origin)) != renewal.getString("session")) {
+            if (sessionOf(cookie(context, origin)) != renewal.getString("session")) {
                 Log.i(TAG, "Session renewal dropped: the app has another session")
                 return
             }
@@ -95,7 +113,7 @@ object AppSession {
             // got since (servers up to 0.21.4 rotate the CSRF cookie on
             // every page load) stays.
             val sent = cookieValues(renewal.getString("sent"))
-            val now = cookieValues(cookie(origin))
+            val now = cookieValues(cookie(context, origin))
             val cookies = renewal.getJSONArray("cookies")
             val manager = CookieManager.getInstance()
             for (index in 0 until cookies.length()) {

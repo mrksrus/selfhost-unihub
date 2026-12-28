@@ -57,7 +57,8 @@ object Mailto {
             val room = MAX_PATH - out.length - name.length - 2
             // A field too long for what is left keeps its start; the body is last, so it is the one cut.
             while (encoded.length > room && text.isNotEmpty()) {
-                text = text.take(maxOf(0, minOf(text.length - 1, text.length * room / encoded.length)))
+                val fits = text.length.toLong() * maxOf(0, room) / encoded.length
+                text = text.take(minOf(text.length - 1L, fits).toInt())
                 encoded = URLEncoder.encode(text, "UTF-8")
             }
             if (text.isNotEmpty()) out.append('&').append(name).append('=').append(encoded)

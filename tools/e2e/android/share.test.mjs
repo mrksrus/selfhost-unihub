@@ -63,6 +63,31 @@ test('shared text and a link open a new email with them and send nothing', { tim
   }
 });
 
+test('two shares right after one another, into a starting and into an open app, are both in the new email', { timeout: 600_000 }, async () => {
+  // Signed in; the starting app then takes the shares before anything of the test is attached to it.
+  let { device } = await openApp();
+  await device.close();
+  const share = words => adb('shell', `am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${words}' ${PACKAGE}`);
+  try {
+    for (const state of ['starting', 'open']) {
+      if (state === 'starting') {
+        adb('shell', 'am', 'force-stop', PACKAGE);
+        adb('shell', 'am', 'start', '-n', `${PACKAGE}/.MainActivity`);
+      }
+      share(`First ${state} ${run}`);
+      share(`Second ${state} ${run}`);
+      if (state === 'starting') ({ device } = await openApp({ restart: false }));
+      await pageShows(device, `the composer did not show both shares (${state})`, async page => {
+        const dialog = page.getByRole('dialog').filter({ has: page.getByLabel('Subject') });
+        await dialog.waitFor({ timeout: 10_000 });
+        assert.match(await dialog.innerText(), new RegExp(`First ${state} ${run}\\s+Second ${state} ${run}`));
+      });
+    }
+  } finally {
+    await device.close();
+  }
+});
+
 test('a shared calendar file and an opened contact file go to their imports once chosen', { timeout: 900_000 }, async () => {
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//UniHub e2e//EN', `X-WR-CALNAME:Phone ${run}`, 'BEGIN:VEVENT', `UID:phone-${run}@example.org`,
     'DTSTAMP:20270110T090000Z', 'DTSTART:20270116T100000Z', 'DTEND:20270116T110000Z', `SUMMARY:Phone event ${run}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');

@@ -118,6 +118,25 @@ test('[B-33] the question to connect survives Android recreating the app, and an
   });
 });
 
+test('the first server from a link is checked before it is used, and a name with other letters opens as its real one', { timeout: 300_000 }, async () => {
+  const saved = savedServer();
+  try {
+    forgetServer();
+    coldStartFromLink();
+    const connect = (await screenUntil(FIRST.what, questionShown)).find(n => /^connect$/i.test(n.text) && n.pkg === PACKAGE);
+    adb('shell', 'input', 'tap', `${connect.x}`, `${connect.y}`);
+    // The connect screen keeps the address to correct it, and nothing was saved.
+    await screenUntil('the check refusing the link\'s server', nodes => !!linkInput(nodes) && nodes.some(n => /^Could not reach this address/.test(n.text)), 60_000);
+    assert.equal(savedServer().includes('origin'), false, 'a server that failed the check is not saved');
+
+    adb('shell', `am start -a android.intent.action.VIEW -d '${`unihub://connect?server=${encodeURIComponent('https://Müller-straße.example')}`}' ${PACKAGE}`);
+    await screenUntil('the question with the name as the page will have it', nodes => nodes.some(n => n.text === 'Connect to xn--mller-strae-46a18a.example?'), 120_000);
+  } finally {
+    adb('shell', 'am', 'force-stop', PACKAGE);
+    if (saved.includes('origin')) restoreServer(saved);
+  }
+});
+
 test('a link does not switch a server in use by itself, and never names a development host', { timeout: 300_000 }, async t => {
   const saved = savedServer();
   if (!saved.includes('origin')) return t.skip('the app is not connected to the stack');

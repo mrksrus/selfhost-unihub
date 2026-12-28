@@ -22,6 +22,14 @@ import java.util.concurrent.RejectedExecutionException
  * stores nothing itself. `refused` names addresses it will not read.
  */
 class Share(val title: String, val text: String, val files: List<Uri>, val refused: List<String>) {
+    /** This share and one that came before the page had taken this one: nothing of either is lost. */
+    operator fun plus(next: Share): Share {
+        val all = (files + next.files).distinct()
+        val nextTitle = next.title.takeIf { title.isNotBlank() && it != title }.orEmpty()
+        return Share(title.ifBlank { next.title }, listOf(text, nextTitle, next.text).filter { it.isNotBlank() }.joinToString("\n").take(MAX_TEXT),
+            all.take(MAX_FILES), refused + next.refused + all.drop(MAX_FILES).map(::nameOf))
+    }
+
     fun save(state: Bundle) {
         state.putString(STATE_TITLE, title)
         state.putString(STATE_TEXT, text)
@@ -55,12 +63,14 @@ class Share(val title: String, val text: String, val files: List<Uri>, val refus
                 }
                 else -> return null
             }
-            val (files, others) = addresses.distinct().partition { PickedFiles.readable(it.scheme, it.authority, ownAuthority) }
+            val (files, others) = addresses.distinct().partition { PickedFiles.readable(it.scheme, it.authority, it.path, ownAuthority) }
             val text = if (action == Intent.ACTION_VIEW) "" else intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty().take(MAX_TEXT)
             val title = if (action == Intent.ACTION_VIEW) "" else intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString().orEmpty().take(MAX_TITLE)
             if (files.isEmpty() && others.isEmpty() && text.isBlank() && title.isBlank()) return null
-            return Share(title, text, files.take(MAX_FILES), (files.drop(MAX_FILES) + others).map { SharedFiles.safeFileName(it.lastPathSegment ?: "file") })
+            return Share(title, text, files.take(MAX_FILES), (files.drop(MAX_FILES) + others).map(::nameOf))
         }
+
+        private fun nameOf(address: Uri) = SharedFiles.safeFileName(address.lastPathSegment ?: "file")
 
         fun restore(state: Bundle?): Share? {
             val files = state?.let {

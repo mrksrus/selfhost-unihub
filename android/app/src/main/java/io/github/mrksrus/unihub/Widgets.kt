@@ -28,7 +28,6 @@ import io.github.mrksrus.unihub.AppSession.Stale
 import org.json.JSONObject
 import java.io.IOException
 import java.net.URLEncoder
-import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -78,10 +77,6 @@ object Widgets {
     // ── The store ──────────────────────────────────────────────────────
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    // The session is kept only as a hash: enough to tell another sign-in.
-    private fun sessionKey(cookies: String): String =
-        MessageDigest.getInstance("SHA-256").digest(AppSession.sessionOf(cookies)!!.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private fun store(context: Context, origin: String?, session: String?, state: String?, answer: String?) {
         prefs(context).edit().clear().putString("origin", origin).putString("session", session).putString("state", state).putString("answer", answer).commit()
@@ -139,8 +134,8 @@ object Widgets {
     @Synchronized
     fun refresh(context: Context) {
         val origin = ServerAddress.saved(context)
-        val cookies = origin?.let { AppSession.renewSession(context); AppSession.cookie(it) }?.takeIf { "auth-token=" in it }
-        val session = cookies?.let(::sessionKey)
+        val cookies = origin?.let { AppSession.renewSession(context); AppSession.cookie(context, it) }?.takeIf { "auth-token=" in it }
+        val session = cookies?.let(AppSession::key)
         val prefs = prefs(context)
         if (origin == null || session == null || prefs.getString("origin", null) != origin || prefs.getString("session", null) != session) {
             // Another server, sign-in or none: what was kept goes before anything is fetched.
@@ -151,7 +146,7 @@ object Widgets {
         // A force stop cancels the app's jobs; any refresh brings the 30 minutes back.
         schedulePeriodic(context)
         if (origin == null || cookies == null) return
-        val current = Current { ServerAddress.saved(context) == origin && AppSession.cookie(origin)?.let(AppSession::sessionOf) == AppSession.sessionOf(cookies) }
+        val current = Current { ServerAddress.saved(context) == origin && AppSession.cookie(context, origin)?.let(AppSession::sessionOf) == AppSession.sessionOf(cookies) }
         try {
             val state = if (FEATURE !in ContactsSync.features(context, origin, cookies, current)) FEATURE else {
                 val answer = AppSession.get(context, origin, "/api/widgets?tz=" + URLEncoder.encode(TimeZone.getDefault().id, "UTF-8"), cookies, current)
@@ -179,12 +174,12 @@ object Widgets {
     /** Marks a task done on the server, then fetches again; no queue when it fails. */
     private fun tick(context: Context, id: String) {
         val origin = ServerAddress.saved(context)
-        val cookies = origin?.let { AppSession.cookie(it) }?.takeIf { "auth-token=" in it }
+        val cookies = origin?.let { AppSession.cookie(context, it) }?.takeIf { "auth-token=" in it }
         // Only for the session whose answer the widget shows; another sign-in waits for the refresh.
-        val shown = prefs(context).let { it.getString("origin", null) == origin && cookies != null && it.getString("session", null) == sessionKey(cookies) }
+        val shown = prefs(context).let { it.getString("origin", null) == origin && cookies != null && it.getString("session", null) == AppSession.key(cookies) }
         // 200 when done; 0 when it was not sent or the server said no (gone, changed, no longer allowed); -1 without a connection.
         val status = if (origin == null || cookies == null || !shown) 0 else try {
-            val current = Current { AppSession.cookie(origin)?.let(AppSession::sessionOf) == AppSession.sessionOf(cookies) }
+            val current = Current { AppSession.cookie(context, origin)?.let(AppSession::sessionOf) == AppSession.sessionOf(cookies) }
             AppSession.request(context, origin, "PUT", "/api/calendar/events/${Uri.encode(id)}/todo-status", cookies, current, JSONObject().put("todo_status", "done")).status
         } catch (_: IOException) {
             -1

@@ -11,11 +11,20 @@ final class WidgetDataTests: XCTestCase {
         var offline = false
         var sessionEndsDuringTick = false
         var log: [String] = []
+        /// Holds the next GET back until the test lets it go.
+        var hold: CheckedContinuation<Void, Never>?
+        var holding = false
 
         func request(_ method: String, _ path: String, body: Data?, type: String) async throws -> AppSession.Answer {
             log.append("\(method) \(path.split(separator: "?")[0])" + (body.map { " " + String(decoding: $0, as: UTF8.self) } ?? ""))
             // Lets a second tap arrive while the first is on its way.
             await Task.yield()
+            if holding && method == "GET" {
+                holding = false
+                let old = widgets
+                await withCheckedContinuation { hold = $0 }
+                return AppSession.Answer(status: old.status, body: old.body)
+            }
             if offline { throw URLError(.notConnectedToInternet) }
             if method == "PUT" && sessionEndsDuringTick { throw AppSession.Failure.stale }
             return method == "GET" ? AppSession.Answer(status: widgets.status, body: widgets.body) : AppSession.Answer(status: tickStatus, body: Data("{}".utf8))
@@ -122,6 +131,27 @@ final class WidgetDataTests: XCTestCase {
         await WidgetData.tick("t-plants", server: server, store: store)
         XCTAssertEqual(server.log.map { $0.prefix(3) }, ["PUT"])
         XCTAssertEqual(store.read()?.tickFailed, false)
+    }
+
+    func testATickWhoseAnswerWasLostIsNotCalledFailed() async throws {
+        await WidgetData.refresh(server, store: store)
+        // UniHub marked it done; its answer did not arrive, and the new list is without the task.
+        server.tickStatus = 502
+        server.widgets.body = Data(#"{"agenda":[],"tasks":[],"detail":"full","time_zone":"UTC"}"#.utf8)
+        await WidgetData.tick("t-train", server: server, store: store)
+        XCTAssertEqual(store.read()?.tasks, [])
+        XCTAssertEqual(store.read()?.tickFailed, false)
+    }
+
+    func testAnOlderAnswerDoesNotReplaceANewerOne() async throws {
+        server.holding = true
+        async let older: Void = WidgetData.refresh(server, store: store)
+        while server.hold == nil { await Task.yield() }
+        server.widgets.body = Data(#"{"agenda":[],"tasks":[],"detail":"full","time_zone":"UTC"}"#.utf8)
+        await WidgetData.refresh(server, store: store)
+        server.hold?.resume()
+        await older
+        XCTAssertEqual(store.read()?.tasks.count, 0)
     }
 
     func testAWidgetsLinkOpensOnlyItsTwoPages() throws {

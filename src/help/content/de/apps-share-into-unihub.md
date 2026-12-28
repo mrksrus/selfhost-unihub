@@ -20,6 +20,8 @@ Kann die Web-App nicht erkennen, woher etwas Geteiltes kommt, zeigt sie den Inha
 
 Auf Android lässt sich eine Kalender- oder Kontaktdatei auch mit UniHub öffnen.
 
+Auf Android kommt beides zusammen an, wenn du zweimal direkt nacheinander teilst.
+
 Auf einmal lassen sich höchstens 20 Dateien mit zusammen 64 MB teilen. Eine E-Mail nimmt höchstens 15 MB je Datei und zusammen 25 MB.
 
 ### Wenn es nicht klappt

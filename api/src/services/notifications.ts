@@ -773,8 +773,8 @@ async function reconcileReminders(connection: PoolConnection, now: Date) {
     await connection.commit();
   } catch (error) { await connection.rollback(); throw error; }
 }
-async function enqueueDueReminders(connection: PoolConnection, now: Date, activeRestores: BlockedModules = new Map()) {
-  const blockedUsers = [...activeRestores].filter(([, sections]) => sections.has('calendar')).map(([userId]) => userId);
+async function enqueueDueReminders(connection: PoolConnection, now: Date, blocked: BlockedModules = new Map()) {
+  const blockedUsers = [...blocked].filter(([, modules]) => modules.has('calendar')).map(([userId]) => userId);
   const [rows] = await connection.execute<(CalendarSource & { minutes: number; recipient: string })[]>(`SELECT e.*, c.is_visible, r.user_id AS recipient, r.minutes, r.due_at FROM notification_reminders r
     JOIN calendar_events e ON e.id = r.event_id LEFT JOIN calendar_calendars c ON c.id = e.calendar_id
     WHERE r.queued_at IS NULL AND r.due_at <= ?
@@ -797,18 +797,14 @@ async function enqueueDueReminders(connection: PoolConnection, now: Date, active
     } catch (error) { await connection.rollback(); throw error; }
   }
 }
-async function eventStillCurrent(row: EventRow, payload: NotificationPayload, connection: SqlExecutor) {
-  return !!await currentPayload(row, payload, connection);
-}
 // Due deliveries whose device still belongs to a live session of an active
-// user, skipping users whose section is being restored.
-async function selectDueDeliveries(connection: SqlExecutor, now: Date, activeRestores: BlockedModules) {
+// user, skipping users whose module or its background work is off.
+async function selectDueDeliveries(connection: SqlExecutor, now: Date, blocked: BlockedModules) {
   const exclusions = [];
   const excludedParams: string[] = [];
-  // A kind's module is also its restore section.
-  for (const section of new Set(Object.values(KINDS).map(kind => kind.module).filter(Boolean))) {
-    const kinds = Object.keys(KINDS).filter(kind => KINDS[kind].module === section);
-    const users = [...activeRestores].filter(([, sections]) => sections.has(section!)).map(([userId]) => userId);
+  for (const module of new Set(Object.values(KINDS).map(kind => kind.module).filter(Boolean))) {
+    const kinds = Object.keys(KINDS).filter(kind => KINDS[kind].module === module);
+    const users = [...blocked].filter(([, modules]) => modules.has(module!)).map(([userId]) => userId);
     if (users.length) {
       exclusions.push(`NOT (e.kind IN (${kinds.map(() => '?').join(', ')}) AND e.user_id IN (${users.map(() => '?').join(', ')}))`);
       excludedParams.push(...kinds, ...users);
@@ -843,11 +839,11 @@ function transportFor<T extends DeliveryTarget>(target: T) {
 const BATCH = 25;
 const MAX_BATCHES = 8;
 const BATCH_TIME_MS = 20 * 1000;
-async function deliverPending(connection: SqlExecutor, now: Date, activeRestores: BlockedModules = new Map()) {
+async function deliverPending(connection: SqlExecutor, now: Date, blocked: BlockedModules = new Map()) {
   let delivered = 0;
   const started = Date.now();
   for (let batch = 0; batch < MAX_BATCHES && Date.now() - started < BATCH_TIME_MS; batch++) {
-    const rows = await selectDueDeliveries(connection, now, activeRestores);
+    const rows = await selectDueDeliveries(connection, now, blocked);
     if (!rows.length) break;
     delivered += await deliverBatch(connection, now, rows);
     if (rows.length < BATCH) break;
@@ -925,7 +921,7 @@ async function enqueueSessionExpiryWarnings(connection: SqlExecutor) {
 // service worker no time to finish it. The recording stays on the device that
 // made it; tell the user to open UniHub there. Works without Background Sync.
 async function enqueueStalledRecordingUploads(connection: SqlExecutor, blocked: BlockedModules = new Map()) {
-  // No warning while Recordings is switched off or being restored.
+  // No warning while Recordings or its background work is off.
   const skipped = [...blocked].filter(([, modules]) => modules.has('recordings')).map(([userId]) => userId);
   // Only uploads that can still get a new warning (a signed-in device, no warning
   // yet for this stopping point), so handled uploads never fill the batch.
@@ -1001,6 +997,5 @@ export {
   enqueueEvent,
   enqueueFromSource,
   enqueueStalledRecordingUploads,
-  eventStillCurrent,
   processNotificationJobs,
 };

@@ -41,6 +41,15 @@ class MailtoTest {
         assert(body.startsWith(fields.getValue("body")) && fields.getValue("body").length > 500)
     }
 
+    @Test(timeout = 20_000)
+    fun aVeryLongLinkKeepsAsMuchTextAsFitsAtOnce() {
+        for (length in listOf(357_000, 400_000, 700_000, 1_000_000)) {
+            val body = "a".repeat(length)
+            val path = Mailto.path(Mailto.Mail(to = listOf("a@example.com"), body = body))
+            assert(path.length in 5_900..6_000) { "$length characters make a path of ${path.length}" }
+        }
+    }
+
     @Test
     fun anEmptyLinkOpensAnEmptyComposerAndOtherLinksNone() {
         assertEquals("/mail?action=compose", Mailto.path(Mailto.parse("mailto:")!!))

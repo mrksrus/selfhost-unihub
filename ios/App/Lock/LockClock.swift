@@ -25,11 +25,18 @@ struct LockClock {
     /// The last time away, measured when the app came back.
     private(set) var lastAwayMs: Int64?
     private var leftAt: Int64?
+    /// The page has not said yet what it locks on this server (it was a browser here before): it may have a lock of its own.
+    private var unset: Bool
 
-    init(_ config: Config = .off) {
-        self.config = config
-        locked = config.on
+    /// `config` is nil where the page never set one.
+    init(_ config: Config?) {
+        self.config = config ?? .off
+        locked = self.config.on
+        unset = config == nil
     }
+
+    /// Whether the page has to ask before it shows what it locks.
+    var due: Bool { locked || unset }
 
     private static let start = ContinuousClock.now
 
@@ -38,10 +45,12 @@ struct LockClock {
         return elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000
     }
 
-    /// Turning the lock on does not lock (the page just confirmed it); turning it off unlocks.
+    /// Turning the lock on does not lock (the page just confirmed it); turning it off unlocks. The page's first
+    /// settings lock until it has asked, or says it is open.
     mutating func configure(_ next: Config) {
         config = next
-        if !next.on { locked = false }
+        if !next.on { locked = false } else if unset { locked = true }
+        unset = false
     }
 
     mutating func left(_ now: Int64) {
@@ -62,6 +71,7 @@ struct LockClock {
     /// Face ID, the phone's passcode or the page's own PIN.
     mutating func unlocked(_ now: Int64) {
         locked = false
+        unset = false
         freshProcess = false
         authenticatedAt = now
     }

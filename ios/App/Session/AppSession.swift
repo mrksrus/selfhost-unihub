@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import WebKit
 
@@ -37,11 +38,27 @@ final class AppSession {
         Task { await applyPending() }
     }
 
+    // Which session the person signed out of, as a hash, kept across starts.
+    private static let signedOutKey = "signedOutSession"
+    private static func key(_ session: String) -> String {
+        SHA256.hash(data: Data(session.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The person signed out and the server has not confirmed it yet (src/lib/sign-out.ts). Only the server can end
+    /// the session, with the cookie the web view keeps for that; the app's own requests use it no more. The next
+    /// sign-in brings another session.
+    func signedOut() async {
+        guard let host = URL(string: server)?.host else { return }
+        let now = SessionRenewal.values(await cookieStore.allCookies(), host: host, https: server.hasPrefix("https://"))
+        if let session = now[SessionRenewal.sessionCookie] { UserDefaults.standard.set(Self.key(session), forKey: Self.signedOutKey) }
+    }
+
     func request(_ method: String, _ path: String, body: Data? = nil, type: String = "application/json") async throws -> Answer {
         let token = scope.current
         guard let url = URL(string: server + path), let host = url.host else { throw URLError(.badURL) }
         let sent = SessionRenewal.values(await cookieStore.allCookies(), host: host, https: url.scheme == "https")
         guard scope.isCurrent(token) else { throw Failure.stale }
+        if let session = sent[SessionRenewal.sessionCookie], Self.key(session) == UserDefaults.standard.string(forKey: Self.signedOutKey) { throw Failure.stale }
         var request = URLRequest(url: url, timeoutInterval: 60)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -67,6 +84,7 @@ final class AppSession {
             if !cookies.isEmpty {
                 pending = (token, sent, cookies)
                 await applyPending()
+                guard scope.isCurrent(token) else { throw Failure.stale }
             }
         }
         return Answer(status: http.statusCode, body: data)

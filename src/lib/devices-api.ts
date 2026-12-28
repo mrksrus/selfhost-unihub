@@ -64,7 +64,6 @@ export async function adoptDeviceKey() {
 // ── Devices ──────────────────────────────────────────────────────
 
 export const devicesQueryKey = ['devices'] as const;
-export const currentDeviceQueryKey = ['devices', 'current'] as const;
 
 export async function fetchDevices(signal?: AbortSignal): Promise<DeviceSummary[]> {
   return unwrap(await api.get<DevicesResponse>('/devices', { signal }))?.devices ?? [];
@@ -100,13 +99,6 @@ export function deviceLabel(device: Pick<DeviceSummary, 'kind' | 'app_version' |
 }
 
 // ── This device's lock settings (F1 `device` scope) ──────────────
-
-export const deviceSettingsQueryKey = ['settings', 'values', 'device'] as const;
-
-export async function fetchDeviceSettings(signal?: AbortSignal): Promise<DeviceSettings> {
-  const answer = unwrap(await api.get<DeviceSettingsResponse>('/settings/values/device', { signal }));
-  return { ...defaultsResolved(DEFAULT_DEVICE_SETTINGS), ...answer?.settings };
-}
 
 /** Saves the changed values only (403 POLICY_FLOOR below the administrator's minimum); the answer is every setting as now resolved. */
 export async function saveDeviceSettings(values: Partial<DeviceSettingValues>): Promise<DeviceSettings> {

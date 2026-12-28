@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { crc32 } from 'node:zlib';
 
 const pbkdf2 = promisify(crypto.pbkdf2);
 
@@ -33,22 +34,6 @@ const VERIFIER_LENGTH = 2;
 const MAC_LENGTH = 10;
 const OVERHEAD = SALT_LENGTH + VERIFIER_LENGTH + MAC_LENGTH;
 const AES_METHOD = 99;
-
-const crcTable = (() => {
-  const table = new Uint32Array(256);
-  for (let i = 0; i < 256; i += 1) {
-    let c = i;
-    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    table[i] = c >>> 0;
-  }
-  return table;
-})();
-function crc32Update(buffer: Buffer, crc = 0 ^ -1) {
-  let next = crc;
-  for (let i = 0; i < buffer.length; i += 1) next = (next >>> 8) ^ crcTable[(next ^ buffer[i]) & 0xff];
-  return next;
-}
-const crc32 = (buffer: Buffer) => (crc32Update(buffer) ^ -1) >>> 0;
 
 function dosDateTime(date: Date) {
   const year = Math.max(1980, date.getFullYear());
@@ -172,14 +157,14 @@ async function writeCentral(out: Output, entries: readonly CentralEntry[], limit
 async function inspect(filePath: string, checkCancelled: Cancel) {
   const hash = crypto.createHash('sha256');
   let size = 0;
-  let crc = 0 ^ -1;
+  let crc = 0;
   for await (const chunk of fs.createReadStream(filePath)) {
     if (checkCancelled) await checkCancelled();
     size += (chunk as Buffer).length;
     hash.update(chunk as Buffer);
-    crc = crc32Update(chunk as Buffer, crc);
+    crc = crc32(chunk as Buffer, crc);
   }
-  return { size, crc: (crc ^ -1) >>> 0, sha256: hash.digest('hex') };
+  return { size, crc, sha256: hash.digest('hex') };
 }
 
 /**

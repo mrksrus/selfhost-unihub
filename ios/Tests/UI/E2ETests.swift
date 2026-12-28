@@ -27,13 +27,7 @@ class E2ECase: XCTestCase {
         let field = app.textFields["server"], email = app.webViews.textFields.firstMatch, more = link(app, "More")
         eventually("the first screen", timeout: 90) { field.exists || email.exists || more.exists }
         if field.exists {
-            app.connect(to: env["UNIHUB_E2E_URL"] ?? "")
-            // On a freshly booted simulator the app's requests can fail for minutes. It gives up after 10 s and says so; a person taps again.
-            let refused = app.staticTexts["connectError"], end = Date().addingTimeInterval(300)
-            while !email.waitForExistence(timeout: 15), Date() < end {
-                if refused.exists { app.buttons["connect"].tap() }
-            }
-            XCTAssertTrue(email.exists, refused.exists ? refused.label : "the sign-in page did not appear")
+            app.connect(to: env["UNIHUB_E2E_URL"] ?? "", until: email)
         }
         if more.exists { return app }
         email.tap()
@@ -225,10 +219,7 @@ final class E2ETests: E2ECase {
         helper("/chat?text=" + message.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!)
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Alex Example")).firstMatch
         XCTAssertTrue(banner.waitForExistence(timeout: 120))
-        // Tapped where it is, as in NativeTests: an element tap first waits for idle, and the banner can be gone by then.
-        let middle = CGVector(dx: banner.frame.midX, dy: banner.frame.midY)
-        springboard.coordinate(withNormalizedOffset: .zero).withOffset(middle).tap()
-        XCTAssertTrue(text(app, message).waitForExistence(timeout: 60))
+        springboard.tap(notification: banner, until: text(app, message))
         XCTAssertEqual(helper("/documents")["count"] as? Int, pages, "the tap loaded the page again")
         // Chat is always in the secure layer: a screenshot shows a black page (on a real iPhone too, row 44-04).
         XCTAssertLessThan(brightest(), 16, "Chat is black in a screenshot")

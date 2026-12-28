@@ -153,6 +153,8 @@ final class ContactsSync {
     /// Off leaves the phone's copies; `remove` also deletes them from the phone (never from UniHub).
     private func turnOff(remove: Bool) async -> Problem? {
         guard let me = try? await who() else { return .signedOut }
+        // A sync that began meanwhile (UniHub opened or left) holds the old answer: it ends first.
+        while let running { _ = await running.value; await Task.yield() }
         saved.people[me]?.on = false
         write()
         problem = nil
@@ -185,10 +187,10 @@ final class ContactsSync {
             guard let me = try await who() else { return .signedOut }
             // After a reinstall nothing says whose cards are on the phone: a sign-out must still find them.
             if saved.onPhone == nil, try !markedCards(scope: me, container: nil).isEmpty { saved.onPhone = me; write() }
+            // Another person's cards leave the phone before this one's come, and also when this one wants none.
+            if let other = saved.onPhone, other != me { try removeFromPhone(other) }
             guard let mine = saved.people[me], mine.on else { return nil }
             guard try await supported() else { return .unsupported }
-            // Another person's cards leave the phone before this one's come.
-            if let other = saved.onPhone, other != me { try removeFromPhone(other) }
             guard try !store.containers(matching: CNContainer.predicateForContainers(withIdentifiers: [mine.container])).isEmpty else { return .accountGone }
             guard try store.groups(matching: CNGroup.predicateForGroups(withIdentifiers: [mine.group])).contains(where: { $0.identifier == mine.group }) else { return .groupGone }
             guard let remote = try await listing() else {
@@ -403,15 +405,16 @@ final class ContactsSync {
         let phone = try readPhone(pass)
         // Recorded before the first write: a sign-out must find every card this sync makes.
         saved.onPhone = pass.scope
+        saved.sessionEnded = nil
         write()
 
         // Cards UniHub wrote: merged, or gone from the phone when gone from UniHub.
         for (key, cards) in phone.marked {
             // Two cards of one contact (written by two iPhones at once, say): one stays.
-            for extra in cards.dropFirst() { try execute(pass) { $0.delete(extra.mutableCopy() as! CNMutableContact) } }
+            for extra in cards.dropFirst() { try takeOff(extra, pass) }
             if cards.count > 1 { pass.person.links[key] = nil }
             guard let remote = pass.remote[key] else {
-                try execute(pass) { $0.delete(cards[0].mutableCopy() as! CNMutableContact) }
+                try takeOff(cards[0], pass)
                 pass.person.links[key] = nil
                 continue
             }
@@ -495,7 +498,8 @@ final class ContactsSync {
             now = written
             pass.remote[remote.key] = written
         }
-        pass.person.links[remote.key] = ContactLink(phone: merged.phone, server: now.card.withoutIds(), phonePhoto: base?.phonePhoto ?? "", serverPhoto: base?.serverPhoto ?? "")
+        pass.person.links[remote.key] = ContactLink(phone: merged.phone, server: now.card.withoutIds(), phonePhoto: base?.phonePhoto ?? "", serverPhoto: base?.serverPhoto ?? "",
+                                                     photoComing: base?.photoComing)
         if writesServer { keep(pass) }
     }
 
@@ -534,6 +538,11 @@ final class ContactsSync {
         guard !ids.isEmpty else { return }
         var held: [String: String] = [:]
         try photoCards(ids) { held[$0.identifier] = ContactPhone.photoIdentity($0.imageData) }
+        // Known before the first one is on its card, which would else look like the person's own picture.
+        for key in pass.cards.keys where pass.person.links[key]?.phonePhoto == "" && pass.remote[key]?.photo.isEmpty == false {
+            pass.person.links[key]?.photoComing = true
+        }
+        keep(pass)
         for (key, id) in pass.cards {
             guard var link = pass.person.links[key], let remote = pass.remote[key] else { continue }
             let phone = held[id] ?? ""
@@ -569,6 +578,7 @@ final class ContactsSync {
                     pass.remote[key] = now
                 }
             }
+            link.photoComing = nil
             pass.person.links[key] = link
             // A picture sent is kept at once; one fetched and lost is only fetched again.
             if step == .upload { keep(pass) }
@@ -596,6 +606,39 @@ final class ContactsSync {
         try store.execute(request)
     }
 
+    /// One of this sync's cards goes from the phone.
+    private func takeOff(_ contact: CNContact, _ pass: Pass) throws {
+        guard scope.isCurrent(pass.token) else { throw AppSession.Failure.stale }
+        try store.execute(Self.release([contact], pass.scope, pass.person.links, store: store))
+    }
+
+    /// Deletes UniHub's cards. One that also holds something UniHub did not write stays: without the marker and
+    /// outside the group it is the person's own, and nothing sends it to UniHub.
+    private static func release(_ cards: [CNContact], _ who: String, _ links: [String: ContactLink], store: CNContactStore) throws -> CNSaveRequest {
+        let request = CNSaveRequest()
+        var kept = Set<String>()
+        for contact in cards {
+            let card = contact.mutableCopy() as! CNMutableContact
+            if ContactPhone.holdsOwn(contact, ContactPhone.keys(contact, scope: who).compactMap { links[$0] }) {
+                ContactPhone.unmark(card)
+                request.update(card)
+                kept.insert(contact.identifier)
+            } else {
+                request.delete(card)
+            }
+        }
+        guard !kept.isEmpty else { return request }
+        for group in try store.groups(matching: nil) where group.name == groupName {
+            let members = CNContactFetchRequest(keysToFetch: [CNContactIdentifierKey as CNKeyDescriptor])
+            members.predicate = CNContact.predicateForContactsInGroup(withIdentifier: group.identifier)
+            members.unifyResults = false
+            try store.enumerateContacts(with: members) { contact, _ in
+                if kept.contains(contact.identifier) { request.removeMember(contact, from: group) }
+            }
+        }
+        return request
+    }
+
     private func group(_ id: String) throws -> CNGroup {
         guard let group = try store.groups(matching: CNGroup.predicateForGroups(withIdentifiers: [id])).first else { throw Unexpected() }
         return group
@@ -607,19 +650,22 @@ final class ContactsSync {
         write()
     }
 
-    /// Deletes one person's UniHub cards from the phone, in every account (a former default's too, and after a
+    /// Takes one person's UniHub cards off the phone (`release`), in every account (a former default's too, and after a
     /// reinstall), never anything in UniHub. Throws while any is left.
     private static func remove(_ who: String, from saved: inout Saved, store: CNContactStore) throws {
-        let cards = try markedCards(scope: who, container: nil, store: store)
-        if !cards.isEmpty {
-            let request = CNSaveRequest()
-            cards.forEach { request.delete($0.mutableCopy() as! CNMutableContact) }
-            try store.execute(request)
+        let ids = try markedCards(scope: who, container: nil, store: store).map(\.identifier)
+        if !ids.isEmpty {
+            let request = CNContactFetchRequest(keysToFetch: ContactPhone.fetchKeys)
+            request.predicate = CNContact.predicateForContacts(withIdentifiers: ids)
+            request.unifyResults = false
+            var cards: [CNContact] = []
+            try store.enumerateContacts(with: request) { contact, _ in cards.append(contact) }
+            try store.execute(release(cards, who, saved.people[who]?.links ?? [:], store: store))
             guard try markedCards(scope: who, container: nil, store: store).isEmpty else { throw Unexpected() }
         }
         saved.people[who]?.links = [:]
         saved.people[who]?.pending = [:]
-        if saved.onPhone == who { saved.onPhone = nil }
+        if saved.onPhone == who { (saved.onPhone, saved.sessionEnded) = (nil, nil) }
     }
 
     /// Signing out, another server, a revoked session: the end of a session takes UniHub's cards off the phone.
@@ -627,9 +673,17 @@ final class ContactsSync {
     static func sessionEnded(store: CNContactStore = CNContactStore(), file: URL = defaultFile,
                              access: CNAuthorizationStatus = CNContactStore.authorizationStatus(for: .contacts)) {
         var saved = load(file)
-        guard access == .authorized, let who = saved.onPhone else { return }
-        try? remove(who, from: &saved, store: store)
+        guard let who = saved.onPhone else { return }
+        // Without full access they stay for now: `removeLeftBehind`.
+        saved.sessionEnded = true
+        if access == .authorized { try? remove(who, from: &saved, store: store) }
         write(saved, to: file)
+    }
+
+    /// At every start: cards of an ended session that could not be removed then. iOS starts the app anew when its access changes.
+    static func removeLeftBehind(store: CNContactStore = CNContactStore(), file: URL = defaultFile,
+                                 access: CNAuthorizationStatus = CNContactStore.authorizationStatus(for: .contacts)) {
+        if load(file).sessionEnded == true { sessionEnded(store: store, file: file, access: access) }
     }
 
     // MARK: Saved state
@@ -640,6 +694,8 @@ final class ContactsSync {
         var server: ContactCard
         var phonePhoto = ""
         var serverPhoto = ""
+        /// UniHub's picture is on its way to a card that had none.
+        var photoComing: Bool?
     }
 
     struct Person: Codable {
@@ -657,6 +713,8 @@ final class ContactsSync {
         var people: [String: Person] = [:]
         /// Whose cards are on the phone now.
         var onPhone: String?
+        /// Their session is over and the cards are still to be removed.
+        var sessionEnded: Bool?
     }
 
     private func write() { Self.write(saved, to: file) }

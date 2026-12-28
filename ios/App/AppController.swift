@@ -7,7 +7,7 @@ final class AppController: UIViewController {
     private var content: UIViewController?
     private var connectModel: ConnectModel?
     private var linkQuestion: UIAlertController?
-    private let scope = SessionScope()
+    private let scope = SessionScope.app
     /// The native requests of later parts (contacts, widgets) go through it.
     private(set) var session: AppSession?
     /// Contacts on this iPhone, in app mode only; synced when the app opens and when it is left.
@@ -33,6 +33,8 @@ final class AppController: UIViewController {
             FileCopies.removeAll()
             LocalNotifications.shared.sessionEnded()
             WidgetData.clear()
+            // There signing in would not bring them either.
+            if Storage.server != nil && !Storage.appMode { WidgetData.browserMode() }
         }
         LocalNotifications.shared.onTap = { [weak self] server, url in
             guard let web = self?.content as? WebViewController, web.server == server else { return false }
@@ -40,6 +42,7 @@ final class AppController: UIViewController {
             return true
         }
         removeContactsWhenSessionEnds()
+        ContactsSync.removeLeftBehind()
         if Storage.takeChangeServer(), let current = Storage.server {
             changeServer(from: current)
         } else if let saved = Storage.server {
@@ -154,8 +157,8 @@ final class AppController: UIViewController {
     }
 
     private func changeServer(from current: String) {
-        scope.end()
         Storage.forgetServer()
+        scope.end()
         showConnect(prefill: current)
     }
 
@@ -178,6 +181,13 @@ final class AppController: UIViewController {
             if self.widgetsDue {
                 self.widgetsDue = false
                 Task { await WidgetData.refresh(session) }
+            }
+        }
+        web.onSignOutPending = { [weak self] in
+            Task {
+                await session.signedOut()
+                // What began with the session since the sign-in page showed goes too.
+                self?.scope.end()
             }
         }
         show(web)

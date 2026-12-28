@@ -1,6 +1,7 @@
 package io.github.mrksrus.unihub
 
 import android.content.Context
+import android.icu.text.IDNA
 import android.net.Uri
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -46,11 +47,19 @@ object ServerAddress {
 
     private fun originOf(uri: Uri): String? {
         val scheme = uri.scheme?.lowercase() ?: return null
-        val host = uri.host?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        val host = uri.host?.lowercase()?.takeIf { it.isNotEmpty() }?.let(::ascii) ?: return null
         val shownHost = if (':' in host && !host.startsWith("[")) "[$host]" else host
         val defaultPort = if (scheme == "https") 443 else 80
         val port = if (uri.port == -1 || uri.port == defaultPort) "" else ":${uri.port}"
         return "$scheme://$shownHost$port"
+    }
+
+    // A name with other letters (müller.example) as the WebView writes it (xn--mller-kva.example), or null when it is no name.
+    private fun ascii(host: String): String? {
+        if (host.all { it.code < 128 }) return host
+        val info = IDNA.Info()
+        val name = IDNA.getUTS46Instance(IDNA.NONTRANSITIONAL_TO_ASCII).nameToASCII(host, StringBuilder(), info)
+        return name.toString().takeIf { !info.hasErrors() }
     }
 
     fun host(origin: String): String = Uri.parse(origin).host ?: origin

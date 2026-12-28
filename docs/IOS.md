@@ -329,6 +329,10 @@ takes every web path even with the iPhone app's user agent.
 - **When the server does not answer**, also with a proxy's 502, 503 or 504
   page while UniHub restarts, the app shows "UniHub cannot reach …" with
   **Try again** and **Change server**.
+- **Signing out without a connection.** Until the server has heard of it the
+  web view keeps the session cookie; contacts, widgets and a widget's tick use
+  that session no more ([Android](ANDROID.md#signing-out-without-a-connection)
+  does the same).
 - **Backups.** The app keeps its files, the web view's session and the chat
   keys out of iCloud and computer backups, so an iPhone restored from a
   backup starts signed out (to be confirmed on a device).
@@ -396,12 +400,16 @@ screen, and asks the iPhone ([App lock](APP_LOCK.md) has the person's view).
 
 - **Unlocking** uses Face ID or Touch ID, with the iPhone's passcode as the
   alternative. An iPhone without a passcode answers `pin`, and the page asks
-  for a UniHub PIN instead.
+  for a UniHub PIN instead. A PIN set while the server was older than 0.44 is
+  asked at the first start after its update too.
 - **Time away** counts from the moment UniHub goes to the background, on a
   clock that keeps counting while the iPhone sleeps and that changing the
   clock cannot skip. The Face ID sheet is no time away. A new start locks
   while the lock is on; the page's lock settings are kept per server, so a
-  cold start covers the page before it loads.
+  cold start covers the page before it loads. Time on the connect screen is
+  not measured: going back to a page, the same server's too, asks again,
+  once. A Face ID question still open when the app locks or shows the
+  connect screen closes and unlocks nothing.
 - **"Also when the phone is locked"** is not offered: iOS tells only a
   running app that the iPhone locked, and an app in the background is
   suspended within seconds.
@@ -469,7 +477,13 @@ numbers or addresses, does reach UniHub.
 - **Which cards.** Every card UniHub writes carries a mark (a web address
   `unihub://contact/<scope>/<id>`, the scope a hash of the server and the
   person). Only marked cards of this server and person are ever changed or
-  removed. A reinstall or a second iPhone on the same iCloud account
+  removed as a whole. When the Contacts app's Merge has put the person's own card
+  into a marked one, or an edit has not reached UniHub yet, the card is not
+  removed: it stays, without the mark and outside the group (how iOS merges is
+  to be confirmed on a device). Once a sync has taken the person's own number or
+  email over into UniHub and nothing else of theirs is left on the card, it is
+  removed like any other. Two iPhones on one iCloud account can leave such unmarked
+  copies when one of them signs out before it has seen the other's changes. A reinstall or a second iPhone on the same iCloud account
   recognises them instead of adding copies. The person's own cards are never
   joined, uploaded or removed because an email or number matches.
 - **UniHub → iPhone.** New, changed and deleted contacts, with the fields of
@@ -498,7 +512,8 @@ numbers or addresses, does reach UniHub.
   (and so from the iCloud account); nothing is deleted in UniHub. Every end
   of the session also removes them from the iPhone: signing out, a session
   that expired or was signed out from another device, another person signing
-  in, a change of server, and the rule that forbids phone contacts. After the app is
+  in, a change of server, and the rule that forbids phone contacts. Without
+  access to contacts at that moment they go at the next start that has it. After the app is
   deleted the cards stay, and UniHub can no longer remove them: remove them
   in UniHub first, or delete them by hand in the Contacts app.
 
@@ -570,7 +585,8 @@ reading → App says "This install has no widgets."
   marked done. Open UniHub to check it."
 - **Taps** open the event (`/calendar?event=`) or the task (`/todo?task=`)
   through the lock.
-- **Emptied** at sign-out, on an ended session and on a change of server; one
+- **Emptied** at sign-out, on an ended session and on a change of server, also
+  when an answer from before arrives later; one
   line and "Open UniHub" when the server refuses (Calendar turned off,
   two-factor set-up or the app lock required).
 

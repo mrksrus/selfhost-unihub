@@ -15,10 +15,14 @@ final class AppLock {
         let blockScreenshots: Bool
     }
 
-    private(set) var clock = LockClock()
+    private(set) var clock = LockClock(.off)
     private(set) var blockScreenshots = false
     private var server: String?
     private var prompt: LAContext?
+    // Each question gets a number; only the last one, asked since the app last locked, may unlock.
+    private var asked = 0
+    /// iOS's question; a test's stand-in.
+    var evaluate: @MainActor (LAContext, String) async throws -> Bool = { try await $0.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: $1) }
 
     static let areas: Set<String> = ["app", "mail", "contacts", "calendar", "recordings", "chat"]
     static let maxRelockMs: Int64 = 24 * 60 * 60_000
@@ -32,9 +36,12 @@ final class AppLock {
         guard server != self.server else { return }
         self.server = server
         let stored = UserDefaults.standard.dictionary(forKey: Self.key(server)).flatMap(Self.parse)
-        clock = LockClock(stored?.config ?? .off)
+        clock = LockClock(stored?.config)
         blockScreenshots = stored?.blockScreenshots ?? false
     }
+
+    /// The page runs as a browser on `server`: what it locks from here on, the app does not learn.
+    static func forget(_ server: String) { UserDefaults.standard.removeObject(forKey: key(server)) }
 
     /// The page's `configure`: `scope` (areas; empty is off), `relockAfterMs`, `blockScreenshots`, and `on`
     /// (false turns it off whatever the scope). Nil when a value is not one the app knows.
@@ -68,15 +75,29 @@ final class AppLock {
     }
 
     func left() { clock.left(LockClock.now()) }
-    func returned() -> Bool { clock.returned(LockClock.now()) }
+    func returned() -> Bool {
+        guard clock.returned(LockClock.now()) else { return false }
+        endPrompt()
+        return true
+    }
     func unlocked() { clock.unlocked(LockClock.now()) }
-    func lockNow() { clock.lockNow() }
+    func lockNow() {
+        clock.lockNow()
+        endPrompt()
+    }
+
+    /// A question from before the app locked: it closes, or never shows, and its answer unlocks nothing.
+    private func endPrompt() {
+        asked += 1
+        prompt?.invalidate()
+        prompt = nil
+    }
 
     /// The `state` answer; times for the page on the wall clock, measured on the continuous one.
     func state(covered: Bool) -> [String: Any] {
         let now = LockClock.now()
         let wall = Int64(Date().timeIntervalSince1970 * 1000)
-        return ["ok": true, "due": clock.locked, "freshProcess": clock.freshProcess, "deviceLockedSinceHidden": false,
+        return ["ok": true, "due": clock.due, "freshProcess": clock.freshProcess, "deviceLockedSinceHidden": false,
                 "hiddenForMs": clock.lastAwayMs.map { $0 as Any } ?? NSNull(),
                 "authenticatedAt": clock.authenticatedAt.map { (wall - (now - $0)) as Any } ?? NSNull(),
                 "covered": covered]
@@ -95,16 +116,20 @@ final class AppLock {
 
     /// ok, cancelled, lockout, unavailable, or pin when the phone has no passcode. A newer prompt cancels an older one.
     func authenticate(reason: String?) async -> String {
+        endPrompt()
+        let question = asked
         // The page's lock screen asks as soon as it is visible; iOS shows Face ID only to an active app.
         if UIApplication.shared.applicationState != .active {
             for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) { break }
         }
-        prompt?.invalidate()
+        // Another page, or the connect screen, took over while it waited.
+        guard question == asked else { return "cancelled" }
         let context = LAContext()
         prompt = context
         defer { if prompt === context { prompt = nil } }
         do {
-            return try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason ?? String(localized: "Unlock UniHub.")) ? "ok" : "unavailable"
+            let ok = try await evaluate(context, reason ?? String(localized: "Unlock UniHub."))
+            return question != asked ? "cancelled" : ok ? "ok" : "unavailable"
         } catch let error as LAError {
             switch error.code {
             case .userCancel, .appCancel, .systemCancel, .userFallback: return "cancelled"

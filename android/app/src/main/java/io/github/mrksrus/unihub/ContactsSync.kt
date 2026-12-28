@@ -163,8 +163,8 @@ object ContactsSync {
 
     /** Whether the app's session can read contacts on this server. Blocks; call off the main thread. */
     fun check(context: Context, origin: String): Offer {
-        val session = cookie(origin) ?: return Offer.SignedOut
-        val current = Current { sessionOf(cookie(origin)) == sessionOf(session) }
+        val session = cookie(context, origin) ?: return Offer.SignedOut
+        val current = Current { sessionOf(cookie(context, origin)) == sessionOf(session) }
         return try {
             val me = get(context, origin, "/api/auth/me?background=1", session, current)
             if (me.status == 401) return Offer.SignedOut
@@ -205,7 +205,7 @@ object ContactsSync {
             return
         }
         renewSession(context)
-        val session = cookie(origin)
+        val session = cookie(context, origin)
         if (session == null) {
             clear(manager, account, provider, result, "signed out")
             return
@@ -218,7 +218,7 @@ object ContactsSync {
             !Thread.currentThread().isInterrupted &&
                 account in manager.getAccountsByType(ACCOUNT_TYPE) &&
                 ServerAddress.saved(context) == origin &&
-                sessionOf(cookie(origin)) == sessionOf(session)
+                sessionOf(cookie(context, origin)) == sessionOf(session)
         }
         try {
             val me = get(context, origin, "/api/auth/me?background=1", session, current)
@@ -1284,7 +1284,7 @@ object ContactsSync {
 
     // ── The server (AppSession: the WebView's session) ─────────────────
 
-    private fun cookie(origin: String) = AppSession.cookie(origin)
+    private fun cookie(context: Context, origin: String) = AppSession.cookie(context, origin)
     private fun sessionOf(cookies: String?) = AppSession.sessionOf(cookies)
 
     /** MainActivity: the WebView shows this address now (null: the WebView is gone). */

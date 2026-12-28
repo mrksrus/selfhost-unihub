@@ -56,6 +56,6 @@ Verwaltung › Richtlinien › App-Sperre hat drei Regeln: die Sperre für die g
 
 ### Wenn es fehlschlägt
 
-- „Die in diesem Browser gespeicherte PIN ist weg. Melde dich ab und dann erneut an, um eine neue festzulegen.“: Die Person tippt auf **PIN vergessen? Abmelden** und dann auf **Abmelden**.
+- „Die in diesem Browser gespeicherte PIN ist weg. Melde dich ab und dann erneut an, um eine neue festzulegen.“ (in einer App: „auf diesem Telefon“ oder „auf diesem iPhone“): Die Person tippt auf **PIN vergessen? Abmelden** und dann auf **Abmelden**.
 - „Das Telefon hat das Entsperren mit Fingerabdruck und Gesicht nach zu vielen Versuchen gesperrt. Versuche es später erneut oder verwende die PIN des Telefons.“: Das ist Androids eigene Grenze, nicht die von UniHub.
 - „Aktualisiere die UniHub-App, um mit deinem Fingerabdruck zu entsperren.“ oder „Aktualisiere die UniHub-App, um Chat zu sperren.“: Die installierte Android-App ist zu alt.

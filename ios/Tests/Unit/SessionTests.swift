@@ -1,3 +1,4 @@
+import WebKit
 import XCTest
 @testable import UniHub
 
@@ -60,6 +61,24 @@ final class SessionTests: XCTestCase {
         XCTAssertTrue(scope.isCurrent(scope.current))
         scope.end()
         XCTAssertEqual(cleaned, 1)
+    }
+
+    /// Signed out without a connection: the web view keeps the cookie to end the session with, the app uses it no more.
+    func testASessionThePersonSignedOutOfIsNotUsed() async throws {
+        let data = WKWebsiteDataStore.nonPersistent()
+        await data.httpCookieStore.setCookie(cookie("auth-token", "signed-out"))
+        await AppSession(server: "https://unihub.example.com", scope: SessionScope(), cookieStore: data.httpCookieStore).signedOut()
+        // Also after the app has started again, and for a tick without its window.
+        let later = AppSession(server: "https://unihub.example.com", scope: SessionScope(), cookieStore: data.httpCookieStore)
+        do {
+            _ = try await later.request("GET", "/api/widgets")
+            XCTFail("The request went out")
+        } catch {
+            XCTAssertTrue(error is AppSession.Failure, "\(error)")
+        }
+        // The next sign-in is another session; the made-up host does not answer it.
+        await data.httpCookieStore.setCookie(cookie("auth-token", "signed-in-again"))
+        do { _ = try await later.request("GET", "/api/widgets") } catch { XCTAssertFalse(error is AppSession.Failure, "\(error)") }
     }
 
     func testNativeRequestsKeepNoCookiesAndFollowNoRedirect() async throws {

@@ -120,6 +120,14 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(snapshot.note(.calendar, at: at("2026-12-24T08:00:00Z")), nil)
     }
 
+    func testADayWithoutAMidnightEndsAtTheNextOne() throws {
+        // Cairo's clocks went from midnight to one o'clock that night.
+        var snapshot = try parsed()
+        snapshot.timeZone = "Africa/Cairo"
+        snapshot.generatedAt = at("2026-04-24T08:00:00Z")
+        XCTAssertEqual(snapshot.staleFrom(.tasks), at("2026-04-24T21:00:00Z"))
+    }
+
     func testARefusalIsOneLineAndAServerErrorKeepsWhatIsShown() throws {
         let now = at("2026-12-24T08:00:00Z")
         let lines: [(String, WidgetLine)] = [("MODULE_DISABLED", .moduleOff), ("TWO_FACTOR_REQUIRED", .twoFactor), ("APP_LOCK_REQUIRED", .appLock), ("SOMETHING_ELSE", .refused)]

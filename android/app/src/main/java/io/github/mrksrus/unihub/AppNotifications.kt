@@ -176,8 +176,8 @@ object AppNotifications {
     fun turnOn(context: Context, origin: String) {
         try {
             if (!serverOffers(origin)) throw Problem(context.getString(R.string.notifications_server_too_old))
-            val session = AppSession.cookie(origin) ?: throw Problem(context.getString(R.string.notifications_sign_in_first))
-            val current = Current { AppSession.sessionOf(AppSession.cookie(origin)) == AppSession.sessionOf(session) }
+            val session = AppSession.cookie(context, origin) ?: throw Problem(context.getString(R.string.notifications_sign_in_first))
+            val current = Current { AppSession.sessionOf(AppSession.cookie(context, origin)) == AppSession.sessionOf(session) }
             val user = signedInUser(context, origin, session, current) ?: throw Problem(context.getString(R.string.notifications_sign_in_first))
             // New keys each time it is turned on.
             register(context, origin, session, user, current)
@@ -198,10 +198,10 @@ object AppNotifications {
     /** Stops notifications for the signed-in user on this phone, and tells the server when it can. */
     fun turnOff(context: Context, origin: String) {
         val device = device(context, origin)
-        val session = AppSession.cookie(origin)
+        val session = AppSession.cookie(context, origin)
         var user = device?.user
         if (session != null) {
-            val current = Current { AppSession.sessionOf(AppSession.cookie(origin)) == AppSession.sessionOf(session) }
+            val current = Current { AppSession.sessionOf(AppSession.cookie(context, origin)) == AppSession.sessionOf(session) }
             try {
                 user = signedInUser(context, origin, session, current) ?: user
                 if (device != null && device.user == user) {
@@ -219,7 +219,7 @@ object AppNotifications {
 
     /** The page's view of this phone for the signed-in user. Blocks; call off the main thread. */
     fun currentState(context: Context, origin: String): JSONObject {
-        val session = AppSession.cookie(origin)
+        val session = AppSession.cookie(context, origin)
         val user = try {
             session?.let { signedInUser(context, origin, it, Current { true }) }
         } catch (_: Exception) {
@@ -260,7 +260,7 @@ object AppNotifications {
 
     /** Whether to ask: the server sends them and the signed-in user has not turned them on here. Blocks. */
     fun canOffer(context: Context, origin: String): Boolean = try {
-        val session = AppSession.cookie(origin)
+        val session = AppSession.cookie(context, origin)
         val user = session?.let { signedInUser(context, origin, it, Current { true }) }
         user != null && !enabled(context, origin, user) && serverOffers(origin)
     } catch (_: Exception) {
