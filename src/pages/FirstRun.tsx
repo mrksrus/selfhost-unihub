@@ -7,7 +7,7 @@ import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useSecretMutation } from '@/hooks/use-secret-mutation';
 import { hasCode } from '@/lib/api-error';
 import {
-  dismissLastRestore, finishFirstRun, pollRestore, serverAnswers, firstRunQueryKey, instanceBackupQueryKey, instanceBackupQueryOptions, pastedKeyFingerprint, restoreQueryKey, restoreStatus, shortFingerprint, startRestore,
+  dismissLastRestore, finishFirstRun, pollRestore, firstRunQueryKey, instanceBackupQueryKey, instanceBackupQueryOptions, pastedKeyFingerprint, restoreQueryKey, restoreStatus, shortFingerprint, startRestore,
   type InstanceRestoreCandidate,
 } from '@/lib/instance-backup-api';
 import { Button } from '@/components/ui/button';
@@ -33,7 +33,7 @@ const formatBytes = (bytes: number) => bytes < 1024 ** 3 ? `${Math.max(1, Math.r
 const candidateLine = (candidate: InstanceRestoreCandidate) =>
   t('{day} · UniHub {version} · {size} · key {key}…', { day: formatDay(candidate.created_at), version: candidate.app_version, size: formatBytes(candidate.size_bytes), key: shortFingerprint(candidate.key_fingerprint) });
 
-type Phase = 'form' | 'checking' | 'restoring' | 'restarting';
+type Phase = 'form' | 'checking' | 'restoring';
 
 export default function FirstRun() {
   const { signOut } = useAuth();
@@ -41,7 +41,7 @@ export default function FirstRun() {
   const client = useQueryClient();
   const id = useId();
   const [phase, setPhase] = useState<Phase>('form');
-  const status = useQuery({ queryKey: restoreQueryKey, queryFn: ({ signal }) => restoreStatus(signal), enabled: phase === 'form', retry: false });
+  const status = useQuery({ queryKey: restoreQueryKey, queryFn: ({ signal }) => restoreStatus(signal), enabled: phase === 'form', retry: 1 });
   const candidates = status.data?.candidates ?? [];
   const [chosen, setChosen] = useState<string | null>(null);
   const candidate = candidates.find(entry => entry.file_name === chosen && entry.restorable) ?? null;
@@ -74,24 +74,21 @@ export default function FirstRun() {
   });
   const dismiss = useSessionMutation({ mutationFn: dismissLastRestore, onSuccess: () => { void client.invalidateQueries({ queryKey: restoreQueryKey }); } });
 
-  // After the start: the check, then the restore (every request but /api/version answers 503), then the restart.
+  // After the start: the check, then the restore (every request answers 503), then the restart (no answer).
+  // Only the restored installation, which knows no session of this one, answers 401: then it is back.
   useEffect(() => {
     if (phase === 'form') return;
     let timer = 0;
     let stopped = false;
     const tick = async () => {
-      if (phase === 'restarting') {
-        // The restored installation has its own sessions: sign in with an account from the backup.
-        if (await serverAnswers()) { window.location.assign('/auth'); return; }
-      } else {
-        const answer = await pollRestore();
-        if (stopped) return;
-        if (answer.data?.state === 'failed') { setFailure(answer.data.error ?? t('The backup did not pass the check.')); setPhase('form'); return; }
-        if (answer.data?.state === 'restoring' || answer.code === 'RESTORE_IN_PROGRESS') { if (phase !== 'restoring') setPhase('restoring'); }
-        // Gone or signed out: the process ended after the restore (a quick one between two polls too).
-        else if (!answer.data) { setPhase('restarting'); return; }
-      }
-      if (!stopped) timer = window.setTimeout(() => { void tick(); }, POLL_MS);
+      const answer = await pollRestore();
+      if (stopped) return;
+      if (answer.status === 401) { window.location.assign('/auth'); return; }
+      if (answer.data?.state === 'failed') { setFailure(answer.data.error ?? t('The backup did not pass the check.')); setPhase('form'); return; }
+      // The server restarted during the check: nothing was changed.
+      if (answer.data?.state === 'idle') { setPhase('form'); return; }
+      if (answer.data?.state === 'restoring' || answer.code === 'RESTORE_IN_PROGRESS') setPhase('restoring');
+      timer = window.setTimeout(() => { void tick(); }, POLL_MS);
     };
     timer = window.setTimeout(() => { void tick(); }, POLL_MS);
     return () => { stopped = true; window.clearTimeout(timer); };

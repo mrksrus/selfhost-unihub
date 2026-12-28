@@ -126,10 +126,8 @@ export const restoreStatus = async (signal?: AbortSignal) => {
   if (!answer) throw new Error(t('The server did not answer with the restore.'));
   return answer;
 };
-/** The restore while it runs, unwrapped: 503 RESTORE_IN_PROGRESS while the installation is replaced, no answer while it restarts. */
+/** The restore while it runs, unwrapped: 503 RESTORE_IN_PROGRESS while the installation is replaced, no answer while it restarts, then 401. */
 export const pollRestore = () => api.get<InstanceRestoreStatus>('/admin/instance-backup/restore');
-/** The server answers again (GET /api/version is public and is answered during a restore too). */
-export const serverAnswers = async () => !(await api.get('/version')).error;
 /** "Start with an empty installation": the first run ends and the server makes its backup key. */
 export const finishFirstRun = () => post<InstanceBackupStatus>('/admin/instance-backup/first-run/done', {}, t('The server did not answer with the instance backup status.'));
 /** Checks the whole file with the key, then replaces this installation and restarts (202). */

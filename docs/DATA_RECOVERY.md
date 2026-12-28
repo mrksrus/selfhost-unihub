@@ -299,8 +299,10 @@ for the backup key and the administrator's password.
    dropped and the backup is restored.
 3. The outcome goes to `.last-restore.json` in the backup folder and the
    server process exits. The restart policy starts the restored installation,
-   which runs the upgrades of an older backup. The page waits for the server
-   and opens the sign-in page: sign in with an account from the backup.
+   which runs the upgrades of an older backup. The page keeps asking for the
+   restore's state, also after an answer that is lost, and opens the sign-in
+   page once the restored server answers (401: it knows no session of the new
+   installation): sign in with an account from the backup.
 
 After a failure in step 2 the database is empty again and the next start is a
 first start; the first-run page and Admin › Backups show "The restore of

@@ -50,6 +50,9 @@ Fixes for accounts, groups and Admin.
   **Old personal backups**.
 - With **Include synced mail** off, a backup is no longer refused for lack of
   space because of the mail it leaves out.
+- Restoring a backup on a new installation no longer opens the sign-in page
+  before the server is back when one request is lost, and a first request that
+  fails is asked again.
 
 ## 0.49.2 Calendar and ToDo
 

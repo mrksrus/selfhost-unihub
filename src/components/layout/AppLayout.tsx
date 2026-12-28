@@ -83,7 +83,7 @@ const AppLayout = () => {
   const owner = user?.role === 'owner' && !isOffline;
   const firstRunKnown = start && start.user.id === user?.id ? start.first_run === true : undefined;
   const firstRun = useQuery({ queryKey: firstRunQueryKey, queryFn: async ({ signal }) => (await fetchInstanceBackup(signal)).first_run,
-    enabled: owner && firstRunKnown === undefined, initialData: owner ? firstRunKnown : undefined, staleTime: Infinity, retry: false });
+    enabled: owner && firstRunKnown === undefined, initialData: owner ? firstRunKnown : undefined, staleTime: Infinity, retry: 1 });
   // These stay mounted while the app is locked: an upload must not stop, and
   // notifications keep being checked.
   useBackgroundNotificationChecks();
