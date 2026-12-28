@@ -31,11 +31,11 @@ import {
 } from '@/components/ui/alert-dialog';
 import type { MailAccount } from '@/lib/mail-api';
 import type { AttachmentUpload, MailCompose } from '@/hooks/use-mail-compose';
-import { formatAttachmentSize, getActiveRecipientSearchTerm } from '@/components/mail/mail-page-model';
+import { getActiveRecipientSearchTerm } from '@/components/mail/mail-page-model';
 import { joinRecipients, looksLikeAddress, recipientAddress, recipientChipLabel, splitRecipients } from '@/lib/recipient-chips';
 import { visibleHeight } from '@/lib/visible-area';
 import { t } from '@/i18n';
-import { formatPattern } from '@/i18n/format';
+import { formatPattern, formatBytes } from '@/i18n/format';
 
 type RecipientField = 'to' | 'cc' | 'bcc';
 
@@ -784,7 +784,7 @@ const fileTypeLabel = (filename: string) => {
 function AttachmentChip({ name, size, state, onRemove, onRetry }: {
   name: string; size: number; state: FileState; onRemove: () => void; onRetry: () => void;
 }) {
-  const sizeText = formatAttachmentSize(size);
+  const sizeText = formatBytes(size);
   return (
     <li className="shrink-0">
       <DropdownMenu>
@@ -921,7 +921,7 @@ function ComposeAttachmentsSection({ compose, inputId, className }: { compose: M
             <div key={attachment.id} className="flex items-center justify-between gap-2 rounded-row bg-muted px-3 py-2">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{attachment.filename}</p>
-                <p className="text-xs text-muted-foreground">{formatAttachmentSize(attachment.size_bytes)}</p>
+                <p className="text-xs text-muted-foreground">{formatBytes(attachment.size_bytes)}</p>
               </div>
               <Button
                 type="button"
@@ -939,7 +939,7 @@ function ComposeAttachmentsSection({ compose, inputId, className }: { compose: M
             <div key={id} className="flex items-center justify-between gap-2 rounded-row bg-muted px-3 py-2">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{file.name}</p>
-                <p className="text-xs text-muted-foreground">{formatAttachmentSize(file.size)}</p>
+                <p className="text-xs text-muted-foreground">{formatBytes(file.size)}</p>
               </div>
               <Button
                 type="button"

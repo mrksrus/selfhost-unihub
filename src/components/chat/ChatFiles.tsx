@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, FileText, Loader2, Pause, Play, Share2, SquareArrowOutUpRight } from 'lucide-react';
 import type { ChatEngine, ChatThreadFile } from '@/lib/chat/types';
-import { formatBytes } from '@/lib/recording-format';
 import { appHandsOverFiles, type AppHandOver } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { AUDIO, isPdf, pictureType, useChatFile, useObjectUrl, useSaveFile } from '@/components/chat/chat-files';
 import { clock } from '@/components/chat/chat-state';
 import { t } from '@/i18n';
+import { formatBytes } from '@/i18n/format';
 
 interface FileProps { engine: ChatEngine; messageId: string; file: ChatThreadFile }
 

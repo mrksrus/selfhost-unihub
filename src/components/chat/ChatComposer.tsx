@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Keyb
 import { Check, FileText, Mic, Paperclip, SendHorizontal, Trash2, X } from 'lucide-react';
 import type { ChatFileToSend, ChatMember, ChatThreadMessage } from '@/lib/chat/types';
 import { MAX_VOICE_SECONDS, useVoiceCapture } from '@/hooks/use-voice-capture';
-import { formatBytes } from '@/lib/recording-format';
 import { usePolicies } from '@/hooks/use-policies';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -10,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { pictureType, useObjectUrl } from '@/components/chat/chat-files';
 import { MAX_MESSAGE_LENGTH, clock, textParts } from '@/components/chat/chat-state';
 import { t } from '@/i18n';
-import { formatNumber } from '@/i18n/format';
+import { formatNumber, formatBytes } from '@/i18n/format';
 
 // The people a message can name for a notification.
 const MAX_MENTIONS = 20;

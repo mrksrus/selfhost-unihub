@@ -2,9 +2,9 @@ import type { MouseEvent } from 'react';
 import { Download, Paperclip } from 'lucide-react';
 import type { EmailAttachment } from '@/lib/mail-api';
 import { useAttachmentDownload } from '@/hooks/use-attachment-download';
-import { formatAttachmentSize } from '@/components/mail/mail-page-model';
 import { Button } from '@/components/ui/button';
 import { t } from '@/i18n';
+import { formatBytes } from '@/i18n/format';
 
 /**
  * The attachments of a message. A row opens the attachment (`onOpen`) or, when
@@ -30,7 +30,7 @@ export function AttachmentList({ attachments, onOpen }: { attachments: EmailAtta
                 <Paperclip aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-foreground">{attachment.filename}</span>
-                  <span className="block text-xs text-muted-foreground">{attachment.content_type} · {formatAttachmentSize(attachment.size_bytes)}</span>
+                  <span className="block text-xs text-muted-foreground">{attachment.content_type} · {formatBytes(attachment.size_bytes)}</span>
                 </span>
               </button>
               <Button type="button" variant="ghost" size="icon" className="mr-1 shrink-0" aria-label={t('Download {filename}', { filename: attachment.filename })} title={t('Download')} onClick={save}>

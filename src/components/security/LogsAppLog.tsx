@@ -22,9 +22,8 @@ import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settin
 import { LogTable } from '@/components/security/LogTable';
 import { FilterSelect, usePersonOptions } from '@/components/security/SecurityEvents';
 import { cn } from '@/lib/utils';
-import { formatFixed } from '@/components/admin/person-words';
 import { t, tc, tn } from '@/i18n';
-import { formatDate } from '@/i18n/format';
+import { formatDate, formatBytes } from '@/i18n/format';
 
 // The level chips, each the set of levels it asks the server for.
 const LEVELS = [['error', t('Errors')], ['error,warn', t('Errors and warnings')], ['error,warn,info', t('Everything but debug')], ['error,warn,info,debug', t('Everything')]] as const;
@@ -42,7 +41,6 @@ const NO_SETTINGS = t('Only an administrator who may change server settings chan
 const QUICK_DAYS = 7;
 const MAX_TEXT = 100;
 
-const size = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${formatFixed(bytes / 1024 / 1024)} MB`;
 const dayName = (day: string) => formatDate(new Date(`${day}T00:00:00Z`), { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 const lineTime = (iso: string) => formatDate(new Date(iso), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'UTC' });
@@ -123,7 +121,7 @@ export function LogsAppLog() {
           <SettingsRow label={t('Download a day')} htmlFor={`${id}-day`} description={t('The day\'s whole file, as the server wrote it.')}>
             <Select value={downloadDay} onValueChange={setChosenDay}>
               <SelectTrigger id={`${id}-day`} className="w-full sm:w-64"><SelectValue /></SelectTrigger>
-              <SelectContent>{days.map(entry => <SelectItem key={entry.day} value={entry.day}>{dayName(entry.day)} · {size(entry.bytes)}</SelectItem>)}</SelectContent>
+              <SelectContent>{days.map(entry => <SelectItem key={entry.day} value={entry.day}>{dayName(entry.day)} · {formatBytes(entry.bytes)}</SelectItem>)}</SelectContent>
             </Select>
             <Button variant="outline" onClick={() => download.mutate(downloadDay)} disabled={download.isPending}>
               {download.isPending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Download aria-hidden="true" />}{t('Download')}
@@ -174,9 +172,9 @@ export function LogsAppLog() {
                 )}
                 {/* A page can be short of its 200 lines: the server stops reading after 4 MB. */}
                 <p role="status" className="text-sm text-muted-foreground">
-                  {lines.hasNextPage ? tn('{count} line from {size} searched. Older lines are not searched yet.', '{count} lines from {size} searched. Older lines are not searched yet.', shown.length, { size: size(searched) })
-                    : from === to ? tn('{count} line from {size} searched, all of {day}.', '{count} lines from {size} searched, all of {day}.', shown.length, { size: size(searched), day: dayName(from) })
-                    : tn('{count} line from {size} searched, all of {from} to {to}.', '{count} lines from {size} searched, all of {from} to {to}.', shown.length, { size: size(searched), from: dayName(from), to: dayName(to) })}
+                  {lines.hasNextPage ? tn('{count} line from {size} searched. Older lines are not searched yet.', '{count} lines from {size} searched. Older lines are not searched yet.', shown.length, { size: formatBytes(searched) })
+                    : from === to ? tn('{count} line from {size} searched, all of {day}.', '{count} lines from {size} searched, all of {day}.', shown.length, { size: formatBytes(searched), day: dayName(from) })
+                    : tn('{count} line from {size} searched, all of {from} to {to}.', '{count} lines from {size} searched, all of {from} to {to}.', shown.length, { size: formatBytes(searched), from: dayName(from), to: dayName(to) })}
                 </p>
               </div>
             )}

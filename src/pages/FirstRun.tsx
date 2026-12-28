@@ -17,7 +17,7 @@ import { Label } from '@/components/ui/label';
 import { RadioRow } from '@/components/ui/radio';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { t } from '@/i18n';
-import { formatDate, formatNumber } from '@/i18n/format';
+import { formatDate, formatBytes } from '@/i18n/format';
 import { rich } from '@/i18n/rich';
 
 // The first run of a new installation (D267, D271): its owner, alone and
@@ -29,7 +29,6 @@ import { rich } from '@/i18n/rich';
 
 const POLL_MS = 2000;
 const formatDay = (iso: string) => formatDate(new Date(iso), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const formatBytes = (bytes: number) => bytes < 1024 ** 3 ? `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB` : `${formatNumber(bytes / 1024 ** 3, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} GB`;
 const candidateLine = (candidate: InstanceRestoreCandidate) =>
   t('{day} · UniHub {version} · {size} · key {key}…', { day: formatDay(candidate.created_at), version: candidate.app_version, size: formatBytes(candidate.size_bytes), key: shortFingerprint(candidate.key_fingerprint) });
 

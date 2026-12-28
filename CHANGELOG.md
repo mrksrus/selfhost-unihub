@@ -14,6 +14,7 @@ German texts, cut-off labels and wording. No database upgrade.
   is **Firma** in German, and the calendar account **Local Calendar** with its
   calendar **Default** are **Lokaler Kalender** and **Standard**. Nothing
   stored changes, and a calendar you named yourself keeps its name.
+- File sizes use your language's decimal sign everywhere: "17,5 MB" in German.
 
 ## 0.49.3 People, administration, backups and AI access
 

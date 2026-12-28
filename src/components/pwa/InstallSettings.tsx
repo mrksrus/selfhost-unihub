@@ -6,10 +6,10 @@ import { AndroidInstallSteps } from '@/components/pwa/AndroidInstallSteps';
 import { HomeScreenSteps, IosAppSteps } from '@/components/pwa/IosInstallSteps';
 import IphoneContactsSettings from '@/components/pwa/IphoneContactsSettings';
 import {
-  formatSize, installWebApp, isStandaloneDisplay, markInstalled, remindLater, useAndroidAppUpdate, useServerVersion, useWebInstallAvailable,
+  installWebApp, isStandaloneDisplay, markInstalled, remindLater, useAndroidAppUpdate, useServerVersion, useWebInstallAvailable,
 } from '@/lib/install-prompt';
 import { t } from '@/i18n';
-import { formatDate } from '@/i18n/format';
+import { formatDate, formatBytes } from '@/i18n/format';
 import { androidApp, appInstall, canInstallAndroidApp, canInstallIosApp, changeAppServer, downloadFromServer, iosApp, iosAppAsBrowser } from '@/lib/platform';
 
 /** The apps for this server: the Android app, the iPhone app and the web app, or, inside an app, its version and server. */
@@ -94,7 +94,7 @@ function InstallOffers() {
         <SettingsRow
           label={t('Android app')}
           description={onPhone
-            ? t('Version {versionName}, {size}.', { versionName: download.versionName, size: formatSize(download.size) })
+            ? t('Version {versionName}, {size}.', { versionName: download.versionName, size: formatBytes(download.size) })
             : t('For Android phones. Open UniHub in the phone’s browser to install it there.')}
         >
           {onPhone

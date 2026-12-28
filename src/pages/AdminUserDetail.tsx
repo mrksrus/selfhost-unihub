@@ -28,11 +28,12 @@ import { personAbilities, usePersonActions } from '@/components/admin/PersonActi
 import { PolicyNote } from '@/components/ui/policy-note';
 import { PersonAccount, PersonAiConnections, PersonDevices, PersonDirectory, PersonGroups, PersonOverview, PersonProfile } from '@/components/admin/PersonOrganisation';
 import { cn } from '@/lib/utils';
-import { formatDayTime, formatFixed } from '@/components/admin/person-words';
+import { formatDayTime } from '@/components/admin/person-words';
 import { usePeople } from '@/hooks/use-organisation';
 import { can } from '@/lib/permissions';
 import { AdminCalendarAccountDialog, AdminMailAccountDialog } from '@/components/admin/AdminAccountDialogs';
 import { t, tc, tn } from '@/i18n';
+import { formatBytes } from '@/i18n/format';
 
 // The person's own list labels sections from the server's capabilities; here the ids and status words are shown as written, in sentence case.
 const sentenceCase = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
@@ -53,7 +54,6 @@ const sentenceCase = (word: string) => word.charAt(0).toUpperCase() + word.slice
 // (useSecretMutation).
 
 const formatWhen = formatDayTime;
-const formatBytes = (bytes: number) => bytes < 1024 ** 2 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${formatFixed(bytes / 1024 ** 2)} MB`;
 const CLEAR_TARGETS: { module: AdminClearModule; label: string; question: (name: string) => string; consequence: string }[] = [
   { module: 'contacts', label: t('Contacts'), question: name => t('Delete all contacts of {name}?', { name }), consequence: t('Every contact in their list is deleted. Contacts in their bin stay until the bin is emptied, here under Bin.') },
   { module: 'calendar', label: t('Calendar and ToDo'), question: name => t('Delete all calendar and todo of {name}?', { name }), consequence: t('Every event and task of this person is deleted, with their calendars and calendar accounts. Events and tasks in their bin stay until the bin is emptied, here under Bin.') },
