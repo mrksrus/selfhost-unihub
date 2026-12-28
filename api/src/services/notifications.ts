@@ -16,7 +16,7 @@ import { appLockRequirementFor, defaultSettingValues, settingValues } from './se
 import { Msg, msg, s, tr, trMaybe, type Lang } from '../i18n';
 import { currentLanguage, userLanguage } from '../i18n/language';
 import { mailFolderRoles } from './mail-folders';
-import { resolveUserTimeZone, utcToZonedFields } from './calendar-ical';
+import { isValidTimeZone, resolveUserTimeZone, utcToZonedFields } from './calendar-ical';
 import { ROLE_PERMISSIONS } from '../security/permissions';
 import { twoFactorRequirement } from './sign-in-policies';
 import { NOTIFICATION_TRANSPORTS, getVapidKeys } from './notification-transports';
@@ -27,6 +27,7 @@ import {
   reminderMinutes,
   reminderKey,
   reminderIsCurrent,
+  reminderText,
   hash,
   normalizeSubscription,
 } from './notification-rules';
@@ -90,8 +91,6 @@ async function subscribe(userId: string, sessionToken: string | null, input: unk
     [sessionId, deviceId, subscription.keys.p256dh, subscription.keys.auth, userId, endpointHash]);
   const [owners] = await db.execute<RowDataPacket[]>('SELECT user_id FROM push_subscriptions WHERE endpoint_hash = ?', [endpointHash]);
   if (owners[0]?.user_id !== userId) throw badRequest('NOTIFICATION_DEVICE_FOREIGN', 'This device subscription belongs to another account. Disable and enable notifications again.');
-  // Marking this scan dirty includes old calendar entries for a newly subscribed device.
-  if (!existing.length) await db.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
   return { subscribed: true };
 }
 async function unsubscribe(userId: string, endpoint: unknown) {
@@ -186,7 +185,7 @@ interface MailSource extends RowDataPacket {
   id: string; subject: string | null; from_name: string | null; from_address: string | null; folder: string;
   mail_account_id: string | null; folder_id: string | null; special_use: string | null;
 }
-type CalendarSource = RowDataPacket & { id: string; user_id: string; calendar_id: string | null; title: string | null; start_time: unknown;
+type CalendarSource = RowDataPacket & { id: string; user_id: string; calendar_id: string | null; title: string | null; start_time: unknown; all_day?: boolean | number | null; all_day_zone?: unknown;
   reminders?: unknown; reminder_minutes?: unknown; todo_status: string; is_visible: boolean | number | null; is_todo_only: boolean | number };
 
 // The values of the record a source names; where it names none (or one that
@@ -218,11 +217,15 @@ async function mailLevel(userId: string, email: MailSource, connection: SqlExecu
   if (settings.quiet_hours_enabled && await inQuietHours(userId, settings.quiet_hours_start, settings.quiet_hours_end, connection)) return null;
   return settings.notify_detail;
 }
+// The zone the person saved; null when their devices' own applies, which the server does not know.
+async function zoneOf(userId: string, connection: SqlExecutor) {
+  const [[user]] = await connection.execute<RowDataPacket[]>('SELECT timezone FROM users WHERE id = ?', [userId]);
+  return isValidTimeZone(user?.timezone) ? user.timezone : null;
+}
 // Minutes after midnight in the person's time zone; an end before the start
 // runs over midnight. Checked again at delivery, so a held one is dropped.
 async function inQuietHours(userId: string, start: number, end: number, connection: SqlExecutor) {
-  const [[user]] = await connection.execute<RowDataPacket[]>('SELECT timezone FROM users WHERE id = ?', [userId]);
-  const { hour, minute } = utcToZonedFields(Date.now(), resolveUserTimeZone(user?.timezone));
+  const { hour, minute } = utcToZonedFields(Date.now(), resolveUserTimeZone(await zoneOf(userId, connection)));
   const now = hour * 60 + minute;
   return start <= end ? now >= start && now < end : now >= start || now < end;
 }
@@ -380,12 +383,15 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   }),
   calendar: newCalendarItem(s('New Calendar Event')),
   todo: newCalendarItem(s('New ToDo')),
-  reminder: defineSourceKind<CalendarSource>({
-    module: 'calendar', load: loadCalendarEvent, level: calendarLevel,
+  reminder: defineSourceKind<CalendarSource & { zone: string | null }>({
+    module: 'calendar', level: calendarLevel,
+    load: async (userId, eventId, connection) => {
+      const event = await loadCalendarEvent(userId, eventId, connection);
+      return event && { ...event, zone: await zoneOf(userId, connection) };
+    },
     matches: (event, payload, now) => reminderIsCurrent(event, payload, now),
     render: {
-      full: (event, payload, lang) => ({ title: String(event.title || ''),
-        body: tr(lang, Number(payload.reminderMinutes) === 0 ? 'Event is starting now' : msg`Event starts in ${Number(payload.reminderMinutes)} minutes`) }),
+      full: (event, payload, lang) => ({ title: String(event.title || ''), body: reminderText(event, Number(payload.reminderMinutes), event.zone, lang) }),
       none: (event, _payload, lang) => ({ title: tr(lang, event.is_todo_only ? 'ToDo reminder' : 'Event reminder'), body: '' }),
     },
     expiresAt: (event, payload) => new Date(asUtcDate(event.start_time).getTime() - Number(payload.reminderMinutes) * 60000 + REMINDER_GRACE_MS),
@@ -719,43 +725,46 @@ async function enqueueTestNotification(userId: string, endpoint: unknown) {
   finally { connection.release(); }
 }
 
-async function reconcileReminders(connection: PoolConnection, now: Date, activeRestores: BlockedModules = new Map()) {
+// Reads a little back: a write's transaction may commit after the pass that covered its time.
+const REMINDER_SCAN_OVERLAP_MS = 10 * 1000;
+// Schedules the reminders of the events written since the last scan, for
+// everyone. Whether the person has Calendar on, a device, the calendar shown
+// and still in reach is asked when a reminder is due, so none of those needs a
+// new scan. A raised reminder_revision asks for one of all coming events.
+async function reconcileReminders(connection: PoolConnection, now: Date) {
   const [settings] = await connection.execute<RowDataPacket[]>('SELECT last_reminder_scan_at, reminder_revision, scanned_revision FROM notification_config WHERE id = 1');
   const revision = settings[0]?.reminder_revision || 0;
   const scanAt = revision === (settings[0]?.scanned_revision || 0) ? settings[0]?.last_reminder_scan_at : null;
-  const [events] = await connection.execute<(RowDataPacket & { id: string; user_id: string; start_time: unknown; reminders?: unknown; reminder_minutes?: unknown; todo_status: string; is_visible: boolean | number })[]>(`SELECT e.*, c.is_visible FROM calendar_events e
-    LEFT JOIN calendar_calendars c ON c.id = e.calendar_id
-    WHERE (EXISTS (SELECT 1 FROM push_subscriptions p JOIN sessions s ON s.id = p.session_id AND s.user_id = p.user_id WHERE p.user_id = e.user_id AND s.expires_at > UTC_TIMESTAMP())
-      OR EXISTS (SELECT 1 FROM calendar_reminders cr WHERE cr.event_id = e.id OR cr.series_id = e.series_id))
-    ${scanAt ? 'AND e.updated_at >= ?' : 'AND e.start_time >= ?'}`, [scanAt ? new Date(asUtcDate(scanAt).getTime() - 2000) : new Date(now.getTime() - REMINDER_GRACE_MS)]);
+  const [events] = await connection.execute<(RowDataPacket & { id: string; user_id: string | null; start_time: unknown; reminders?: unknown; reminder_minutes?: unknown; todo_status: string })[]>(`SELECT id, user_id, series_id, start_time, reminders, reminder_minutes, todo_status
+    FROM calendar_events WHERE ${scanAt ? 'updated_at >= ?' : 'start_time >= ?'}`, [new Date(scanAt ? asUtcDate(scanAt).getTime() - REMINDER_SCAN_OVERLAP_MS : now.getTime() - REMINDER_GRACE_MS)]);
   await connection.beginTransaction();
   try {
     for (const event of events) {
-      if (event.user_id && activeRestores.get(event.user_id)?.has('calendar')) continue;
-      await connection.execute('DELETE FROM notification_reminders WHERE event_id = ?', [event.id]);
-      if (['done', 'cancelled'].includes(event.todo_status)) continue;
       const start = asUtcDate(event.start_time).getTime();
-      if (!Number.isFinite(start)) continue;
-      // Each person's own reminders (an event's row before its series'); the owner without any has the event's.
-      // Whether they still reach the calendar and have it on is asked when one is due.
-      const [own] = await connection.execute<RowDataPacket[]>('SELECT user_id, reminders FROM calendar_reminders WHERE event_id = ? OR series_id = ? ORDER BY event_id IS NULL',
-        [event.id, event.series_id ?? null]);
-      const people = new Map<string, typeof event>();
-      for (const row of own) if (!people.has(String(row.user_id))) people.set(String(row.user_id), { ...event, reminders: row.reminders, reminder_minutes: null });
-      if (event.user_id && !people.has(event.user_id) && event.is_visible !== 0 && event.is_visible !== false) people.set(event.user_id, event);
-      for (const [person, reminders] of people) {
-        for (const minutes of reminderMinutes(reminders)) {
-          const dueAt = start - minutes * 60000;
-          if (dueAt < now.getTime() - REMINDER_GRACE_MS) continue;
-          await connection.execute('INSERT INTO notification_reminders (event_id, user_id, minutes, due_at) VALUES (?, ?, ?, ?)', [event.id, person, minutes, new Date(dueAt)]);
+      const wanted: [string, number, Date][] = [];
+      if (!['done', 'cancelled'].includes(event.todo_status) && Number.isFinite(start)) {
+        // Each person's own reminders (an event's row before its series'); the owner without any has the event's.
+        const [own] = await connection.execute<RowDataPacket[]>('SELECT user_id, reminders FROM calendar_reminders WHERE event_id = ? OR series_id = ? ORDER BY event_id IS NULL',
+          [event.id, event.series_id ?? null]);
+        const people = new Map<string, typeof event>();
+        for (const row of own) if (!people.has(String(row.user_id))) people.set(String(row.user_id), { ...event, reminders: row.reminders, reminder_minutes: null });
+        if (event.user_id && !people.has(event.user_id)) people.set(event.user_id, event);
+        for (const [person, reminders] of people) {
+          for (const minutes of reminderMinutes(reminders)) {
+            const dueAt = start - minutes * 60000;
+            if (dueAt >= now.getTime() - REMINDER_GRACE_MS) wanted.push([person, minutes, new Date(dueAt)]);
+          }
         }
       }
+      await connection.execute(`DELETE FROM notification_reminders WHERE event_id = ? ${wanted.length ? `AND (user_id, minutes) NOT IN (${wanted.map(() => '(?, ?)').join(', ')})` : ''}`,
+        [event.id, ...wanted.flatMap(([person, minutes]) => [person, minutes])]);
+      // One already queued for this time stays queued: a device registered since is not sent it late.
+      for (const reminder of wanted) {
+        await connection.execute(`INSERT INTO notification_reminders (event_id, user_id, minutes, due_at) VALUES (?, ?, ?, ?)
+          ON DUPLICATE KEY UPDATE queued_at = IF(due_at = VALUES(due_at), queued_at, NULL), due_at = VALUES(due_at)`, [event.id, ...reminder]);
+      }
     }
-    // Keep the cursor before any skipped changes, including a restore that later
-    // fails or is cancelled. Other users' reminders can still be reconciled.
-    if (![...activeRestores.values()].some(sections => sections.has('calendar'))) {
-      await connection.execute('UPDATE notification_config SET last_reminder_scan_at = ?, scanned_revision = ? WHERE id = 1', [now, revision]);
-    }
+    await connection.execute('UPDATE notification_config SET last_reminder_scan_at = ?, scanned_revision = ? WHERE id = 1', [now, revision]);
     await connection.commit();
   } catch (error) { await connection.rollback(); throw error; }
 }
@@ -946,10 +955,9 @@ async function processNotificationJobs() {
     locked = Number(lock[0]?.acquired) === 1;
     if (!locked) return { skipped: true };
     const now = new Date();
-    await reconcileReminders(connection, now, await blockedBackgroundModulesByUser(connection));
+    await reconcileReminders(connection, now);
     const paused = await blockedBackgroundModulesByUser(connection);
-    const calendarUsers = [...paused].filter(([, modules]) => modules.has('calendar')).map(([userId]) => userId);
-    await connection.execute(`DELETE FROM notification_reminders WHERE due_at < ? ${calendarUsers.length ? `AND user_id NOT IN (${calendarUsers.map(() => '?').join(', ')})` : ''}`, [new Date(now.getTime() - REMINDER_GRACE_MS), ...calendarUsers]);
+    await connection.execute('DELETE FROM notification_reminders WHERE due_at < ?', [new Date(now.getTime() - REMINDER_GRACE_MS)]);
     await enqueueDueReminders(connection, now, await blockedBackgroundModulesByUser(connection));
     await enqueueSessionExpiryWarnings(connection);
     await enqueueStalledRecordingUploads(connection, await blockedBackgroundModulesByUser(connection));

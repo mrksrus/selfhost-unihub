@@ -215,15 +215,17 @@ type PointInput = ReturnType<typeof pointInput>;
  * its state, due day and assignee. `author`: the caller may change the point
  * (edit, or contribute on a point they added); otherwise only its assignee
  * changes its state or hands it back. A point that starts starts its task
- * (`point` carries its event_id and user_id). Answers who is to be told what.
+ * (`point` carries its event_id and user_id). A point of a done or cancelled
+ * `task` is closed with it: nobody takes it. Answers who is to be told what.
  */
-async function pointChanges(cx: SqlExecutor, userId: string, calendarId: string | null, point: Record<string, unknown>, input: PointInput, author: boolean) {
+async function pointChanges(cx: SqlExecutor, userId: string, calendarId: string | null, task: Record<string, unknown>, point: Record<string, unknown>, input: PointInput, author: boolean) {
+  const closed = !!Number(point.is_done) || task.todo_status === 'done' || task.todo_status === 'cancelled';
   // A claim takes the point (its task stays unassigned); a release frees the caller's own point in progress. Either refuses all of the write otherwise.
-  const takes = input.claim && await takesOnStart(cx, userId, calendarId, point.assignee_id, !!Number(point.is_done));
+  const takes = input.claim && await takesOnStart(cx, userId, calendarId, point.assignee_id, closed);
   const frees = input.release && releases(userId, point.assignee_id, !!Number(point.in_progress));
   const assignee = (point.assignee_id === userId || takes) && !author;
   if (!author && (!assignee || input.due !== undefined || (input.assignee && input.assignee.assigneeId !== null))) return null;
-  if (input.assignee?.ifFree) assertStillFree(point.assignee_id, input.assignee.assigneeId, !!Number(point.is_done));
+  if (input.assignee?.ifFree) assertStillFree(point.assignee_id, input.assignee.assigneeId, closed);
   const sets: string[] = [];
   const params: (string | number | null)[] = [];
   const notices: [Notice, string | null][] = [];
@@ -274,7 +276,7 @@ async function assigneeCandidates(userId: string, calendarId: string, query: str
   if (!needle) return { people };
   const seen = new Set(people.map(person => person.id));
   const offer = level === 'manage' ? 'share' : 'ask_owner';
-  for (const person of (await reachCandidates(userId, query, 'calendars.manage', await reachesAnyone(userId))).people) {
+  for (const person of (await reachCandidates(userId, query, 'calendars.manage', { wide: await reachesAnyone(userId) })).people) {
     if (!seen.has(person.id) && person.id !== userId && await isModuleEnabled(person.id, 'calendar') && !await seesList(person.id, calendarId)) people.push({ ...person, sees: false, offer });
   }
   return { people };

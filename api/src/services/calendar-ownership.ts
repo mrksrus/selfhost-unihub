@@ -102,12 +102,12 @@ async function handOver(cx: SqlExecutor, row: Row, to: string | null, actorId: s
   }
   await cx.execute('UPDATE calendar_event_subtasks s JOIN calendar_events e ON e.id = s.event_id SET s.user_id = ? WHERE e.calendar_id = ?', [to, row.id]);
   await cx.execute('UPDATE calendar_event_attendees t JOIN calendar_events e ON e.id = t.event_id SET t.user_id = ? WHERE e.calendar_id = ?', [to, row.id]);
-  await cx.execute('UPDATE calendar_events SET user_id = ? WHERE calendar_id = ?', [to, row.id]);
+  // Marks every row written, so the reminder scan reads them again.
+  await cx.execute('UPDATE calendar_events SET user_id = ?, updated_at = CURRENT_TIMESTAMP WHERE calendar_id = ?', [to, row.id]);
   await cx.execute('UPDATE bin_items SET user_id = ? WHERE calendar_id = ?', [to, row.id]);
   await moveCalendarSettings(cx, row.id, to);
   if (to) await setGrant(cx, calendar(row.id), { kind: 'user', id: to }, null, actorId);
   if (from) await setGrant(cx, calendar(row.id), { kind: 'user', id: from }, 'edit', actorId);
-  await cx.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
 }
 
 // The recipient's local account, made when they have none yet.

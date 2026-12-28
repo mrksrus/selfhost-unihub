@@ -221,6 +221,9 @@ export interface CalendarEvent extends Partial<TaskRankFields>, Partial<SharedEv
   start_time: string;
   end_time: string;
   all_day: boolean;
+  /** An all-day event's dates (YYYY-MM-DD, both inclusive), the same for everyone; absent where the server does not know the zone it was written in. */
+  start_date?: string;
+  end_date?: string;
   location: string | null;
   color: string;
   recurrence: string | null;
@@ -676,9 +679,28 @@ export function localDatetimeToIso(localValue: string, timeZone?: string | null)
   return new Date(localValue).toISOString();
 }
 
-/** When an event is, in words: "All day" or "09:00 to 10:00". */
-export const eventTimeRange = (event: Pick<CalendarEvent, 'all_day' | 'start_time' | 'end_time'>, timeZone?: string | null) => event.all_day ? t('All day')
-  : t('{start} to {end}', { start: formatEventTime(event.start_time, 'HH:mm', timeZone), end: formatEventTime(event.end_time, 'HH:mm', timeZone) });
+type EventTimes = Pick<CalendarEvent, 'all_day' | 'start_time' | 'end_time' | 'start_date' | 'end_date'>;
+
+/** The first and the last day an event stands on ('yyyy-MM-dd'): an all-day event's own dates, else the days in the person's zone; one that ends at midnight does not reach that day. */
+export function eventDays(event: EventTimes, timeZone?: string | null): { first: string; last: string } {
+  if (event.all_day && event.start_date && event.end_date) return { first: event.start_date, last: event.end_date };
+  const first = zonedDayTime(event.start_time, timeZone).day;
+  const last = zonedDayTime(new Date(new Date(event.end_time).getTime() - 1), timeZone).day;
+  return { first, last: last > first ? last : first };
+}
+
+/** An all-day event on these days as the server takes it: whole days in the person's zone, which it names. */
+export const allDayTimes = ({ first, last }: { first: string; last: string }, timeZone?: string | null) => ({
+  all_day: true, start_time: localDatetimeToIso(`${first}T00:00`, timeZone), end_time: localDatetimeToIso(`${last}T23:59`, timeZone), time_zone: timeZone?.trim() || browserTimeZone(),
+});
+
+/** When an event is, in words: "All day", "09:00 to 10:00", or with its days when it runs over several. */
+export function eventTimeRange(event: EventTimes, timeZone?: string | null) {
+  if (event.all_day) return t('All day');
+  const { first, last } = eventDays(event, timeZone);
+  const pattern = first === last ? 'HH:mm' : 'EEE d MMM HH:mm';
+  return t('{start} to {end}', { start: formatEventTime(event.start_time, pattern, timeZone), end: formatEventTime(event.end_time, pattern, timeZone) });
+}
 
 /**
  * Format a UTC ISO string for display, in the page's language. Uses timeZone if set, otherwise device local.

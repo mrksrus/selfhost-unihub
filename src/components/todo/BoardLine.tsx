@@ -49,7 +49,7 @@ export function BoardLine({ item, actions, timezone, me, drag, heading = false, 
   const menuButton = useRef<HTMLButtonElement>(null);
   const circle = useRef<HTMLButtonElement>(null);
   const titleButton = useRef<HTMLButtonElement>(null);
-  const menu = useAfterMenu();
+  const menu = useAfterMenu(menuButton);
   const [picker, setPicker] = useState<HTMLElement | null>(null);
   // A picker opened on a free item gives it only while it is still free, even after a refresh shows someone else.
   const freeAtOpen = useRef(false);
@@ -183,7 +183,8 @@ export function BoardLine({ item, actions, timezone, me, drag, heading = false, 
           </>}
         </DropdownMenuContent>
       </DropdownMenu>
-      {list && !overlay && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={item.assignee} onChoose={(person, share) => assignItem(actions, item, person, share, freeAtOpen.current)} />}
+      {list && !overlay && <AssigneePicker anchor={picker} fallback={menuButton} onClose={() => setPicker(null)} list={list} current={item.assignee}
+        onChoose={(person, share) => { if (refocus) refocus.current = { id: item.id, part: 'menu' }; assignItem(actions, item, person, share, freeAtOpen.current); }} />}
       {subtask && !overlay && <DueDayForm id={`line-${item.id}-due`} anchor={menuButton} draft={dueDraft} onDraft={setDueDraft} onSave={saveDue} />}
     </Line>
   );

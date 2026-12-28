@@ -201,6 +201,43 @@ describe('the board', () => {
     } finally { restore(); }
   });
 
+  it('gives the focus back to the line after a choice from its assign icon, also where the line moves to another card, and after its dialog closes', { timeout: 20_000 }, async () => {
+    const ben = { id: 'ben', name: 'Ben Example', sees: true };
+    let events = tasks;
+    vi.mocked(api.get).mockImplementation(async (path: string) => path === '/calendar/calendars' ? { data: { calendars: [list('team', 'Team')] } }
+      : path.includes('/assignees') ? { data: { people: [{ id: 'ben', full_name: 'Ben Example', email: 'ben@example.com', sees: true, offer: null }] } } : { data: { events } });
+    vi.mocked(api.put).mockImplementation(async () => { events = events.map(entry => entry.id === 'Write copy' ? { ...entry, assignee: ben } : entry); return { data: { event: events[0] } }; });
+    const menuOf = (title: string) => screen.getByRole('button', { name: `More actions for ${title}` });
+    for (const path of ['/todo?view=board&list=team', '/todo?view=board&list=team&by=person']) {
+      events = tasks;
+      mount(undefined, path);
+      const assign = await screen.findByRole('button', { name: 'Assign Write copy' });
+      assign.focus();
+      fireEvent.click(assign);
+      fireEvent.click(await screen.findByRole('option', { name: /Ben Example/ }));
+      await screen.findByRole('button', { name: 'Given to Ben Example' });
+      await waitFor(() => expect(document.activeElement).toBe(menuOf('Write copy')));
+      await fromMenu('Order prints', 'Open task');
+      fireEvent.click(within(await screen.findByRole('dialog', { name: 'Edit task' })).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(document.activeElement).toBe(menuOf('Order prints')));
+      cleanup();
+    }
+  });
+
+  it('offers the list being looked at for a new task, and the default where all lists are shown or the list takes no task without a date', async () => {
+    vi.mocked(api.get).mockImplementation(async (path: string) => path === '/calendar/calendars'
+      ? { data: { calendars: [{ ...list('team', 'Team'), default_for_tasks: true }, list('home', 'Home'), { ...list('work', 'Work'), account_provider: 'caldav', takes_undated_tasks: false }] } }
+      : { data: { events: [...tasks, task('Send report', { calendar_id: 'work' })] } });
+    for (const [chosen, offered] of [['&list=home', 'Home'], ['', 'Team'], ['&list=work', 'Team']]) {
+      mount(undefined, `/todo?view=board${chosen}`);
+      fireEvent.click(await screen.findByRole('button', { name: 'Add a task' }));
+      const dialog = await screen.findByRole('dialog', { name: 'New task' });
+      await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'List' })).toHaveTextContent(offered));
+      expect(within(dialog).queryByRole('status')).toBeNull();
+      cleanup();
+    }
+  });
+
   it('gives nobody a free line that a refresh shows with someone else while it is held over a person', async () => {
     const restore = measured();
     try {

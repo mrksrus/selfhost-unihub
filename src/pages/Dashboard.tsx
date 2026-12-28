@@ -4,7 +4,7 @@ import { LockedNotice } from '@/components/app-lock/LockedNotice';
 import { mailQueryKeys } from '@/lib/mail-api';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { addDays, endOfDay, startOfDay } from 'date-fns';
+import { addDays, endOfDay, parseISO, startOfDay } from 'date-fns';
 import { Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { api } from '@/lib/api';
@@ -13,10 +13,10 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
-import { calendarApi, calendarQueryKeys, formatEventTime, type CalendarEvent } from '@/lib/calendar-api';
+import { calendarApi, calendarQueryKeys, eventDays, formatEventTime, zonedDayTime, type CalendarEvent } from '@/lib/calendar-api';
 import { useTaskActions } from '@/hooks/use-task-actions';
 import { formatListDate } from '@/components/mail/mail-page-model';
-import { isOverdue, orderTasks, statusFor, taskState, taskWhen } from '@/lib/tasks';
+import { isOverdue, orderTasks, taskState, taskWhen, tickRefusal } from '@/lib/tasks';
 import { StateCircle } from '@/components/todo/TaskMarks';
 import type { ReactNode } from 'react';
 import { t, tc, tn } from '@/i18n';
@@ -40,17 +40,19 @@ function Section({ title, link, children }: { title: string; link?: { to: string
   );
 }
 
-/** One line of the schedule: time, calendar color, title. */
-function Slot({ event, timezone, label, now }: { event: CalendarEvent; timezone: string | null; label: string; now?: boolean }) {
+/** One line of the schedule on a `day`: time, calendar color, title. A start or an end on another day names it, as in Calendar. */
+function Slot({ event, timezone, day, label, now }: { event: CalendarEvent; timezone: string | null; day?: string; label?: string; now?: boolean }) {
+  const { first, last } = eventDays(event, timezone);
+  const time = (instant: string, its: string) => formatEventTime(instant, its === (day ?? first) ? 'HH:mm' : 'EEE HH:mm', timezone);
   return (
     <Link to={`/calendar?event=${encodeURIComponent(event.id)}`}
       className="grid grid-cols-[4.5rem_3px_1fr] items-stretch gap-3 rounded-row px-3 py-2.5 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-      <span className={cn('pt-0.5 text-sm tabular-nums', now ? 'font-semibold text-accent' : 'text-muted-foreground')}>{label}</span>
+      <span className={cn('pt-0.5 text-sm tabular-nums', now ? 'font-semibold text-accent' : 'text-muted-foreground')}>{label ?? (event.all_day ? t('All day') : time(event.start_time, first))}</span>
       <span aria-hidden="true" className="rounded-full" style={{ backgroundColor: event.color || 'hsl(var(--calendar-color))' }} />
       <span className="min-w-0">
         <span className="block truncate">{event.title}</span>
         <span className="block truncate text-sm text-muted-foreground">
-          {event.all_day ? t('All day') : t('Until {time}', { time: formatEventTime(event.end_time, 'HH:mm', timezone) })}{event.location ? `, ${event.location}` : ''}
+          {event.all_day ? t('All day') : t('Until {time}', { time: time(event.end_time, last) })}{event.location ? `, ${event.location}` : ''}
         </span>
       </span>
     </Link>
@@ -93,6 +95,12 @@ const Dashboard = () => {
     queryKey: calendarQueryKeys.list(taskFilters),
     queryFn: ({ signal }) => calendarApi.fetchEvents(taskFilters, signal),
   });
+  // A task's list says whether the person may move it and whether starting it takes it, as in ToDo.
+  const listsQuery = useQuery({
+    enabled: isEnabled('calendar') && showTasks && !calendarLocked,
+    queryKey: calendarQueryKeys.calendars,
+    queryFn: ({ signal }) => calendarApi.fetchCalendars(signal),
+  });
   const unreadEmailsQuery = useQuery({
     queryKey: mailQueryKeys.dashboardUnread,
     enabled: isEnabled('mail') && showMail && !mailLocked,
@@ -103,8 +111,11 @@ const Dashboard = () => {
     },
   });
 
-  const todayEvents = (todayEventsQuery.data ?? []).slice().sort((a, b) => Number(b.all_day) - Number(a.all_day) || a.start_time.localeCompare(b.start_time));
-  const nextEvents = (weekQuery.data ?? []).filter(event => !todayEvents.some(today => today.id === event.id)).slice(0, 5);
+  // The range asked for also meets an all-day event of the day before or after, written in another time zone.
+  const todayKey = zonedDayTime(now, timezone).day;
+  const isToday = (event: CalendarEvent) => { const { first, last } = eventDays(event, timezone); return first <= todayKey && todayKey <= last; };
+  const todayEvents = (todayEventsQuery.data ?? []).filter(event => !event.all_day || isToday(event)).sort((a, b) => Number(b.all_day) - Number(a.all_day) || a.start_time.localeCompare(b.start_time));
+  const nextEvents = (weekQuery.data ?? []).filter(event => !todayEvents.some(today => today.id === event.id) && !(event.all_day && eventDays(event, timezone).last < todayKey)).slice(0, 5);
   // Overdue first, then dated, then undated tasks, each in the person's own
   // order (the same rank ToDo uses, which is the date order until a task is
   // placed by hand).
@@ -152,8 +163,7 @@ const Dashboard = () => {
                     : <>
                       {todayEvents.length === 0 && <Note>{t('Nothing scheduled today.')}</Note>}
                       {todayEvents.map(event => (
-                        <Slot key={event.id} event={event} timezone={timezone} now={event.id === current?.id}
-                          label={event.all_day ? t('All day') : formatEventTime(event.start_time, 'HH:mm', timezone)} />
+                        <Slot key={event.id} event={event} timezone={timezone} day={todayKey} now={event.id === current?.id} />
                       ))}
                     </>}
                 </Section>
@@ -161,7 +171,7 @@ const Dashboard = () => {
                   <Section title={t('Next days')}>
                     {nextEvents.map(event => (
                       <Slot key={event.id} event={event} timezone={timezone}
-                        label={formatEventTime(event.start_time, event.all_day ? 'EEE d' : 'EEE HH:mm', timezone)} />
+                        label={event.all_day ? formatPattern(parseISO(eventDays(event, timezone).first), 'EEE d') : formatEventTime(event.start_time, 'EEE HH:mm', timezone)} />
                     ))}
                   </Section>
                 )}
@@ -177,11 +187,12 @@ const Dashboard = () => {
                     : <ul>
                       {shownTasks.map(task => {
                         const late = overdueTasks.includes(task);
+                        const list = listsQuery.data?.find(calendar => calendar.id === task.calendar_id);
                         return (
                           <li key={task.id} className="flex items-start gap-3 px-3 py-2.5">
                             {/* An event is answered in its calendar's colour; one without a calendar keeps the accent. */}
                             <StateCircle state={taskState(task)} title={task.title} color={task.calendar_id ? task.color : undefined}
-                              onState={next => actions.setStatus.mutate({ id: task.id, todo_status: statusFor(next) })} />
+                              disabled={listsQuery.isPending} reason={tickRefusal(task, list, user?.id)} onState={next => actions.moveItem({ task }, next, list)} />
                             <Link to={late ? '/todo?view=overdue' : '/todo'} className="min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
                               <span className="block truncate">{task.title}</span>
                               <span className={cn('block text-sm', late ? 'text-warning' : 'text-muted-foreground')}>

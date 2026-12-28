@@ -10,6 +10,7 @@ import { db } from '../state';
 import { currentLanguage } from '../i18n/language';
 import { clientError, conflict, forbidden, notFound } from '../http/errors';
 import { withTransaction } from '../services/transactions';
+import { allDayZone as knownZone, isValidTimeZone } from '../services/calendar-ical';
 import { idempotencyKey } from './mail-route-helpers';
 import { sourceEmailPresentSql, snapshotSourceEmail, sourceEmailLinkRefusal } from '../services/email-tasks';
 import {
@@ -117,8 +118,16 @@ async function afterPointWrite(userId: string, target: Target, eventId: string, 
 }
 const remindersOf = (body: Input) => Array.isArray(body.reminders) ? body.reminders : body.reminder_minutes == null ? [] : [body.reminder_minutes];
 
+/** The zone an all-day event's times in a request are midnights in: the one sent, else the person's; null when neither is known. */
+async function writtenZone(userId: string, body: Input) {
+  if (isValidTimeZone(body.time_zone)) return body.time_zone;
+  const [[user]] = await db.execute<RowDataPacket[]>('SELECT timezone FROM users WHERE id = ?', [userId]);
+  return isValidTimeZone(user?.timezone) ? user.timezone : null;
+}
+
 // The fields of an event change, checked; the reminders only when they are the event's (not the person's own).
-function eventFieldUpdates(body: Input, current: CalendarEvent, { remote, reminders }: { remote: boolean; reminders: boolean }) {
+// zone: writtenZone, for an all-day event's times.
+function eventFieldUpdates(body: Input, current: CalendarEvent, { remote, reminders, zone }: { remote: boolean; reminders: boolean; zone: string | null }) {
   const updates: string[] = [];
   const params: ExecuteValues[] = [];
   if (has(body, 'title')) {
@@ -150,9 +159,18 @@ function eventFieldUpdates(body: Input, current: CalendarEvent, { remote, remind
     params.push(resolvedEnd);
   }
 
+  const wasAllDay = !!Number(current.all_day);
+  const allDay = has(body, 'all_day') ? !!body.all_day : wasAllDay;
   if (has(body, 'all_day')) {
     updates.push('all_day = ?');
-    params.push(!!body.all_day);
+    params.push(allDay);
+  }
+  // Times sent again unchanged keep their zone: they are midnights where the event was written, not where it is edited.
+  const moved = resolvedStart !== toMysqlDatetime(current.start_time) || resolvedEnd !== toMysqlDatetime(current.end_time);
+  const allDayZone = knownZone({ all_day: allDay, all_day_zone: moved || !wasAllDay ? zone : current.all_day_zone }, parseDatetimeToMillis(resolvedStart));
+  if (startProvided || endProvided || (!remote && allDayZone !== (current.all_day_zone ?? null))) {
+    updates.push('all_day_zone = ?');
+    params.push(allDayZone);
   }
   if (has(body, 'location')) {
     updates.push('location = ?');
@@ -183,7 +201,7 @@ function eventFieldUpdates(body: Input, current: CalendarEvent, { remote, remind
   }
   const dateChanged = (startProvided && resolvedStart !== toMysqlDatetime(current.start_time))
     || (has(body, 'is_todo_only') && !!body.is_todo_only !== !!current.is_todo_only);
-  return { updates, params, resolvedStart, resolvedEnd, dateChanged };
+  return { updates, params, resolvedStart, resolvedEnd, dateChanged, allDayZone };
 }
 
 /**
@@ -195,7 +213,7 @@ function eventFieldUpdates(body: Input, current: CalendarEvent, { remote, remind
 async function updateReachedEvent(userId: string, target: { event: CalendarEvent; ownerId: string | null }, body: Input) {
   const { event, ownerId } = target;
   if (has(body, 'source_email_id')) return { error: 'A task keeps its email link in your own lists only.', status: 400 };
-  const fields = eventFieldUpdates(body, event, { remote: false, reminders: false });
+  const fields = eventFieldUpdates(body, event, { remote: false, reminders: false, zone: await writtenZone(userId, body) });
   if ('error' in fields) return fields;
   const { updates, params } = fields;
   const moveTo = has(body, 'calendar_id') && body.calendar_id !== event.calendar_id ? body.calendar_id || null : null;
@@ -235,12 +253,12 @@ async function updateSeriesEvent(userId: string, target: { event: CalendarEvent;
   if (body.is_todo_only) return { error: 'A repeating event has a date.', status: 400 };
   const scope = calendarSeries.seriesScope(body.scope);
   const ownReminders = (has(body, 'reminders') || has(body, 'reminder_minutes')) && await calendarShares.remindersAreOwn(db, userId, event);
-  const fields = eventFieldUpdates(body, event, { remote: false, reminders: !ownReminders });
+  const fields = eventFieldUpdates(body, event, { remote: false, reminders: !ownReminders, zone: await writtenZone(userId, body) });
   if ('error' in fields) return fields;
   if (has(body, 'calendar_id') && !body.calendar_id) return { error: 'Choose a calendar for this event.', status: 400 };
   const timed = has(body, 'start_time') || has(body, 'end_time') || has(body, 'all_day');
   const edits = await calendarSeries.changeSeriesEvent(userId, target, {
-    updates: fields.updates, params: fields.params, scope, repeat: body.repeat, timeZone: body.time_zone, attendees: body.attendees,
+    updates: fields.updates, params: fields.params, allDayZone: fields.allDayZone, scope, repeat: body.repeat, timeZone: body.time_zone, attendees: body.attendees,
     moveTo: has(body, 'calendar_id') && body.calendar_id !== event.calendar_id ? body.calendar_id! : null,
     color: has(body, 'color') ? body.color || '#2563eb' : undefined,
     ownReminders: ownReminders ? remindersOf(body) : undefined,
@@ -295,6 +313,7 @@ async function pushEventChanges(userId: string, event: CalendarEvent, body: Inpu
   for (const key of ['title', 'description', 'start_time', 'end_time', 'all_day', 'location', 'reminders', 'reminder_minutes']) {
     if (has(body, key)) changes[key] = values[key];
   }
+  if ('start_time' in changes || 'end_time' in changes || 'all_day' in changes) changes.all_day_zone = values.all_day_zone;
   try {
     const moving = has(body, 'calendar_id') && body.calendar_id && body.calendar_id !== event.calendar_id;
     if (moving) {
@@ -513,9 +532,6 @@ export = {
       if (updates.length) await db.execute(`UPDATE calendar_calendars SET ${updates.join(', ')} WHERE id = ? AND user_id = ?`, params);
       // The calendar's own colour is shown again (one the person had for it while it was shared with them).
       if (!remote && has(body, 'color')) await db.execute('UPDATE calendar_views SET color = NULL WHERE calendar_id = ? AND user_id = ?', [id, userId]);
-      if (Object.prototype.hasOwnProperty.call(body, 'is_visible')) {
-        await db.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
-      }
       // Showing, hiding and the primary mark are the person's own view, not a change people the calendar is shared with need to see.
       const fields = ['name', 'color', 'auto_todo_enabled'].filter(key => has(body, key) && !(key === 'name' && remote));
       if (fields.length) await recordActivity({ module: 'calendar', action: 'changed', itemType: 'calendar', ownerId: userId, itemId: id, resource: { kind: 'calendar', id }, details: { fields } });
@@ -554,7 +570,9 @@ export = {
       );
       const accountCalendarCount = Number(accountCalendarCountRows[0]?.count || 0);
       if (accountCalendarCount <= 1) {
-        return { error: 'Cannot delete the last calendar in this account. Delete the account instead.', status: 400 };
+        // The only local account cannot be deleted either.
+        const [[accounts]] = await db.execute<CountRow[]>("SELECT COUNT(*) AS count FROM calendar_accounts WHERE user_id = ? AND provider = 'local'", [userId]);
+        return { error: Number(accounts?.count) > 1 ? 'Cannot delete the last calendar in this account. Delete the account instead.' : 'Your last UniHub calendar cannot be deleted. Untick it to hide it.', status: 400 };
       }
 
       // The list and its events go to the bin together (bin-calendar.ts).
@@ -686,6 +704,7 @@ export = {
       }
 
       const eventId = crypto.randomUUID();
+      const allDayZone = all_day ? await writtenZone(userId, body) : null;
       let ownerId: string | null = userId;
       // A copy for a server is created holding the new item's lock, taken
       // before its row is visible: a move or edit of it waits until the copy
@@ -711,9 +730,9 @@ export = {
           }
           await connection.execute(
             `INSERT INTO calendar_events
-              (id, user_id, calendar_id, title, description, start_time, end_time, all_day, location, color, recurrence, reminder_minutes, reminders, is_todo_only,
+              (id, user_id, calendar_id, title, description, start_time, end_time, all_day, all_day_zone, location, color, recurrence, reminder_minutes, reminders, is_todo_only,
                source_email_id, source_email_json)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               eventId,
               ownerId,
@@ -723,6 +742,7 @@ export = {
               start,
               end,
               !!all_day,
+              allDayZone,
               location?.trim() || null,
               color || '#2563eb',
               recurrence || null,
@@ -803,7 +823,7 @@ export = {
       currentEvent.calendar_id_remote = isRemoteProvider(currentCalendar?.provider);
       // After a hand-over the owner may keep reminders of their own, which win.
       const ownReminders = (has(body, 'reminders') || has(body, 'reminder_minutes')) && await calendarShares.remindersAreOwn(db, userId, currentEvent);
-      const fields = eventFieldUpdates(body, currentEvent, { remote: !!currentEvent.calendar_id_remote, reminders: !ownReminders });
+      const fields = eventFieldUpdates(body, currentEvent, { remote: !!currentEvent.calendar_id_remote, reminders: !ownReminders, zone: await writtenZone(userId, body) });
       if ('error' in fields) return fields;
       const { updates, params, resolvedStart, resolvedEnd } = fields;
       if (Object.prototype.hasOwnProperty.call(body, 'calendar_id')) {
@@ -851,6 +871,7 @@ export = {
         start_time: resolvedStart,
         end_time: resolvedEnd,
         all_day: !!body.all_day,
+        all_day_zone: fields.allDayZone,
         location: body.location?.trim() || null,
         reminders: Array.isArray(body.reminders) ? body.reminders : null,
         reminder_minutes: body.reminder_minutes ?? null,
@@ -917,15 +938,12 @@ export = {
       const editor = !!level && calendarShares.atLeast(level, 'edit');
       if (!editor && !['done', 'in_progress', null].includes(todo_status!)) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
 
-      // Saving an edit or moving the time keeps a task in progress.
-      const updates = ["todo_status = IF(todo_status = 'in_progress' AND ? IN ('changed', 'time_moved'), todo_status, ?)"];
-      const params = [todo_status || null, todo_status || null];
-
-      if (todo_status === 'done') {
-        updates.push('done_at = NOW()');
-      } else {
-        updates.push('done_at = NULL');
-      }
+      // An edit or a new time leaves a task in progress, done or cancelled as it is. done_at first: it reads the state as it was.
+      const edited = todo_status === 'changed' || todo_status === 'time_moved';
+      const updates = edited
+        ? ["done_at = IF(todo_status = 'done', done_at, NULL)", "todo_status = IF(todo_status IN ('in_progress', 'done', 'cancelled'), todo_status, ?)"]
+        : [`done_at = ${todo_status === 'done' ? 'NOW()' : 'NULL'}`, 'todo_status = ?'];
+      const params = [todo_status || null];
 
       if (todo_status === 'time_moved' && (start_time || end_time)) {
         const currentStartMs = parseDatetimeToMillis(currentEvents[0].start_time);
@@ -952,24 +970,25 @@ export = {
           return { error: 'End time must be after start time', status: 400 };
         }
 
+        const movedZone = Number(target.event.all_day) ? await writtenZone(userId, body) : null;
         if (movedStart && movedEnd && !target.own) {
           // A calendar others share is UniHub's own: nothing to write back.
           if (movedStart !== toMysqlDatetime(target.event.start_time)) await taskOrder.clearRank(db, userId, id);
-          updates.push('start_time = ?', 'end_time = ?');
-          params.push(movedStart, movedEnd);
+          updates.push('start_time = ?', 'end_time = ?', 'all_day_zone = ?');
+          params.push(movedStart, movedEnd, movedZone);
         } else if (movedStart && movedEnd) {
           timeDecidedFor = await writebackIdentity(db, userId, id);
           const [[current]] = await db.execute<EventRow[]>('SELECT * FROM calendar_events WHERE id = ? AND user_id = ?', [id, userId]);
           if ((current.calendar_id || null) !== timeDecidedFor.calendarId) return clientError(eventChanged(), 'Failed to update todo status');
           const orderIdentity = await taskOrder.identityOf(db, userId, id);
           const writeback = await pushEventChanges(userId, current, { start_time: movedStart, end_time: movedEnd },
-            { start_time: movedStart, end_time: movedEnd });
+            { start_time: movedStart, end_time: movedEnd, all_day_zone: movedZone });
           if (writeback.error) return writeback;
           if (typeof writeback.objectId === 'string') timeDecidedFor.objectId = writeback.objectId;
           // "Move to another time" returns the task to its new date's place (D31).
           if (movedStart !== toMysqlDatetime(current.start_time)) await taskOrder.clearRank(db, userId, id, orderIdentity);
-          updates.push('start_time = ?', 'end_time = ?');
-          params.push(movedStart, movedEnd);
+          updates.push('start_time = ?', 'end_time = ?', 'all_day_zone = ?');
+          params.push(movedStart, movedEnd, movedZone);
         }
       }
 
@@ -1079,7 +1098,7 @@ export = {
         await cx.execute('INSERT INTO calendar_event_subtasks (id, event_id, user_id, title, is_done, position, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
           [subtaskId, eventId, ownerId, String(body.title).trim(), !!body.is_done, position, userId]);
         // The point is the caller's own: its team fields follow the update's rules.
-        const team = (await taskAssign.pointChanges(cx, userId, calendarId, { event_id: eventId, user_id: ownerId, is_done: Number(!!body.is_done), assignee_id: null, assigned_by: null }, input, true))!;
+        const team = (await taskAssign.pointChanges(cx, userId, calendarId, locked.event, { event_id: eventId, user_id: ownerId, is_done: Number(!!body.is_done), assignee_id: null, assigned_by: null }, input, true))!;
         if (team.sets.length) await cx.execute(`UPDATE calendar_event_subtasks SET ${team.sets.join(', ')} WHERE id = ?`, [...team.params, subtaskId]);
         return team.notices;
       });
@@ -1132,7 +1151,7 @@ export = {
         const editor = calendarShares.atLeast(locked.level, 'edit');
         const author = editor || (calendarShares.atLeast(locked.level, 'contribute') && point.created_by === userId);
         if ((!editor && has(body, 'position')) || (!author && has(body, 'title'))) return 'refused';
-        const team = await taskAssign.pointChanges(cx, userId, calendarId, point, input, author);
+        const team = await taskAssign.pointChanges(cx, userId, calendarId, locked.event, point, input, author);
         if (!team) return 'refused';
         const sets = [...updates, ...team.sets];
         if (sets.length) await cx.execute(`UPDATE calendar_event_subtasks SET ${sets.join(', ')} WHERE id = ? AND event_id = ? AND user_id <=> ?`, [...params, ...team.params, subtaskId, eventId, ownerId]);

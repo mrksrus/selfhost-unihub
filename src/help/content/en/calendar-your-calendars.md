@@ -13,7 +13,7 @@ search: second calendar, new calendar, change name, unhide, visible, invisible, 
 1. Open **Calendar**. On a phone, first tap **All calendars** or the calendar count under the page title.
 2. Press **⋯** beside **Local Calendar** and choose **Add a calendar**.
 
-![The ⋯ menu beside Local Calendar shows Add a calendar above Delete account.](img:calendar-your-calendars-menu)
+![The ⋯ menu beside Local Calendar shows Add a calendar above Delete account, which is greyed out on the only account.](img:calendar-your-calendars-menu)
 
 3. Enter a **Name**. You cannot change it later.
 4. Choose a **Color** and press **Create calendar**.
@@ -35,7 +35,8 @@ Press the two sliders, then **Delete calendar**, and **Delete calendar** again. 
 ### If it does not work
 
 - You want another name: a calendar of your own cannot be renamed, so your first one stays **Default**. Add a calendar with the name you want.
-- **Cannot delete the last calendar in this account. Delete the account instead.**: untick the calendar to hide it. On your only local account, **Delete account** is refused too, with **Cannot delete the last local calendar account**. On a further local account, it deletes the account with its calendars and their events for good.
+- **Your last UniHub calendar cannot be deleted. Untick it to hide it.**: untick the calendar, or add another one first.
+- **Cannot delete the last calendar in this account. Delete the account instead.**: untick the calendar to hide it. **Delete account** deletes the account with its calendars and their events for good.
 - No **Delete calendar**: a calendar from elsewhere, for example Google, is deleted at that service.
 
 Related: [Add, change or delete an event](help:calendar-add-event) · [Share a calendar](help:calendar-share) · [Get back something you deleted](help:account-bin)
@@ -56,7 +57,7 @@ Calendar › **⋯** beside the account › **Add a calendar**. A calendar's set
 ### Limits
 
 - No rename for a person's own calendar: its settings have no name field, so the first one stays "Default". Group and organisation calendars are renamed on the group's page or under Admin › Calendars, in **Name and color of <name>**.
-- The last calendar of an account: "Cannot delete the last calendar in this account. Delete the account instead."
-- **Delete account** is offered on every UniHub account, with "All its calendars and their events are deleted. This cannot be undone." The server refuses the last local account: "Could not remove the account" / "Cannot delete the last local calendar account". Most people have one local account, so a person's last own calendar cannot be deleted.
-- On any further local account, **Delete account** does what its text says.
+- The last calendar of a person's only local account: "Your last UniHub calendar cannot be deleted. Untick it to hide it." On a further local account: "Cannot delete the last calendar in this account. Delete the account instead."
+- **Delete account** is greyed out on a person's only local account: "Your only local account." Most people have only this one, so a person's last own calendar cannot be deleted.
+- On any further local account, **Delete account** asks "All its calendars and their events are deleted. This cannot be undone." and does so.
 - A server calendar: "Calendars of this account come from its server. Delete the calendar there, or remove the whole account here."

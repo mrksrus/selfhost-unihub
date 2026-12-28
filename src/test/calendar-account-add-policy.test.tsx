@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { useCalendarAccounts } from '@/hooks/use-calendar-accounts';
 import { usePolicy } from '@/hooks/use-policies';
+import { CalendarPanel } from '@/components/calendar/CalendarPanel';
 import { AddCalendarAccountDialog } from '@/components/calendar/CalendarAccountDialogs';
 import { mountSignedIn, policiesAnswer, stubBrowserApis } from './helpers/data-safety';
 
@@ -22,12 +23,20 @@ function Harness() {
   </>;
 }
 
+function Panel() {
+  const nothing = () => {};
+  return <CalendarPanel data={useCalendarAccounts()} shownIds={[]} onShow={nothing} layout={{ offered: null } as never} onStrips={nothing} onNewEvent={nothing} newInHeader={false}
+    onAddAccount={nothing} onAddCalendar={nothing} onCalendarSettings={nothing} onAccountCalendars={nothing} binOpen={false} onOpenBin={nothing} />;
+}
+
+let accounts: object[] = [];
 let policies = policiesAnswer();
 beforeEach(() => {
   stubBrowserApis();
   policies = policiesAnswer();
+  accounts = [];
   vi.mocked(api.get).mockImplementation(async (path: string) => {
-    if (path === '/calendar/accounts') return { data: { accounts: [] } };
+    if (path === '/calendar/accounts') return { data: { accounts } };
     if (path === '/calendar/calendars') return { data: { calendars: [] } };
     if (path === '/policies/effective') return policies;
     throw new Error(`unexpected GET ${path}`);
@@ -58,4 +67,22 @@ describe('adding a calendar account a rule refuses after discovery', () => {
     await waitFor(() => expect(screen.getByTestId('add-control')).toHaveTextContent(ADD));
     expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not add the calendar account', description: ADD }));
   });
+});
+
+// The server refuses to delete a person's last local account; one on a calendar server does not count.
+it('greys out Delete account with the reason on the only local account, and offers it once there are two', async () => {
+  const account = (id: string, provider: string) => ({ id, provider, display_name: id, provider_config: {}, capabilities: {}, is_active: true, sync_status: 'ok' });
+  const entry = async (name: string) => {
+    fireEvent.keyDown(await screen.findByRole('button', { name: `Actions for ${name}` }), { key: 'Enter' });
+    return screen.findByRole('menuitem', { name: /^Delete account/ });
+  };
+  accounts = [account('First', 'local'), account('Work server', 'caldav')];
+  mountSignedIn(<Panel />);
+  const only = await entry('First');
+  expect(only).toHaveAttribute('aria-disabled', 'true');
+  expect(only).toHaveTextContent('Your only local account.');
+  cleanup();
+  accounts = [account('First', 'local'), account('Second', 'local')];
+  mountSignedIn(<Panel />);
+  expect(await entry('First')).not.toHaveAttribute('aria-disabled');
 });

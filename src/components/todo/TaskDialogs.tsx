@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Loader2, Plus, X } from 'lucide-react';
 import { REMINDER_OPTIONS, isWriteTimeout, localDatetimeToIso, toDatetimeLocalValue, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
-import { defaultTaskList, isPlanned, listRefusal } from '@/lib/tasks';
+import { defaultTaskList, isPlanned, listRefusal, taskState } from '@/lib/tasks';
 import type { AssignTo, TaskActions } from '@/hooks/use-task-actions';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -20,10 +20,12 @@ type FormAssignee = (NonNullable<AssignTo> & { share?: boolean }) | null;
 const formAssignee = (person: AssignTo, share?: boolean): FormAssignee => person && { ...person, share };
 const emptyNewTask = { title: '', description: '', scheduled: false, start_time: '', end_time: '', location: '', calendar_id: '', assignee: null as FormAssignee };
 
-export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars = [] }: {
+export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars = [], listId = null }: {
   open: boolean; onOpenChange: (open: boolean) => void; actions: TaskActions; timezone: string | null;
   /** The person's lists and calendars, for the chooser; the server marks the default. */
   calendars?: CalendarCalendar[];
+  /** The list being looked at, chosen at first where it takes a task without a date. */
+  listId?: string | null;
 }) {
   const { toast } = useToast();
   const [form, setForm] = useState(emptyNewTask);
@@ -32,11 +34,13 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
   const defaultList = defaultTaskList(calendars);
   // The form is set when the dialog opens, never when the lists are fetched
   // again (another device may add a list while a title is being typed).
-  const latestLists = useRef(calendars);
-  latestLists.current = calendars;
+  const shown = calendars.find(calendar => calendar.id === listId);
+  const firstList = (shown && !listRefusal(shown, { undated: true }) ? shown : defaultList)?.id ?? '';
+  const latestFirst = useRef(firstList);
+  latestFirst.current = firstList;
   useEffect(() => {
     if (!open) return;
-    setForm({ ...emptyNewTask, calendar_id: defaultTaskList(latestLists.current)?.id ?? '' });
+    setForm({ ...emptyNewTask, calendar_id: latestFirst.current });
     setListNote(null);
   }, [open]);
   const chosen = calendars.find(calendar => calendar.id === form.calendar_id);
@@ -45,7 +49,7 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
   // blocked since gives way to the default, with a note, and nothing else changes.
   useEffect(() => {
     if (!open || calendars.length === 0) return;
-    if (!form.calendar_id) { if (defaultList) setForm(prev => ({ ...prev, calendar_id: defaultList.id })); return; }
+    if (!form.calendar_id) { if (firstList) setForm(prev => ({ ...prev, calendar_id: firstList })); return; }
     const current = calendars.find(calendar => calendar.id === form.calendar_id);
     const blocked = current ? listRefusal(current, { undated: !form.scheduled }) : null;
     if (current && !blocked) return;
@@ -53,7 +57,7 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
     if (!fallback) return;
     setForm(prev => ({ ...prev, calendar_id: fallback.id }));
     setListNote(current ? t('{name} no longer takes this task ({reason}); {other} is chosen instead.', { name: current.name, reason: lower(blocked!), other: fallback.name }) : t('The list chosen before is no longer available; {name} is chosen instead.', { name: fallback.name }));
-  }, [open, calendars, defaultList, form.calendar_id, form.scheduled]);
+  }, [open, calendars, defaultList, firstList, form.calendar_id, form.scheduled]);
   // Taking the time away from a task in a server calendar sends it back to the default list.
   const setScheduled = (scheduled: boolean) => setForm(prev => {
     const current = calendars.find(calendar => calendar.id === prev.calendar_id);
@@ -156,6 +160,15 @@ export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
   const [form, setForm] = useState({ title: '', description: '', start_time: '', end_time: '', all_day: false, location: '', reminders: [0] as number[], assignee: null as FormAssignee });
   // Filled while rendering a newly opened task, so the dialog never shows an empty form first.
   const [formTask, setFormTask] = useState<CalendarEvent | null>(null);
+  // The focus goes back to the menu the dialog was opened from; a new date draws the row anew in its section, so its menu is looked up there.
+  const edited = useRef('');
+  if (task) edited.current = task.id;
+  const opener = useRef<Element | null>(null);
+  const back = (event: Event) => {
+    event.preventDefault();
+    const target = opener.current?.isConnected ? opener.current : document.getElementById(`task-${edited.current}`)?.querySelector('[aria-haspopup="menu"]');
+    (target as HTMLElement | null | undefined)?.focus();
+  };
   if (task !== formTask) {
     setFormTask(task);
     if (task) setForm({
@@ -177,10 +190,10 @@ export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
   };
   return (
     <Dialog open={!!task} onOpenChange={open => { if (!open) onClose(); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto" onOpenAutoFocus={() => { opener.current = document.activeElement; }} onCloseAutoFocus={back}>
         <DialogHeader>
           <DialogTitle>{t('Edit task')}</DialogTitle>
-          <DialogDescription>{t('Saving marks the task as changed.')}</DialogDescription>
+          <DialogDescription>{task && taskState(task) !== 'open' ? t('Saving keeps the task\'s state.') : t('Saving marks the task as changed.')}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">

@@ -1,4 +1,4 @@
-import { useContext, useRef, useState } from 'react';
+import { useContext, useRef, useState, type RefObject } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Check, UserX } from 'lucide-react';
 import { AuthContext } from '@/contexts/auth-context';
@@ -84,14 +84,15 @@ function People({ list, current, onChoose }: Choice) {
  * searching people within reach who do not see it yet (the server says
  * whether the person may share it with them), and Nobody last. A popover by the
  * control that opened it (`anchor`, null while closed) with a mouse, a bottom
- * sheet on a phone; focus returns to that control.
+ * sheet on a phone; focus returns to that control, or to `fallback` where the
+ * choice took it away (a person's initials give way to the assign icon).
  */
-export function AssigneePicker({ anchor, onClose, onChoose, ...choice }: Omit<Choice, 'onChoose'> & { anchor: HTMLElement | null; onClose: () => void; onChoose: Choice['onChoose'] }) {
+export function AssigneePicker({ anchor, fallback, onClose, onChoose, ...choice }: Omit<Choice, 'onChoose'> & { anchor: HTMLElement | null; fallback?: RefObject<HTMLElement>; onClose: () => void; onChoose: Choice['onChoose'] }) {
   const phone = useIsMobile();
   // The control is still needed once `anchor` is null again: the picker closes by it, and focus goes back to it.
   const opener = useRef(anchor);
   if (anchor) opener.current = anchor;
-  const back = (event: Event) => { event.preventDefault(); opener.current?.focus(); };
+  const back = (event: Event) => { event.preventDefault(); (opener.current?.isConnected ? opener.current : fallback?.current)?.focus(); };
   const people = <People {...choice} onChoose={(person, share) => { onClose(); onChoose(person, share); }} />;
   if (phone) return (
     <Sheet open={!!anchor} onOpenChange={open => { if (!open) onClose(); }}>

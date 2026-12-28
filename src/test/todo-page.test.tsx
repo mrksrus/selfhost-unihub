@@ -31,6 +31,7 @@ function mount(path = '/todo') {
 }
 
 beforeEach(() => {
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path.startsWith('/calendar/events')) return { data: { events: tasks } };
     if (path === '/calendar/calendars') return { data: { calendars: [] } };
@@ -71,6 +72,49 @@ describe('ToDo', () => {
     expect(await screen.findByRole('radio', { name: /^Errands/ })).toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: /^Office hours/ })).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'All lists' })).toBeChecked();
+  });
+
+  it('scrolls to the task a link names, and to the next date of a repeating task for one of its later dates', async () => {
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function () { scrolled.push((this as Element).id); };
+    try {
+      const watering = (id: string, days: number) => task(id, { series_key: 'watering', start_time: iso(days * 24 * hour), end_time: iso(days * 24 * hour + hour) });
+      vi.mocked(api.get).mockImplementation(async (path: string) => path.startsWith('/calendar/events') ? { data: { events: [...tasks, watering('week-1', 7), watering('week-2', 14)] } } : { data: { calendars: [], modules: [] } });
+      mount('/todo?task=Plan holiday');
+      await waitFor(() => expect(scrolled).toEqual(['task-Plan holiday']));
+      cleanup();
+      mount('/todo?task=week-2');
+      await waitFor(() => expect(scrolled).toEqual(['task-Plan holiday', 'task-week-1']));
+    } finally { Element.prototype.scrollIntoView = original; }
+  });
+
+  it('ticks a subtask nobody holds without a notice, and one given to someone with its Undo', async () => {
+    const point = (id: string, extra = {}) => ({ id, event_id: 'Move house', user_id: 'owner', title: id, is_done: false, position: 0, created_at: iso(-hour), updated_at: iso(-hour), ...extra });
+    const points = [point('Pack books'), point('Rent a van', { assignee: { id: 'ben', name: 'Ben Example', sees: true } })];
+    vi.mocked(api.get).mockImplementation(async (path: string) => path.startsWith('/calendar/events') ? { data: { events: [task('Move house', { is_todo_only: true, subtasks: points })] } } : { data: { calendars: [], modules: [] } });
+    vi.mocked(api.put).mockImplementation(async (path: string) => ({ data: { subtask: { ...points.find(entry => path.endsWith(entry.id)), state: 'in_progress' } } }));
+    mount();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Rent a van' }));
+    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Moved to In progress', action: expect.anything() })));
+    state.toast.mockClear();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pack books' }));
+    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Move house/subtasks/Pack books', expect.objectContaining({ state: 'in_progress' })));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it('gives the focus back to the task\'s menu after its dialog closes, also where the new date moved it to another section', { timeout: 20_000 }, async () => {
+    let events = tasks;
+    vi.mocked(api.get).mockImplementation(async (path: string) => path.startsWith('/calendar/events') ? { data: { events } } : { data: { calendars: [], modules: [] } });
+    vi.mocked(api.put).mockImplementation(async () => { events = tasks.map(entry => entry.id === 'Car service' ? { ...entry, start_time: iso(72 * hour), end_time: iso(73 * hour) } : entry); return { data: { event: events[0] } }; });
+    mount();
+    for (const [answer, section] of [['Cancel', 'Overdue'], ['Save changes', 'Later']]) {
+      fireEvent.pointerDown(await screen.findByRole('button', { name: 'More actions for Car service' }), { button: 0, ctrlKey: false });
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+      fireEvent.click(within(await screen.findByRole('dialog', { name: 'Edit task' })).getByRole('button', { name: answer }));
+      await waitFor(() => expect(within(screen.getByRole('region', { name: section })).getByRole('button', { name: 'More actions for Car service' })).toHaveFocus());
+    }
   });
 
   // Coming back to the window asks for the list again, as a return to the page does.

@@ -10,7 +10,7 @@ search: appointment, meeting, new entry, schedule, book a slot, duration, how lo
 1. Open **Calendar** and press **New event**. On a phone or in a narrow window it is the **+** at the top.
 2. Enter a **Title**.
 3. Under **Calendar**, choose the calendar the event goes into.
-4. Choose **Start**, then a length such as **1 h**, or set **End**. For an event without times, choose **All day**.
+4. Choose **Start**, then a length such as **1 h**, or set **End**. If you change **Start** later, the event keeps its length until you set **End** yourself. For an event without times, choose **All day**: **Start** and **End** are then dates only.
 
 ![The event runs from 09:00 to 10:00 with 1 h selected and All day at the far right.](img:calendar-add-event-length)
 
@@ -32,7 +32,6 @@ UniHub sends no invitation to the addresses under **Attendees**. To invite guest
 
 ### If it does not work
 
-- An event over several days shows only on its first day: choose **Week** on a wider screen.
 - **You can read this calendar, not change it.**: ask the calendar's owner to let you edit it.
 - You can tick only one reminder: calendars from Microsoft 365 and Exchange keep one.
 

@@ -116,16 +116,18 @@ async function groupDetail(userId: string, groupId: string): Promise<GroupRespon
 
 /**
  * Active people whose name or address matches, at most 20: those not in
- * `notInGroup`, or only those in a group with `sharingGroupsWith`, or anyone.
+ * `notInGroup`, or only those in a group with `sharingGroupsWith`, or anyone;
+ * never `except`.
  */
-async function peopleMatching(query: string, { notInGroup, sharingGroupsWith }: { notInGroup?: string; sharingGroupsWith?: string } = {}): Promise<GroupCandidate[]> {
+async function peopleMatching(query: string, { notInGroup, sharingGroupsWith, except }: { notInGroup?: string; sharingGroupsWith?: string; except?: string } = {}): Promise<GroupCandidate[]> {
   const like = `%${query.trim().slice(0, 100).replace(/[\\%_]/g, character => `\\${character}`)}%`;
   const [rows] = await db.execute<RowDataPacket[]>(`SELECT u.id, u.email, u.full_name FROM users u
     WHERE u.is_active = TRUE AND (u.full_name LIKE ? OR u.email LIKE ?)
       ${notInGroup ? 'AND NOT EXISTS (SELECT 1 FROM org_group_members m WHERE m.group_id = ? AND m.user_id = u.id)' : ''}
       ${sharingGroupsWith ? `AND EXISTS (SELECT 1 FROM org_group_members m JOIN org_group_members mine ON mine.group_id = m.group_id
         WHERE m.user_id = u.id AND mine.user_id = ?)` : ''}
-    ORDER BY u.full_name, u.email LIMIT ${MAX_CANDIDATES}`, [like, like, ...[notInGroup, sharingGroupsWith].filter((id): id is string => !!id)]);
+      ${except ? 'AND u.id <> ?' : ''}
+    ORDER BY u.full_name, u.email LIMIT ${MAX_CANDIDATES}`, [like, like, ...[notInGroup, sharingGroupsWith, except].filter((id): id is string => !!id)]);
   return rows.map(row => ({ id: String(row.id), email: String(row.email), full_name: row.full_name ?? null }));
 }
 

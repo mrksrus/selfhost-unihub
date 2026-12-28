@@ -2,7 +2,7 @@ import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { ok, signIn } from '../support/api.ts';
 import { runId } from '../support/env.ts';
-import { onlyOn } from '../support/ui.ts';
+import { isNarrow, onlyOn } from '../support/ui.ts';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -64,6 +64,50 @@ test('the week shows events at their time, two at the same time side by side and
     await expect(dialog.getByLabel('Start', { exact: true })).toHaveValue(`${other.toISOString().slice(0, 10)}T10:00`);
     await expect(dialog.getByLabel('End', { exact: true })).toHaveValue(`${other.toISOString().slice(0, 10)}T11:00`);
     await dialog.getByRole('button', 'Cancel', { exact: true }).tap();
+  } finally {
+    for (const eventId of made) await blair('DELETE', `/api/calendar/events/${eventId}`);
+  }
+});
+
+// The same three days in every view: a fair for whole days, and a trip from the first day's afternoon to the third day's morning.
+test('an event over several days stands on each of them in Month, the picked day, Day and Week, and nowhere else', { session: 'blair', timeout: 240_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop', 'phone');
+  const blair = await signIn('blair');
+  const id = runId();
+  const zone = ok(await blair<{ user: { timezone: string | null } }>('GET', '/api/auth/me'), 'the account').user.timezone || 'UTC';
+  // The 10th to the 12th of the month after next.
+  const today = new Date();
+  const day = (offset: number) => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 2, 10 + offset));
+  const at = (offset: number, hour: number) => new Date(day(offset).getTime() + hour * HOUR - zoneOffset(day(offset), zone)).toISOString();
+  const name = (offset: number) => `${WEEKDAYS[day(offset).getUTCDay()]} ${day(offset).getUTCDate()} ${MONTHS[day(offset).getUTCMonth()]}`;
+  const make = async (body: object) => ok(await blair<{ event: { id: string } }>('POST', '/api/calendar/events', body), 'an event').event.id;
+  const made = [await make({ title: `Fair ${id}`, all_day: true, start_time: at(0, 0), end_time: at(3, 0) }), await make({ title: `Trip ${id}`, start_time: at(0, 14), end_time: at(2, 11) })];
+  try {
+    await app.open(`/calendar?event=${made[0]}`);
+    await screen.getByRole('dialog').getByRole('button', 'Cancel', { exact: true }).tap();
+    await screen.getByRole('radio', 'Month', { exact: true }).tap();
+    const list = (offset: number) => screen.getByRole('region', name(offset), { exact: true });
+    const row = (offset: number, title: string) => list(offset).getByRole('button', new RegExp(`${title} ${id}`));
+    const short = (offset: number) => WEEKDAYS[day(offset).getUTCDay()].slice(0, 3);
+    for (const offset of [0, 1, 2]) {
+      await screen.getByRole('button', new RegExp(`^${name(offset)}, \\d+ events$`)).tap();
+      await expect(row(offset, 'Fair')).toContainText('All day');
+      // A start or an end on another day names it.
+      await expect(row(offset, 'Trip')).toContainText(offset === 0 ? '14:00' : `${short(0)} 14:00`);
+      await expect(row(offset, 'Trip')).toContainText(offset === 2 ? '11:00' : `${short(2)} 11:00`);
+    }
+    await screen.getByRole('button', new RegExp(`^${name(3)}(,|$)`)).tap();
+    await expect(list(3)).toBeVisible();
+    await expect(row(3, 'Fair')).toHaveCount(0);
+    await expect(row(3, 'Trip')).toHaveCount(0);
+
+    await screen.getByRole('button', new RegExp(`^${name(1)}, `)).tap();
+    await screen.getByRole('radio', 'Day', { exact: true }).tap();
+    for (const title of ['Fair', 'Trip']) await expect(screen.getByRole('button', new RegExp(`${title} ${id}`))).toBeVisible();
+    await screen.getByRole('radio', 'Week', { exact: true }).tap();
+    // A phone lists the week's days; a wide window has a line per day over the hours, and the picked day beside it.
+    if (await isNarrow(browser)) await expect(row(1, 'Trip')).toBeVisible();
+    else await expect(screen.getByRole('button', new RegExp(`^Trip ${id}, ${name(0).slice(0, 3)} `))).toHaveCount(3);
   } finally {
     for (const eventId of made) await blair('DELETE', `/api/calendar/events/${eventId}`);
   }

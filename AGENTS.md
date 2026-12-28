@@ -28,7 +28,7 @@ This guide holds what every task needs. Read the matching file before the work i
 
 **Scope.** Work only on what the current version lists, or on a bug in what already exists. Bug fixes ship in patch releases, never together with features. Any other idea, including an agent's own, goes to the parking lot as a proposal. Only the maintainer swaps something into a version.
 
-Test results never live only in a chat: before a thread ends, record every result and problem the maintainer reported in the tracker. The five steps of a version, the private files and the end-of-thread duties are in [the version flow](docs/agents/version-flow.md).
+Test results never live only in a chat: before a thread ends, record every result and problem the maintainer reported in the tracker. The six steps of a version, the private files and the end-of-thread duties are in [the version flow](docs/agents/version-flow.md).
 
 ## How the app fits together
 

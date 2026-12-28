@@ -380,11 +380,11 @@ async function assertReach(cx: SqlExecutor, userId: string, principal: Principal
   if (!admin && !wide && !await shareAGroup(userId, principal.id, cx)) throw outOfReach();
 }
 
-/** The people and groups within the caller's reach that match the query, at most 20 of each. */
-async function reachCandidates(userId: string, query: string, adminPermission: Permission, wide = false): Promise<ShareCandidatesResponse> {
+/** The people and groups within the caller's reach that match the query, at most 20 of each; `except` is a person whose access stays as it is. */
+async function reachCandidates(userId: string, query: string, adminPermission: Permission, { wide = false, except }: { wide?: boolean; except?: string } = {}): Promise<ShareCandidatesResponse> {
   const [[caller]] = await db.execute<RowDataPacket[]>('SELECT role FROM users WHERE id = ?', [userId]);
   const admin = roleCan(caller?.role, adminPermission);
-  const people = await peopleMatching(query, admin || wide ? {} : { sharingGroupsWith: userId });
+  const people = await peopleMatching(query, { except, ...admin || wide ? {} : { sharingGroupsWith: userId } });
   const needle = query.trim().toLowerCase();
   const groups = (admin ? await listGroups() : await groupsOf(userId))
     .filter(group => group.name.toLowerCase().includes(needle)).slice(0, MAX_CANDIDATES).map(({ id, name }) => ({ id, name }));

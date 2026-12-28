@@ -6,6 +6,76 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.49.2 Calendar and ToDo
+
+Fixes for the calendar, tasks and their reminders. The first start runs a
+short database upgrade; read the [upgrade guide](docs/UPGRADING.md).
+
+- Reminders and other notifications no longer wait while the server prepares
+  everybody's reminders again: showing or hiding a calendar, a new device or a
+  reminder of your own touches only what it concerns, and one person who has
+  Calendar switched off no longer slows it down for all.
+- A device that turns notifications on is no longer sent reminders that were
+  due before.
+- An event or a whole calendar of your own restored from the bin or with
+  **Undo** has your reminders again.
+- An event over several days stands on every day it covers in **Month**,
+  **Day**, the picked day's list and the week on a phone, not only on its first.
+- An all-day event is on the same date for everyone it is shared with,
+  whatever their time zone, and stays on it when you change yours.
+- With **All day** on, **Start** and **End** of an event are dates only, and
+  switching it off brings the times back.
+- In a new event, and after a length button such as **1 h**, **End** follows a
+  changed **Start** and keeps the length until you type an end yourself.
+- On a night the clocks change, the length buttons set and show the time that
+  really passes, and the second 02:30 of the autumn night is kept.
+- An event in a calendar shared with you at **Times and titles** opens in a
+  window headed "Event", no longer "Busy".
+- The person a calendar or a shared address book belongs to is no longer
+  offered among the people to share it with.
+- **Delete account** on your only local calendar account is greyed out with
+  the reason, instead of asking and then failing.
+- A reminder an hour or more ahead reads in hours or names the day and time
+  ("Event starts tomorrow at 09:00") instead of "in 1470 minutes", in your
+  language. The day and time need a time zone saved under **Settings ›
+  Profile**; without one it says the hours ("Event starts in 24 hours"). An
+  all-day event names its day.
+- Pages open faster with a long calendar: a page no longer loads all your
+  events for its own reminders. It loads the coming 8 days, and only on a
+  device with notifications on.
+- A done or cancelled task stays done or cancelled when you edit it, with the
+  time it was done, and its reminders stay quiet.
+- The circle of a task on **Today** does what it does in ToDo: it takes a free
+  task of your group's list, and is greyed with the reason where you may not
+  change the task.
+- A subtask of a done or cancelled task can no longer be taken; open the task
+  again first.
+- A search result for an event opens that event in Calendar, and one for a task
+  shows that task in ToDo, instead of only opening the page.
+- On a phone the subtasks of a shared list are readable again: "added by" and
+  the due day go under a title that needs the room, and **⋯** stays on screen.
+- On **Today** an event over several days names the weekday it started and the
+  one it ends, as Calendar does.
+- Ticking a subtask nobody has in a task's own list of subtasks no longer shows
+  a notice each time; the box shows the state.
+- In ToDo the keyboard's focus returns to the task after you assign it or close
+  its **Edit task** window.
+- The ToDo widget on Android shows an all-day task on its own day; one made in
+  Germany could show a day early.
+- Deleting the last calendar of your only UniHub account says that it cannot be
+  deleted and how to hide it, and no longer sends you to **Delete account**,
+  which is greyed out there.
+- **New task** in ToDo starts with the list you are looking at, instead of the
+  default list.
+- On a phone the chip of the chosen list is scrolled into view in ToDo, also
+  when a link opened that list.
+- In German the week shows the whole word **Ganztägig** beside the all-day events
+  instead of cutting off its start.
+- The bin names the first five items deleted together, such as with a calendar,
+  and counts the rest ("and 195 more") instead of listing every title.
+- A tap on your own reminder for an event in a calendar shared with you opens
+  the event, instead of saying that it was not found.
+
 ## 0.49.1 Mail
 
 Fixes for reading, answering, writing and sending mail. No database upgrade.

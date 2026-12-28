@@ -1,7 +1,8 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
+import { ok, pageApi } from '../support/api.ts';
 import { runId } from '../support/env.ts';
-import { onlyOn } from '../support/ui.ts';
+import { isNarrow, onlyOn } from '../support/ui.ts';
 
 // 0-13: a scheduled task gets two subtasks, one done, and a 15-minute reminder. After a
 // reload all of that is still there; marked done, the task moves to Done with its
@@ -68,4 +69,32 @@ test('[0-13] a task keeps its subtasks and reminder, and keeps them when done; t
   await row.getByRole('button', `Start ${title}`).tap();
   await expect(row.getByRole('button', `Mark ${title} done`)).toBeVisible();
   await expect(row.getByText('In progress', { exact: true })).toBeVisible();
+});
+
+// A result of the search opens the item itself: an event months away in Calendar, a task in ToDo, also one with a date.
+test('a search result opens its event in Calendar and its task in ToDo', { session: 'admin', timeout: 180_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop', 'phone');
+  const run = runId();
+  await app.open('/dashboard');
+  const at = (days: number, hour: string) => `${new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)}T${hour}:00.000Z`;
+  const make = async (body: Record<string, unknown>) => ok(await pageApi<{ event: { id: string; title: string } }>(browser, 'POST', '/api/calendar/events', { reminders: null, ...body }), 'an item').event;
+  const review = await make({ title: `Budget review ${run}`, start_time: at(120, '09:00'), end_time: at(120, '10:00') });
+  const toner = await make({ title: `Order toner ${run}`, start_time: at(3, '09:00'), end_time: at(3, '09:30') });
+  try {
+    ok(await pageApi(browser, 'PUT', `/api/calendar/events/${toner.id}/todo-status`, { todo_status: 'in_progress' }), 'a started task');
+    const find = async (title: string) => {
+      if (await isNarrow(browser)) await screen.getByRole('button', 'Search', { exact: true }).first().tap();
+      else await browser.keyboard.press('Control+K');
+      await screen.getByPlaceholder('Search or go to…').fill(title);
+      await screen.getByRole('option').filter({ hasText: title }).tap();
+    };
+    await find(review.title);
+    await expect(screen.getByRole('dialog', 'Edit event').getByLabel('Title', { exact: true })).toHaveValue(review.title);
+    await screen.getByRole('button', 'Cancel', { exact: true }).tap();
+    await find(toner.title);
+    await expect(screen.getByRole('listitem').filter({ hasText: toner.title })).toBeVisible();
+    expect(new URL(await browser.url()).pathname).toBe('/todo');
+  } finally {
+    for (const item of [review, toner]) await pageApi(browser, 'DELETE', `/api/calendar/events/${item.id}`);
+  }
 });

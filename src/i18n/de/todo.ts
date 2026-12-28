@@ -121,6 +121,7 @@ export default {
   'Rename {title}': '{title} umbenennen',
   'Reopen {title}': '{title} wieder öffnen',
   'Reorder {title}': '{title} umsortieren',
+  'Saving keeps the task\'s state.': 'Beim Speichern behält die Aufgabe ihren Status.',
   'Saving marks the task as changed.': 'Speichern markiert die Aufgabe als geändert.',
   'Share and assign': 'Teilen und zuweisen',
   'Share to assign': 'Zum Zuweisen teilen',

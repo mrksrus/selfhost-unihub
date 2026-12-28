@@ -76,8 +76,6 @@ async function registerDevice(userId: string, sessionToken: string | null, input
   const endpoint = endpointFor(id);
   await db.execute(`INSERT INTO push_subscriptions (id, user_id, session_id, device_id, endpoint, endpoint_hash, p256dh, auth, transport)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'android')`, [id, userId, session, owner, endpoint, hash(endpoint), keys.p256dh, keys.auth]);
-  // As for a new browser: the reminder scan includes calendar entries from before.
-  await db.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
   return { device: id, endpoint };
 }
 

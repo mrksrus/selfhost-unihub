@@ -126,13 +126,23 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   assert.deepEqual(told('blair'), [['Task done', 'Alex Manager finished Order paper']], 'done by someone else tells who gave it');
   await status(alex, task.id, null);
 
-  // ── An edit and a time move keep a task in progress; a planned task stays out of a server's calendar ──
+  // ── An edit and a time move keep a task's state; a planned task stays out of a server's calendar ──
   const dated = (await call(blair, 'POST', '/api/calendar/events', { title: 'Print flyers', start_time: '2031-05-01T09:00:00Z', end_time: '2031-05-01T10:00:00Z', calendar_id: team.id })).event;
   await status(blair, dated.id, 'in_progress');
   await status(blair, dated.id, 'changed');
   await status(blair, dated.id, 'time_moved', { start_time: '2031-05-02T09:00:00Z', end_time: '2031-05-02T10:00:00Z' });
   const moved = await read(blair, dated.id);
   assert.deepEqual([moved.todo_status, moved.start_time], ['in_progress', '2031-05-02T09:00:00.000Z']);
+  // A done or cancelled one stays that too, with the time it was done.
+  await status(blair, dated.id, 'done');
+  await pool.execute("UPDATE calendar_events SET done_at = '2031-04-01 08:00:00' WHERE id = ?", [dated.id]);
+  await status(blair, dated.id, 'changed');
+  await status(blair, dated.id, 'time_moved', { start_time: '2031-05-03T09:00:00Z', end_time: '2031-05-03T10:00:00Z' });
+  const kept = await read(blair, dated.id);
+  assert.deepEqual([kept.todo_status, kept.done_at, kept.start_time], ['done', '2031-04-01T08:00:00.000Z', '2031-05-03T09:00:00.000Z']);
+  await status(blair, dated.id, 'cancelled');
+  await status(blair, dated.id, 'changed');
+  assert.equal((await read(blair, dated.id)).todo_status, 'cancelled');
   await status(blair, dated.id, null);
   const deadline = (await call(blair, 'POST', `/api/calendar/events/${dated.id}/subtasks`, { title: 'Proofread', due_date: '2031-04-30' })).subtask;
   assert.equal(deadline.due_date, '2031-04-30');
@@ -297,6 +307,17 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   // Without the flag an editor gives an item someone holds to another person, as before.
   assert.deepEqual([await codeOf(assign(alex, crate.id, { assignee_id: other })), await codeOf(point(alex, crate.id, lid.id, { assignee_id: pointOther }))], [[200, null], [200, null]]);
   assert.deepEqual([await held(crate.id), (await pointHeld(lid.id)).assignee_id], [{ todo_status: null, assignee_id: other, assigned_by: ids.manager }, pointOther], 'a plain reassignment');
+  // A subtask of a done or cancelled task is closed with it: it is neither taken nor given as a free one, until the task is opened again.
+  const attic = await card('Attic');
+  const boxes = (await call(alex, 'POST', `/api/calendar/events/${attic.id}/subtasks`, { title: 'Boxes' })).subtask;
+  for (const closed of ['done', 'cancelled']) {
+    await status(alex, attic.id, closed);
+    assert.deepEqual([await codeOf(point(blair, attic.id, boxes.id, { state: 'in_progress', claim: true })), await codeOf(point(alex, attic.id, boxes.id, gift(ids.member)))],
+      [[409, 'TASK_UNAVAILABLE'], [409, 'TASK_UNAVAILABLE']], `a ${closed} task`);
+  }
+  assert.deepEqual(await pointHeld(boxes.id), { is_done: 0, in_progress: 0, assignee_id: null });
+  await status(alex, attic.id, null);
+  assert.deepEqual(await codeOf(point(blair, attic.id, boxes.id, { state: 'in_progress', claim: true })), [200, null]);
   await pool.execute('DELETE FROM org_group_members WHERE group_id = ? AND user_id = ?', [groups.support, ids.stranger]);
 
   // ── At the detail none no title; a notice to someone who lost access is not sent ──

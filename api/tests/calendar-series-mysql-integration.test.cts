@@ -211,4 +211,57 @@ test('repeating local events: dates in place, one or all, the bin, levels, remin
   await call(blair, 'PUT', ev(standup.id), { repeat: null, calendar_id: other.id });
   const unrepeated = (await call(blair, 'GET', ev(standup.id))).event;
   assert.deepEqual([unrepeated.calendar_id, unrepeated.series_key, (await datesOf(standup.series_key)).length], [other.id, null, 0]);
+
+  // ── All-day events have the same dates for everyone: Blair writes them in Berlin, Alex reads and edits them in New York ──
+  await pool.query("UPDATE users SET timezone = CASE id WHEN ? THEN 'Europe/Berlin' WHEN ? THEN 'America/New_York' END WHERE id IN (?, ?)", [ids.member, ids.manager, ids.member, ids.manager]);
+  const family = (await call(blair, 'POST', '/api/calendar/calendars', { account_id: account, name: 'Family' })).calendar;
+  const level = (permission: string) => call(blair, 'PUT', `/api/calendar/calendars/${family.id}/shares`, { principal: { kind: 'user', id: ids.manager }, permission });
+  await level('edit');
+  // The day of May, whole, on the clock of Berlin or of New York.
+  const days = (first: number, last: number, offset: number, month = 4) => ({ all_day: true, start_time: new Date(Date.UTC(year, month, first, offset)).toISOString(), end_time: new Date(Date.UTC(year, month, last + 1, offset) - 60000).toISOString() });
+  const [berlin, newYork] = [-2, 4];
+  const make = async (title: string, body: object) => (await call(blair, 'POST', '/api/calendar/events', { title, calendar_id: family.id, ...body })).event;
+  const birthday = await make('Birthday', { ...days(10, 10, berlin), repeat: { freq: 'MONTHLY', count: 3 } });
+  const holiday = await make('Holiday', days(10, 10, berlin));
+  const fair = await make('Fair', days(10, 12, berlin));
+  const may = (day: number, month = 5) => `${year}-0${month}-${String(day).padStart(2, '0')}`;
+  const datesSeen = async (client: Client, id: string) => { const { event } = await call(client, 'GET', ev(id)); return [event.start_date, event.end_date]; };
+  for (const client of [blair, alex]) {
+    assert.deepEqual([await datesSeen(client, birthday.id), await datesSeen(client, holiday.id), await datesSeen(client, fair.id)], [[may(10), may(10)], [may(10), may(10)], [may(10), may(12)]]);
+  }
+  await level('freebusy');
+  const [seen] = (await call(alex, 'GET', `/api/calendar/events?calendar_ids=${family.id}`)).events.filter((event: FixtureValue) => event.id === fair.id);
+  assert.deepEqual([seen.title, seen.start_date, seen.end_date, 'all_day_zone' in seen], ['Busy', may(10), may(12), false]);
+  await level('edit');
+  // Alex saves it with the times he was given, then on another day of his own.
+  await call(alex, 'PUT', ev(holiday.id), { title: 'Bank holiday', all_day: true, start_time: holiday.start_time, end_time: holiday.end_time });
+  assert.deepEqual(await datesSeen(blair, holiday.id), [may(10), may(10)]);
+  await call(alex, 'PUT', ev(holiday.id), days(12, 13, newYork));
+  assert.deepEqual([await datesSeen(blair, holiday.id), await datesSeen(alex, holiday.id)], [[may(12), may(13)], [may(12), may(13)]]);
+  await call(alex, 'PUT', ev(holiday.id), { repeat: { freq: 'YEARLY' } });
+  assert.deepEqual(await datesSeen(blair, holiday.id), [may(12), may(13)], 'a rule added keeps its dates');
+  // One date of Blair's series, then all of them, moved by Alex; the series stays in Berlin.
+  await call(alex, 'PUT', ev(birthday.id), days(11, 11, newYork));
+  await call(blair, 'PUT', ev(birthday.id), { title: 'Birthday Jo', scope: 'series' });
+  assert.deepEqual(await datesSeen(alex, birthday.id), [may(11), may(11)], 'one date moved, one day long');
+  const [, june, july] = (await rows('SELECT id FROM calendar_events WHERE series_id = ? ORDER BY start_time', [birthday.series_key])).map(row => row.id);
+  await call(alex, 'PUT', ev(june), { ...days(9, 9, newYork, 5), scope: 'series' });
+  const zones = (await rows('SELECT DISTINCT all_day_zone FROM calendar_events WHERE series_id = ?', [birthday.series_key])).map(row => row.all_day_zone);
+  assert.deepEqual([await datesSeen(blair, birthday.id), await datesSeen(blair, june), await datesSeen(blair, july), zones], [[may(11), may(11)], [may(9, 6), may(9, 6)], [may(9, 7), may(9, 7)], ['Europe/Berlin']]);
+  // A zone the dates were not written in, as the upgrade can give (the owner's of that day) and an Undo by Alex sends, counts as none:
+  // no wrong date is shown, and a date renamed meanwhile keeps its day in the series.
+  await pool.query("UPDATE calendar_events SET all_day_zone = 'America/New_York' WHERE series_id = ?", [birthday.series_key]);
+  assert.deepEqual(await datesSeen(blair, july), [undefined, undefined]);
+  await call(blair, 'PUT', ev(july), { title: 'Birthday Kim' });
+  const [{ ics: renamed }] = await rows('SELECT ics FROM calendar_series WHERE id = ?', [birthday.series_key]);
+  assert.match(String(renamed).split('BEGIN:VEVENT').find(part => part.includes('Birthday Kim'))!, new RegExp(`DTSTART;VALUE=DATE:${year}0709\\s[^]*DTEND;VALUE=DATE:${year}0710\\s`));
+  await call(blair, 'PUT', ev(july), { title: 'Birthday Jo', scope: 'series' });
+  assert.deepEqual(await datesSeen(alex, july), [may(9, 7), may(9, 7)], 'known again once the series is written');
+  await call(alex, 'PUT', ev(holiday.id), days(10, 10, berlin));
+  assert.deepEqual(await datesSeen(blair, holiday.id), [undefined, undefined]);
+  // Without a known zone there are no dates, as before; a timed event has none either.
+  await pool.query('UPDATE users SET timezone = NULL WHERE id = ?', [ids.member]);
+  const [unknown, sent] = [await make('Zone unknown', days(10, 10, berlin)), await make('Zone sent', { ...days(10, 10, berlin), time_zone: 'Europe/Berlin' })];
+  await call(blair, 'PUT', ev(fair.id), { all_day: false });
+  assert.deepEqual([await datesSeen(alex, unknown.id), await datesSeen(alex, sent.id), await datesSeen(alex, fair.id)], [[undefined, undefined], [may(10), may(10)], [undefined, undefined]]);
 });

@@ -48,6 +48,20 @@ test('the default language reaches a device set to neither language, a person\'s
     await signInButton.click();
     await french.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Kalender/ }).first().waitFor({ timeout: TIMEOUT });
 
+    // The week's label beside the all-day events is whole in German too.
+    const day = new Date().toISOString().slice(0, 10);
+    ok(await api('POST', '/api/calendar/events', { title: 'Betriebsausflug', all_day: true, start_time: `${day}T00:00:00.000Z`, end_time: `${day}T23:59:00.000Z` }), 'an all-day event');
+    await french.goto(`${stack.url}/calendar`);
+    await french.getByRole('radio', { name: 'Woche', exact: true }).click();
+    const label = french.getByRole('region', { name: 'Default' }).getByText('Ganztägig', { exact: true });
+    await label.waitFor({ timeout: TIMEOUT });
+    expect(await label.evaluate(element => {
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      const word = text.getBoundingClientRect(), space = element.parentElement!.getBoundingClientRect();
+      return word.left > space.left && word.right < space.right - 1;
+    }), 'the word stands inside its column').toBe(true);
+
     // The person chooses English under Settings › Profile: the page comes back in English.
     await french.goto(`${stack.url}/settings?section=account`);
     await french.getByLabel('Sprache', { exact: true }).click();

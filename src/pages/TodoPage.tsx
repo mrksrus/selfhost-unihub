@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -89,9 +89,9 @@ const TodoPage = () => {
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
   const [moving, setMoving] = useState<CalendarEvent | null>(null);
   const [movingList, setMovingList] = useState<CalendarEvent | null>(null);
-  // A task linked from an email that ToDo does not list: its list is hidden from ToDo.
+  // A linked task that ToDo does not list: its list is hidden from ToDo.
   const [hiddenTask, setHiddenTask] = useState<string | null>(null);
-  // A task linked from an email, scrolled to once its row is on the page.
+  // A linked task, scrolled to once its row is on the page.
   const [linkedTask, setLinkedTask] = useState<string | null>(null);
   const actions = useTaskActions();
 
@@ -112,7 +112,8 @@ const TodoPage = () => {
   const writable = useMemo(() => calendars.filter(calendar => !isReached(calendar) || !calendar.write_block), [calendars]);
   const movingFrom = movingList ? listOf(movingList) : undefined;
   const moveLists = movingFrom ? calendars.filter(calendar => sameOwner(calendar, movingFrom)) : calendars.filter(calendar => !isReached(calendar));
-  useNotificationEventLink(setEditing);
+  // Somebody else's task may not be the person's to edit: its row, with what they may do, is shown instead.
+  useNotificationEventLink(event => event.user_id === user?.id ? setEditing(event) : setLinkedTask(event.id));
   // Today and the command palette link here to start a new task.
   useEffect(() => {
     if (params.get('action') !== 'new') return;
@@ -121,7 +122,7 @@ const TodoPage = () => {
     next.delete('action');
     setParams(next, { replace: true });
   }, [params, setParams]);
-  // An email's task list links here; the task opens in the view it belongs to.
+  // The search and an email's task list link here; the task opens in the view it belongs to.
   const { data: taskList, error: tasksError, isFetching: tasksFetching, isFetchedAfterMount: tasksFresh, refetch: refetchTasks } = tasksQuery;
   useEffect(() => {
     const taskId = params.get('task');
@@ -138,13 +139,22 @@ const TodoPage = () => {
       // A notice of a task given to the person opens it in "Assigned to me".
       if (linked.todo_status === 'done') next.set('view', 'done'); else if (view !== 'assigned') next.delete('view');
       next.delete('list');
-      setLinkedTask(taskId);
+      // A later date of a repeating task has no row of its own: its next date stands for it.
+      const rows = onceInLater(taskList, timezone);
+      setLinkedTask((rows.includes(linked) ? linked : rows.find(task => task.calendar_id === linked.calendar_id && task.series_key === linked.series_key && active(task) && taskSection(task, timezone) === 'later'))?.id ?? null);
     }
     setHiddenTask(linked ? null : taskId);
     setParams(next, { replace: true });
-  }, [params, setParams, view, taskList, tasksError, tasksFetching, tasksFresh, refetchTasks]);
-  const [allRows, setAllRows] = useState(false);
+  }, [params, setParams, view, taskList, tasksError, tasksFetching, tasksFresh, refetchTasks, timezone]);
+  // The chips scroll sideways on a phone: the chosen list's is brought into view, also when a link chose it.
+  const listChips = useRef<HTMLDivElement>(null);
+  const chipsShown = shownLists.length > 1 && !listsInSidebar;
   const hasTasks = !!taskList;
+  // Again with the tasks: their counts make the chips wider.
+  useEffect(() => {
+    if (chipsShown && calendarId) listChips.current?.querySelector('[aria-checked="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  }, [chipsShown, calendarId, hasTasks]);
+  const [allRows, setAllRows] = useState(false);
   useEffect(() => {
     if (!hasTasks || allRows) return;
     let timer = 0;
@@ -235,8 +245,8 @@ const TodoPage = () => {
           </Chip>
         ))}
       </ChipGroup>
-      {shownLists.length > 1 && !listsInSidebar && (
-        <ChipGroup label={t('List')}>
+      {chipsShown && (
+        <div ref={listChips}><ChipGroup label={t('List')}>
           <Chip icon={CalendarDays} selected={!calendarId} onSelect={() => selectList(null)}>{t('All lists')}</Chip>
           {shownLists.map(calendar => (
             <Chip key={calendar.id} color={calendar.color} selected={calendarId === calendar.id} onSelect={() => selectList(calendar.id)}
@@ -244,7 +254,7 @@ const TodoPage = () => {
               {listName(calendar)}
             </Chip>
           ))}
-        </ChipGroup>
+        </ChipGroup></div>
       )}
       {view === 'board' && (
         <ChipGroup label={t('Group by')}>
@@ -341,7 +351,7 @@ const TodoPage = () => {
             </div>
           )}
       </PageBody>
-      <NewTaskDialog open={creating} onOpenChange={setCreating} actions={actions} timezone={timezone} calendars={writable} />
+      <NewTaskDialog open={creating} onOpenChange={setCreating} actions={actions} timezone={timezone} calendars={writable} listId={calendarId} />
       <EditTaskDialog task={editing} onClose={() => setEditing(null)} actions={actions} timezone={timezone} list={editing ? listOf(editing) : undefined} />
       <MoveTaskDialog task={moving} onClose={() => setMoving(null)} actions={actions} timezone={timezone} />
       {/* On a phone a tap on a list moves the task at once; a move the calendar server has not confirmed shows on its row. */}

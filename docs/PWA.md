@@ -30,7 +30,7 @@ Mail notifications follow successful IMAP ingestion. New INBOX mail is usually n
 
 **Chat messages** (0.33.0, [Chat](CHAT.md#notifications)) are end-to-end encrypted, so the server can name the sender, and a group chat's name, at most (nobody at the level **none**, which shows only "New message"). A chat notification never carries the message's text: the text is always "New message" (since 0.40.14; before, the sender's device sealed the message's start for each device at the level **full**). Each conversation has one notification, replaced and sounding again with its newest message; tapping it opens the conversation. Browsers cannot block screenshots of Chat; the Android app does.
 
-The server checks due calendar reminders every 30 seconds. It persists delivery state, retries transient push failures, and catches up within a two-hour reminder window after restart. Edited, deleted, hidden, done, or cancelled events are rechecked before delivery. Reminders are queued per person: on a calendar someone else owns each person has their own, and their access is checked again before delivery ([Calendar](CALENDAR.md#each-persons-reminders)). Recurrence retains the calendar's existing behavior: notifications concern stored event occurrences; this change does not introduce recurrence expansion.
+The server checks due calendar reminders every 30 seconds. It persists delivery state, retries transient push failures, and catches up within a two-hour reminder window after restart. A device registered after a reminder was due is not sent it. Edited, deleted, hidden, done, or cancelled events are rechecked before delivery. Reminders are queued per person: on a calendar someone else owns each person has their own, and their access is checked again before delivery ([Calendar](CALENDAR.md#each-persons-reminders)). Recurrence retains the calendar's existing behavior: notifications concern stored event occurrences; this change does not introduce recurrence expansion.
 
 Recordings that are still uploading when UniHub is closed finish in the service worker where the browser allows it (Background Sync). When they cannot, the device shows **Recording not uploaded yet**; if the browser stopped the worker first, the server sends that notice as a push after 10 minutes without progress. See [Recordings on the device](RECORDINGS.md#recordings-on-the-device).
 
@@ -111,7 +111,7 @@ Legacy periodic notification checks are retired. They were browser-scheduled ref
 
 ## Offline limits
 
-Optional offline snapshots make selected content readable when the API is unavailable. Reading cached event data does not give a PWA a continuously running alarm scheduler. UniHub can attempt local reminders while an offline page remains alive, and the server can deliver pending push notifications when connectivity returns within their lifetime. Closed-app reminders that must fire while completely offline require native device scheduling; an Android browser wrapper alone does not supply it.
+Optional offline snapshots make selected content readable when the API is unavailable. Reading cached event data does not give a PWA a continuously running alarm scheduler. UniHub can attempt local reminders while an offline page remains alive (a device with notifications on loads the coming 8 days for this), and the server can deliver pending push notifications when connectivity returns within their lifetime. Closed-app reminders that must fire while completely offline require native device scheduling; an Android browser wrapper alone does not supply it.
 
 ## Verification
 

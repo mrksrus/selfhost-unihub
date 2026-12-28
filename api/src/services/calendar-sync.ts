@@ -663,6 +663,7 @@ async function applyObjectRows(connection: PoolConnection, ctx: Context, calenda
       toMysqlDatetime(new Date(occurrence.startMs).toISOString()),
       toMysqlDatetime(new Date(occurrence.endMs).toISOString()),
       occurrence.allDay ? 1 : 0,
+      occurrence.allDay ? ctx.timeZone : null,
       occurrence.location,
       calendar.color || '#2563eb',
       occurrence.reminders.length ? JSON.stringify(occurrence.reminders) : null,
@@ -674,7 +675,7 @@ async function applyObjectRows(connection: PoolConnection, ctx: Context, calenda
       // or too long to keep) leaves it keyed by its own id, never by a UID it
       // had before, which could be another item's.
       await connection.execute(
-        `UPDATE calendar_events SET calendar_id = ?, title = ?, description = ?, start_time = ?, end_time = ?, all_day = ?,
+        `UPDATE calendar_events SET calendar_id = ?, title = ?, description = ?, start_time = ?, end_time = ?, all_day = ?, all_day_zone = ?,
            location = ?, color = ?, reminders = ?, recurrence = ?, uid = COALESCE(?, id) WHERE id = ? AND user_id = ?`,
         [...values, uid, eventId, ctx.account.user_id]
       );
@@ -687,8 +688,8 @@ async function applyObjectRows(connection: PoolConnection, ctx: Context, calenda
     }
     const id = crypto.randomUUID();
     await connection.execute(
-      `INSERT INTO calendar_events (id, user_id, calendar_id, title, description, start_time, end_time, all_day, location, color, reminders, recurrence, uid)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO calendar_events (id, user_id, calendar_id, title, description, start_time, end_time, all_day, all_day_zone, location, color, reminders, recurrence, uid)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [id, ctx.account.user_id, ...values, uid || id]
     );
     await connection.execute(
@@ -1407,9 +1408,10 @@ function isRecurringIcs(ics: unknown) {
 // A meeting (an attendee in its stored object, not one of an email reminder)
 // is shown and never changed from UniHub: a provider tells every attendee of
 // a change. The same test as meetingSql (calendar.ts). A reminder starts and
-// ends at the start of a line; the words inside a description are text.
+// ends at the start of a line; the words inside a description are text. A
+// reminder without an end stops at the next one, or reading many takes minutes.
 function isMeeting(ics: unknown) {
-  return /\nATTENDEE/i.test(String(ics || '').replace(/\nBEGIN:VALARM[\s\S]*?\nEND:VALARM/gi, ''));
+  return /\nATTENDEE/i.test(String(ics || '').replace(/\nBEGIN:VALARM[^\n]*(?:\n(?!BEGIN:VALARM|END:VALARM)[^\n]*)*\nEND:VALARM/gi, ''));
 }
 
 function assertNotMeeting(account: Pick<Account, 'provider' | 'base_url'>, ics: unknown) {
@@ -1418,15 +1420,17 @@ function assertNotMeeting(account: Pick<Account, 'provider' | 'base_url'>, ics: 
     : google.atGoogleCalDav(account.base_url) ? 'Meetings are changed in Google Calendar.' : 'Meetings are changed in your calendar app.');
 }
 
-function eventFields(event: CalendarEvent) {
+// timeZone: the zone the fields are written in, to which an all-day event's dates are taken.
+function eventFields(event: CalendarEvent, timeZone?: string) {
   const reminders = jsonValue(event.reminders, null);
+  const times = { startMs: parseDatetimeToMillis(event.start_time)!, endMs: parseDatetimeToMillis(event.end_time)! };
+  const zone = ical.allDayZone(event, times.startMs);
   return {
     title: event.title,
     description: event.description || null,
     location: event.location || null,
     allDay: !!event.all_day,
-    startMs: parseDatetimeToMillis(event.start_time)!,
-    endMs: parseDatetimeToMillis(event.end_time)!,
+    ...(timeZone && zone ? ical.allDayIn(times.startMs, times.endMs, zone, timeZone) : times),
     reminders: Array.isArray(reminders) ? reminders : (event.reminder_minutes != null ? [event.reminder_minutes] : []),
   };
 }
@@ -1452,9 +1456,9 @@ async function pushCreatedEvent({ userId, event, calendarId = event.calendar_id 
   if (event.is_todo_only) throw syncError('ToDos without a date cannot be saved to a server calendar.', 400, 'CALENDAR_TODO_REMOTE');
   assertWritable(base);
   return withWriteContext(base, async ctx => {
-    const { uid, ics } = ical.createEventIcs(eventFields(event), { userTimeZone: ctx.timeZone });
+    const { uid, ics } = ical.createEventIcs(eventFields(event, ctx.timeZone), { userTimeZone: ctx.timeZone });
     const put = async () => {
-      if (holdsDates(ctx.account.provider)) return adapterOf(ctx.account.provider).createEvent(ctx.login, ctx.calendar.external_id!, uid, eventFields(event), ctx.timeZone, syncWindow(ctx.timeZone), uid);
+      if (holdsDates(ctx.account.provider)) return adapterOf(ctx.account.provider).createEvent(ctx.login, ctx.calendar.external_id!, uid, eventFields(event, ctx.timeZone), ctx.timeZone, syncWindow(ctx.timeZone), uid);
       const collection = calendarUrl(ctx.account, ctx.calendar);
       const url = new URL(`${encodeURIComponent(uid)}.ics`, collection.endsWith('/') ? collection : `${collection}/`).toString();
       const { etag } = await caldav.putCalendarObject({ url, ics, etag: null, ...ctx.login });
@@ -1492,7 +1496,7 @@ async function pushEventUpdate({ userId, event, changes, scope }: EventInput & {
   }
   assertNotMeeting(base.account, link.object.ics);
   return withWriteContext(base, async ctx => {
-    const merged = eventFields({ ...event, ...changes });
+    const [before, merged] = [eventFields(event, ctx.timeZone), eventFields({ ...event, ...changes }, ctx.timeZone)];
     const fields: Parameters<typeof ical.updateEventIcs>[1] = {};
     if ('title' in changes) fields.title = merged.title;
     if ('description' in changes) fields.description = merged.description;
@@ -1505,7 +1509,7 @@ async function pushEventUpdate({ userId, event, changes, scope }: EventInput & {
     const effectiveScope = recurring ? (scope === 'series' || !link.recurrenceId ? 'series' : 'occurrence') : 'series';
     if (holdsDates(ctx.account.provider) && recurring && effectiveScope === 'series' && fields.startMs !== undefined) {
       // UniHub has the series' dates, not its rule or time zone: its time is changed in Outlook.
-      if (fields.startMs !== parseDatetimeToMillis(event.start_time) || fields.endMs !== parseDatetimeToMillis(event.end_time) || fields.allDay !== !!event.all_day) {
+      if (fields.startMs !== before.startMs || fields.endMs !== before.endMs || fields.allDay !== before.allDay) {
         throw syncError('Change the time of all dates of a repeating event in Outlook.', 400, 'CALENDAR_SERIES_TIME');
       }
       delete fields.startMs; delete fields.endMs; delete fields.allDay;
@@ -1522,7 +1526,7 @@ async function pushEventUpdate({ userId, event, changes, scope }: EventInput & {
       return { scope: effectiveScope };
     }
     const ics = ical.updateEventIcs(link.object.ics, fields, {
-      recurrenceId: link.recurrenceId, scope: effectiveScope, previousStartMs: parseDatetimeToMillis(event.start_time), userTimeZone: ctx.timeZone,
+      recurrenceId: link.recurrenceId, scope: effectiveScope, previousStartMs: before.startMs, userTimeZone: ctx.timeZone,
     });
     await fenceTaskLocks();
     const { etag } = await caldav.putCalendarObject({ url: objectUrl(ctx.account, link.object), ics, etag: link.object.etag, ...ctx.login })

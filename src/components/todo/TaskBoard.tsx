@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft, Columns3, Plus } from 'lucide-react';
 import { AuthContext } from '@/contexts/auth-context';
 import type { AssignTo, TaskActions } from '@/hooks/use-task-actions';
-import type { CalendarCalendar, CalendarEvent, TaskAssignee } from '@/lib/calendar-api';
+import type { CalendarCalendar, CalendarEvent, CalendarSubtask, TaskAssignee } from '@/lib/calendar-api';
 import { STATE_LABELS, isOverdue, startTakes, subtaskState, taskState, taskWhen, type TaskState } from '@/lib/tasks';
 import { readOnlyReason } from '@/components/calendar/calendar-access';
 import { ROW_LINK } from '@/components/admin/person-words';
@@ -100,25 +100,26 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
 
   const entries = useMemo<Entry[]>(() => {
     // `own`: a subtask the person added where they contribute.
-    const rights = (task: CalendarEvent, item: { assignee?: TaskAssignee | null }, state: TaskState, own = false) => {
+    const rights = (task: CalendarEvent, subtask?: CalendarSubtask, own = false) => {
+      const item = subtask ?? task;
       const list = listOf(task);
       const refusal = paused ?? (list ? readOnlyReason(list) : null);
       const edits = !refusal || (own && !paused);
       const mine = !!me && item.assignee?.id === me;
-      const takes = !paused && startTakes(list, item, state, me);
+      const takes = !paused && startTakes(list, { task, subtask }, me);
       const held = item.assignee && !mine ? t('{name} has this. Only {name} or someone who can edit the list can move it.', { name: item.assignee.name }) : null;
       return { list, edits, mayAssign: edits && !!list?.takes_assignees, takes, locked: paused ?? (list?.archived ? refusal : edits || mine || takes ? null : held ?? refusal) };
     };
     return (project ? [project] : tasks.filter(task => task.todo_status !== 'cancelled')).map(task => {
       const state = taskState(task), list = listOf(task);
-      const head: Item = { id: task.id, title: task.title, state, assignee: task.assignee ?? null, task, ...rights(task, task, state) };
+      const head: Item = { id: task.id, title: task.title, state, assignee: task.assignee ?? null, task, ...rights(task) };
       // A done task keeps its subtasks as they are until it is opened again.
       const closed = state === 'done' ? { locked: paused ?? t('This task is done. Open it again to change its subtasks.'), takes: false, edits: false, mayAssign: false } : null;
       return {
         head, adds: !paused && state !== 'done' && (head.edits || list?.permission === 'contribute'),
         points: task.subtasks.map(subtask => ({
           id: subtask.id, title: subtask.title, state: subtaskState(subtask), assignee: subtask.assignee ?? null, task, subtask,
-          ...rights(task, subtask, subtaskState(subtask), list?.permission === 'contribute' && subtask.created_by === me), ...closed,
+          ...rights(task, subtask, list?.permission === 'contribute' && subtask.created_by === me), ...closed,
         })),
       };
     });

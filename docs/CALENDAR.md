@@ -206,6 +206,7 @@ Important fields:
 | `calendar_events` | `calendar_id` | Calendar ownership boundary |
 | `calendar_events` | `uid` | The item's identity across moves, restores and installations: a synced event's iCal UID (shared by a series' occurrences), else its id or a new UUID. UIDs compare byte for byte |
 | `calendar_events` | `is_todo_only` | Standalone ToDo item |
+| `calendar_events` | `all_day_zone` | The zone an all-day event's start and end are midnights in; NULL when not known or not all day |
 | `calendar_events` | `todo_status` | `done`, `changed`, `time_moved`, `cancelled`, `in_progress` (UniHub's own lists only), or null; `in_progress` counts as open |
 | `calendar_events` | `reminders` | JSON array of reminder offsets in minutes |
 | `calendar_events` | `source_email_id`, `source_email_json` | The email a task or event was made from (0.20.0): the id (no foreign key) and a snapshot of its header, see [Tasks from email](#tasks-from-email) |
@@ -235,7 +236,20 @@ database is created; other users when the calendar routes first need them.
 - Incoming values are normalized with `toMysqlDatetime`.
 - Datetime strings without an explicit timezone are interpreted as UTC.
 - Serialized API responses convert `Date` instances to ISO strings.
-- All-day events are stored as datetimes with `all_day = true`.
+- All-day events are stored as datetimes with `all_day = true`, from midnight
+  to midnight in the zone they were written in (`all_day_zone`: the series'
+  zone, the account's for a synced one, else the saving person's Settings zone
+  or the `time_zone` sent). Their dates are read in that zone for everyone:
+  every event answer has them as `start_date` and `end_date` (`YYYY-MM-DD`,
+  both inclusive), and every view, the event's window and a reminder's text
+  use them. A row without a known zone has no dates and falls on the viewer's
+  days; so does one whose start is no midnight in the zone kept with it
+  (`allDayZone` in `calendar-ical.ts`), as after the upgrade when the owner had
+  another zone saved than the event was written in. Changing the dates writes them in the zone of whoever changes them; a
+  series and a server's copy keep their own. A reminder is due by the stored
+  instant.
+- Every view puts an event on each day it covers, by one helper (`eventDays` in
+  `src/lib/calendar-api.ts`); one that ends at midnight does not reach that day.
 
 ### The week with hours
 
@@ -456,7 +470,8 @@ with every error code, are in `api/src/contracts/calendar-series.ts`.
 - **Time zone.** A series keeps its creator's time zone (`time_zone`, an IANA
   name; the person's own when left out), so 09:00 stays 09:00 across a
   daylight-saving change there, and people elsewhere see the same instants.
-  An all-day series repeats dates in that zone.
+  An all-day series repeats dates in that zone and is on those dates for
+  everyone.
 - **One date or all.** `PUT` and `DELETE` of a date take `scope`
   (`occurrence`, the default, or `series`). One date is changed as an
   exception in the series and its row; a changed date keeps its own time when
@@ -650,7 +665,11 @@ reminders they send as their own. Events of group and organisation
 calendars have only personal reminders. The scheduler queues reminders per
 person and checks the person's access again when one is queued and when it
 is delivered, so a person whose access ended gets nothing; nothing is
-deleted when access ends.
+deleted when access ends. It reads only events written since its last pass
+and schedules them for everyone; whether Calendar is on, the calendar shown
+and a device registered is asked when a reminder is due, so changing those
+schedules nothing again. One's own reminders mark the event as written, and
+so do a hand-over and coming back from the bin.
 
 ### Notifications of others' changes
 
@@ -742,7 +761,8 @@ in `api/src/contracts/tasks.ts`.
 - **States.** A task is To do (`todo_status` null), `in_progress` or `done`;
   `in_progress` counts as open in the list, ToDo's sections, reminders, the
   order and the widgets. Saving an edit or "Move to another time" keeps a
-  task in progress. A subtask answers `state` (`open`, `in_progress`,
+  task in progress, done or cancelled, with the time it was done. A subtask
+  answers `state` (`open`, `in_progress`,
   `done`); a done subtask is never in progress. A subtask that becomes in
   progress makes its task in progress in the same write, unless the task is
   done or cancelled. The subtask's answer does not carry the task, so the
@@ -800,7 +820,7 @@ pages). At free/busy all of it is empty.
 | Set a task to To do, In progress or Done | `edit`, or being its assignee |
 | Set a subtask's state | `edit`, `contribute` and a subtask the person added, or being its assignee |
 | Start a subtask (set it In progress) | as for its state; the same write sets its task to In progress, whatever the caller may do to the task itself, unless the task is done or cancelled |
-| Take an item by starting it (`claim: true` with In progress): an open task or subtask nobody holds on a group's list | being a member of the group, `read` or more; the same write makes the caller its assignee, its task's assignee unchanged. Not a member, held by someone else or closed: `409 TASK_UNAVAILABLE` and nothing changes. The list's `group.member` says whether the page sends it |
+| Take an item by starting it (`claim: true` with In progress): an open task or subtask nobody holds on a group's list | being a member of the group, `read` or more; the same write makes the caller its assignee, its task's assignee unchanged. Not a member, held by someone else or closed (a subtask of a done or cancelled task is closed with it): `409 TASK_UNAVAILABLE` and nothing changes. The list's `group.member` says whether the page sends it |
 | Free an item by moving it back (`release: true` with To do: a task's `todo_status` null, a subtask's `state` `open`) | being its assignee while it is In progress: the same write clears the assignee and tells whoever gave it. Someone else's item, or one not In progress (a stale board): `409 TASK_UNAVAILABLE` and nothing changes. With another state, with `claim` or with `assignee_id`: `400`. A state write with neither flag never changes an assignee |
 | Give a free item from the board (`if_free: true` with `assignee_id`: "Give a free item" and a drag out of Free in By person) | the right to assign it, as above; it goes through only while nobody holds the item and it is open. Held by someone else or closed (a stale board): `409 TASK_UNAVAILABLE` and nothing changes. With no person or with `claim`: `400`. Without the flag an assignment replaces the holder, as before |
 | Hand an item back (remove oneself) | being its assignee |
@@ -844,7 +864,9 @@ acted:
 - "Task for you" to the person an item is given to;
 - "Task done" to whoever gave it, when someone else sets it done;
 - "Task handed back" to whoever gave it, when its assignee hands it back.
-  The screens no longer offer "Hand back"; the server keeps the ability.
+  On a group's ToDo list the menu of a task one holds offers "Hand back task",
+  beside "Take task" for a free one; on a person's list the screens offer
+  none, though the server lets an assignee clear their own assignment.
 
 Taking an item from someone tells them nothing; the new assignee is told. A notice is delivered only
 while its recipient still reads the list (and, for "Task for you", is still
@@ -909,7 +931,8 @@ All endpoints require an authenticated session. Write endpoints require
 | GET | `/api/mail/accounts/:id/calendar` | Calendar of a mail account: status, server, calendars, event count |
 | PUT | `/api/mail/accounts/:id/calendar` | `enabled` turns it on or off; `caldav_url` sets the address (`''` finds it again, omitted keeps it). For a Microsoft 365 mail account it connects the `graph` account, for a Google mail account a `caldav` account at Google's CalDAV with the mailbox's sign-in; either replaces another calendar the account had. `ews_url` (in place of `caldav_url`) connects an `ews` account at that Exchange address and `shared` sets its colleagues' calendars ([Exchange on-premises](EXCHANGE.md#what-is-stored)) |
 
-The backend refuses to delete the last local calendar account for a user.
+The backend refuses to delete the last local calendar account for a user; the
+account's menu greys **Delete account** out with the reason.
 Calendars of server accounts are created at their server through UniHub;
 they are not renamed or deleted in UniHub.
 
@@ -924,7 +947,9 @@ they are not renamed or deleted in UniHub.
 
 | GET | `/api/calendar/layouts` | The [layouts](#strips-and-the-layout-of-a-device) of the person's other devices, for copying to this one |
 
-The backend refuses to delete the last calendar in an account.
+The backend refuses to delete the last calendar in an account, and names
+**Delete account** as the way out only where the person has another UniHub
+account: their only one cannot be deleted either.
 
 ### Sharing, group and organisation calendars, owner
 
@@ -933,7 +958,7 @@ These routes need the Calendar module, except the administrator's.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET, PUT | `/api/calendar/calendars/:id/shares` | The shares; give, change or (`permission: null`) remove one (manage) |
-| GET | `/api/calendar/calendars/:id/share-candidates?q=` | People and groups within the caller's reach, at most 20 each (manage) |
+| GET | `/api/calendar/calendars/:id/share-candidates?q=` | People and groups within the caller's reach without the calendar's owner, at most 20 each (manage) |
 | GET | `/api/calendar/calendars/:id/assignees?q=` | Who its tasks can be given to ([Team tasks](#team-tasks-assigning-projects-and-boards); contribute) |
 | PUT | `/api/calendar/calendars/:id/view` | The caller's own on/off, colour (`null`: the calendar's) and `notify_changes` (any level; for the owner only `notify_changes`) |
 | POST | `/api/calendar/shared-calendars` | An organisation calendar (`calendars.manage`), or with `group_id` a group calendar (`calendars.manage` or a manager of that group) |
@@ -976,7 +1001,7 @@ Supported event payload fields include `title`, `description`, `start_time`,
 every calendar the person reaches, at the [level](#levels) each write needs;
 on a calendar the person does not own, `reminders` are their own. Every
 event carries `series_key` (a UniHub series' id, a synced object's UID, or
-null) and every subtask `created_by` and `created_by_name`. Events and
+null), an all-day one its `start_date` and `end_date`, and every subtask `created_by` and `created_by_name`. Events and
 subtasks carry the [team task fields](#team-tasks-assigning-projects-and-boards).
 
 ## Tasks from email
@@ -1012,8 +1037,15 @@ Enabled devices receive Web Push for new events/to-dos and due reminders. The
 server persists reminder schedules, checks due work every 30 seconds, and
 rechecks visibility, cancellation and completion before delivery. Notification
 links use `/calendar?event=<id>` or `/todo?event=<id>` and open the referenced
-item after an owner-scoped detail request, even when it falls outside the
-currently displayed calendar range. See [PWA notifications](PWA.md) for delivery
+item, also one of somebody else's calendar the person can see, after a detail
+request that answers only what they may read, even when it falls outside the
+currently displayed calendar range. ToDo shows somebody else's task on its
+row. A reminder says how long before the start
+it is in minutes or whole hours, and from a day on the day and the time on the
+person's clock; an all-day event only its day. Without a saved time zone the
+server does not know that clock: the text stays at hours or minutes, and an
+all-day event's day is told as it is in the event's own zone, or left out when
+that is not known either. See [PWA notifications](PWA.md) for delivery
 timing and platform limits.
 
 Since 0.24 each calendar can be switched off for notifications (calendar
@@ -1026,8 +1058,12 @@ them too. Three general settings shape the calendar: the first day of the week
 with (`default_event_reminder`, at the event's time by default) and how long a
 new event lasts (`default_event_length`, minutes, one hour by default). In the
 event's window the buttons under Start and End (15 min, 30 min, 1 h, 2 h) set
-the end from the start, and "All day" makes it an all-day event; an end typed
-by hand keeps working and leaves no length chosen unless it matches one.
+the end from the start in time that really passes, also on a night the clocks
+change, and "All day" makes it an all-day event, whose Start and End are dates
+only. The end then follows a changed start and keeps the length, as in a new
+event, until the person types an end; an end typed by hand leaves no length
+chosen unless it matches one. "All day" turned off again brings the times back
+(an event stored as all-day gets 09:00 to 10:00).
 
 Opt-in offline snapshots contain calendar accounts, calendars, events/to-dos,
 attendees and subtasks, and the calendars the person reaches with their view
@@ -1089,8 +1125,8 @@ rows from it: one row per occurrence within 365 days back and 730 days ahead.
 - **Recurrence and time zones.** `ical.js` expands `RRULE`, `RDATE`, `EXDATE`
   and overridden occurrences (`RECURRENCE-ID`), at most 1000 per series. Times
   are converted with the event's `VTIMEZONE` or IANA zone name. Floating times
-  and all-day events use the account's time zone, which is the browser's time
-  zone when the calendar was connected. Once a day every series is expanded
+  and all-day events use the account's time zone: the person's in Settings, or
+  the browser's when the calendar was connected. Once a day every series is expanded
   again so the window moves forward.
 - **Local state.** Occurrence rows are updated in place, so ToDo status and
   subtasks stay as long as the occurrence exists. Event colors follow the

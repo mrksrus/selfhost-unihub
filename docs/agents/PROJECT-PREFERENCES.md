@@ -289,7 +289,8 @@ yet runtime-tested.
 Event lengths are quick buttons under the date fields: 15 min, 30 min, 1 h,
 2 h, All day; the chosen one filled; a typed value clears it. Default length
 is a per-person setting in minutes (default 60); all day per event. The All
-day button replaced the All day switch.
+day button replaced the All day switch. The End follows the Start and keeps the
+length, until the person types an End (maintainer, 2026-12-27, for 0.49.2).
 
 Evidence: `src/components/calendar/EventDialog.tsx`,
 `src/components/settings/CalendarSettings.tsx`, `src/lib/calendar-api.ts`
@@ -1382,7 +1383,8 @@ name and counts.
 Events in UniHub's own calendars can repeat (daily, weekly, monthly, yearly,
 with an interval and an end), keep their own time zone, and are changed or
 deleted for one date or all; each date keeps its own ToDo state, checklist
-and reminders. In ToDo's "Later" a repeating item shows once, at its next
+and reminders. An all-day event, repeating or not, has dates and is shown on
+those dates to everyone, whatever their time zone. In ToDo's "Later" a repeating item shows once, at its next
 date, for local and synced series alike. Personal backups keep the series.
 
 #### P-46 Group chats, chat files, chat retention and people who leave
@@ -1779,9 +1781,12 @@ only to a person who may share the list: UniHub asks, then shares it at
 "Can add subtasks" and assigns in one step; anyone else is told to ask the
 list's owner. The person an item is given to moves it between To do, In
 progress and Done, also where they only read the list, and changes nothing
-else. The screens no longer offer "Hand back" (maintainer, 2026-12-11, for
-0.40.16): whoever may assign picks "Nobody", anyone else asks; the server
-still lets an assignee clear their own assignment. They are told when it is given to them, and
+else. On a person's list the screens offer no "Hand back" (maintainer,
+2026-12-11, for 0.40.16): whoever may assign picks "Nobody", anyone else
+asks; the server still lets an assignee clear their own assignment. On a
+group's ToDo list "Hand back task" is in the menu of a task one holds, beside
+"Take task" for a free one (maintainer, 2026-12-27): it lets go of a task and
+leaves it in progress. They are told when it is given to them, and
 whoever gave it is told when someone else finishes it or it is handed back;
 nobody below "Can edit" takes an unassigned task, except a member on their group's task list (a contributor may give their own subtask to themselves). A project is simply a task
 with subtasks: its subtasks get an assignee, a state and a due day, and
@@ -1807,7 +1812,9 @@ it; moving one's own item from In progress back to To do makes it free again
 (maintainer, 2026-12-22, for 0.42.1). "Move to In progress, keep it free" is
 in the menu for whoever may edit. Starting a subtask starts its task and
 never assigns it. Every change of state keeps its notice, whose Undo takes
-back the state and the person together. No screen says "Start & assign".
+back the state and the person together, except in a task's own list of
+subtasks: there a subtask nobody holds changes without one, since its box
+stays in view and shows it. No screen says "Start & assign".
 
 The Board has three views (maintainer, 2026-12-22, for 0.42.1). By project,
 the default: a card per task with subtasks, holding them all, and "Single
@@ -2101,8 +2108,8 @@ date it was superseded and a pointer to the replacement.
   place of a board; a click on a task's mark ticked it done at once.
 
 - **P-68 as accepted 2026-12-02: "Hand back" in the menus.** Superseded
-  2026-12-11 by the maintainer's choice to take it out of the screens
-  ([P-68](#p-68-team-tasks)). The old sentence: "The person an item is given
+  2026-12-11 by the maintainer's choice to take it out of the screens; since
+  2026-12-27 it stays on group lists ([P-68](#p-68-team-tasks)). The old sentence: "The person an item is given
   to moves it between To do, In progress and Done and may hand it back, also
   where they only read the list, and changes nothing else."
 

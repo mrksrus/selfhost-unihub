@@ -16,7 +16,7 @@ const { seedPeople } = require('./helpers/people.cts') as import('./helpers/peop
 // tasks; each person keeps their own order of a shared list.
 test('shared calendars beyond the page: reminders, change notifications, revocation, offline, search and order', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const pool = await withTestDatabase(t);
-  const { ids, clients } = await seedPeople(t, pool);
+  const { ids, groups, clients } = await seedPeople(t, pool);
   const { manager: alex, member: blair, stranger: casey } = clients;
   type Client = typeof alex;
   const notifications = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
@@ -111,6 +111,17 @@ test('shared calendars beyond the page: reminders, change notifications, revocat
     snapshot.calendars.map((calendar: FixtureValue) => [calendar.name, online.get(calendar.id)]), 'the board takes assignees offline as online');
   const found = (await call(alex, 'GET', '/api/search?q=Planning')).results.map((result: FixtureValue) => result.title).sort();
   assert.deepEqual(found, ['Planning retro', 'Planning review', 'Planning standup 3'], 'search leaves free/busy and unshared calendars out');
+  // A result opens its item: a task in ToDo, also with a date; an event, and a cancelled task ToDo does not list, in Calendar.
+  const rota = (await call(alex, 'POST', '/api/calendar/shared-calendars', { name: 'Rota', group_id: groups.support, group_tasks: true })).calendar;
+  const errand = (calendarId: string, title: string, extra: Record<string, unknown> = {}) => add(calendarId, `Errand ${title}`, { reminders: null, ...extra });
+  const errands = { event: await errand(unshared.id, 'event'), undated: await errand(unshared.id, 'undated', { is_todo_only: true }), started: await errand(unshared.id, 'started'), cancelled: await errand(unshared.id, 'cancelled'), rota: await errand(rota.id, 'rota') };
+  await call(blair, 'PUT', `/api/calendar/events/${errands.started.id}/todo-status`, { todo_status: 'in_progress' });
+  await call(blair, 'PUT', `/api/calendar/events/${errands.cancelled.id}/todo-status`, { todo_status: 'cancelled' });
+  const results = new Map<string, FixtureValue>((await call(blair, 'GET', '/api/search?q=Errand')).results.map((result: FixtureValue) => [result.entity_id, result]));
+  assert.deepEqual(Object.entries(errands).map(([name, item]) => [name, results.get(item.id).type, results.get(item.id).href]), [
+    ['event', 'calendar', `/calendar?event=${errands.event.id}`], ['undated', 'todo', `/todo?task=${errands.undated.id}`], ['started', 'todo', `/todo?task=${errands.started.id}`],
+    ['cancelled', 'todo', `/calendar?event=${errands.cancelled.id}`], ['rota', 'todo', `/todo?task=${errands.rota.id}`]]);
+  for (const item of Object.values(errands)) await call(blair, 'DELETE', `/api/calendar/events/${item.id}`);
   const todo = (await call(alex, 'GET', '/api/calendar/events?include_todos=true&respect_auto_todo=true')).events;
   assert.ok(!todo.some((event: FixtureValue) => event.calendar_id === busy.id), 'ToDo shows no task of a free/busy calendar');
   await share(busy.id, null);
@@ -126,4 +137,75 @@ test('shared calendars beyond the page: reminders, change notifications, revocat
     .filter((event: FixtureValue) => event.calendar_id === team.id).sort((a: FixtureValue, b: FixtureValue) => a.sort_rank - b.sort_rank).map((event: FixtureValue) => event.id);
   assert.equal((await ordered(alex))[0], last.id, 'Alex placed it first');
   assert.equal((await ordered(blair))[0], top.id, 'Blair\'s order is her own');
+
+  // ── The reminder scan: finished whoever has Calendar off, and each change touches only its own reminders ──
+  const drew = clients.revoked;
+  const from = (client: Client, title: string, minutes: number, extra: Record<string, unknown> = {}) => call(client, 'POST', '/api/calendar/events',
+    { title, start_time: soon(minutes), end_time: soon(minutes + 60), reminders: [10], ...extra }).then(answer => answer.event);
+  const day = 24 * 60;
+  const [untouched, hidden] = [await from(blair, 'Untouched', day, { calendar_id: team.id }), await from(blair, 'Hidden', day, { calendar_id: unshared.id })];
+  const [own, paused, late, early] = [await from(blair, 'Own', day, { calendar_id: team.id }), await from(casey, 'Paused', day), await from(drew, 'Late', 5), await from(drew, 'Early', day)];
+  await pool.query('UPDATE notification_config SET last_reminder_scan_at = NOW() - INTERVAL 1 HOUR');
+  await call(casey, 'PUT', '/api/modules', { modules: { calendar: { enabled: false } } });
+  await pass();
+  assert.equal((await rows('SELECT last_reminder_scan_at > NOW() - INTERVAL 30 MINUTE AS recorded FROM notification_config'))[0].recorded, 1, 'recorded while Casey has Calendar off');
+  // An event nobody touches is not read again: its reminder, taken away here, stays away.
+  await pool.query('DELETE FROM notification_reminders WHERE event_id = ?', [untouched.id]);
+  await pool.query('UPDATE calendar_events SET updated_at = updated_at - INTERVAL 1 HOUR WHERE id IN (?)', [[untouched.id, hidden.id, own.id, paused.id, late.id, early.id]]);
+  const scheduled = async (id: string) => (await rows('SELECT user_id, minutes FROM notification_reminders WHERE event_id = ? ORDER BY minutes', [id])).map(row => [row.user_id, row.minutes]);
+  await share(unshared.id, 'read');
+  await call(blair, 'PUT', `/api/calendar/calendars/${unshared.id}`, { is_visible: false });
+  await call(alex, 'PUT', `/api/calendar/calendars/${unshared.id}/view`, { is_visible: false });
+  await call(alex, 'PUT', `/api/calendar/events/${own.id}`, { reminders: [20] });
+  endpoints.drew = 'https://fcm.googleapis.com/fcm/send/shared-calendar-drew';
+  const drewKeys = crypto.createECDH('prime256v1');
+  await call(drew, 'POST', '/api/notifications/subscription', { subscription: { endpoint: endpoints.drew, keys: { p256dh: drewKeys.generateKeys().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') } } });
+  await pass();
+  assert.deepEqual(await scheduled(untouched.id), [], 'an eye, a new device and another event\'s reminder leave it alone');
+  assert.deepEqual(await scheduled(own.id), [[ids.member, 10], [ids.manager, 20]]);
+  assert.deepEqual(sentTo(endpoints.drew, 'reminder'), [], 'a reminder already past when the device registered is not sent late');
+  assert.deepEqual(await scheduled(early.id), [[ids.revoked, 10]], 'one made before the first device is there for it');
+  // Moved so that they are due: the hidden calendar's stays silent, and the next one comes once it is shown again.
+  const move = (client: Client, event: FixtureValue, minutes: number) => call(client, 'PUT', `/api/calendar/events/${event.id}`, { start_time: soon(minutes), end_time: soon(minutes + 60) });
+  const reminded = (name: string, event: FixtureValue) => sentTo(endpoints[name], 'reminder').filter(payload => payload.eventId === event.id).length;
+  await call(blair, 'PUT', '/api/settings/values', { values: { reminder_notification_detail: 'full' } });
+  await move(blair, hidden, 5);
+  await move(drew, early, 5);
+  await pass();
+  assert.deepEqual([reminded('blair', hidden), reminded('drew', early)], [0, 1]);
+  await call(blair, 'PUT', `/api/calendar/calendars/${unshared.id}`, { is_visible: true });
+  await call(alex, 'PUT', `/api/calendar/calendars/${unshared.id}/view`, { is_visible: true });
+  await move(blair, hidden, 7);
+  await move(blair, own, 5);
+  await pass();
+  assert.deepEqual([reminded('blair', hidden), reminded('blair', own), reminded('alex', own)], [1, 1, 1]);
+  // A week ahead: the day and the time on Blair's clock, in her language.
+  await pool.query("UPDATE users SET timezone = 'Pacific/Auckland' WHERE id = ?", [ids.member]);
+  await call(blair, 'PUT', '/api/settings/values', { values: { language: 'de' } });
+  const week = await from(blair, 'Week ahead', 7 * day - 1, { calendar_id: team.id, reminders: [7 * day] });
+  await pass();
+  const inAuckland = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Pacific/Auckland', ...options }).format(new Date(week.start_time));
+  assert.deepEqual(sentTo(endpoints.blair, 'reminder').filter(payload => payload.eventId === week.id).map(payload => payload.body),
+    [`Termin beginnt am ${inAuckland({ weekday: 'long', day: 'numeric', month: 'long' })} um ${inAuckland({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`]);
+  // Casey's: nothing while Calendar is off, all of it after switching it on.
+  await pool.query('UPDATE calendar_events SET start_time = ?, end_time = ? WHERE id = ?', [new Date(Date.now() + 300000), new Date(Date.now() + 3900000), paused.id]);
+  await pass();
+  assert.equal(reminded('casey', paused), 0);
+  await call(casey, 'PUT', '/api/modules', { modules: { calendar: { enabled: true } } });
+  await pass();
+  assert.equal(reminded('casey', paused), 1);
+  // Back from the bin, alone, as a whole series or with its calendar: its reminders too, though the event was last written long ago.
+  const trip = (await call(blair, 'POST', '/api/calendar/calendars', { account_id: account, name: 'Trip' })).calendar;
+  const alone = await from(blair, 'Back alone', day, { calendar_id: team.id });
+  const repeating = await from(blair, 'Back repeating', day, { calendar_id: team.id, repeat: { freq: 'DAILY', count: 3 }, time_zone: 'Europe/Berlin' });
+  await from(blair, 'Back with Trip', day, { calendar_id: trip.id });
+  const planned = async () => (await rows("SELECT e.title, COUNT(*) AS n FROM notification_reminders r JOIN calendar_events e ON e.id = r.event_id WHERE e.title LIKE 'Back %' GROUP BY e.title ORDER BY e.title")).map(row => [row.title, Number(row.n)]);
+  await pass();
+  await pool.query("UPDATE calendar_events SET updated_at = updated_at - INTERVAL 1 HOUR WHERE title LIKE 'Back %'");
+  for (const path of [`events/${alone.id}`, `events/${repeating.id}?scope=series`, `calendars/${trip.id}`]) await call(blair, 'DELETE', `/api/calendar/${path}`);
+  assert.deepEqual(await planned(), []);
+  const binned = (await call(blair, 'GET', '/api/bin?module=calendar')).items;
+  for (const title of ['Back alone', 'Back repeating', 'Trip']) await call(blair, 'POST', `/api/bin/${binned.find((entry: FixtureValue) => entry.title === title).id}/restore`, {});
+  await pass();
+  assert.deepEqual(await planned(), [['Back alone', 1], ['Back repeating', 3], ['Back with Trip', 1]]);
 });

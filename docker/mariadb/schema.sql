@@ -3,7 +3,7 @@
 -- Schema changes are numbered migrations in api/src/services/database.ts; the app
 -- creates and upgrades its own schema on startup. This file is a reviewable
 -- reference, and a database test fails when it differs from a freshly migrated database.
--- Through migration 43.
+-- Through migration 44.
 
 CREATE TABLE `activity_log` (
   `id` char(36) NOT NULL DEFAULT uuid(),
@@ -340,6 +340,7 @@ CREATE TABLE `calendar_events` (
   `recurrence_id` varchar(64) DEFAULT NULL,
   `assignee_id` char(36) DEFAULT NULL,
   `assigned_by` char(36) DEFAULT NULL,
+  `all_day_zone` varchar(64) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_calendar_events_series` (`series_id`,`recurrence_id`),
   KEY `idx_events_user` (`user_id`),

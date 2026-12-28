@@ -68,7 +68,8 @@ describe('the bin', () => {
     mountSignedIn(<BinView module="calendar" />);
     const rows = within(await screen.findByRole('list', { name: 'Deleted items' }, { timeout: 10_000 })).getAllByRole('listitem');
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent('With 500 items');
+    expect(rows[0]).toHaveTextContent('With 500 items: Event 0, Event 1, Event 2, Event 3, Event 4 and 495 more');
+    expect(rows[0]).not.toHaveTextContent('Event 5');
     vi.mocked(api.post).mockResolvedValueOnce(refused('bin-list', 'BIN_RESTORE_NEEDS_LIST'));
     fireEvent.click(within(rows[0]).getByRole('button', { name: 'Restore Garden club' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/bin/restore', { ids: ['bin-list'] }));

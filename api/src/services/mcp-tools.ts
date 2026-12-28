@@ -66,7 +66,7 @@ const TASK_STATUSES = ['todo', 'in_progress', 'done', 'cancelled'];
 const pick = (row: unknown, keys: readonly string[]) => Object.fromEntries(keys.filter(key => (row as Json)?.[key] !== undefined).map(key => [key, (row as Json)[key]]));
 const capped = (text: string) => (text.length > MAX_TEXT ? { text: text.slice(0, MAX_TEXT), truncated: true } : { text });
 const LISTED_MAIL = ['id', 'mail_account_id', 'folder', 'subject', 'from_name', 'from_address', 'to_addresses', 'received_at', 'is_read', 'is_starred', 'is_draft', 'has_attachments'];
-const ITEM = ['id', 'calendar_id', 'title', 'description', 'location', 'start_time', 'end_time', 'all_day', 'is_todo_only', 'todo_status', 'assignee_id', 'series_id', 'recurrence', 'reminders', 'source_email_id'];
+const ITEM = ['id', 'calendar_id', 'title', 'description', 'location', 'start_time', 'end_time', 'all_day', 'start_date', 'end_date', 'is_todo_only', 'todo_status', 'assignee_id', 'series_id', 'recurrence', 'reminders', 'source_email_id'];
 const item = (row: unknown) => ({ ...pick(row, ITEM), is_task: !!(row as Json)?.is_todo_only || (row as Json)?.todo_status != null });
 const calendarShown = (row: unknown) => ({ ...pick(row, ['id', 'name', 'color']), in_todo: !!(row as Json)?.auto_todo_enabled });
 const CONTACT = ['id', 'version', 'display_name', 'name', 'organization', 'job_title', 'emails', 'phones', 'addresses', 'urls', 'birthday', 'notes', 'is_favorite', 'categories'];
@@ -255,7 +255,7 @@ const TOOLS: Tool[] = [
     run: async (args, { route }) => ({ item: (await route('GET /api/calendar/events/:id', { params: { id: String(args.id) } })).event }) },
   { name: 'calendar_create_item', title: 'Create an event or task', module: 'calendar', need: 'read_write',
     input: object({ calendar_id: id('calendar or task list (leave out for the person\'s default)'), title: str('The title.', { minLength: 1, maxLength: 255 }),
-      start_time: str('Start (ISO 8601); leave out for a task without a date.'), end_time: str('End (ISO 8601).'), all_day: bool('An all-day item.'),
+      start_time: str('Start (ISO 8601); leave out for a task without a date.'), end_time: str('End (ISO 8601).'), all_day: bool('An all-day item: start and end are midnights with the person\'s own UTC offset, not Z.'),
       description: str('Notes.', { maxLength: 100_000 }), location: str('Where.', { maxLength: 500 }), is_task: bool('A task (shown in ToDo) rather than an event.'),
       guests: { type: 'array', items: str('An email address.'), maxItems: 200, description: 'People outside UniHub to invite: only on the person\'s own Microsoft 365 or primary Google calendar, which sends the invitations.' },
       online_meeting: bool('With guests: add a Teams or Meet link.') }, ['title']),
@@ -271,7 +271,7 @@ const TOOLS: Tool[] = [
     } },
   { name: 'calendar_update_item', title: 'Change an event or task', module: 'calendar', need: 'read_write', destructive: true,
     input: object({ id: id('event or task'), title: str('A new title.', { minLength: 1, maxLength: 255 }), start_time: str('A new start (ISO 8601).'), end_time: str('A new end (ISO 8601).'),
-      all_day: bool('All day or not.'), description: str('New notes.', { maxLength: 100_000 }), location: str('A new place.', { maxLength: 500 }) }, ['id']),
+      all_day: bool('All day or not; all day, start and end are midnights with the person\'s own UTC offset, not Z.'), description: str('New notes.', { maxLength: 100_000 }), location: str('A new place.', { maxLength: 500 }) }, ['id']),
     description: 'Changes the fields you send of an event or task; the others stay. One date of a repeating series changes that date.',
     run: async (args, { route }) => route('PUT /api/calendar/events/:id', { params: { id: String(args.id) }, body: pick(args, ['title', 'start_time', 'end_time', 'all_day', 'description', 'location']) }) },
   { name: 'calendar_set_task_status', title: 'Set a task\'s status', module: 'calendar', need: 'read_write', destructive: true,

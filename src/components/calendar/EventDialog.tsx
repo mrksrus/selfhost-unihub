@@ -3,7 +3,7 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2, Repeat } from 'lucide-react';
 import {
-  EVENT_LENGTHS, REMINDER_OPTIONS, calendarApi, isRemoteCalendarAccount, localDatetimeToIso, toDatetimeLocalValue,
+  EVENT_LENGTHS, REMINDER_OPTIONS, allDayTimes, browserTimeZone, calendarApi, eventDays, isRemoteCalendarAccount, localDatetimeToIso, toDatetimeLocalValue,
   type CalendarAccount, type CalendarCalendar, type CalendarEvent, type RecurrenceScope,
 } from '@/lib/calendar-api';
 import type { EventActions } from '@/hooks/use-event-actions';
@@ -40,30 +40,62 @@ export type EventDialogTarget = { kind: 'new'; date?: Date; timed?: boolean; /**
 /** A question before a repeating event changes: this date or all, or (stop) the end of a local series. */
 type PendingScope = { kind: 'update' | 'delete' | 'stop'; event: CalendarEvent; recurring: boolean };
 
-const emptyForm = { calendar_id: '', title: '', description: '', start_time: '', end_time: '', all_day: false, location: '', color: '#3b82f6', reminders: [0] as number[], attendee_emails: '', repeat: null as RepeatRule | null };
+// start_time and end_time are what the fields show, without a zone. start_at and end_at are the moments they stand for where
+// UniHub filled them in: on the night the clocks go back, one shown time is two moments.
+// length: the minutes the End keeps behind the Start, or null once the person typed an End.
+const emptyForm = { calendar_id: '', title: '', description: '', start_time: '', end_time: '', start_at: '', end_at: '', length: null as number | null, all_day: false, location: '', color: '#3b82f6', reminders: [0] as number[], attendee_emails: '', repeat: null as RepeatRule | null };
 type Form = typeof emptyForm;
 
-// The form's times are wall-clock values without a zone: read as UTC, a length is free of the browser's clock changes.
-const wallClock = (value: string) => Date.parse(`${value}Z`);
+/** The moment a field stands for, in ms; NaN while it is empty or half typed. */
+function moment(shown: string, at: string, timezone: string | null) {
+  if (at && toDatetimeLocalValue(at, timezone) === shown) return Date.parse(at);
+  try { return Date.parse(localDatetimeToIso(shown, timezone)); } catch { return NaN; }
+}
+const startOf = (form: Form, timezone: string | null) => moment(form.start_time, form.start_at, timezone);
+const endOf = (form: Form, timezone: string | null) => moment(form.end_time, form.end_at, timezone);
+
+/** The End this long after the Start, where it stays until the person types one. */
+function withLength(form: Form, length: number, timezone: string | null): Form {
+  const start = startOf(form, timezone);
+  if (Number.isNaN(start)) return { ...form, length };
+  const end_at = new Date(start + length * 60_000).toISOString();
+  return { ...form, length, end_at, end_time: toDatetimeLocalValue(end_at, timezone) };
+}
+
+/** An all-day event's dates. A length under a day is one day, also when its hours run past midnight. */
+const daysOf = (form: Form) => {
+  const first = form.start_time.slice(0, 10);
+  return { first, last: form.length !== null && form.length < 24 * 60 ? first : form.end_time.slice(0, 10) };
+};
+
+// The fields of an all-day event keep a time of day out of sight, for switching back.
+const withDay = (shown: string, day: string, time: string) => day && `${day}T${shown.slice(11) || time}`;
+
+function toggleAllDay(form: Form, timezone: string | null): Form {
+  const length = (endOf(form, timezone) - startOf(form, timezone)) / 60_000;
+  if (!form.all_day) return { ...form, all_day: true, length: length >= 0 ? length : null };
+  return length > 0 ? { ...form, all_day: false } : withLength({ ...form, all_day: false }, 60, timezone);
+}
 
 // A new event starts with the account's default reminder and length (Settings, Calendar and ToDo).
 // In a calendar someone else owns, the reminders are the person's own: none until they set some.
 function formFor(target: Exclude<EventDialogTarget, null>, timezone: string | null, calendarId: string, defaultReminder: number | null, reached: boolean, defaultLength: number): Form {
   if (target.kind === 'edit') {
     const event = target.event;
+    const days = eventDays(event, timezone);
     return {
       calendar_id: event.calendar_id || '', title: event.title, description: event.description || '',
-      start_time: toDatetimeLocalValue(event.start_time, timezone), end_time: toDatetimeLocalValue(event.end_time, timezone),
-      all_day: event.all_day, location: event.location || '', color: event.color, reminders: event.reminders || (reached ? [] : [0]),
+      ...(event.all_day ? { start_time: withDay('', days.first, '09:00'), end_time: withDay('', days.last, '10:00'), start_at: '', end_at: '' }
+        : { start_time: toDatetimeLocalValue(event.start_time, timezone), end_time: toDatetimeLocalValue(event.end_time, timezone), start_at: event.start_time, end_at: event.end_time }),
+      length: null, all_day: event.all_day, location: event.location || '', color: event.color, reminders: event.reminders || (reached ? [] : [0]),
       attendee_emails: (event.attendees || []).map(attendee => attendee.email).join(', '), repeat: null,
     };
   }
   const day = target.date ?? new Date();
   const start = new Date(day);
   if (!target.timed) start.setHours(9, 0, 0, 0);
-  const end = new Date(start.getTime() + defaultLength * 60_000);
-  return { ...emptyForm, calendar_id: calendarId, start_time: formatPattern(start, "yyyy-MM-dd'T'HH:mm"), end_time: formatPattern(end, "yyyy-MM-dd'T'HH:mm"),
-    reminders: defaultReminder === null ? [] : [defaultReminder] };
+  return withLength({ ...emptyForm, calendar_id: calendarId, start_time: formatPattern(start, "yyyy-MM-dd'T'HH:mm"),
+    reminders: defaultReminder === null ? [] : [defaultReminder] }, defaultLength, timezone);
 }
 
 interface Props {
@@ -200,16 +232,22 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
   if (editing && localSeries && detail?.id === editing.id && storedRule?.id !== editing.id) {
     const rule = detail.repeat ?? null;
     setStoredRule({ id: editing.id, rule });
-    setForm(prev => ({ ...prev, repeat: followStart(rule, new Date(toDatetimeLocalValue(editing.start_time, timezone)), new Date(prev.start_time)) }));
+    setForm(prev => ({ ...prev, repeat: followStart(rule, new Date(`${eventDays(editing, timezone).first}T00:00`), new Date(prev.start_time)) }));
   }
+
+  const times = (): Partial<CalendarEvent> => {
+    if (!form.all_day) return { all_day: false, start_time: new Date(startOf(form, timezone)).toISOString(), end_time: new Date(endOf(form, timezone)).toISOString(), time_zone: timezone ?? browserTimeZone() };
+    const days = daysOf(form);
+    // Dates nobody changed are not sent: they stay as whoever wrote the event has them.
+    const kept = editing?.all_day ? eventDays(editing, timezone) : null;
+    return kept?.first === days.first && kept.last === days.last ? {} : allDayTimes(days, timezone);
+  };
 
   const payload = (scope?: RecurrenceScope): Partial<CalendarEvent> & { title: string } => ({
     calendar_id: form.calendar_id || undefined,
     title: form.title.trim(),
     description: form.description || null,
-    start_time: localDatetimeToIso(form.start_time, timezone),
-    end_time: localDatetimeToIso(form.end_time, timezone),
-    all_day: form.all_day,
+    ...times(),
     location: form.location || null,
     color: form.color,
     reminders: form.reminders.slice(0, maxReminders),
@@ -243,9 +281,10 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     if (actions.invite?.isPending) return;
     if (sending && form.all_day) { toast({ title: t('Choose a start and end time to send invitations'), variant: 'destructive' }); return; }
     if (!form.title.trim()) { toast({ title: t('Add a title'), variant: 'destructive' }); return; }
-    if (!form.start_time || !form.end_time) { toast({ title: t('Choose a start and an end'), variant: 'destructive' }); return; }
+    const days = daysOf(form);
+    if (form.all_day ? !days.first || !days.last : Number.isNaN(startOf(form, timezone) + endOf(form, timezone))) { toast({ title: t('Choose a start and an end'), variant: 'destructive' }); return; }
     if (!form.calendar_id) { toast({ title: t('Choose a calendar'), variant: 'destructive' }); return; }
-    if (new Date(form.end_time).getTime() < new Date(form.start_time).getTime()) { toast({ title: t('The end must be after the start'), variant: 'destructive' }); return; }
+    if (form.all_day ? days.last < days.first : endOf(form, timezone) < startOf(form, timezone)) { toast({ title: t('The end must be after the start'), variant: 'destructive' }); return; }
     // Server events that repeat ask whether the change applies to this occurrence or the series.
     if (editing?.recurrence && isRemote(editing) && form.calendar_id === editing.calendar_id) {
       setPendingScope({ kind: 'update', event: editing, recurring: true });
@@ -268,6 +307,13 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     setPendingScope(null);
   };
 
+  const changeStart = (value: string) => setForm(prev => {
+    const start_time = prev.all_day ? withDay(prev.start_time, value, '09:00') : value;
+    const next = { ...prev, start_time, repeat: followStart(prev.repeat, new Date(prev.start_time), new Date(start_time)) };
+    return prev.length === null ? next : withLength(next, prev.length, timezone);
+  });
+  const changeEnd = (value: string) => setForm(prev => ({ ...prev, length: null, end_time: prev.all_day ? withDay(prev.end_time, value, '10:00') : value }));
+
   const saving = actions.invite?.isPending || actions.create.isPending || actions.update.isPending;
   const cancelMove = () => {
     if (!editing) return;
@@ -281,7 +327,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     <Dialog open={!!target} onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[560px]">
         <DialogHeader>
-          <DialogTitle>{busy ? t('Busy') : readOnly ? t('Event') : editing ? t('Edit event') : t('New event')}</DialogTitle>
+          <DialogTitle>{eventCalendar?.permission === 'freebusy' ? t('Busy') : readOnly ? t('Event') : editing ? t('Edit event') : t('New event')}</DialogTitle>
           {(readOnly || (editing && isRepeating(editing))) && (
             <DialogDescription>
               {editing && isRepeating(editing) && <Repeat className="mr-1.5 inline h-3.5 w-3.5 align-[-0.125em]" aria-hidden />}
@@ -303,7 +349,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
             {calendars.filter(cal => !isReached(cal) && !cal.read_only && !cal.archived && accountOf(cal.id)?.provider === 'local').slice(0, 1).map(cal => (
               <Button key={cal.id} type="button" size="sm" variant="outline" disabled={personal || actions.create.isPending}
                 onClick={() => actions.create.mutate({ title: editing.title, start_time: editing.start_time, end_time: editing.end_time,
-                  all_day: editing.all_day, calendar_id: cal.id, description: editing.description, location: editing.location }, { onSuccess: () => setPersonal(true) })}>
+                  all_day: editing.all_day, ...(editing.all_day ? allDayTimes(eventDays(editing, timezone), timezone) : {}), calendar_id: cal.id, description: editing.description, location: editing.location }, { onSuccess: () => setPersonal(true) })}>
                 {personal ? t('Copied') : t('Copy this date to {name}', { name: cal.name })}
               </Button>
             ))}
@@ -351,21 +397,20 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="event-start">{tc('time', 'Start')}</Label>
-                  <Input id="event-start" type="datetime-local" value={form.start_time}
-                    onChange={event => setForm(prev => ({ ...prev, start_time: event.target.value, repeat: followStart(prev.repeat, new Date(prev.start_time), new Date(event.target.value)) }))} />
+                  <Input id="event-start" type={form.all_day ? 'date' : 'datetime-local'} value={form.all_day ? daysOf(form).first : form.start_time} onChange={event => changeStart(event.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="event-end">{t('End')}</Label>
-                  <Input id="event-end" type="datetime-local" value={form.end_time} onChange={event => setForm(prev => ({ ...prev, end_time: event.target.value }))} />
+                  <Input id="event-end" type={form.all_day ? 'date' : 'datetime-local'} value={form.all_day ? daysOf(form).last : form.end_time} onChange={event => changeEnd(event.target.value)} />
                 </div>
               </div>
-              {/* A length sets the end from the start; an end typed by hand that matches none leaves none chosen. */}
+              {/* A length sets the end from the start and keeps it there; an end typed by hand that matches none leaves none chosen. */}
               <div role="radiogroup" aria-label={t('Length')} className="flex flex-wrap gap-2">
                 {EVENT_LENGTHS.map(choice => (
-                  <Chip key={choice.minutes} selected={!form.all_day && wallClock(form.end_time) - wallClock(form.start_time) === choice.minutes * 60_000} disabled={!form.start_time}
-                    onSelect={() => setForm(prev => ({ ...prev, all_day: false, end_time: new Date(wallClock(prev.start_time) + choice.minutes * 60_000).toISOString().slice(0, 16) }))}>{choice.label}</Chip>
+                  <Chip key={choice.minutes} selected={!form.all_day && endOf(form, timezone) - startOf(form, timezone) === choice.minutes * 60_000} disabled={!form.start_time}
+                    onSelect={() => setForm(prev => withLength({ ...prev, all_day: false }, choice.minutes, timezone))}>{choice.label}</Chip>
                 ))}
-                <Chip selected={form.all_day} onSelect={() => setForm(prev => ({ ...prev, all_day: !prev.all_day }))}>{t('All day')}</Chip>
+                <Chip selected={form.all_day} onSelect={() => setForm(prev => toggleAllDay(prev, timezone))}>{t('All day')}</Chip>
               </div>
             </div>
             {repeatable && <RepeatField key={editing?.id ?? 'new'} value={form.repeat} start={new Date(form.start_time)} disabled={stored === undefined}

@@ -62,3 +62,33 @@ test('[32-04] two people tick tasks in one shared list, and each keeps their own
     await clean();
   }
 });
+
+test('on a phone a shared list\'s chip is scrolled into view, and its subtasks keep their titles readable and their menus on screen beside "added by"', { session: 'alex', timeout: 180_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'phone');
+  const blair: ApiCall = await signIn('blair');
+  const clean = async () => { await removeCalendars(blair); await sweep(); };
+  await clean();
+  try {
+    const run = runId();
+    const alexId = await seededId('alex');
+    await createGroup('Household', [alexId, await seededId('blair')]);
+    const list = await makeCalendar(blair, `e2e Party ${run}`);
+    await share(blair, list.id, { kind: 'user', id: alexId }, 'edit');
+    const { event: party } = ok(await blair<{ event: Task }>('POST', '/api/calendar/events', { calendar_id: list.id, title: `Party ${run}`, is_todo_only: true, reminders: null }), 'task');
+    const title = `Collect and compare the offers of three caterers ${run}`;
+    ok(await blair('POST', `/api/calendar/events/${party.id}/subtasks`, { title, assignee_id: alexId, due_date: '2031-06-01' }), 'subtask');
+    await app.open(`/todo?list=${list.id}`);
+    await expect(screen.getByText(`added by ${people.blair.name}`, { exact: true })).toBeVisible();
+    const width = await browser.evaluate(() => window.innerWidth);
+    // The chosen list's chip is the last of a row that is wider than the screen.
+    const chip = await screen.getByRole('radio', new RegExp(list.name)).boundingBox();
+    expect(chip!.x, 'the chosen list\'s chip').toBeGreaterThanOrEqual(0);
+    expect(chip!.x + chip!.width, 'the chosen list\'s chip').toBeLessThanOrEqual(width);
+    const words = await screen.getByText(title, { exact: true }).boundingBox();
+    const menu = await screen.getByRole('button', `More actions for ${title}`).boundingBox();
+    expect(words!.width, 'the title\'s room').toBeGreaterThan(110);
+    expect(menu!.x + menu!.width, 'the menu\'s right edge').toBeLessThanOrEqual(width);
+  } finally {
+    await clean();
+  }
+});

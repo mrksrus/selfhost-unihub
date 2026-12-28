@@ -6,7 +6,7 @@
 /**
  * A ToDo state; null is open. 'in_progress' is open too, only in UniHub's
  * own lists (calendar takes_assignees); 'changed' and 'time_moved' sent for
- * an item in progress keep it in progress.
+ * an item in progress, done or cancelled leave its state as it is.
  */
 export type TodoStatus = 'done' | 'changed' | 'time_moved' | 'cancelled' | 'in_progress' | null;
 

@@ -507,7 +507,7 @@ administrator's and `/api/directory/me`. Writes need `X-CSRF-Token`.
 | GET | `/api/address-books/phone` | The books for the person's phones (also with `X-Background-Sync: 1`) |
 | GET, PUT, DELETE | `/api/address-books/:id` | Read (read); rename and describe, delete (manage) |
 | GET, PUT | `/api/address-books/:id/shares` | The shares; give, change or remove one (manage) |
-| GET | `/api/address-books/:id/share-candidates?q=` | People and groups within the manager's reach, at most 20 each |
+| GET | `/api/address-books/:id/share-candidates?q=` | People and groups within the manager's reach without the person who created the book, at most 20 each |
 | GET, POST | `/api/address-books/:id/contacts` | List with `q`, `limit` (1 to 2000), `offset` (read); create (edit) |
 | GET, PUT, DELETE | `/api/address-books/:id/contacts/:contactId` | Read; replace, version-checked; to the book's bin (edit) |
 | POST | `/api/address-books/:id/contacts/bulk-delete` | Up to 5,000 to the book's bin (edit) |

@@ -3,7 +3,8 @@ import type { CalendarPermission } from '../contracts/calendar-shares';
 import type { WidgetAgendaItem, WidgetTask, WidgetsResponse } from '../contracts/widgets';
 
 import { db } from '../state';
-import { seriesKeySql } from './calendar';
+import { parseDatetimeToMillis, seriesKeySql } from './calendar';
+import { allDayDates, allDayZone } from './calendar-ical';
 import { reachedCalendars, viewsOfCalendars } from './calendar-shares';
 import { settingValues } from './settings';
 import { attachRanks, compareRanked } from './task-order';
@@ -26,11 +27,9 @@ function zoneOrNull(zone: unknown) {
   try { new Intl.DateTimeFormat('en-GB', { timeZone: zone }); return zone; } catch { return null; }
 }
 
-/** "Today", "Tomorrow", "Mon 3 Feb" (with the year when not this one), and the time for a timed task, in the person's zone. */
-function dateText(start: Date, allDay: boolean, zone: string, now: Date, lang: Lang = 'en') {
+/** "Today", "Tomorrow", "Mon 3 Feb" (with the year when not this one), and the time for a timed task, in the person's zone; `tz` is the zone its day is read in. */
+function dateText(start: Date, allDay: boolean, zone: string, tz: string, now: Date, lang: Lang) {
   const locale = lang === 'de' ? 'de-DE' : 'en-GB';
-  // All-day dates are stored at UTC midnight; reading them in another zone would move them a day.
-  const tz = allDay ? 'UTC' : zone;
   const dayKey = (date: Date, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
   const today = dayKey(now, zone);
   const tomorrow = new Date(`${today}T00:00:00Z`);
@@ -57,7 +56,7 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
   const inList = (ids: readonly string[]) => ids.length ? ` OR e.calendar_id IN (${ids.map(() => '?').join(', ')})` : '';
   const own = '(e.user_id = ? AND (c.is_visible = TRUE OR c.is_visible IS NULL))';
 
-  const [agendaRows] = await db.execute<RowDataPacket[]>(`SELECT e.id, e.calendar_id, e.user_id, e.title, e.start_time, e.end_time, e.all_day, e.color,
+  const [agendaRows] = await db.execute<RowDataPacket[]>(`SELECT e.id, e.calendar_id, e.user_id, e.title, e.start_time, e.end_time, e.all_day, e.all_day_zone, e.color,
       COALESCE(v.color, c.color) AS calendar_color
     FROM calendar_events e LEFT JOIN calendar_calendars c ON c.id = e.calendar_id LEFT JOIN calendar_views v ON v.calendar_id = c.id AND v.user_id = e.user_id
     WHERE (${own}${inList(reached)}) AND e.is_todo_only = FALSE
@@ -71,11 +70,12 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
       id: String(row.id), calendar_id: calendarId,
       title: freebusy ? tr(lang, 'Busy') : detail === 'none' ? tr(lang, 'Event') : String(row.title),
       start_time: iso(row.start_time), end_time: iso(row.end_time), all_day: !!Number(row.all_day),
+      ...allDayDates(row, parseDatetimeToMillis(row.start_time), parseDatetimeToMillis(row.end_time)),
       color: String((mine ? row.calendar_color || row.color : views.get(calendarId)?.color) || '#2563eb'),
     };
   });
 
-  const [taskRows] = await db.execute<RowDataPacket[]>(`SELECT e.id, e.calendar_id, e.user_id, e.assignee_id, e.title, e.start_time, e.end_time, e.all_day, e.is_todo_only,
+  const [taskRows] = await db.execute<RowDataPacket[]>(`SELECT e.id, e.calendar_id, e.user_id, e.assignee_id, e.title, e.start_time, e.end_time, e.all_day, e.all_day_zone, e.is_todo_only,
       e.created_at, e.order_key, c.archived_at, ${seriesKeySql('e')} AS series_key
     FROM calendar_events e LEFT JOIN calendar_calendars c ON c.id = e.calendar_id
     WHERE (${own}${inList(tasksFrom)}) AND (c.auto_todo_enabled = TRUE OR c.auto_todo_enabled IS NULL)
@@ -87,7 +87,9 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
     const undated = !!Number(row.is_todo_only);
     const start = new Date(iso(row.start_time));
     const overdue = !undated && new Date(iso(row.end_time)).getTime() < now.getTime();
-    const today = !undated && new Intl.DateTimeFormat('en-CA', { timeZone: row.all_day ? 'UTC' : zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(start) === todayKey;
+    // An all-day task is on its own dates, in the zone they were written in; without a known one in the person's, as on the pages.
+    const dayZone = allDayZone(row, start.getTime()) ?? zone;
+    const today = !undated && new Intl.DateTimeFormat('en-CA', { timeZone: dayZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(start) === todayKey;
     // A repeating item shows once among the tasks not yet due: its next date. Once per calendar, as on the ToDo
     // page: a synced invitation can sit in two of the person's calendars under one UID.
     const series = `${row.calendar_id}:${row.series_key}`;
@@ -100,7 +102,7 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
     const task: WidgetTask = {
       id: row.id, calendar_id: String(row.calendar_id ?? ''),
       title: detail === 'none' ? null : String(row.title),
-      date_text: undated ? null : dateText(start, !!Number(row.all_day), zone, now, lang),
+      date_text: undated ? null : dateText(start, !!Number(row.all_day), zone, dayZone, now, lang),
       overdue,
       // The person a task is given to ticks it too, unless its calendar is archived.
       can_tick: detail === 'full' && (level === 'edit' || level === 'manage' || (row.assignee_id === userId && !!level && level !== 'freebusy' && level !== 'titles' && !row.archived_at)),
@@ -110,4 +112,4 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
   return { detail, agenda, tasks: open.slice(0, LIMIT), more_tasks: Math.max(0, open.length - LIMIT), time_zone: zone, generated_at: now.toISOString() };
 }
 
-export { widgets, dateText };
+export { widgets };

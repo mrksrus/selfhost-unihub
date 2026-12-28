@@ -257,11 +257,11 @@ async function startEwsFake({ trust = true }: { trust?: boolean } = {}) {
         return success('GetItem', items(itemXml(found.event, found.date)));
       }).join(''));
     }
+    const zone = ZONES[/<t:TimeZoneDefinition Id="([^"]*)"/.exec(body)?.[1] ?? 'UTC'];
+    // A time without a zone is read in the request's zone.
+    const time = (text = '') => /Z$|[+-]\d\d:\d\d$/.test(text) ? Date.parse(text)
+      : zonedWallTimeToUtc({ year: +text.slice(0, 4), month: +text.slice(5, 7), day: +text.slice(8, 10), hour: +text.slice(11, 13), minute: +text.slice(14, 16) }, zone);
     if (operation === 'CreateItem') {
-      const zone = ZONES[/<t:TimeZoneDefinition Id="([^"]*)"/.exec(body)?.[1] ?? 'UTC'];
-      // A time without a zone is read in the request's zone.
-      const time = (text = '') => /Z$|[+-]\d\d:\d\d$/.test(text) ? Date.parse(text)
-        : zonedWallTimeToUtc({ year: +text.slice(0, 4), month: +text.slice(5, 7), day: +text.slice(8, 10), hour: +text.slice(11, 13), minute: +text.slice(14, 16) }, zone);
       const created = fake.event(folder!, time(tag(body, 'Start')), {
         end: time(tag(body, 'End')), subject: tag(body, 'Subject') ?? '', body: tag(body, 'Body'), location: tag(body, 'Location'), allDay: tag(body, 'IsAllDayEvent') === 'true',
         reminder: tag(body, 'ReminderIsSet') === 'true' ? Number(tag(body, 'ReminderMinutesBeforeStart')) : undefined, unihubUid: tag(body, 'Value') });
@@ -274,7 +274,7 @@ async function startEwsFake({ trust = true }: { trust?: boolean } = {}) {
       const target = (found.date ?? found.event) as FixtureValue;
       for (const [, field, value] of body.matchAll(/<t:FieldURI FieldURI="\w+:(\w+)"\/><t:CalendarItem><t:\w+[^>]*>([\s\S]*?)<\/t:\w+><\/t:CalendarItem>/g)) {
         const text = unesc(value);
-        if (field === 'Start' || field === 'End') target[field.toLowerCase()] = Date.parse(text);
+        if (field === 'Start' || field === 'End') target[field.toLowerCase()] = time(text);
         else if (field === 'Subject' || field === 'Body' || (field === 'Location' && !found.date)) target[field.toLowerCase()] = text;
         else if (field === 'ReminderIsSet' && text === 'false') found.event.reminder = undefined;
         else if (field === 'ReminderMinutesBeforeStart') found.event.reminder = Number(text);

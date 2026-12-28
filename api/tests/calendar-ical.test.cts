@@ -3,6 +3,8 @@ const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const {
   zonedWallTimeToUtc,
+  allDayDates,
+  allDayRange,
   resolveUserTimeZone,
   expandCalendarObject,
   splitIcsFeed,
@@ -57,6 +59,17 @@ test('all-day events span local midnights in the user zone', () => {
   assert.equal(event.allDay, true);
   assert.equal(event.startMs, Date.UTC(2026, 2, 9, 23));
   assert.equal(event.endMs, Date.UTC(2026, 2, 10, 23));
+});
+
+test('an all-day event keeps its date where the clocks skip that midnight, and has none in a zone its start is no midnight in', () => {
+  for (const [zone, date, start] of [['America/Santiago', '2026-09-06', Date.UTC(2026, 8, 6, 4)], ['Africa/Cairo', '2026-04-24', Date.UTC(2026, 3, 23, 22)], ['America/Santiago', '2026-09-05', Date.UTC(2026, 8, 5, 4)]] as const) {
+    const [event] = expandCalendarObject(calendar('BEGIN:VEVENT', 'UID:day', `DTSTART;VALUE=DATE:${date.replace(/-/g, '')}`, 'SUMMARY:Holiday', 'END:VEVENT'), { ...window, userTimeZone: zone }).occurrences;
+    assert.equal(event.startMs, start);
+    assert.deepEqual(allDayDates({ all_day: 1, all_day_zone: zone }, event.startMs, event.endMs), { start_date: date, end_date: date });
+    const range = allDayRange(event.startMs, event.endMs, zone);
+    assert.deepEqual([String(range.start), Date.parse(String(range.end)) - Date.parse(date)], [date, 86400000]);
+    assert.deepEqual(allDayDates({ all_day: 1, all_day_zone: 'Asia/Tokyo' }, event.startMs, event.endMs), {});
+  }
 });
 
 const SERIES = calendar(...BERLIN_TZ,

@@ -6,7 +6,7 @@ import { isNarrow, onlyOn } from '../support/ui.ts';
 const dayName = /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d{1,2} [A-Z][a-z]+/;
 
 // 24-11: Sunday as the week start, a 30-minute default reminder and a 30-minute default length,
-// chosen in Settings, are used by the calendar's week and by a new event; a length button moves its end.
+// chosen in Settings, are used by the calendar's week and by a new event; a length button moves its end, which then follows the start.
 test('[24-11] the calendar uses the chosen week start, default event reminder and default event length', { session: 'admin' }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop', 'android-app');
   await app.open('/settings?section=calendar');
@@ -36,6 +36,23 @@ test('[24-11] the calendar uses the chosen week start, default event reminder an
     await expect(screen.getByRole('radio', '30 min', { exact: true })).toBeChecked();
     await screen.getByRole('radio', '2 h', { exact: true }).tap();
     await expect(screen.getByLabel('End', { exact: true })).toHaveValue(after(120));
+
+    // The end stays that long after a start that is moved, over days without times too, until an end is typed.
+    const field = (name: string) => screen.getByLabel(name, { exact: true });
+    await field('Start').fill('2027-05-10T14:00');
+    await expect(field('End')).toHaveValue('2027-05-10T16:00');
+    const allDay = screen.getByRole('radio', 'All day', { exact: true });
+    await allDay.tap();
+    await expect(field('Start')).toHaveValue('2027-05-10');
+    await expect(field('End')).toHaveValue('2027-05-10');
+    await field('Start').fill('2027-05-12');
+    await expect(field('End')).toHaveValue('2027-05-12');
+    await allDay.tap();
+    await expect(field('Start')).toHaveValue('2027-05-12T14:00');
+    await expect(field('End')).toHaveValue('2027-05-12T16:00');
+    await field('End').fill('2027-05-12T18:15');
+    await field('Start').fill('2027-05-12T15:00');
+    await expect(field('End')).toHaveValue('2027-05-12T18:15');
     await screen.getByRole('button', 'Cancel', { exact: true }).tap();
   } finally {
     // Monday, the event-time reminder and one hour are the defaults other tests expect.

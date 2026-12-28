@@ -17,7 +17,7 @@ search: agenda, layout, switch view, next week, previous month, go to date, jump
 
 **An event over several days**
 
-**Month**, **Day** and **Week** on a phone show it only on the day it starts. If it started before the day or month you look at, it is not there at all. **Week** and **Work week** on a wider screen show it on every day.
+It stands on every day it covers, in every view. In a list, a start or an end on another day has its weekday.
 
 **How Calendar opens**
 

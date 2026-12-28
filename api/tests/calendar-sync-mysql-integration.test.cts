@@ -296,6 +296,16 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
         // The event answer's meeting flag says what the refusal does.
         const [flags] = await connection.execute<RowDataPacket[]>(`SELECT e.title, ${meetingSql('e')} AS meeting FROM calendar_events e WHERE e.user_id = ? AND e.title IN ('Board meeting', 'Plain', 'Reminder', 'Words') ORDER BY e.title`, [userId]);
         assert.deepEqual(flags.map(row => [row.title, Number(row.meeting)]), [['Board meeting', 1], ['Plain', 0], ['Reminder', 0], ['Words', 1]]);
+        const [[words]] = await connection.execute<RowDataPacket[]>("SELECT id FROM calendar_events WHERE user_id = ? AND title = 'Words'", [userId]);
+        // A server's broken answer, reminders that never end or very many of them, is read in time that grows with its size.
+        for (const [text, expected] of [['\nBEGIN:VALARM\nEND: VALARM', 1], ['\nBEGIN:VALARM\nATTENDEE:mailto:a@example.test\nEND:VALARM', 0]] as const) {
+          await connection.execute<ResultSetHeader>(`UPDATE calendar_remote_objects o JOIN calendar_event_external_refs r ON r.remote_object_id = o.id SET o.ics = ? WHERE r.event_id = ?`,
+            [`BEGIN:VEVENT${text.repeat(10_000)}${expected ? '\nATTENDEE:mailto:a@example.test' : ''}\nEND:VEVENT`, words.id]);
+          const started = performance.now();
+          const [[broken]] = await connection.execute<RowDataPacket[]>(`SELECT ${meetingSql('e')} AS meeting FROM calendar_events e WHERE e.id = ?`, [words.id]);
+          assert.equal(Number(broken.meeting), expected);
+          assert.ok(performance.now() - started < 2000, `read in ${Math.round(performance.now() - started)} ms`);
+        }
         serverWrites.length = 0;
         await assert.rejects(calendarSync.pushEventUpdate({ userId, event: meeting as FixtureValue, changes: { title: 'Renamed' } }),
           { code: 'CALENDAR_READ_ONLY', status: 403, message: 'Meetings are changed in your calendar app.' });

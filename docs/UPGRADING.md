@@ -5,6 +5,19 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.49.2 Calendar and ToDo
+
+One database upgrade (step 44), run at start: all-day events keep the time
+zone they were written in, taken from their owner's **Time zone** under
+Settings › Profile. All-day events made before by a person who has none saved,
+or in another time zone than the one saved at the upgrade, go on by each
+viewer's zone until their dates are saved again. The
+first minute after the start prepares every coming reminder once more; with
+many thousand events, notifications wait for it. What changed is in the
+[changelog](../CHANGELOG.md#0492-calendar-and-todo). The Android app
+window is now 0.49.2 back to 0.48.0; the 0.47.5 app leaves it. The minimum app stays
+0.39.2 ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.49.1 Mail
 
 No database upgrade and nothing to do. What changed is in the

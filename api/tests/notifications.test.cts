@@ -5,7 +5,7 @@ const fs = (require('node:fs') as typeof import('node:fs'));
 const vm = (require('node:vm') as typeof import('node:vm'));
 const { createRequire } = (require('node:module') as typeof import('node:module'));
 const {
-  reminderMinutes, reminderKey, reminderIsCurrent, normalizeSubscription, retryDisposition,
+  reminderMinutes, reminderKey, reminderIsCurrent, reminderText, normalizeSubscription, retryDisposition,
 } = require('../dist/src/services/notification-rules') as typeof import('../src/services/notification-rules');
 const { isPublicAddress } = require('../dist/src/services/push-transport') as typeof import('../src/services/push-transport');
 
@@ -17,7 +17,7 @@ function loadService(db: FixtureValue, sender: FixtureValue = {}, transports: Fi
   function load(filename: string) {
     const nativeRequire = createRequire(filename);
     const module = { exports: {} };
-    const internals = filename.endsWith('notifications.js') ? '\nmodule.exports.testInternals = { enqueueDueReminders, deliverPending, reconcileReminders, enqueueSessionExpiryWarnings, transports: notification_transports_1.NOTIFICATION_TRANSPORTS };' : '';
+    const internals = filename.endsWith('notifications.js') ? '\nmodule.exports.testInternals = { enqueueDueReminders, deliverPending, enqueueSessionExpiryWarnings, transports: notification_transports_1.NOTIFICATION_TRANSPORTS };' : '';
     vm.runInNewContext(fs.readFileSync(filename, 'utf8') + internals, {
       module, exports: module.exports, Date, Buffer, console, process: { env: {} },
       require(name: FixtureValue) {
@@ -59,6 +59,27 @@ test('reminder delivery validates current occurrence, offset, cancellation and l
   assert.equal(reminderIsCurrent(event, payload, now), true);
   for (const mutation of [{ todo_status: 'done' }, { todo_status: 'cancelled' }, { is_visible: 0 }, { start_time: '2026-09-07 12:00:00' }, { reminders: [5] }]) assert.equal(reminderIsCurrent({ ...event, ...mutation }, payload, now), false);
   assert.equal(reminderIsCurrent(event, payload, now + 3 * 3600000), false);
+});
+test('a reminder an hour or more ahead reads in hours or as the day and time on the person\'s clock', () => {
+  const now = Date.parse('2026-02-02T08:00:00Z');
+  const says = (start: string, minutes: number, lang: 'en' | 'de' = 'en', all_day = false, zone = 'Europe/Berlin') => reminderText({ start_time: start, all_day }, minutes, zone, lang, now);
+  assert.deepEqual([says('2026-02-02T08:00:00Z', 0), says('2026-02-02T08:30:00Z', 30), says('2026-02-02T09:00:00Z', 60), says('2026-02-02T10:00:00Z', 120), says('2026-02-02T09:30:00Z', 90)],
+    ['Event is starting now', 'Event starts in 30 minutes', 'Event starts in 1 hour', 'Event starts in 2 hours', 'Event starts today at 10:30']);
+  assert.deepEqual([says('2026-02-03T08:00:00Z', 1440), says('2026-02-03T08:30:00Z', 1470, 'de'), says('2026-02-09T08:00:00Z', 10080), says('2026-02-09T08:00:00Z', 10080, 'de')],
+    ['Event starts tomorrow at 09:00', 'Termin beginnt morgen um 09:30', 'Event starts on Monday 9 February at 09:00', 'Termin beginnt am Montag, 9. Februar um 09:00']);
+  assert.equal(says('2026-02-03T08:00:00Z', 1440, 'en', false, 'America/New_York'), 'Event starts tomorrow at 03:00');
+  assert.deepEqual([says('2026-02-01T23:00:00Z', 0, 'en', true), says('2026-02-02T23:00:00Z', 1440, 'en', true), says('2026-02-08T23:00:00Z', 10080, 'de', true)],
+    ['All day today', 'All day tomorrow', 'Am Montag, 9. Februar ganztägig']);
+});
+test('without a saved time zone a reminder names no clock time, and a day only where the all-day event has a zone', () => {
+  const now = Date.parse('2027-05-08T22:00:10Z');
+  const says = (start: string, minutes: number, event: FixtureValue = {}, lang: 'en' | 'de' = 'en') => reminderText({ start_time: start, ...event }, minutes, null, lang, now);
+  assert.deepEqual([says('2027-05-09T22:00:00Z', 1440), says('2027-05-09T22:30:00Z', 1470), says('2027-05-15T22:00:00Z', 10080, {}, 'de'), says('2027-05-08T23:00:00Z', 60), says('2027-05-08T22:00:00Z', 0)],
+    ['Event starts in 24 hours', 'Event starts in 1470 minutes', 'Termin beginnt in 168 Stunden', 'Event starts in 1 hour', 'Event is starting now']);
+  // 10 May, whole, in Berlin: the day before and at its start; the same without a known zone.
+  const berlin = { all_day: 1, all_day_zone: 'Europe/Berlin' };
+  assert.deepEqual([says('2027-05-09T22:00:00Z', 1440, berlin), reminderText({ start_time: '2027-05-09T22:00:00Z', ...berlin }, 0, null, 'en', now + 86400000), says('2027-05-09T22:00:00Z', 1440, { all_day: 1 }), says('2027-05-09T22:00:00Z', 1440, { all_day: 1 }, 'de')],
+    ['All day tomorrow', 'All day today', 'All day', 'Ganztägig']);
 });
 test('subscription validation rejects SSRF targets and malformed keys', () => {
   assert.equal(normalizeSubscription(validSubscription()).endpoint, validSubscription().endpoint);
@@ -253,51 +274,6 @@ test('the web push transport classifies expired, temporary and permanent push se
   const deletes: FixtureValue[] = [];
   await transport.discardTarget({ async execute(sql: string, values: FixtureValue) { deletes.push([sql, [...values]]); return [{}]; } }, target(410));
   assert.deepEqual(deletes, [['DELETE FROM push_subscriptions WHERE id = ?', ['s1']]]);
-});
-
-test('reminder scans preserve skipped changes through restore cancellation and revalidate older committed timestamps', async () => {
-  const initialScan = new Date('2026-09-06T12:00:00Z');
-  const now = new Date('2026-09-06T12:01:00Z');
-  const settings = { last_reminder_scan_at: initialScan, reminder_revision: 1, scanned_revision: 1 };
-  const events = [
-    { id: 'restoring-user-event', user_id: 'restoring', updated_at: new Date(initialScan.getTime() + 1000), start_time: new Date(now.getTime() + 3600000), reminders: [0] },
-    { id: 'other-user-event', user_id: 'other', updated_at: new Date(initialScan.getTime() + 1000), start_time: new Date(now.getTime() + 3600000), reminders: [0] },
-  ];
-  const scheduled = new Map();
-  const connection = {
-    beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {},
-    async execute(sql: string, values: FixtureValue[] = []) {
-      if (sql.startsWith('SELECT last_reminder_scan_at')) return [[{ ...settings }]];
-      if (sql.startsWith('SELECT e.*, c.is_visible FROM calendar_events')) {
-        const field = sql.includes('AND e.updated_at >= ?') ? 'updated_at' : 'start_time';
-        return [events.filter(event => event[field] >= values[0])];
-      }
-      if (sql.startsWith('DELETE FROM notification_reminders')) { scheduled.delete(values[0]); return [{}]; }
-      if (sql.includes('FROM calendar_reminders')) return [[]];
-      if (sql.startsWith('INSERT INTO notification_reminders')) { scheduled.set(values[0], values[3]); return [{}]; }
-      if (sql.startsWith('UPDATE notification_config')) {
-        settings.last_reminder_scan_at = values[0]; settings.scanned_revision = values[1]; return [{}];
-      }
-      throw new Error(sql);
-    },
-  };
-  const service: FixtureValue = loadService({});
-  await service.testInternals.reconcileReminders(connection, now, new Map([['restoring', new Set<FixtureValue>(['calendar'])]]));
-  assert.equal(settings.last_reminder_scan_at, initialScan);
-  assert.equal(scheduled.has('restoring-user-event'), false);
-  assert.equal(scheduled.has('other-user-event'), true, 'other users continue to be reconciled');
-
-  // Cancellation has no revision bump; retaining the cursor must still recover skipped changes.
-  await service.testInternals.reconcileReminders(connection, now);
-  assert.equal(scheduled.has('restoring-user-event'), true);
-  assert.equal(settings.last_reminder_scan_at, now);
-
-  // A successful long restore commits a timestamp older than the last scan.
-  events.push({ id: 'restored-old-timestamp', user_id: 'restoring', updated_at: new Date(initialScan.getTime() - 60000), start_time: new Date(now.getTime() + 7200000), reminders: [0] });
-  settings.reminder_revision++;
-  await service.testInternals.reconcileReminders(connection, new Date(now.getTime() + 30000));
-  assert.equal(scheduled.has('restored-old-timestamp'), true);
-  assert.equal(settings.scanned_revision, settings.reminder_revision);
 });
 
 test('paused modules scope notification query exclusions to their person and kinds', async () => {

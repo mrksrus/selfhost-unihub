@@ -123,8 +123,8 @@ async function setOwnReminders(cx: SqlExecutor, userId: string, target: string |
   const [eventId, seriesId] = typeof target === 'string' ? [target, null] : [null, target.seriesId];
   await cx.execute(`INSERT INTO calendar_reminders (id, user_id, event_id, series_id, reminders) VALUES (?, ?, ?, ?, ?)
     ON DUPLICATE KEY UPDATE reminders = VALUES(reminders)`, [crypto.randomUUID(), userId, eventId, seriesId, JSON.stringify(Array.isArray(reminders) ? reminders : [])]);
-  // The scheduler reads reminders again.
-  await cx.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
+  // Marks the event (or the series' dates) written, so the reminder scan reads them again.
+  await cx.execute(`UPDATE calendar_events SET updated_at = CURRENT_TIMESTAMP WHERE ${eventId ? 'id' : 'series_id'} = ?`, [eventId ?? seriesId]);
 }
 
 /** Whether a reminder change of this person goes to their own row: they do not own the event, or already have one. */
@@ -231,10 +231,10 @@ async function setCalendarShare(userId: string, calendarId: string, input: unkno
   return shares;
 }
 
-/** GET /api/calendar/calendars/:id/share-candidates?q= (manage): people and groups within the caller's reach. */
+/** GET /api/calendar/calendars/:id/share-candidates?q= (manage): people and groups within the caller's reach, without the calendar's owner. */
 async function calendarShareCandidates(userId: string, calendarId: string, query: string): Promise<CalendarShareCandidatesResponse> {
-  await assertShareable(userId, calendarId);
-  return reachCandidates(userId, query, 'calendars.manage', await reachesAnyone(userId));
+  const { userId: owner } = await assertShareable(userId, calendarId);
+  return reachCandidates(userId, query, 'calendars.manage', { wide: await reachesAnyone(userId), except: owner ?? undefined });
 }
 
 // --- A person's view -------------------------------------------------------------
@@ -286,8 +286,6 @@ async function setCalendarView(userId: string, calendarId: string, input: unknow
   await db.execute(`INSERT INTO calendar_views (calendar_id, user_id, is_visible, color, notify_changes) VALUES (?, ?, ?, ?, ?)
     ON DUPLICATE KEY UPDATE is_visible = IF(?, VALUES(is_visible), is_visible), color = IF(?, VALUES(color), color), notify_changes = IF(?, VALUES(notify_changes), notify_changes)`,
   [calendarId, userId, visible ?? true, color ?? null, notify ?? false, visible !== undefined, color !== undefined, notify !== undefined]);
-  // Reminders follow what a person has on.
-  if (visible !== undefined) await db.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
   return (await viewsOfCalendars(userId, [calendarId])).get(calendarId)!;
 }
 
@@ -358,7 +356,7 @@ async function calendarsWithAccess(userId: string, own: readonly RowDataPacket[]
   });
 }
 
-const BUSY_KEEP = new Set(['id', 'calendar_id', 'start_time', 'end_time', 'all_day', 'color']);
+const BUSY_KEEP = new Set(['id', 'calendar_id', 'start_time', 'end_time', 'all_day', 'start_date', 'end_date', 'color']);
 /** What a free/busy holder sees of an event: its times as "Busy", every other field empty. */
 function busy<T extends object>(event: T, titles = false): T {
   return Object.fromEntries(Object.entries(event).map(([key, value]) => [key,
