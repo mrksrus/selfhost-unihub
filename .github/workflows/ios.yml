@@ -143,6 +143,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # ios-v<version>, or ios-v<version>-<name> for a pre-release: the files of another version never go onto its release.
+      - name: The tag names the app's version
+        run: |
+          version=$(sed -n 's/^MARKETING_VERSION *= *//p' ios/Config/Version.xcconfig)
+          [[ "$TAG" == "ios-v$version" || "$TAG" == "ios-v$version-"* ]] || { echo "::error::$TAG does not match the app's version $version (ios/Config/Version.xcconfig)"; exit 1; }
       # The files of a green ios.yml pull request run from this repository's own branch (never a fork's) whose head has
       # this tree, with exactly one ios, ios-26 and ios-e2e job, each passed.
       - name: Find the tested files of this tree

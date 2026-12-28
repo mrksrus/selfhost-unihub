@@ -640,7 +640,8 @@ file.
 - **`ios-26`** runs the same tests on an iOS 26 simulator.
 - **`ios-e2e`** (pull requests into `main` and those labelled `ios-e2e`)
   tests the app against a real server on the runner.
-- **`publish-ipa`** (a tag `ios-v*` only) builds nothing: it takes the
+- **`publish-ipa`** (a tag `ios-v*` only) builds nothing: it refuses a tag
+  that does not name `MARKETING_VERSION`, takes the
   `ipa-<tree>` artifact of the tagged commit's tree from a green pull request
   run whose head has that tree and in which all three suites passed, checks the checksums and the files again and
   publishes them, as a
