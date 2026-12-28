@@ -38,7 +38,7 @@ export function LockScreen({ area, variant, title, description }: LockScreenProp
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const label = areaLabel(area, modules);
-  const heading = title ?? t('{label} is locked', { label });
+  const heading = title ?? (area === 'app' ? t('UniHub is locked') : t('{label} is locked', { label }));
   const pinMethod = lock.method.method === 'pin';
   const Heading = variant === 'page' ? 'h1' : 'h2';
   const account = user?.full_name || user?.email;

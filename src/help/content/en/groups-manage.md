@@ -22,20 +22,20 @@ To take someone out, press **Remove** beside their name. They lose what the grou
 
 **Give the group a calendar, a ToDo list or a chat**
 
-- Under **Calendars**, press **New calendar**. Choose **Group calendar** for dates everyone should know. Choose **Group ToDo list** for tasks the members share out and take.
+- Under **Calendars and task lists**, press **New calendar or list**. Under **Create**, choose **Group calendar** for dates everyone should know. Choose **Group ToDo list** for tasks the members share out and take.
 - Under **Chat**, press **New group chat** and give it a name. It always has exactly the group's members.
 
 ### If it does not work
 
 - You cannot remove another manager: **Only an administrator removes a manager.**
-- **Calendars** or **Chat** is missing on the group's page: that page of UniHub is turned off for you. Turn it on under **Settings** › **Pages and modules**.
+- **Calendars and task lists** or **Chat** is missing on the group's page: that page of UniHub is turned off for you. Turn it on under **Settings** › **Pages and modules**.
 - You want a new group, another manager or other rules for the group: ask your administrator.
 
 Related: [See your groups](help:groups-your-groups) · [Take a task from your group's list](help:groups-take-task) · [Start a group chat](help:chat-group)
 
 ## admin
 
-A manager's page of a group: Settings › **Your groups** › the group, with **Members** (**Add people**, **Remove**, **Rename**), **Calendars** (**New calendar**) and **Chat** (**New group chat**).
+A manager's page of a group: Settings › **Your groups** › the group, with **Members** (**Add people**, **Remove**, **Rename**), **Calendars and task lists** (**New calendar or list**) and **Chat** (**New group chat**).
 
 ### How it works
 
@@ -50,7 +50,7 @@ A manager's page of a group: Settings › **Your groups** › the group, with **
 
 ### Limits
 
-- **Calendars** shows only while Calendar is on for the manager, **Chat** only while Chat is on.
+- **Calendars and task lists** shows only while Calendar is on for the manager, **Chat** only while Chat is on.
 - A group without a manager tells its members: "This group has no manager. An administrator looks after it."
 - What members may do in a group calendar and in a group ToDo list: see [Take a task from your group's list](help:groups-take-task).
 

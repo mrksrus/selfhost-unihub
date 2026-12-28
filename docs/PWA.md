@@ -5,8 +5,8 @@ UniHub uses Web Push for new unread mail, new calendar/to-do items that arrive f
 ## Enable notifications
 
 1. Open UniHub over HTTPS. On iPhone/iPad, add it to the Home Screen and launch that installed app.
-2. Sign in, open Settings, and select **Enable notifications**. Grant the browser permission.
-3. Select **Test notification**, minimize UniHub, and check that the notification arrives. Test on the actual devices you intend to use.
+2. Sign in, open Settings › Notifications, and select **Turn on**. Grant the browser permission.
+3. Select **Send a test**, minimize UniHub, and check that the notification arrives. Test on the actual devices you intend to use.
 
 Enabling notifications applies to this browser/device and account. Device Focus settings, force-stopping the browser, lack of connectivity, and platform restrictions can delay or prevent delivery.
 
@@ -46,7 +46,7 @@ rules as the Android app's `Mailto.kt`). Of the recipients only the bare
 addresses are kept, not a name the link gives them. Other headers are ignored, nothing
 is attached and nothing is sent by itself. This holds for an address in
 Contacts, a link inside a message and a `mailto:` link or a plain email
-address in a chat message. Settings › Mail › **Email addresses** (the user
+address in a chat message. Settings › Mail and rules › **Email addresses** (the user
 setting `email_link_behavior`, default `internal`) lets each person open them
 in the device's mail app instead; without the Mail module or a mail account
 they always open there. Inside a message the link becomes UniHub's own
@@ -56,7 +56,7 @@ itself); the message's sandbox is unchanged and only `mailto:` links are rewritt
 Email links on other websites and in other apps reach UniHub where the
 browser lets a website be its email app. The installed web app declares a
 `mailto` protocol handler in its manifest (Chromium-based browsers), and
-Settings › Mail › **Email links on other websites** asks the browser to make
+Settings › Mail and rules › **Email links on other websites** asks the browser to make
 UniHub its email app where `navigator.registerProtocolHandler` exists
 (Firefox, a Chromium browser without installing). Safari offers neither, and
 the setting says so; the Android and iPhone apps do not show it. The handler opens `/mail?action=compose&mailto=…`, the

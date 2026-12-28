@@ -32,11 +32,11 @@ test('[32-03 32-18] alex makes his group\'s calendar and schedules a meeting; bl
     const name = `e2e Support plan ${run}`;
 
     await app.open(`/groups/${group.id}`);
-    await screen.getByRole('button', 'New calendar', { exact: true }).tap();
-    const create = screen.getByRole('dialog', 'New calendar');
+    await screen.getByRole('button', 'New calendar or list', { exact: true }).tap();
+    const create = screen.getByRole('dialog', 'New group calendar');
     await create.getByLabel('Name', { exact: true }).fill(name);
     await create.getByRole('button', 'Create calendar', { exact: true }).tap();
-    await expect(screen.getByRole('list', 'Calendars of the group').getByText(name, { exact: true })).toBeVisible();
+    await expect(screen.getByRole('list', 'Calendars and task lists of the group').getByText(name, { exact: true })).toBeVisible();
     const calendar = (await calendarsOf(blair)).find((entry) => entry.name === name);
     expect(calendar?.permission, 'every member adds subtasks').toBe('contribute');
     expect((await calendarsOf(alex)).find((entry) => entry.name === name)?.permission, 'the manager manages it').toBe('manage');
@@ -72,7 +72,7 @@ test('[32-03 32-18] alex makes his group\'s calendar and schedules a meeting; bl
     await screen.getByRole('button', `Actions for ${name}`).tap();
     await screen.getByRole('menuitem', 'Delete', { exact: true }).tap();
     await screen.getByRole('alertdialog', `Delete ${name}?`).getByRole('button', 'Delete calendar', { exact: true }).tap();
-    await expect(screen.getByText('This group has no calendar yet.', { exact: true })).toBeVisible();
+    await expect(screen.getByText('This group has no calendar or task list yet.', { exact: true })).toBeVisible();
     expect((await calendarsOf(blair)).some((entry) => entry.name === name), 'gone for the members').toBe(false);
     expect((await adminCalendars()).find((entry) => entry.name === name)?.deleted_at, 'kept for an administrator to restore').toBeTruthy();
   } finally {

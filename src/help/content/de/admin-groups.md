@@ -19,7 +19,7 @@ Auf der Seite der Gruppe:
 - **Leitung**, der Schalter in der Zeile eines Mitglieds: Die Leitung nimmt Mitglieder auf, entfernt sie und benennt die Gruppe um.
 - **Entfernen** in der Zeile eines Mitglieds: Die Regeln der Gruppe gelten für die Person sofort nicht mehr.
 - **Regeln**: [Regeln für alle und für Gruppen](help:admin-rules).
-- **Neuer Kalender** (sichtbar, solange bei dir Kalender und Aufgaben eingeschaltet ist) und **Neuer Gruppenchat** (solange bei dir Chat eingeschaltet ist): [Gruppenkalender und Aufgabenlisten der Gruppe](help:groups-take-task).
+- **Kalender oder Liste erstellen** (sichtbar, solange bei dir Kalender und Aufgaben eingeschaltet ist) und **Neuer Gruppenchat** (solange bei dir Chat eingeschaltet ist): [Gruppenkalender und Aufgabenlisten der Gruppe](help:groups-take-task).
 
 **Eine Gruppe löschen**
 

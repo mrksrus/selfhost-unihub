@@ -42,7 +42,7 @@ const AdminGroups = () => {
       <PageBody width="reading">
         {!can(user, 'users.read') ? <p className="text-sm text-muted-foreground">{t('Only administrators can see this page.')}</p> : (
           <>
-            <div className="mb-4 flex items-center justify-between gap-4">
+            <div className="mb-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <div className="min-w-0">
                 <h2 className="sr-only">{t('Groups')}</h2>
                 <p className="max-w-prose text-sm text-muted-foreground">{t('People who share rules. A group can only make a rule stricter than it is for everyone, and its managers add and remove its members.')}</p>

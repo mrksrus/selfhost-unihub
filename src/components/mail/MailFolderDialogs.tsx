@@ -259,6 +259,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
           <AlertDialogDescription>
             {subfolders === 1 ? t('Delete its subfolder first. Mail servers differ in what they do with the subfolders of a deleted folder, so UniHub deletes one folder at a time.')
               : subfolders ? t('Delete its {count} subfolders first. Mail servers differ in what they do with the subfolders of a deleted folder, so UniHub deletes one folder at a time.', { count: subfolders })
+              : onServer && !total ? t('This folder is on the mail server ({accounts}), so it can only be deleted together with the server copy. This cannot be undone.', { accounts: serverAccounts || t('your account') })
               : onServer
               ? tn('This folder is on the mail server ({accounts}), so it can only be deleted together with the server copy. {count} message in it goes with it; a message the server still has elsewhere, a draft or a local copy stays and is filed again. This cannot be undone.',
                 'This folder is on the mail server ({accounts}), so it can only be deleted together with the server copy. {count} messages in it go with it; a message the server still has elsewhere, a draft or a local copy stays and is filed again. This cannot be undone.',

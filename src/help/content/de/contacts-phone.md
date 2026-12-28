@@ -18,7 +18,7 @@ Deine UniHub-Kontakte stehen jetzt in den Kontakten des Telefons, sodass andere 
 
 Was du im UniHub-Konto des Telefons hinzufügst, änderst oder löschst, ändert sich auch in UniHub, und umgekehrt. Das Telefon aktualisiert sich etwa alle sechs Stunden und immer, wenn du die UniHub-App verlässt.
 
-**Company** und geteilte Adressbücher kommen nur zum Lesen aufs Telefon. Was du dort an ihnen änderst, wird überschrieben. Soll eines nicht auf deine Telefone, öffne es in UniHub und schalte **Auf meinen Telefonen** aus.
+**Firma** und geteilte Adressbücher kommen nur zum Lesen aufs Telefon. Was du dort an ihnen änderst, wird überschrieben. Soll eines nicht auf deine Telefone, öffne es in UniHub und schalte **Auf meinen Telefonen** aus.
 
 ![Im geteilten Adressbuch „Suppliers“ ist „Auf meinen Telefonen“ ausgeschaltet.](img:contacts-phone-switch)
 

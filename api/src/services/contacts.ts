@@ -16,7 +16,7 @@ import { badRequest, conflict, notFound } from '../http/errors';
 import { escapeLike, placeholders } from './sql';
 import { withTransaction } from './transactions';
 import { nameKey, valueKey } from './contact-keys';
-import { msg, type Msg } from '../i18n';
+import { Msg, msg, s } from '../i18n';
 
 // ── Input contract (D17) ───────────────────────────────────────────────
 
@@ -36,7 +36,7 @@ const LABELS: Readonly<Record<ContactValueKind, ReadonlySet<string>>> = {
 const VALUE_KINDS = Object.keys(LABELS) as ContactValueKind[];
 const VALUE_LIMITS: Readonly<Record<ContactValueKind, number>> = { email: 255, phone: 64, address: 2048, url: 2048, impp: 2048, related: 2048, nickname: 255, category: 255 };
 const KIND_NAMES: Readonly<Record<ContactValueKind, string>> = {
-  email: 'Email', phone: 'Phone', address: 'Address', url: 'Web address', impp: 'Messaging address', related: 'Related person', nickname: 'Nickname', category: 'Category',
+  email: s('Email'), phone: s('Phone'), address: s('Address'), url: s('Web address'), impp: s('Messaging address'), related: s('Related person'), nickname: s('Nickname'), category: s('Category'),
 };
 // The body keys of each shape; the contact's list fields by kind.
 const LIST_KEYS: Readonly<Record<string, ContactValueKind>> = {
@@ -53,7 +53,7 @@ const KEPT_PROPERTIES_MAX = 500;
 const KEPT_PROPERTIES_MAX_BYTES = 256 * 1024;
 const ADDRESS_PARTS = ['po_box', 'extended', 'street', 'locality', 'region', 'postal_code', 'country'] as const;
 const ADDRESS_PART_NAMES: Readonly<Record<typeof ADDRESS_PARTS[number], string>> = {
-  po_box: 'Post office box', extended: 'Extended address', street: 'Street', locality: 'City', region: 'Region', postal_code: 'Postal code', country: 'Country',
+  po_box: s('Post office box'), extended: s('Extended address'), street: s('Street'), locality: s('City'), region: s('Region'), postal_code: s('Postal code'), country: s('Country'),
 };
 
 type AddressPart = typeof ADDRESS_PARTS[number];
@@ -101,6 +101,8 @@ type LegacyFields = Record<keyof LegacyContactFields | 'job_title' | 'notes', st
 type ParsedBody = { draft: ContactDraft; version: number | null; clearKept: boolean };
 
 const invalid = (message: string | Msg) => badRequest('INVALID_CONTACT', message);
+// A field's name as a sentence of its own, so a refusal a person can reach names the field in their language.
+const named = (field: string) => new Msg(field, []);
 // A lone UTF-16 surrogate cannot be stored as utf8mb4 (MariaDB would answer 500).
 const LONE_SURROGATE = /\p{Cs}/u;
 const characters = (text: string) => Array.from(text).length;
@@ -114,11 +116,11 @@ function textInput(value: unknown, field: string, max: number, { notes = false }
     value = String(value);
   }
   if (typeof value !== 'string') throw invalid(msg`${field} must be text`);
-  if (LONE_SURROGATE.test(value)) throw invalid(msg`${field} contains invalid characters`);
+  if (LONE_SURROGATE.test(value)) throw invalid(msg`${named(field)} contains invalid characters`);
   if (!value.trim()) return null;
   const text = notes ? value : value.trim();
   if (notes ? Buffer.byteLength(text, 'utf8') > max : characters(text) > max) {
-    throw invalid(notes ? msg`${field} is too long (at most ${max} bytes)` : msg`${field} is too long (at most ${max} characters)`);
+    throw invalid(notes ? msg`${named(field)} is too long (at most ${max} bytes)` : msg`${named(field)} is too long (at most ${max} characters)`);
   }
   return text;
 }
@@ -144,13 +146,13 @@ function dateInput(value: unknown, field: string): string | null {
   let year: number | null; let month: number; let day: number;
   if (typeof value === 'string') {
     const match = /^(?:(\d{4})|--)-?(\d{2})-(\d{2})$/.exec(value.trim());
-    if (!match || (!match[1] && !value.trim().startsWith('--'))) throw invalid(msg`${field} must be a date (YYYY-MM-DD or --MM-DD)`);
+    if (!match || (!match[1] && !value.trim().startsWith('--'))) throw invalid(msg`${named(field)} must be a date (YYYY-MM-DD or --MM-DD)`);
     [year, month, day] = [match[1] ? Number(match[1]) : null, Number(match[2]), Number(match[3])];
   } else if (typeof value === 'object' && !Array.isArray(value)) {
     const parts = value as Record<string, unknown>;
-    if (![parts.month, parts.day].every(Number.isInteger) || !(parts.year == null || Number.isInteger(parts.year))) throw invalid(msg`${field} must be a date (YYYY-MM-DD or --MM-DD)`);
+    if (![parts.month, parts.day].every(Number.isInteger) || !(parts.year == null || Number.isInteger(parts.year))) throw invalid(msg`${named(field)} must be a date (YYYY-MM-DD or --MM-DD)`);
     [year, month, day] = [parts.year == null ? null : parts.year as number, parts.month as number, parts.day as number];
-  } else throw invalid(msg`${field} must be a date (YYYY-MM-DD or --MM-DD)`);
+  } else throw invalid(msg`${named(field)} must be a date (YYYY-MM-DD or --MM-DD)`);
   const valid = month >= 1 && month <= 12 && day >= 1 && day <= DAYS_IN_MONTH[month - 1]
     && (year === null || (year >= 1 && year <= 9999 && (month !== 2 || day !== 29 || isLeapYear(year))));
   if (!valid) throw invalid(msg`${field} is not a real date`);
@@ -210,18 +212,18 @@ function fullDraft(input: Record<string, unknown>): ContactDraft {
   const name = objectInput(input.name, 'Name');
   const organization = objectInput(input.organization, 'Organisation');
   return {
-    display_name: textInput(name.display, 'Display name', TEXT_MAX),
-    first_name: textInput(name.given, 'First name', TEXT_MAX) || '',
-    last_name: textInput(name.family, 'Last name', TEXT_MAX),
-    middle_name: textInput(name.middle, 'Middle name', TEXT_MAX),
-    name_prefix: textInput(name.prefix, 'Name prefix', TEXT_MAX),
-    name_suffix: textInput(name.suffix, 'Name suffix', TEXT_MAX),
-    company: textInput(organization.name, 'Organisation', TEXT_MAX),
-    department: textInput(organization.department, 'Department', TEXT_MAX),
-    job_title: textInput(input.job_title, 'Job title', TEXT_MAX),
-    birthday: dateInput(input.birthday, 'Birthday'),
-    anniversary: dateInput(input.anniversary, 'Anniversary'),
-    notes: textInput(input.notes, 'Notes', NOTES_MAX_BYTES, { notes: true }),
+    display_name: textInput(name.display, s('Display name'), TEXT_MAX),
+    first_name: textInput(name.given, s('First name'), TEXT_MAX) || '',
+    last_name: textInput(name.family, s('Last name'), TEXT_MAX),
+    middle_name: textInput(name.middle, s('Middle name'), TEXT_MAX),
+    name_prefix: textInput(name.prefix, s('Name prefix'), TEXT_MAX),
+    name_suffix: textInput(name.suffix, s('Name suffix'), TEXT_MAX),
+    company: textInput(organization.name, s('Organisation'), TEXT_MAX),
+    department: textInput(organization.department, s('Department'), TEXT_MAX),
+    job_title: textInput(input.job_title, s('Job title'), TEXT_MAX),
+    birthday: dateInput(input.birthday, s('Birthday')),
+    anniversary: dateInput(input.anniversary, s('Anniversary')),
+    notes: textInput(input.notes, s('Notes'), NOTES_MAX_BYTES, { notes: true }),
     ...(input.is_favorite === undefined ? {} : { is_favorite: booleanInput(input.is_favorite, 'Favorite', false) }),
     values: VALUE_KINDS.flatMap(kind => valuesInput(kind, input[Object.keys(LIST_KEYS).find(key => LIST_KEYS[key] === kind)!])),
   };
@@ -661,7 +663,7 @@ async function setFavorite(userId: string, id: string, favorite: boolean) {
 }
 
 const BULK_COLUMNS: Readonly<Record<string, { column: string; name: string }>> = {
-  company: { column: 'company', name: 'Organisation' }, department: { column: 'department', name: 'Department' }, job_title: { column: 'job_title', name: 'Job title' },
+  company: { column: 'company', name: s('Organisation') }, department: { column: 'department', name: s('Department') }, job_title: { column: 'job_title', name: s('Job title') },
 };
 
 async function bulkUpdateContacts(userId: string, ids: readonly string[], change: unknown) {

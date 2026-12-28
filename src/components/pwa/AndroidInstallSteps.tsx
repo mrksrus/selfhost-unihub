@@ -1,9 +1,10 @@
 import { Download, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { formatSize, type AndroidDownload } from '@/lib/install-prompt';
+import { type AndroidDownload } from '@/lib/install-prompt';
 import { openInAndroidAppHref } from '@/lib/platform';
 import { t } from '@/i18n';
 import { rich } from '@/i18n/rich';
+import { formatBytes } from '@/i18n/format';
 
 /** Download the Android app from this server and connect it, in three short steps. */
 export function AndroidInstallSteps({ download, onDownload }: { download: AndroidDownload; onDownload?: () => void }) {
@@ -19,7 +20,7 @@ export function AndroidInstallSteps({ download, onDownload }: { download: Androi
         <Button size="sm" asChild>
           <a href={download.url} download="unihub.apk" onClick={onDownload}>
             <Download className="h-4 w-4" />
-            {t('Download · {size}', { size: formatSize(download.size) })}
+            {t('Download · {size}', { size: formatBytes(download.size) })}
           </a>
         </Button>
         <Button size="sm" variant="outline" asChild>

@@ -55,8 +55,8 @@ describe('Contacts', () => {
     // The first test of the file also waits for the page's first load.
     expect(await screen.findByRole('button', { name: /^Ada Example/ }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Ben Sample/ })).toHaveTextContent('+1 555 0100');
-    expect(screen.getByRole('button', { name: /^Favorites, 1 contacts/ })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /^Possible duplicates, 1 groups/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Favorites, 1 contact$/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Possible duplicates, 1 group$/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Name only/ })).not.toBeInTheDocument();
     // A contact with only an address is listed under that address.
     expect(screen.getByRole('button', { name: /^someone@example.org/ })).toBeInTheDocument();

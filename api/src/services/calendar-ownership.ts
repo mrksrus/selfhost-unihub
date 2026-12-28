@@ -18,6 +18,8 @@ import { ensureDefaultLocalCalendarForUser } from './calendar';
 import { moveCalendarSettings } from './settings';
 import { hintCalendarReach, peopleReaching, summary } from './calendar-shares';
 import { msg, s } from '../i18n';
+import { currentLanguage } from '../i18n/language';
+import { calendarName } from './built-in-names';
 
 // A calendar's change of owner (F4): an offer the recipient accepts or
 // declines, a group manager's hand-over at once, and an administrator's
@@ -281,11 +283,12 @@ async function archiveCalendar(adminId: string, calendarId: string, body: unknow
 
 /** A person's calendars shared with someone, for the choice per calendar before Deactivate or Delete. */
 async function sharedCalendarsOf(userId: string): Promise<SharedCalendarRef[]> {
-  const [rows] = await db.execute<RowDataPacket[]>(`SELECT c.id, c.name, (SELECT COUNT(*) FROM calendar_events e WHERE e.calendar_id = c.id) AS event_count
+  const [rows] = await db.execute<RowDataPacket[]>(`SELECT c.id, c.name, c.external_id, (SELECT COUNT(*) FROM calendar_events e WHERE e.calendar_id = c.id) AS event_count
     FROM calendar_calendars c WHERE c.user_id = ? ORDER BY c.name, c.id`, [userId]);
   const counts = await shareCounts('calendar', rows.map(row => String(row.id)));
+  const lang = await currentLanguage();
   return rows.filter(row => counts.get(String(row.id))).map(row => ({
-    id: String(row.id), name: String(row.name), share_count: counts.get(String(row.id))!, event_count: Number(row.event_count),
+    id: String(row.id), name: calendarName(lang, row), share_count: counts.get(String(row.id))!, event_count: Number(row.event_count),
   }));
 }
 
@@ -316,11 +319,11 @@ async function withdrawOffersOf(cx: SqlExecutor, userId: string) {
 
 /** The calendar-ownership notice as its recipient sees it now: an offer still pending to them, an archive still in place. */
 async function ownershipNotice(userId: string, calendarId: string, connection: SqlExecutor, payload: Record<string, unknown>) {
-  const [[row]] = await connection.execute<RowDataPacket[]>(`SELECT c.name, c.offer_to, c.archived_at, COALESCE(u.full_name, u.email) AS other
+  const [[row]] = await connection.execute<RowDataPacket[]>(`SELECT c.name, c.external_id, c.offer_to, c.archived_at, COALESCE(u.full_name, u.email) AS other
     FROM calendar_calendars c LEFT JOIN users u ON u.id = ? WHERE c.id = ?`, [typeof payload.otherId === 'string' ? payload.otherId : null, calendarId]);
   const notice = String(payload.notice) as CalendarOwnershipNotice;
   if (!row || (notice === 'offered' && row.offer_to !== userId) || (notice === 'archived' && row.archived_at == null)) return null;
-  return { calendar_id: calendarId, name: String(row.name), other: row.other == null ? msg`the organisation` : String(row.other), notice };
+  return { calendar_id: calendarId, name: String(row.name), external_id: row.external_id == null ? null : String(row.external_id), other: row.other == null ? msg`the organisation` : String(row.other), notice };
 }
 
 export { offerCalendar, acceptOffer, withdrawOffer, adminHandOver, archiveCalendar, sharedCalendarsOf, leaveSharedCalendars, withdrawOffersOf, ownershipNotice };

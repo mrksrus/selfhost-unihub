@@ -20,11 +20,14 @@ import { formatPattern } from '@/i18n/format';
 
 export const DEVICE_KIND_ICONS: Record<DeviceKind, LucideIcon> = { web: Globe, pwa: AppWindow, android: Smartphone, ios: Smartphone };
 const METHOD_WORDS: Record<LockMethod, string> = { biometric: t('fingerprint or face'), device_credential: t('the phone\'s PIN'), pin: t('UniHub PIN') };
+const IPHONE_METHOD_WORDS: Partial<Record<LockMethod, string>> = { biometric: t('Face ID or Touch ID'), device_credential: t('the iPhone\'s passcode') };
 
-/** "App lock: fingerprint or face, Mail and Contacts" or "App lock off". */
-export function describeDeviceLock(lock: DeviceSummary['lock'], modules: readonly ModulePreference[]) {
+/** "App lock: fingerprint or face, Mail and Contacts" or "App lock off"; an iPhone's row names its own ways to unlock. */
+export function describeDeviceLock(device: Pick<DeviceSummary, 'lock' | 'kind'>, modules: readonly ModulePreference[]) {
+  const { lock } = device;
   if (!lock || !lock.scope.length) return t('App lock off');
-  return t('App lock: {method}, {scope}', { method: METHOD_WORDS[lock.method], scope: describeScope(lock.scope, modules) });
+  const method = (device.kind === 'ios' && IPHONE_METHOD_WORDS[lock.method]) || METHOD_WORDS[lock.method];
+  return t('App lock: {method}, {scope}', { method, scope: describeScope(lock.scope, modules) });
 }
 
 /**
@@ -59,10 +62,10 @@ export function Devices() {
         const label = deviceLabel(device);
         return (
           <SettingsRow key={device.id}
-            label={<span className="flex min-w-0 items-center gap-2"><Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="truncate">{label}</span>{device.current && <Badge variant="secondary">{t('This device')}</Badge>}{device.chat && <Badge variant="outline">{device.chat_waiting ? t('Waiting for Chat') : t('Chat')}</Badge>}</span>}
+            label={<span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="min-w-0 break-words">{label}</span>{device.current && <Badge variant="secondary" className="shrink-0 whitespace-nowrap">{t('This device')}</Badge>}{device.chat && <Badge variant="outline" className="shrink-0 whitespace-nowrap">{device.chat_waiting ? t('Waiting for Chat') : t('Chat')}</Badge>}</span>}
             description={<>
               <span className="block">{device.current ? t('In use now') : t('Last used {when}', { when: lastActiveLabel(device.last_seen_at) })} {t('· signed in since {date}', { date: formatPattern(new Date(device.created_at), 'd MMM yyyy') })}</span>
-              <span className="block">{device.notifications ? t('{lock} · Notifications on', { lock: describeDeviceLock(device.lock, modules) }) : t('{lock} · Notifications off', { lock: describeDeviceLock(device.lock, modules) })}</span>
+              <span className="block">{device.notifications ? t('{lock} · Notifications on', { lock: describeDeviceLock(device, modules) }) : t('{lock} · Notifications off', { lock: describeDeviceLock(device, modules) })}</span>
             </>}>
             {!device.current && (
               <Button variant="destructive" onClick={() => setLeaving(device)} disabled={signOut.isPending} aria-label={t('Sign out {label}', { label })}>{t('Sign out')}</Button>

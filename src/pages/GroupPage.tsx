@@ -29,7 +29,7 @@ import { Button } from '@/components/ui/button';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PageBody } from '@/components/layout/PageShell';
-import { t, tc } from '@/i18n';
+import { t, tn } from '@/i18n';
 import { rich } from '@/i18n/rich';
 
 // One group, on two routes. Server › Groups › a group (`admin`): members,
@@ -95,10 +95,10 @@ const GroupPage = ({ admin = false }: { admin?: boolean }) => {
           <>
             <GroupMembers groupId={id} data={query.data} personHref={admin && can(user, 'users.read') ? userId => `/admin/users/${encodeURIComponent(userId)}` : undefined} />
             {calendarsOn && (
-              <SettingsSection title={t('Calendars')} description={t('Every member sees a calendar of the group and adds subtasks to its events and tasks. The group\'s managers schedule in it, share it further and delete it.')}
-                action={<Button variant="outline" onClick={() => calendarActions.open({ action: 'new', groupId: id })}><Plus aria-hidden="true" />{t('New calendar')}</Button>}>
-                {calendars.length === 0 ? <p className="px-3.5 py-3 text-sm text-muted-foreground">{t('This group has no calendar yet.')}</p>
-                  : <ul aria-label={t('Calendars of the group')} className="px-3.5">{calendars.map(calendar => calendarActions.row(calendar, 'share_count' in calendar ? calendarMeta(calendar) : calendar.archived && t('Archived'), { manage: true }))}</ul>}
+              <SettingsSection title={t('Calendars and task lists')} description={t('Every member sees a calendar of the group and adds subtasks to its events and tasks; a task list of the group is one every member edits in ToDo. The group\'s managers schedule in them, share them further and delete them.')}
+                action={<Button variant="outline" onClick={() => calendarActions.open({ action: 'new', groupId: id })}><Plus aria-hidden="true" />{t('New calendar or list')}</Button>}>
+                {calendars.length === 0 ? <p className="px-3.5 py-3 text-sm text-muted-foreground">{t('This group has no calendar or task list yet.')}</p>
+                  : <ul aria-label={t('Calendars and task lists of the group')} className="px-3.5">{calendars.map(calendar => calendarActions.row(calendar, 'share_count' in calendar ? calendarMeta(calendar) : calendar.archived && t('Archived'), { manage: true }))}</ul>}
               </SettingsSection>
             )}
             {chat && query.data.can_manage && (
@@ -133,7 +133,7 @@ const GroupPage = ({ admin = false }: { admin?: boolean }) => {
       header={editRules && group && (
         <div className="px-4 pb-3 md:px-6">
           <ChipGroup label={t('View')}>
-            <Chip selected={view === 'members'} onSelect={() => setParams({}, { replace: true })} count={group.member_count} countLabel={tc('count', 'members')}>{t('Members')}</Chip>
+            <Chip selected={view === 'members'} onSelect={() => setParams({}, { replace: true })} count={group.member_count} countLabel={count => tn('{count} member', '{count} members', count)}>{t('Members')}</Chip>
             <Chip selected={view === 'rules'} onSelect={() => setParams({ view: 'rules' }, { replace: true })}>{t('Rules')}</Chip>
           </ChipGroup>
         </div>

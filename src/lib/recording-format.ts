@@ -3,19 +3,6 @@ import type { Recording, RecordingCategory } from '@/lib/recordings-api';
 import { t } from '@/i18n';
 import { formatDate, formatNumber } from '@/i18n/format';
 
-export function formatBytes(value: number) {
-  if (!Number.isFinite(value) || value <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB'];
-  let size = value;
-  let index = 0;
-  while (size >= 1024 && index < units.length - 1) {
-    size /= 1024;
-    index += 1;
-  }
-  const digits = index === 0 ? 0 : 1;
-  return `${formatNumber(size, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })} ${units[index]}`;
-}
-
 export function formatDuration(value: number | null) {
   if (!value || value < 0) return t('Unknown length');
   const total = Math.round(value);

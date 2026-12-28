@@ -336,18 +336,18 @@ const AI_REFUSED: Record<string, string> = {
 const ROLE_NAMES: Record<string, string> = { owner: t('owner'), admin: t('admin'), user: t('member') };
 
 /** What happened, in words; the person acting and the account it concerns are shown beside it. */
-export function auditActionLabel(entry: Pick<AuditEntry, 'action' | 'details'>) {
+/** `policyWords` names a rule and its value as Admin › Policies does; without it they read as stored. */
+export function auditActionLabel(entry: Pick<AuditEntry, 'action' | 'details'>, policyWords: (key: string, value: unknown) => { key: string; value: string } = (key, value) => ({ key, value: String(value) })) {
   const label = ACTIONS[entry.action] ?? entry.action;
   if (entry.action === 'admin.role_changed' && entry.details?.role) return t('Changed the role to {role}', { role: ROLE_NAMES[String(entry.details.role)] ?? String(entry.details.role) });
   if (entry.action === 'admin.signup_mode_changed' && entry.details?.mode) return t('Changed sign-up to {mode}', { mode: String(entry.details.mode) });
   if (entry.action === 'admin.default_language_changed' && entry.details?.to) return t('Changed the default language to {language}', { language: entry.details.to === 'de' ? 'Deutsch' : 'English' }); // i18n-skip: a language's own name
   if (entry.action === 'admin.policy_changed' && entry.details?.key) {
-    const key = String(entry.details.key);
+    const { key, value } = policyWords(String(entry.details.key), entry.details.to);
     const group = !!entry.details.target && entry.details.target !== 'installation';
     // No new value: the rule is gone and Everyone's, or the default, applies again.
     if (entry.details.to == null) return group ? t('Removed a policy for a group: {key}', { key }) : t('Removed a policy: {key}', { key });
-    const values = { key, value: String(entry.details.to) };
-    return group ? t('Changed a policy for a group: {key} to {value}', values) : t('Changed a policy: {key} to {value}', values);
+    return group ? t('Changed a policy for a group: {key} to {value}', { key, value }) : t('Changed a policy: {key} to {value}', { key, value });
   }
   // A connection is named as the connection lists and the logs' origin name it.
   const connection = typeof entry.details?.connection === 'string' ? connectionRef(entry.details.connection) : null;

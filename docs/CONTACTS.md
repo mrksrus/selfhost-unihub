@@ -438,7 +438,7 @@ owns the book. The daily photo sweep removes the files under
 
 ## The company directory
 
-**Company** is a read-only book with the id `company`, listed first. It is
+**Company** (in a German reader's app **Firma**) is a read-only book with the id `company`, listed first. It is
 computed on each read, not stored as contacts: every active account
 (including someone who has not used their setup link yet) with the name and
 email of the account, the phone (64 characters), job title and department

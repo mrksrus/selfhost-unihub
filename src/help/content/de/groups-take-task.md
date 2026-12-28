@@ -30,7 +30,7 @@ Verwandt: [Jemandem eine Aufgabe geben](help:todo-give-task) · [Deine Gruppen a
 
 ## admin
 
-Als Leitung der Gruppe: Seite der Gruppe › Kalender › **Neuer Kalender**. Als Administration: Verwaltung › Kalender › **Neuer Kalender**, mit der Gruppe unter **Für**. Wähle unter **Erstellen** entweder **Gruppenkalender** oder **Aufgabenliste der Gruppe**, lege **Name** und **Farbe** fest und wähle **Kalender erstellen** oder **Liste erstellen**.
+Als Leitung der Gruppe: Seite der Gruppe › Kalender und Aufgabenlisten › **Kalender oder Liste erstellen**. Als Administration: Verwaltung › Kalender › **Neuer Kalender**, mit der Gruppe unter **Für**. Wähle unter **Erstellen** entweder **Gruppenkalender** oder **Aufgabenliste der Gruppe** (der Titel des Fensters folgt deiner Wahl), lege **Name** und **Farbe** fest und wähle **Kalender erstellen** oder **Liste erstellen**.
 
 ### So funktioniert es
 
@@ -45,7 +45,7 @@ Als Leitung der Gruppe: Seite der Gruppe › Kalender › **Neuer Kalender**. Al
 
 ### Mitgliedern erlauben, Termine im Gruppenkalender zu ändern
 
-Seite der Gruppe › Kalender, oder Verwaltung › Kalender › Menü des Kalenders (**Aktionen für <Name>**) › **Teilen** › **Was <Gruppe> darf** › **Darf bearbeiten**. Das gilt für den ganzen Kalender: Mitglieder können dann jeden Termin darin ändern und löschen.
+Seite der Gruppe › Kalender und Aufgabenlisten, oder Verwaltung › Kalender › Menü des Kalenders (**Aktionen für <Name>**) › **Teilen** › **Was <Gruppe> darf** › **Darf bearbeiten**. Das gilt für den ganzen Kalender: Mitglieder können dann jeden Termin darin ändern und löschen.
 
 ### Grenzen
 

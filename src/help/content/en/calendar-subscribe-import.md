@@ -10,7 +10,7 @@ search: webcal, feed, url, holidays, public holidays, school holidays, bin colle
 **Subscribe to a link**
 
 1. Open **Calendar** and press **Add calendar account**. On a phone, first tap **All calendars** or the calendar count under the page title.
-2. Under **Type**, choose **Subscription (read-only)**.
+2. Under **Type**, choose **Subscription or calendar file**.
 3. Paste the link under **Subscription address**.
 4. Press **Connect**.
 
@@ -18,7 +18,7 @@ UniHub fetches the calendar again every 15 minutes. You can read its events, not
 
 **Import a file**
 
-1. Follow steps 1 and 2 above. The import is under **Subscription (read-only)** too.
+1. Follow steps 1 and 2 above. A file is imported under **Subscription or calendar file** too.
 2. Under **Or choose an iCalendar or HTML file**, pick the .ics file.
 
 ![Below Display name and the file field, the button Import · team.ics shows the chosen calendar file.](img:calendar-subscribe-import-file)

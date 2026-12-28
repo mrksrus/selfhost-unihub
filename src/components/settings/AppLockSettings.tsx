@@ -121,7 +121,7 @@ export default function AppLockSettings() {
         <SettingsRow label={t('Lock')} stack lock={requiredReason}>
           <div role="radiogroup" aria-label={t('Lock')} className="w-full">
             <RadioRow id={`${id}-off`} name={`${id}-lock`} label={t('Off')} checked={shownChoice === 'off'} disabled={busy || requiredScope.length > 0} onChange={() => chooseLock('off')} />
-            <RadioRow id={`${id}-app`} name={`${id}-lock`} label={t('Whole app')} description={t('Everything, the dashboard and settings included.')} checked={shownChoice === 'app'} disabled={busy} onChange={() => chooseLock('app')} />
+            <RadioRow id={`${id}-app`} name={`${id}-lock`} label={t('Whole app')} description={t('Everything, Today and Settings included.')} checked={shownChoice === 'app'} disabled={busy} onChange={() => chooseLock('app')} />
             <RadioRow id={`${id}-modules`} name={`${id}-lock`} label={t('Chosen modules')} checked={shownChoice === 'modules'} disabled={busy || requiredScope.includes('app')} onChange={() => chooseLock('modules')} />
             {shownChoice === 'modules' && (
               <ul aria-label={t('Locked modules')} className="mb-1 ml-9 space-y-1">
@@ -188,7 +188,7 @@ export default function AppLockSettings() {
 
       {setupDialog}
       <PinDialog open={pinDialog !== null} mode={pinDialog ?? 'set'} onOpenChange={open => { if (!open) setPinDialog(null); }}
-        onDone={() => toast({ title: pinDialog === 'change' ? 'PIN changed' : 'PIN set' })} />
+        onDone={() => toast({ title: pinDialog === 'change' ? t('PIN changed') : t('PIN set') })} />
       <UnlockDialog open={confirming !== null} action="confirm" title={t('Confirm it is you')} description={t('Weakening the app lock asks for the unlock first.')}
         onOpenChange={open => { if (!open) { setConfirming(null); setChoice(null); } }}
         onSuccess={() => { if (confirming) void save(confirming); setConfirming(null); }} />

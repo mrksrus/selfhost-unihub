@@ -86,7 +86,11 @@ test('a search result opens its event in Calendar and its task in ToDo', { sessi
       if (await isNarrow(browser)) await screen.getByRole('button', 'Search', { exact: true }).first().tap();
       else await browser.keyboard.press('Control+K');
       await screen.getByPlaceholder('Search or go to…').fill(title);
-      await screen.getByRole('option').filter({ hasText: title }).tap();
+      const option = screen.getByRole('option').filter({ hasText: title });
+      // The second line is the day and time as elsewhere, never the stored timestamp.
+      await expect(option).toContainText(':00');
+      await expect(option).not.toContainText('.000Z');
+      await option.tap();
     };
     await find(review.title);
     await expect(screen.getByRole('dialog', 'Edit event').getByLabel('Title', { exact: true })).toHaveValue(review.title);

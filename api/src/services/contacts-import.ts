@@ -472,13 +472,16 @@ const toDate = (value: Date | string) => (value instanceof Date ? value : new Da
 async function statusOf(row: ImportRow): Promise<ImportStatus> {
   const state = parseResult(row.result);
   const expired = toDate(row.expires_at).getTime() <= Date.now() && (row.status === 'staged' || row.status === 'failed');
+  const lang = await currentLanguage();
+  // The stop message is stored in English and read in the reader's language.
+  const failure = state?.error ?? { code: 'IMPORT_FAILED', message: s('The import stopped. Import again to continue.') };
   return {
     id: row.id,
     state: expired ? 'expired' : row.status as ImportStatus['state'],
     progress: Math.min(1, Number(row.progress) / 100),
     expires_at: toDate(row.expires_at).toISOString(),
-    result: state ? { added: state.added, merged: state.merged, skipped: state.skipped, kept_conflicts: state.kept_conflicts, warnings: warningsIn(await currentLanguage(), state.warnings) } : null,
-    error: row.status === 'failed' ? state?.error ?? { code: 'IMPORT_FAILED', message: 'The import stopped. Import again to continue.' } : null,
+    result: state ? { added: state.added, merged: state.merged, skipped: state.skipped, kept_conflicts: state.kept_conflicts, warnings: warningsIn(lang, state.warnings) } : null,
+    error: row.status === 'failed' ? { ...failure, message: trMaybe(lang, failure.message)! } : null,
   };
 }
 
@@ -550,7 +553,7 @@ function startCommit(userId: string, id: string) {
   runCommit(userId, id)
     .catch(async error => {
       log.error('contacts', 'Contact import failed', { code: (error as { code?: string })?.code ?? 'unknown' });
-      await setFailed(userId, id, { code: 'IMPORT_FAILED', message: 'The import stopped. Import again to continue where it stopped.' }).catch(() => {});
+      await setFailed(userId, id, { code: 'IMPORT_FAILED', message: s('The import stopped. Import again to continue where it stopped.') }).catch(() => {});
     })
     .finally(() => running.delete(id));
 }

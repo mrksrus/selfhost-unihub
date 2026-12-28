@@ -34,7 +34,7 @@ export function CalendarShareDialog({ calendar, open, onClose }: { calendar: Pic
   });
   return (
     <ShareDialog open={open} onClose={onClose} title={<>{t('Share {name}', { name: calendar.name })}</>} description={t('They find it in their Calendar panel and its tasks in ToDo. A change applies as soon as you make it.')}
-      noun="calendar" levels={LEVELS} levelClassName="w-44" shares={shares} query={query} onQuery={setQuery} candidates={candidates} mayRaise={mayRaise}
+      noun="calendar" levels={LEVELS} levelClassName="w-auto min-w-44 max-w-full" shares={shares} query={query} onQuery={setQuery} candidates={candidates} mayRaise={mayRaise}
       notes={[
         t('A person’s own level replaces what their groups and Everyone give them. Owners and managers keep their rights.'),
         t('“Sees busy times” shows only when something is on, as “Busy”. “Can add subtasks” reads everything, adds subtasks to events and tasks and changes only their own.'),

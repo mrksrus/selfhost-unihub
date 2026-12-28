@@ -39,7 +39,7 @@ describe('the page\'s language', () => {
 
 describe('in English', () => {
   it('shows the English with its values and loads no German', async () => {
-    const { t, tc, tn, rich, dateLocale, formatNumber, locale } = await load(null);
+    const { t, tc, tn, rich, dateLocale, formatNumber, formatBytes, locale } = await load(null);
     expect(t('Send later')).toBe('Send later');
     expect(t('Delete {name}?', { name: 'Team' })).toBe('Delete Team?');
     expect(tc('reminder', 'None')).toBe('None');
@@ -48,6 +48,7 @@ describe('in English', () => {
     expect(dateLocale).toBeUndefined();
     expect(locale).toBe('en-US');
     expect(formatNumber(1234.5)).toBe('1,234.5');
+    expect([0, 512, 48230, 6 * 1024 ** 2, 18350080, 2.5 * 1024 ** 3].map(formatBytes)).toEqual(['0 B', '512 B', '47 KB', '6.0 MB', '17.5 MB', '2.50 GB']);
   });
 
   it('uses British style where the device has no English', async () => {
@@ -81,6 +82,8 @@ describe('in German', () => {
     const german = await load('de', ['en-US']);
     expect(german.locale).toBe('de-DE');
     expect(german.formatNumber(1234.5)).toBe('1.234,5');
+    expect([48230, 18350080, 2.5 * 1024 ** 3].map(german.formatBytes)).toEqual(['47 KB', '17,5 MB', '2,50 GB']);
+    expect([german.formatDayRange(new Date(2026, 5, 15), new Date(2026, 5, 21)), german.formatDayRange(new Date(2026, 8, 28), new Date(2026, 9, 4))]).toEqual(['15.–21. Juni', '28. Sept. – 4. Okt.']);
     expect(german.formatDate(new Date(Date.UTC(2026, 11, 23, 14, 30)), { dateStyle: 'medium', timeZone: 'UTC' })).toBe('23.12.2026');
     expect(german.formatTime(new Date(Date.UTC(2026, 11, 23, 14, 30)), { timeStyle: 'short', timeZone: 'UTC' })).toBe('14:30');
     expect(german.dateLocale?.code).toBe('de');

@@ -333,11 +333,6 @@ export const getServerDeleteStatus = (account: MailAccount) => {
   return t('Server delete enabled');
 };
 
-export const formatAttachmentSize = (bytes: number) => {
-  if (!bytes || bytes < 1024) return `${bytes || 0} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-};
 
 export const flagPendingLabel = (email: Pick<Email, 'read_sync_pending' | 'star_sync_pending'>) =>
   email.read_sync_pending && email.star_sync_pending ? t('Read and star changes waiting for the server')

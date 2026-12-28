@@ -30,7 +30,7 @@ Related: [Give a task to someone](help:todo-give-task) · [See your groups](help
 
 ## admin
 
-A group manager: the group's page › Calendars › **New calendar**. An administrator: Admin › Calendars › **New calendar**, with the group under **For**. Under **Create**, choose **Group calendar** or **Group ToDo list**, set **Name** and **Color**, then **Create calendar** or **Create list**.
+A group manager: the group's page › Calendars and task lists › **New calendar or list**. An administrator: Admin › Calendars › **New calendar**, with the group under **For**. Under **Create**, choose **Group calendar** or **Group ToDo list** (the window's title follows your choice), set **Name** and **Color**, then **Create calendar** or **Create list**.
 
 ### How it works
 
@@ -45,7 +45,7 @@ A group manager: the group's page › Calendars › **New calendar**. An adminis
 
 ### Letting members edit a group calendar's events
 
-The group's page › Calendars, or Admin › Calendars › the calendar's menu (**Actions for <name>**) › **Share** › **What <group> may do** › **Can edit**. This covers the whole calendar: members can then change and delete every event in it.
+The group's page › Calendars and task lists, or Admin › Calendars › the calendar's menu (**Actions for <name>**) › **Share** › **What <group> may do** › **Can edit**. This covers the whole calendar: members can then change and delete every event in it.
 
 ### Limits
 

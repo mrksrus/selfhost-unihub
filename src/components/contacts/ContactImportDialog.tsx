@@ -169,7 +169,7 @@ export function ContactImportDialog({ open, onClose, onImported, book, file }: {
               <ul>
                 {decided.map(group => (
                   <li key={group.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 flex-1 basis-56">
                       <span className="block">{matchLine(group)}</span>
                       <span className="block text-xs text-muted-foreground">{[...new Set(group.reasons.map(reasonText))].join(' · ')}</span>
                       {showConflicts && group.conflicts.length > 0 && (
@@ -180,7 +180,7 @@ export function ContactImportDialog({ open, onClose, onImported, book, file }: {
                       )}
                     </span>
                     <Select value={decisions[group.id] ?? group.default_decision} onValueChange={value => setDecisions(prev => ({ ...prev, [group.id]: value as ImportDecisionKind }))}>
-                      <SelectTrigger aria-label={t('Decision for contacts {cards}', { cards: group.cards.join(', ') })} className="h-9 w-44"><SelectValue /></SelectTrigger>
+                      <SelectTrigger aria-label={t('Decision for contacts {cards}', { cards: group.cards.join(', ') })} className="h-9 w-auto min-w-44 max-w-full gap-2"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {(['add', 'merge', 'skip'] as ImportDecisionKind[]).filter(decision => choices.includes(decision)).map(decision => <SelectItem key={decision} value={decision}>{DECISION_TEXT[decision]}</SelectItem>)}
                       </SelectContent>

@@ -176,7 +176,7 @@ S/MIME purposes), who installed it (`admin` or `person`) and its private key.
 
 ### A person's own certificate
 
-Settings › Mail › Signing and encryption (S/MIME) lists each account's certificates. **Add
+Settings › Mail and rules › Signing and encryption (S/MIME) lists each account's certificates. **Add
 certificate** takes a .p12 or .pfx file and its password; the certificate
 must name the account's Email Address and be valid now. A person removes
 what they installed; an administrator's certificate is removed by an

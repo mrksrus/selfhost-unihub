@@ -26,8 +26,8 @@ interface ChipProps {
   icon?: IconType;
   /** A number after the name, e.g. open tasks. Hidden when 0 or null. */
   count?: number | null;
-  /** What the count means, read after the name, e.g. "tasks". */
-  countLabel?: string;
+  /** The count in words for a screen reader, with its noun in the right number: "1 contact", "3 contacts". */
+  countLabel?: (count: number) => string;
   countTone?: 'default' | 'warning';
   /** A choice that cannot be made here; say why beside the group. */
   disabled?: boolean;
@@ -45,7 +45,7 @@ export function Chip({ selected, onSelect, children, color, icon: Icon, count, c
       <span className="truncate">{children}</span>
       {count ? <>
         <span aria-hidden="true" className={cn('text-xs tabular-nums', countTone === 'warning' && !selected ? 'text-warning' : selected ? 'text-background/70' : 'text-muted-foreground')}>{count}</span>
-        {countLabel && <span className="sr-only">, {count} {countLabel}</span>}
+        {countLabel && <span className="sr-only">, {countLabel(count ?? 0)}</span>}
       </> : null}
     </button>
   );

@@ -10,12 +10,12 @@ import type { EmailAttachment } from '@/lib/mail-api';
 import { useAppLock } from '@/hooks/use-app-lock';
 import { useAttachmentDownload } from '@/hooks/use-attachment-download';
 import { useToast } from '@/hooks/use-toast';
-import { formatAttachmentSize } from '@/components/mail/mail-page-model';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { EmptyState, LoadingState } from '@/components/ui/page-states';
 import './pdf-text-layer.css';
 import { t } from '@/i18n';
+import { formatBytes } from '@/i18n/format';
 
 type PreviewKind = 'image' | 'pdf' | 'text' | 'html' | 'audio' | 'video' | 'none';
 
@@ -216,7 +216,7 @@ function ViewerContent({ attachments, initialId }: { attachments: EmailAttachmen
   const downloadButton = appFiles
     ? <Button type="button" disabled={running !== null} onClick={() => void runInApp('open')}><SquareArrowOutUpRight aria-hidden="true" />{t('Open with…')}</Button>
     : <Button type="button" onClick={download}><Download aria-hidden="true" />{t('Download')}</Button>;
-  const fileLine = `${attachment.filename} · ${formatAttachmentSize(attachment.size_bytes)}`;
+  const fileLine = `${attachment.filename} · ${formatBytes(attachment.size_bytes)}`;
   let body: ReactNode;
   if (!current) body = <LoadingState label={t('Loading attachment…')} className="h-full" />;
   else if ('error' in current) {
@@ -247,7 +247,7 @@ function ViewerContent({ attachments, initialId }: { attachments: EmailAttachmen
         <div className="order-1 min-w-0 flex-1 pl-1">
           <DialogTitle className="truncate text-sm font-medium leading-5">{attachment.filename}</DialogTitle>
           <DialogDescription className="truncate text-xs text-muted-foreground">
-            {formatAttachmentSize(attachment.size_bytes)}
+            {formatBytes(attachment.size_bytes)}
             {attachments.length > 1 && t(' · {value} of {count}', { value: index + 1, count: attachments.length })}
             {showPdfControls && t(' · Page {current} of {total}', { current: pdfPages.current, total: pdfPages.total })}
           </DialogDescription>

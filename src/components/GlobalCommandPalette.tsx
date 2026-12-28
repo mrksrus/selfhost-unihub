@@ -22,6 +22,10 @@ import {
   CommandSeparator,
 } from '@/components/ui/command';
 import { t } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
+import { parseISO } from 'date-fns';
+import { formatEventTime } from '@/lib/calendar-api';
+import { useAuth } from '@/contexts/useAuth';
 import { searchHelp } from '@/help/search';
 import { helpHref, storedHelpLanguage, storedReader, useHelpArticles } from '@/help/use-help';
 
@@ -31,7 +35,21 @@ type SearchResult = {
   title: string;
   subtitle?: string;
   href: string;
+  /** An event or a task: when it is, and whether it has a day at all. */
+  date?: string | null;
+  all_day?: boolean;
+  start_date?: string | null;
+  undated?: boolean;
 };
+
+// The second line of an event, a task or a recording without a description: its day as elsewhere, in the person's zone; an all-day one without a time.
+function secondLine(result: SearchResult, timezone: string | null) {
+  if (result.type !== 'calendar' && result.type !== 'todo' && (result.type !== 'recording' || result.subtitle)) return result.subtitle;
+  if (result.undated || !result.date) return t('No date');
+  const day = new Date(result.date).getFullYear() === new Date().getFullYear() ? 'EEE d MMM' : 'EEE d MMM yyyy';
+  if (result.all_day) return result.start_date ? formatPattern(parseISO(result.start_date), day) : formatEventTime(result.date, day, timezone);
+  return formatEventTime(result.date, `${day}, HH:mm`, timezone);
+}
 
 // Things to start from anywhere. Each link opens its page with the new item's form.
 const createActions = [
@@ -53,6 +71,7 @@ const GlobalCommandPalette = () => {
   const { pages, modules, canNavigate, canAccess } = useModules();
   const lock = useAppLock();
   const navigate = useNavigate();
+  const timezone = useAuth().user?.timezone ?? null;
   const [open, setOpen] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
@@ -125,7 +144,7 @@ const GlobalCommandPalette = () => {
 
   return (
     <>
-    <CommandDialog open={open} onOpenChange={setOpen}>
+    <CommandDialog open={open} onOpenChange={setOpen} title={t('Search')}>
       <CommandInput
         placeholder={t('Search or go to…')}
         value={query}
@@ -176,16 +195,17 @@ const GlobalCommandPalette = () => {
             <CommandGroup heading={t('Results')}>
               {searchResults.filter(result => openHere(result.href)).map((result) => {
                 const Icon = getResultIcon(result.type);
+                const line = secondLine(result, timezone);
                 return (
                   <CommandItem
                     key={result.id}
-                    value={`${result.type} ${result.title} ${result.subtitle || ''}`}
+                    value={`${result.type} ${result.title} ${line || ''}`}
                     onSelect={() => runCommand(result.href)}
                   >
                     <Icon className="mr-2 h-4 w-4" />
                     <div className="min-w-0">
                       <p className="truncate">{result.title}</p>
-                      {result.subtitle && <p className="truncate text-xs text-muted-foreground">{result.subtitle}</p>}
+                      {line && <p className="truncate text-xs text-muted-foreground">{line}</p>}
                     </div>
                   </CommandItem>
                 );

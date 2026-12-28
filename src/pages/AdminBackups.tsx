@@ -24,8 +24,9 @@ import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog'
 import { BackupKeyDialog } from '@/components/admin/BackupKeyDialog';
 import { t, tc, tn } from '@/i18n';
 import { rich } from '@/i18n/rich';
-import { formatDayTime, formatFixed } from '@/components/admin/person-words';
+import { formatDayTime } from '@/components/admin/person-words';
 import { HelpLink } from '@/help/HelpLink';
+import { formatBytes } from '@/i18n/format';
 
 // Admin › Backups: the whole installation, encrypted with the backup key,
 // into a folder of this server's storage (or INSTANCE_BACKUP_DIR), daily
@@ -35,7 +36,6 @@ import { HelpLink } from '@/help/HelpLink';
 // installation's owner restores on the first-run page; later restores are a
 // command in the image.
 
-const formatBytes = (bytes: number) => bytes < 1024 ** 2 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : bytes < 1024 ** 3 ? `${formatFixed(bytes / 1024 ** 2)} MB` : `${formatFixed(bytes / 1024 ** 3, 2)} GB`;
 const formatWhen = formatDayTime;
 const RUN_STATUS: Record<InstanceBackupRun['status'], string> = { running: t('Running'), succeeded: t('Succeeded'), failed: t('Failed') };
 const KEEP_MIN = INSTANCE_BACKUP_KEEP_MIN;

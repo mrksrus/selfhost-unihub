@@ -245,6 +245,25 @@ test.describe('P-12 keyboard focus is visible and follows the page', () => {
   });
 });
 
+test.describe('a highlighted row keeps its quieter text readable', () => {
+  test.use({ ...VIEWPORTS.wide, theme: 'light' });
+
+  test('the highlighted search result shows its second line in the highlight\'s text colour', async ({ page, open }) => {
+    await page.route(url => url.pathname === '/api/search', route => route.fulfill({ json: { query: 'garden',
+      results: [{ id: 'calendar:task-garden', type: 'todo', title: 'Water the garden', href: '/todo?task=task-garden', entity_id: 'task-garden', date: null, undated: true }] } }));
+    await open('/mail');
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox').fill('garden');
+    const row = dialog.getByRole('option', { name: /Water the garden/ });
+    for (let press = 0; press < 3 && await row.getAttribute('aria-selected') !== 'true'; press++) await page.keyboard.press('ArrowDown');
+    await expect(row).toHaveAttribute('aria-selected', 'true');
+    const second = row.getByText('No date', { exact: true });
+    // The muted grey has under 2:1 on the accent; the accent's own text colour is held at 4.5:1 in every look.
+    expect(await second.evaluate(element => getComputedStyle(element).color)).toBe(await row.evaluate(element => getComputedStyle(element).color));
+  });
+});
+
 test.describe('P-02 theme is painted before the app runs and follows the choice', () => {
   test.use(VIEWPORTS.wide);
   // The Light Default page colour (src/index.css `--background` of `.light`).

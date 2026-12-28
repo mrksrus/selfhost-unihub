@@ -25,7 +25,7 @@ import { TaskBoard } from '@/components/todo/TaskBoard';
 import { assignedTo, isPlanned, listRefusal, movingTo, onceInLater, orderTasks, taskSection, undatedRefusal, type TaskSection } from '@/lib/tasks';
 import { EditTaskDialog, MoveListDialog, MoveTaskDialog, NewTaskDialog } from '@/components/todo/TaskDialogs';
 import { isReached, ownerName, sameOwner } from '@/components/calendar/calendar-access';
-import { t, tc } from '@/i18n';
+import { t, tc, tn } from '@/i18n';
 import { HelpLink } from '@/help/HelpLink';
 
 const VIEWS = {
@@ -240,7 +240,7 @@ const TodoPage = () => {
         {(Object.keys(VIEWS) as View[]).filter(id => id !== 'assigned' || !listsInSidebar).map(id => (
           <Chip key={id} icon={VIEWS[id].icon} selected={view === id} onSelect={() => selectView(id)}
             count={id === 'done' || id === 'board' ? null : id === 'assigned' ? assignedCount : groups[id].length}
-            countTone={id === 'overdue' ? 'warning' : 'default'} countLabel={id === 'assigned' ? t('given to you') : tc('count', 'tasks')}>
+            countTone={id === 'overdue' ? 'warning' : 'default'} countLabel={count => id === 'assigned' ? t('{count} given to you', { count }) : tn('{count} task', '{count} tasks', count)}>
             {VIEWS[id].label}
           </Chip>
         ))}
@@ -250,7 +250,7 @@ const TodoPage = () => {
           <Chip icon={CalendarDays} selected={!calendarId} onSelect={() => selectList(null)}>{t('All lists')}</Chip>
           {shownLists.map(calendar => (
             <Chip key={calendar.id} color={calendar.color} selected={calendarId === calendar.id} onSelect={() => selectList(calendar.id)}
-              count={openCount(calendar.id)} countLabel={t('open tasks')}>
+              count={openCount(calendar.id)} countLabel={count => tn('{count} open task', '{count} open tasks', count)}>
               {listName(calendar)}
             </Chip>
           ))}
@@ -292,12 +292,12 @@ const TodoPage = () => {
         {shownLists.map(calendar => (
           <DropTarget key={calendar.id} id={calendar.id} label={calendar.name} disabled={!moved || !takes(calendar, moved)}>
             <PanelItem color={calendar.color} active={calendarId === calendar.id} onSelect={() => selectList(calendar.id)}
-              count={openCount(calendar.id)} countLabel={t('open tasks')}>{listName(calendar)}</PanelItem>
+              count={openCount(calendar.id)} countLabel={count => tn('{count} open task', '{count} open tasks', count)}>{listName(calendar)}</PanelItem>
           </DropTarget>
         ))}
       </>}
       <PanelItem icon={VIEWS.assigned.icon} active={view === 'assigned'} onSelect={() => selectView(view === 'assigned' ? 'open' : 'assigned')}
-        count={assignedCount} countLabel={t('given to you')}>{VIEWS.assigned.label}</PanelItem>
+        count={assignedCount} countLabel={count => t('{count} given to you', { count })}>{VIEWS.assigned.label}</PanelItem>
     </PanelGroup>
   );
 

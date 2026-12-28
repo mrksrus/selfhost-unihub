@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { personName } from '@/components/admin/person-words';
 import { LogTable, logTime } from '@/components/security/LogTable';
 import { t } from '@/i18n';
+import { policyWords } from '@/components/organisation/PolicyEditor';
 
 const KINDS: [AuditKind, string][] = [['signins', t('Sign-ins')], ['failed', t('Failed')], ['account', t('Account changes')], ['administration', t('Administration')]];
 const SOURCES = { web: t('Browser'), android: t('Android app'), ios: t('iPhone app'), ai: t('AI assistant') } as const;
@@ -83,7 +84,7 @@ export function SecurityEvents() {
             key: entry.id,
             cells: [
               logTime(entry.createdAt),
-              <span className="font-medium">{auditActionLabel(entry)}{entry.details?.new_device === true && <Badge variant="secondary" className="ml-2">{t('New device')}</Badge>}</span>,
+              <span className="font-medium">{auditActionLabel(entry, policyWords)}{entry.details?.new_device === true && <Badge variant="secondary" className="ml-2">{t('New device')}</Badge>}</span>,
               who(entry),
               origin(entry),
               entry.ipAddress && <>{entry.ipAddress}{entry.label && ` (${entry.label.name})`}{entry.details?.new_network === true && <Badge variant="secondary" className="ml-2">{t('New network')}</Badge>}</>,

@@ -238,8 +238,8 @@ interface PanelItemProps {
   count?: number | null;
   /** Count shown in the warning color (overdue). */
   countTone?: 'default' | 'warning';
-  /** What the count means, read after the name, e.g. "unread". */
-  countLabel?: string;
+  /** The count in words for a screen reader, with its noun in the right number. */
+  countLabel?: (count: number) => string;
   /** Second line, e.g. the address under an account name. */
   description?: ReactNode;
   href?: string;
@@ -277,7 +277,7 @@ export function PanelItem({ children, active = false, icon: Icon, color, count, 
     {control && <span aria-hidden="true" className="-mx-1 w-7 shrink-0 touch:w-9" />}
     {count ? <>
       <span aria-hidden="true" className={cn('shrink-0 text-xs tabular-nums', control && 'min-w-5 text-right', countTone === 'warning' ? 'text-warning' : active ? 'text-accent' : 'text-muted-foreground')}>{count}</span>
-      {countLabel && <span className="sr-only">, {count} {countLabel}</span>}
+      {countLabel && <span className="sr-only">, {countLabel(count ?? 0)}</span>}
     </> : control ? <span aria-hidden="true" className="w-5 shrink-0" /> : null}
   </>;
   const select = () => { onSelect?.(); panel.close(); };

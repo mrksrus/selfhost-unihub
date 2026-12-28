@@ -576,7 +576,7 @@ reading → App says "This install has no widgets."
 
 ## Devices
 
-Settings → Security → Devices shows the app as the device kind `ios` with its
+Settings → Security and devices → Devices shows the app as the device kind `ios` with its
 version ([when it is refreshed](APP_LOCK.md#devices)), and the Activity and
 security logs show its requests, its contacts sync included, as "iPhone app"
 (source `ios`).

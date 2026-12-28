@@ -20,6 +20,7 @@ import { isValidTimeZone, resolveUserTimeZone, utcToZonedFields } from './calend
 import { ROLE_PERMISSIONS } from '../security/permissions';
 import { twoFactorRequirement } from './sign-in-policies';
 import { NOTIFICATION_TRANSPORTS, getVapidKeys } from './notification-transports';
+import { calendarName } from './built-in-names';
 import type { DeliveryTarget, NotificationTransport } from './notification-transports';
 import {
   REMINDER_GRACE_MS,
@@ -354,10 +355,11 @@ const newCalendarItem = (title: string) => defineSourceKind<CalendarSource>({
 const chat = () => require('./chat') as typeof import('./chat');
 const calls = () => require('./chat-calls') as typeof import('./chat-calls');
 const callLevel = async (userId: string, _call: unknown, connection: SqlExecutor) => (await settingValues('user', userId, userId, connection)).chat_notification_detail;
-const callTitle = ({ caller, chat: name }: import('./chat-calls').CallNotice, lang: Lang) => name === null ? caller : tr(lang, msg`${caller} in ${name}`);
+const person = (name: string | null, lang: Lang) => name ?? tr(lang, 'Deleted person');
+const callTitle = ({ caller, chat: name }: import('./chat-calls').CallNotice, lang: Lang) => name === null ? person(caller, lang) : tr(lang, msg`${person(caller, lang)} in ${name}`);
 // A group chat names itself; a direct one is its sender.
 const chatTitle = ({ sender, chat: name, mentioned }: import('./chat').ChatNotificationSource, lang: Lang) =>
-  name === null ? sender : tr(lang, mentioned ? msg`${sender} mentioned you in ${name}` : msg`${sender} in ${name}`);
+  name === null ? person(sender, lang) : tr(lang, mentioned ? msg`${person(sender, lang)} mentioned you in ${name}` : msg`${person(sender, lang)} in ${name}`);
 
 const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   mail: defineSourceKind<MailSource>({
@@ -411,9 +413,12 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
     // Not a calendar's events: its switch does not apply, the person's detail does.
     level: async (userId, _notice, connection) => (await settingValues('user', userId, userId, connection)).reminder_notification_detail,
     render: {
-      full: ({ notice, name, other }, _payload, lang) => notice === 'offered' ? { title: tr(lang, 'Calendar offered to you'), body: tr(lang, msg`${other} offers you ${name}`) }
-        : notice === 'archived' ? { title: tr(lang, 'Calendar archived'), body: tr(lang, msg`${name} is read-only now`) }
-          : { title: tr(lang, 'Calendar handed over'), body: tr(lang, msg`${name} now belongs to ${other}`) },
+      full: ({ notice, other, ...calendar }, _payload, lang) => {
+        const name = calendarName(lang, calendar);
+        return notice === 'offered' ? { title: tr(lang, 'Calendar offered to you'), body: tr(lang, msg`${other} offers you ${name}`) }
+          : notice === 'archived' ? { title: tr(lang, 'Calendar archived'), body: tr(lang, msg`${name} is read-only now`) }
+            : { title: tr(lang, 'Calendar handed over'), body: tr(lang, msg`${name} now belongs to ${other}`) };
+      },
       none: (_notice, _payload, lang) => ({ title: tr(lang, "A calendar's owner changed"), body: '' }),
     },
     expiresAt: (_notice, _payload, now) => new Date(now + 7 * DAY_MS),
@@ -467,7 +472,7 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   // A group chat's call started that did not ring the person, while it goes on and they are not in it.
   call_started: defineSourceKind<import('./chat-calls').CallNotice>({
     module: 'chat', load: (userId, callId, connection, payload) => calls().callNotice(userId, callId, connection, payload, 'call_started'), level: callLevel,
-    render: { full: (call, _payload, lang) => ({ title: tr(lang, msg`${call.caller} started a call in ${call.chat}`), body: '' }), sender: (call, _payload, lang) => ({ title: tr(lang, msg`${call.caller} started a call in ${call.chat}`), body: '' }),
+    render: { full: (call, _payload, lang) => ({ title: tr(lang, msg`${person(call.caller, lang)} started a call in ${call.chat}`), body: '' }), sender: (call, _payload, lang) => ({ title: tr(lang, msg`${person(call.caller, lang)} started a call in ${call.chat}`), body: '' }),
       none: (_call, _payload, lang) => ({ title: tr(lang, 'Call started'), body: '' }) },
     expiresAt: (_call, _payload, now) => new Date(now + DAY_MS),
     joinedChatDevices: true,

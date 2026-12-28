@@ -805,7 +805,8 @@ async function listArchive(userId: string, query: URLSearchParams) {
 
 // --- Notifications ----------------------------------------------------------------------
 
-interface ChatNotificationSource { sender: string; chat: string | null; mentioned: boolean }
+/** `sender` null: the person was deleted; the notice names them in its reader's language. */
+interface ChatNotificationSource { sender: string | null; chat: string | null; mentioned: boolean }
 
 /**
  * A message as its notification sees it: still there, not an edit, not the
@@ -821,7 +822,7 @@ async function notificationSource(userId: string, messageId: string, executor: S
   const mentioned = payload.mentioned === true;
   if (!row || row.notify === 'none' || (row.notify === 'mentions' && !mentioned)) return null;
   if (!await can(userId, conversationOf(String(row.conversation_id)), 'member', executor)) return null;
-  return { sender: row.sender ? String(row.sender) : 'Deleted person', chat: row.name === null ? null : String(row.name), mentioned };
+  return { sender: row.sender ? String(row.sender) : null, chat: row.name === null ? null : String(row.name), mentioned };
 }
 
 /** The chats a person is in, active or not, each with its other people: whom to tell once the person was deactivated, activated or deleted. */

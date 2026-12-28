@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, Minus, Plus, X } from 'lucide-react';
 import type { ChatEngine, ChatThreadFile } from '@/lib/chat/types';
-import { formatBytes } from '@/lib/recording-format';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { EmptyState, LoadingState } from '@/components/ui/page-states';
@@ -9,6 +8,7 @@ import { ImagePreview, PdfPreview } from '@/components/mail/AttachmentViewer';
 import { pictureType, useChatFile, useObjectUrl, useSaveFile } from '@/components/chat/chat-files';
 import { HandOverButtons } from '@/components/chat/ChatFiles';
 import { t } from '@/i18n';
+import { formatBytes } from '@/i18n/format';
 
 interface Props {
   engine: ChatEngine;

@@ -11,7 +11,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-state
 import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 import { PlayButton, RecordingPlayer } from '@/components/recordings/RecordingPlayer';
-import { t, tc } from '@/i18n';
+import { t, tn } from '@/i18n';
 
 const EMPTY_RECORDINGS: Recording[] = [];
 type View = 'chords' | 'missing';
@@ -108,7 +108,7 @@ const Music = () => {
           <ChipGroup label={t('View')}>
             {(Object.keys(VIEWS) as View[]).map(id => (
               <Chip key={id} icon={VIEWS[id].icon} selected={view === id} onSelect={() => selectView(id)}
-                count={(id === 'chords' ? withChords : missingChords).length} countLabel={tc('count', 'songs')} countTone={id === 'missing' ? 'warning' : 'default'}>
+                count={(id === 'chords' ? withChords : missingChords).length} countLabel={count => tn('{count} song', '{count} songs', count)} countTone={id === 'missing' ? 'warning' : 'default'}>
                 {VIEWS[id].label}
               </Chip>
             ))}

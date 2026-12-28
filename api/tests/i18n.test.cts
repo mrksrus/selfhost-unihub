@@ -19,6 +19,11 @@ test('a stored sentence finds its most specific German; a short pattern never re
   assert.equal(trMaybe('de', 'The backup did not run: backup.key cannot be checked now, so it cannot make sure a key stays out. Put the file back or restart without it.'),
     'Das Backup ist nicht gelaufen: backup.key lässt sich gerade nicht prüfen, daher ist nicht sichergestellt, dass kein Schlüssel hineingerät. Lege die Datei zurück oder starte ohne sie neu.');
   assert.equal(trMaybe('de', 'Kim is deactivated.'), 'Kim ist deaktiviert.');
+  // A whole sentence inside the stored one is read in German too; a name that equals a catalogue text is not.
+  assert.equal(trMaybe('de', 'The backup did not run: INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.'),
+    `Das Backup ist nicht gelaufen: ${tr('de', 'INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.')}`);
+  assert.notEqual(tr('de', 'INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.'), 'INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.');
+  assert.equal(trMaybe('de', 'Local Calendar is deactivated.'), 'Local Calendar ist deaktiviert.');
   // "{0} deleted {1}" and "{0} on {1}" are sentences of notifications, never matched against stored text.
   for (const theirs of ['Mailbox deleted by server', 'Error on line 5', 'NO [ALERT] quota: exceeded']) assert.equal(trMaybe('de', theirs), theirs);
 });

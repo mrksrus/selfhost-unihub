@@ -364,21 +364,24 @@ async function* recordingEntries(userId: string, counts: Counts, tree: PathTree)
   }
 }
 
+// A count with its noun: "1 calendar", "2 calendars".
+const some = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
 function readme(sections: readonly ExportSection[], providerCopies: boolean, counts: Counts) {
   const lines = [
     'Export my data (UniHub)', '=======================', '',
     `Made ${new Date().toISOString().slice(0, 10)}. What is here:`,
-    ...sections.includes('mail') ? [`  Mail/          ${counts.messages} messages as .eml files, by account and folder`] : [],
+    ...sections.includes('mail') ? [`  Mail/          ${some(counts.messages, 'message as an .eml file', 'messages as .eml files')}, by account and folder`] : [],
     ...sections.includes('contacts') ? [`  Contacts/      ${counts.contacts ? 'your contacts as one vCard 4.0 file' : 'no contacts'}`] : [],
-    ...sections.includes('calendar') ? [`  Calendars/     ${counts.calendars} calendars with their events and tasks as iCalendar (.ics) files`] : [],
-    ...sections.includes('recordings') ? [`  Recordings/, Music/   ${counts.recordings} recordings as their stored audio files`] : [],
+    ...sections.includes('calendar') ? [`  Calendars/     ${some(counts.calendars, 'calendar with its events and tasks as an iCalendar (.ics) file', 'calendars with their events and tasks as iCalendar (.ics) files')}`] : [],
+    ...sections.includes('recordings') ? [`  Recordings/, Music/   ${some(counts.recordings, 'recording as its stored audio file', 'recordings as their stored audio files')}`] : [],
     '',
     'Not here: chats (end-to-end encrypted, the server cannot read them), settings,',
     'the security and activity logs, the bin, and anything others share with you',
     '(a shared address book, a group\'s or the organisation\'s calendar).',
     ...providerCopies ? [] : ['Mail and calendar entries your providers also hold were left out, as chosen.'],
-    ...counts.composed ? [`${counts.composed} messages had no stored original; they were written from what UniHub stored of them.`] : [],
-    ...counts.missing ? [`${counts.missing} recordings were left out: their files are missing on the server.`] : [],
+    ...counts.composed ? [some(counts.composed, 'message had no stored original; it was written from what UniHub stored of it.', 'messages had no stored original; they were written from what UniHub stored of them.')] : [],
+    ...counts.missing ? [some(counts.missing, 'recording was left out: its file is missing on the server.', 'recordings were left out: their files are missing on the server.')] : [],
     '',
     'Thunderbird: the ImportExportTools NG add-on imports a folder of .eml files.',
     'Contacts and calendars import with File > Import in most programs.', '',

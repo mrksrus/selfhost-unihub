@@ -19,7 +19,7 @@ import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PolicyNote } from '@/components/ui/policy-note';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { t } from '@/i18n';
-import { formatDate } from '@/i18n/format';
+import { formatDate, formatBytes } from '@/i18n/format';
 
 // Settings › Export my data: a copy of the person's own data in formats other
 // apps read (.eml, .vcf, .ics, audio), in a password-protected ZIP. It cannot
@@ -29,7 +29,6 @@ import { formatDate } from '@/i18n/format';
 // password is shown once, before the first download, and a ready export is
 // removed after the server's number of days.
 
-const formatBytes = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : bytes < 1024 ** 3 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 const formatWhen = (iso: string) => formatDate(new Date(iso), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const formatDay = (iso: string) => formatDate(new Date(iso), { day: 'numeric', month: 'long' });
 const SECTION_LABELS: Record<ExportSection, string> = { mail: t('Mail'), contacts: t('Contacts'), calendar: t('Calendar and ToDo'), recordings: t('Recordings and Music') };

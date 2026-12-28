@@ -164,6 +164,8 @@ const days = (count: number) => tn('{count} day', '{count} days', count);
 const minutes = (count: number) => tn('{count} minute', '{count} minutes', count);
 const characters = (count: number) => t('{count} characters', { count });
 const megabytes = (size: number) => t('{size} MB', { size });
+// A long value takes a second line instead of being cut ("People in their own groups (default)" in German).
+const VALUE_FIELD = 'h-auto min-h-10 w-full py-2 text-left touch:h-auto touch:min-h-11 sm:w-72 [&>span]:line-clamp-2';
 const VALUE_LABELS: Record<string, string> = {
   allowed: t('Allowed'), forbidden: t('Not allowed'), user_choice: t('Their choice'), download: t('Download'), download_delete: t('Download and delete at the provider'),
   sync: t('Sync'), required: t('Required for new accounts'), always: t('Always'), available: t('Available'),
@@ -200,6 +202,8 @@ const valueKey = (value: unknown) => value === null ? NONE : String(value);
 const valueLabel = (value: unknown, key?: RowKey): string => Array.isArray(value) ? requiredLabel(value as AppLockArea[])
   : (key && VALUE_LABELS_BY_KEY[key]?.[String(value)]) ?? (value === null ? t('No minimum') : typeof value === 'number' ? days(value) : VALUE_LABELS[String(value)] ?? String(value));
 const requiredLabel = (areas: readonly AppLockArea[]) => areas.includes('app') ? t('Whole app') : areas.length ? areas.map(area => AREA_LABELS[area as keyof typeof AREA_LABELS]).join(', ') : t('Not required');
+/** A rule and a value of it as this page names them, for the security log; what the page does not know stays as stored. */
+export const policyWords = (key: string, value: unknown) => ({ key: labelOf(key as RowKey), value: valueLabel(value, key as RowKey) });
 /** Equal values, lists included (the app lock's required areas are a list). */
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -212,7 +216,7 @@ function PolicySelect({ id, rowKey, policy, value, onChange, disabled, group }: 
   const byKey = new Map(policy.values.map(entry => [valueKey(entry), entry]));
   return (
     <Select value={valueKey(value)} onValueChange={key => onChange(byKey.get(key) ?? null)} disabled={disabled}>
-      <SelectTrigger id={id} className="w-full sm:w-72"><SelectValue /></SelectTrigger>
+      <SelectTrigger id={id} className={VALUE_FIELD}><SelectValue /></SelectTrigger>
       <SelectContent>
         {policy.values.map(entry => (
           <SelectItem key={valueKey(entry)} value={valueKey(entry)}>{!sameValue(entry, policy.default) ? valueLabel(entry, rowKey) : group ? t('{label} (as everyone)', { label: valueLabel(entry, rowKey) }) : t('{label} (default)', { label: valueLabel(entry, rowKey) })}</SelectItem>
@@ -245,7 +249,7 @@ function AppLockRequiredControl({ id, value, floor, onChange, disabled }: { id: 
   return (
     <div className="w-full space-y-2">
       <Select value={shown} onValueChange={key => choose(key as RequiredChoice)} disabled={disabled || least === 'app'}>
-        <SelectTrigger id={id} className="w-full sm:w-72"><SelectValue /></SelectTrigger>
+        <SelectTrigger id={id} className={VALUE_FIELD}><SelectValue /></SelectTrigger>
         <SelectContent>
           <SelectItem value="none" disabled={least !== 'none'}>{t('Not required (default)')}</SelectItem>
           <SelectItem value="app">{t('Whole app')}</SelectItem>
@@ -341,6 +345,8 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
   const chosenOrigin = aiOrigin ?? (origins.length === 1 ? origins[0] : null);
   // That rule's name is a question: the save dialog then lists the changed rules instead of joining their names into a sentence.
   const listsRules = 'ai.outgoing' in draft;
+  // A changed rule with its new value: a rule's name alone can be the start of a phrase ("Delete chat messages after").
+  const changedRule = (key: RowKey) => t('{rule}: {value}', { rule: labelOf(key), value: valueLabel(draft[key], key) });
   const mcpAddress = useQuery({ queryKey: mcpAddressQueryKey, queryFn: ({ signal }) => fetchMcpAddress(signal), enabled: !group && policies?.['ai.access']?.value === 'on' }).data;
   const change = (key: RowKey, value: unknown) => setDraft(previous => {
     const next = { ...previous };
@@ -467,12 +473,12 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
       <PasswordConfirmDialog open={confirming} onClose={closeSave} title={!group ? t('Save the changed rules?') : groupName ? t('Save the changed rules of {groupName}?', { groupName }) : t('Save the changed rules of this group?')}
         description={listsRules ? t('Review all the changes before saving. The rules take effect when you save. UniHub tells affected people the next time they open it.')
           : shorter === undefined
-          ? t('{rules}. Nothing is deleted; the rules apply from now on, and the people they change for are told at their next start.', { rules: changed.map(labelOf).join(', ') })
-          : t('{rules}. The rules apply from now on, and the people they change for are told at their next start.', { rules: changed.map(labelOf).join(', ') })}
+          ? t('{rules}. Nothing is deleted; the rules apply from now on, and the people they change for are told at their next start.', { rules: changed.map(changedRule).join('; ') })
+          : t('{rules}. The rules apply from now on, and the people they change for are told at their next start.', { rules: changed.map(changedRule).join('; ') })}
         actionLabel={t('Save changes')} destructive={shorter !== undefined} pending={save.isPending}
         confirmDisabled={(shorter !== undefined && (!deletes.isSuccess || !retentionWordTyped(typed))) || (turnsAiOn && !chosenOrigin)}
         onConfirm={password => save.mutate({ password, set: draft, shortens: shorter === undefined ? null : { earlier: retention?.value, days: shorter, at: Date.now() } })}>
-        {listsRules && <ul aria-label={t('Changed rules')} className="list-disc space-y-1 rounded-field bg-muted py-2 pl-8 pr-3 text-sm">{changed.map(key => <li key={key}>{labelOf(key)}</li>)}</ul>}
+        {listsRules && <ul aria-label={t('Changed rules')} className="list-disc space-y-1 rounded-field bg-muted py-2 pl-8 pr-3 text-sm">{changed.map(key => <li key={key}>{changedRule(key)}</li>)}</ul>}
         {shorter !== undefined && <RetentionWarning days={shorter} preview={deletes} typed={typed} onTyped={setTyped} />}
         {turnsAiOn && <p className="rounded-field bg-muted px-3 py-2 text-sm [overflow-wrap:anywhere]">{chosenOrigin ? t('AI apps will reach UniHub at {chosenOrigin}/api/mcp.', { chosenOrigin }) : t('Choose the address AI apps reach UniHub at, under AI access, before you save.')}</p>}
         {requiresTwoFactor && preview.data && <TwoFactorPreview without={preview.data.without} inGrace={preview.data.in_grace} />}

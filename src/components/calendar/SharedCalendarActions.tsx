@@ -112,7 +112,7 @@ export function useSharedCalendarActions() {
       <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: target.color }} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{target.name}</span>
-        {meta && <span className="block truncate text-sm text-muted-foreground">{meta}</span>}
+        {meta && <span className="block text-sm text-muted-foreground">{meta}</span>}
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={t('Actions for {name}', { name: target.name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
@@ -133,7 +133,7 @@ export function useSharedCalendarActions() {
       <Dialog open={naming} onOpenChange={next => { if (!next && !save.isPending) close(); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{calendar ? t('Name and color of {name}', { name: calendar.name }) : t('New calendar')}</DialogTitle>
+            <DialogTitle>{calendar ? t('Name and color of {name}', { name: calendar.name }) : !form.groupId ? t('New calendar') : tasks ? t('New group task list') : t('New group calendar')}</DialogTitle>
             <DialogDescription>
               {calendar ? t('For everyone who has this calendar. Each person can still pick a color of their own.')
                 : form.groupId ? tasks ? t('Every member can edit this list in ToDo: add tasks, give them to each other and move them.') : t('Everyone in the group can see events. No replies or automatic tasks.')
@@ -141,10 +141,7 @@ export function useSharedCalendarActions() {
             </DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (form.name.trim() && !save.isPending) save.mutate(); }}>
-            <div className="space-y-2">
-              <Label htmlFor="shared-calendar-name">{t('Name')}</Label>
-              <Input id="shared-calendar-name" value={form.name} maxLength={100} autoComplete="off" onChange={event => setForm(prev => ({ ...prev, name: event.target.value }))} />
-            </div>
+            {/* First whom it is for and what is made: the window's title and description follow these choices. */}
             {dialog?.action === 'new' && dialog.groups && (
               <div className="space-y-2">
                 <Label htmlFor="shared-calendar-for">{t('For')}</Label>
@@ -167,11 +164,17 @@ export function useSharedCalendarActions() {
                     <SelectItem value="tasks">{t('Group ToDo list')}</SelectItem>
                   </SelectContent>
                 </Select>
-                <label className="flex items-start gap-2 text-sm">
-                  <input className="mt-1" type="checkbox" checked={notifyMembers} onChange={event => setNotifyMembers(event.target.checked)} />
-                  {t('Start current members with change notifications on. Each person can change this in calendar settings.')}
-                </label>
               </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="shared-calendar-name">{t('Name')}</Label>
+              <Input id="shared-calendar-name" value={form.name} maxLength={100} autoComplete="off" onChange={event => setForm(prev => ({ ...prev, name: event.target.value }))} />
+            </div>
+            {dialog?.action === 'new' && form.groupId && (
+              <label className="flex items-start gap-2 text-sm">
+                <input className="mt-1" type="checkbox" checked={notifyMembers} onChange={event => setNotifyMembers(event.target.checked)} />
+                {t('Start current members with change notifications on. Each person can change this in calendar settings.')}
+              </label>
             )}
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="shared-calendar-color" className="font-normal">{t('Color')}</Label>

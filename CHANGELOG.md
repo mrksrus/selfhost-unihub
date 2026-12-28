@@ -6,6 +6,43 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.49.4 German and wording
+
+German texts, cut-off labels and wording. No database upgrade.
+
+- The names UniHub gives are in your language: the address book **Company**
+  is **Firma** in German, the calendar account **Local Calendar** and its
+  calendar **Default** are **Lokaler Kalender** and **Standard**. Nothing
+  stored changes, and a calendar you named yourself keeps its name.
+- File sizes use your language's decimal sign: "17,5 MB" in German.
+- Search (Ctrl K): the second line of an event, a task or a recording is its day
+  and time in your time zone and language, not a raw timestamp; a task without
+  a date says "No date". Screen readers hear the window's name and its list in
+  your language.
+- The highlighted row of Search, of a menu and of a selection list shows its
+  second line in a colour that can be read, in every look.
+- German texts are no longer cut off: a section's description runs under its
+  title and button on a phone, **Add a subtask** and a task's email have the
+  row's width, the week's title is short ("15.–21. Juni"), and the choices of
+  the contact import, a calendar's share level, the values under Admin ›
+  Policies, the columns of Admin › People, a device's name and the entries of
+  Settings show whole.
+- Sentences that came out half English in German are whole: a backup that did
+  not run, a refused restore from the bin, a contact field that is too long,
+  the contact import's stop message, "Deleted person" in a notification.
+- Wording: the window that saves changed rules names each rule with its new
+  value, and Admin › Security › Events names them as Admin › Policies does;
+  deleting a mail folder says what happens to its messages; the whole-app lock
+  reads "UniHub is locked"; counts are in the singular where there is one
+  ("1 calendar"), also for screen readers.
+- The notice that a recovery code was used is no longer lost when the sign-in
+  reloads the page into your language.
+- A group's page has **Calendars and task lists** with **New calendar or
+  list**; the window is headed by what it makes. **Add calendar account** calls
+  the type that also imports a file **Subscription or calendar file**.
+- An iPhone's lock is named "Face ID or Touch ID" or the iPhone's passcode in
+  the device list and in the iPhone app's Settings.
+
 ## 0.49.3 People, administration, backups and AI access
 
 Fixes for accounts, groups, Admin, backups and AI access. No database upgrade.

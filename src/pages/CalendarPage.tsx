@@ -30,7 +30,7 @@ import { useSystemBack } from '@/hooks/use-system-back';
 import { atLeast, isReached, ownerName } from '@/components/calendar/calendar-access';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 import { t, tc } from '@/i18n';
-import { formatPattern } from '@/i18n/format';
+import { formatDayRange, formatPattern } from '@/i18n/format';
 
 const NO_IDS: string[] = [];
 const MODES: { id: CalendarViewMode; label: string }[] = [{ id: 'day', label: t('Day') }, { id: 'work', label: t('Work week') }, { id: 'week', label: t('Week') }, { id: 'month', label: t('Month') }];
@@ -158,7 +158,7 @@ const CalendarPage = () => {
     : t('{start} to {end}', { start: formatPattern(view.range.start, 'd MMM'), end: formatPattern(view.range.end, 'd MMM yyyy') });
   const shortTitle = mode === 'month' ? formatPattern(view.currentDate, 'MMM yyyy')
     : mode === 'day' ? formatPattern(view.currentDate, 'EEE d MMM')
-    : t('{start} to {end}', { start: formatPattern(view.range.start, 'd MMM'), end: formatPattern(view.range.end, 'd MMM') });
+    : formatDayRange(view.range.start, view.range.end);
   const title = <><span className="md:hidden">{shortTitle}</span><span className="hidden md:inline">{longTitle}</span></>;
   const showingToday = isWithinInterval(zonedDay(new Date(), timezone), view.range);
   const shownCount = shownIds.length;

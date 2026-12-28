@@ -12,7 +12,7 @@ import { deviceLock } from '@/lib/platform';
 import { ApiError } from '@/lib/api-error';
 import type { InviteAcceptRequest } from '../../api/src/contracts/organisation';
 import type { StartResponse } from '../../api/src/contracts/start';
-import { t, isLanguage, languageAnswered, setLanguage } from '@/i18n';
+import { t, isLanguage, language, languageAnswered, setLanguage } from '@/i18n';
 
 const AUTH_CHANGE_KEY = 'unihub:auth-change';
 // A busy server (a saturated database) can take far longer than this; the
@@ -35,6 +35,10 @@ function earlyStart(signal: AbortSignal): Promise<Response | null> {
 function broadcastAuthChange() {
   try { localStorage.setItem(AUTH_CHANGE_KEY, `${Date.now()}:${Math.random()}`); } catch { /* Storage may be disabled. */ }
 }
+
+/** Where the count of recovery codes left waits between a sign-in with one and its notice (sessionStorage). */
+// i18n-skip: a storage key
+export const RECOVERY_NOTICE_KEY = 'unihub:recovery-codes-left';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -210,11 +214,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsOffline(false);
     setOfflineSavedAt(undefined);
     api.setCsrfToken(csrfToken ?? null);
+    broadcastAuthChange();
+    // A page still in the previous person's language reloads once into this person's. Nobody is signed in on the page
+    // that goes away: it would use up the notice about a recovery code.
+    if (setLanguage({ own: isLanguage(own) ? own : null }) !== language) return;
     setUser(nextUser);
     setSession({ authenticated: true });
-    broadcastAuthChange();
-    // A page still in the previous person's language reloads once into this person's.
-    setLanguage({ own: isLanguage(own) ? own : null });
   };
 
   const signUp = async (email: string, password: string, fullName: string, rulesRevision: number | null = null) => {
@@ -312,6 +317,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     if (response.data?.user) {
+      // Accepting the session can reload the page into the person's language; the notice about the used code waits in this tab until it is shown.
+      if (response.data.usedRecoveryCode) { try { sessionStorage.setItem(RECOVERY_NOTICE_KEY, String(response.data.recoveryCodesRemaining ?? 0)); } catch { /* storage off: the notice shows only without a reload */ } }
       await acceptSession(response.data.user, response.data.csrfToken, version, response.data.language);
       return {
         error: null,

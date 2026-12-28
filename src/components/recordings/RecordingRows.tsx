@@ -1,13 +1,14 @@
 import { Download, Loader2, MoreHorizontal } from 'lucide-react';
 import { recordingCategoryLabels, type Recording } from '@/lib/recordings-api';
 import type { StoredRecording } from '@/lib/recording-queue';
-import { formatBytes, formatDuration, formatRecordedAt, storedRecordingStatus } from '@/lib/recording-format';
+import { formatDuration, formatRecordedAt, storedRecordingStatus } from '@/lib/recording-format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { PlayButton, RecordingPlayer } from '@/components/recordings/RecordingPlayer';
 import { t } from '@/i18n';
+import { formatBytes } from '@/i18n/format';
 
 interface RowProps {
   recording: Recording;

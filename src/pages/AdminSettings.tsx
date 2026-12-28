@@ -4,7 +4,7 @@ import { can } from '@/lib/permissions';
 import { useAuth } from '@/contexts/useAuth';
 import { callsCheckQueryKey, checkCallsBetweenNetworks, defaultLanguageQueryKey, fetchDefaultLanguage, fetchSignupMode, fetchStorageOverview, saveDefaultLanguage, saveSignupMode, signupModeQueryKey, storageQueryKey, type SignupMode, type StorageUser } from '@/lib/admin-api';
 import { t, tn, type Language } from '@/i18n';
-import { formatDateTime } from '@/i18n/format';
+import { formatDateTime, formatBytes } from '@/i18n/format';
 import { microsoftRegistrationQueryOptions, registrationWarning } from '@/lib/microsoft-api';
 import { googleRegistrationQueryOptions, googleRegistrationWarning } from '@/lib/google-api';
 import { SERVER_MAIL_FAILURES, serverMailQueryOptions } from '@/lib/server-mail-api';
@@ -27,19 +27,6 @@ const CALLS_CHECK = {
   unknown: [t('Calls between networks: could not be checked'), t('This browser could not complete UniHub\'s check. Load the page again to check once more; if it stays so, check that Chat is on for you.')],
   pending: [t('Calls between networks: checking…'), t('This browser is checking whether the reverse proxy passes WebSockets.')],
 } as const;
-
-function formatBytes(value: number | null | undefined) {
-  const bytes = Number(value) || 0;
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
-  let size = bytes / 1024;
-  let unitIndex = 0;
-  while (size >= 1024 && unitIndex < units.length - 1) {
-    size /= 1024;
-    unitIndex += 1;
-  }
-  return `${formatFixed(size, size >= 10 ? 1 : 2)} ${units[unitIndex]}`;
-}
 
 // The server names the storage sections in English; the page names them by their key.
 const SECTION_LABELS: Record<string, string> = {
