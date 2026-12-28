@@ -5,6 +5,13 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.49.7 AI access
+
+No database upgrade and nothing to do. What changed is in the
+[changelog](../CHANGELOG.md#0497-ai-access). The Android app window is now
+0.49.7 back to 0.49.4; the 0.49.3 app leaves it. The minimum app stays 0.39.2
+([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.49.6 Apps
 
 No database upgrade. On an iPhone, install the new app from the release's files
