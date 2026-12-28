@@ -66,12 +66,12 @@ function Entry({ href, icon: EntryIcon, active = false, value, page, children }:
   return (
     <Link to={href} state={page ? FROM_ABOVE : undefined} aria-current={active ? 'page' : undefined} onClick={panel.close}
       className={cn('flex min-w-0 items-center gap-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        page ? 'min-h-[52px] rounded-row px-3.5 text-[15px] hover:bg-muted/50' : 'rounded-[17px] px-3.5 py-[7px] text-sm touch:py-3',
+        page ? 'min-h-[52px] rounded-row px-3.5 text-[15px] hover:bg-muted/50' : 'flex-wrap gap-y-0.5 rounded-[17px] px-3.5 py-[7px] text-sm touch:py-3',
         !page && (active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'))}>
       <EntryIcon aria-hidden="true" className={cn('shrink-0', page ? 'h-5 w-5 text-muted-foreground' : 'h-4 w-4', !page && active && 'text-accent')} />
-      {/* The entry's name keeps its room; a long value beside it is the one that gives way. */}
+      {/* The entry's name keeps its room. Beside the pages a value that does not fit next to it goes under it; in the phone's list it gives way. */}
       <span className="min-w-0 flex-[1_1_auto] truncate">{children}</span>
-      {value && <span className="min-w-0 flex-[0_999_auto] truncate text-xs text-muted-foreground">{value}</span>}
+      {value && <span className={cn('min-w-0 truncate text-xs text-muted-foreground', page ? 'flex-[0_999_auto]' : 'ml-auto max-w-full')}>{value}</span>}
       {page && <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />}
     </Link>
   );

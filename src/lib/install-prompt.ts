@@ -131,4 +131,3 @@ export function useAndroidAppUpdate() {
   const download = useServerVersion(!!app).data?.android ?? null;
   return app && download && download.versionCode > app.versionCode ? download : null;
 }
-
