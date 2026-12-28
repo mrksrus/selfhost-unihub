@@ -13,8 +13,8 @@ export interface ReportedRow { key: string; columns: Record<string, string>; pla
 export interface ReportedTable { owner: string; rows: ReportedRow[] }
 export type InstallationReport = Record<string, ReportedTable>;
 
-/** The backup's file, and when the restore command that restored it started and ended. */
-interface Context { backupFile: string; restore: { from: Date; to: Date } }
+/** The backup's file, whether it lies in the restored server's backup folder, and when its restore started and ended. */
+interface Context { backupFile: string; inFolder: boolean; restore: { from: Date; to: Date } }
 interface Rule {
   /** Why the table comes back this way. */
   reason: string;
@@ -48,9 +48,12 @@ export const INSTALLATION_RULES: Readonly<Record<string, Rule>> = Object.freeze(
   schema_migrations: { reason: 'The database upgrade history comes back; the same release adds no step.' },
   mail_engine_migration_progress: { reason: 'The progress of the mail upgrade comes back.' },
   instance_backups: {
-    reason: 'The runs come back; the run that wrote this backup was still running in its dump, and the restore marks it succeeded with this file.',
-    mayChange: (column, source, restored, { backupFile, restore }) => column === 'finished_at' && source.plain.file_name === backupFile
-      && duringRestore(restored.plain.finished_at, restore),
+    reason: 'The runs come back; the run that wrote this backup was still running in its dump, and the restore marks it succeeded with this file. A kept backup whose file is not in the new folder is marked removed.',
+    mayChange: (column, source, restored, { backupFile, inFolder, restore }) => {
+      const thisBackup = source.plain.file_name === backupFile;
+      if (column === 'finished_at') return thisBackup && duringRestore(restored.plain.finished_at, restore);
+      return column === 'removed_at' && !(thisBackup && inFolder) && source.plain.status === 'succeeded' && source.plain.removed_at === null && duringRestore(restored.plain.removed_at, restore);
+    },
   },
   notification_config: {
     reason: 'The push identity (key pair, subject, creation) comes back; the reminder scan cursors beside it move while a server runs.',
