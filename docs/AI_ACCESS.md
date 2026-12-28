@@ -109,8 +109,10 @@ with a code, the reason, where it is changed (Settings › AI access, Settings
 the person; nothing was read or changed.
 
 An input outside a tool's schema is refused before anything runs: a number
-outside its limits, an unknown choice, a text that is too long. Lists of mail and
-contacts come in pages of at most 200.
+outside its limits, an unknown choice, a text that is too long. So is what a
+schema cannot say (`AI_INPUT_INVALID`): a time that is not ISO 8601 or on a day
+that does not exist, an end before its start, and only one of the two times of a
+new item. Lists of mail and contacts come in pages of at most 200.
 
 | Module | Read | Read and write adds |
 | --- | --- | --- |

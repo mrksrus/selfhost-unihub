@@ -562,6 +562,7 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     const answer = await tool(mine, name, args);
     assert.ok(answer.refused, `${name}: ${JSON.stringify(answer).slice(0, 200)}`);
   }
+  const week = { start: new Date(Date.now()).toISOString(), end: new Date(Date.now() + 7 * 86_400_000).toISOString() };
 
   // An input outside a tool's schema is refused before anything runs, and what the schema offers is served.
   await pool.execute(`INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, to_addresses, folder, body_text, received_at)
@@ -570,6 +571,14 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.deepEqual([await page(200), await page(120)], [[150, false], [120, true]]);
   for (const limit of [0, -1, 201]) for (const name of ['mail_search_messages', 'contacts_search']) assert.match(await refusalText(name, { limit }), /limit must be [<>]= (1|200)/);
   assert.match(await refusalText('calendar_create_item', { title: 'Long', is_task: true, description: 'x'.repeat(16_001) }), /must NOT have more than 16000 characters/);
+  for (const wrong of [{ start: 'yesterday' }, { end: 'tomorrow' }, { start: 'yesterday', end: 'tomorrow' }, { start: '2026-02-30T00:00:00Z' }, { start: week.end, end: week.start }]) {
+    assert.equal((await tool(mine, 'calendar_list_events', { ...week, ...wrong })).refused, 'AI_INPUT_INVALID', JSON.stringify(wrong));
+  }
+  for (const start of [week.start.slice(0, 10), week.start.slice(0, 16), `${week.start.slice(0, 19)}+00:00`]) assert.equal((await tool(mine, 'calendar_list_events', { ...week, start })).items.length, 1, start);
+  for (const wrong of [{ start_time: 'tomorrow', end_time: week.end }, { start_time: week.start }, { end_time: week.end }]) {
+    assert.equal((await tool(mine, 'calendar_create_item', { title: 'Wrong time', is_task: true, ...wrong })).refused, 'AI_INPUT_INVALID', JSON.stringify(wrong));
+  }
+  assert.equal((await tool(mine, 'calendar_update_item', { id: blairEvent.id, end_time: '2026-13-01T00:00:00Z' })).refused, 'AI_INPUT_INVALID');
   assert.equal((await query("SELECT COUNT(*) AS n FROM calendar_events WHERE title IN ('Long', 'Wrong time')"))[0].n, 0);
   // A refused move is the app's to read, not a failure for the server's log.
   const logged = t.mock.method(console, 'error', () => {});

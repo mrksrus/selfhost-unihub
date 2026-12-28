@@ -8,7 +8,7 @@ import type { AiCaller, AiModule } from './ai-access';
 import { DEFAULT_BODY_LIMIT, routePolicies } from '../http/route';
 import { badRequest, forbidden } from '../http/errors';
 import { assertAllowed, policyForEveryone } from './settings';
-import { ensureDefaultLocalCalendarForUser, listCalendars } from './calendar';
+import { ensureDefaultLocalCalendarForUser, listCalendars, parseDatetimeToMillis } from './calendar';
 import { textOf } from './html-text';
 import { currentLanguage } from '../i18n/language';
 import { getRecordingForUser, serializeRecording } from './recordings';
@@ -84,6 +84,23 @@ const MODULE_SETTINGS: Readonly<Record<AiModule, readonly string[]>> = {
 };
 const moduleArg = (args: Args) => args.module as AiModule;
 
+// What a tool's input schema cannot say; refused before the tool does anything. i18n-skip: the model reads it, not a person
+const invalidInput = (message: string) => badRequest('AI_INPUT_INVALID', message);
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/i;
+/** The two times a call gives, by name: each ISO 8601 on a day that exists, the second not before the first. */
+function assertTimes(args: Args, first: string, last: string) {
+  const [from, to] = [first, last].map(name => {
+    const value = args[name];
+    if (value === undefined) return null;
+    const written = String(value), at = ISO_TIME.test(written) ? parseDatetimeToMillis(written) : null;
+    // A Date reads 30 February as 2 March.
+    if (at === null || new Date(`${written.slice(0, 10)}T00:00:00Z`).toISOString().slice(0, 10) !== written.slice(0, 10)) {
+      throw invalidInput(`${name} is not a time in ISO 8601, such as 2026-05-04T09:00:00+02:00.`);
+    }
+    return at;
+  });
+  if (from !== null && to !== null && to < from) throw invalidInput(`${last} is before ${first}.`);
+}
 async function assertCanSend() {
   // The tool says so before the send; mail-send.ts and meeting-invitations.ts refuse it again at the moment of sending.
   if ((await policyForEveryone('ai.outgoing')).everyone.value === 'drafts') {
@@ -251,8 +268,11 @@ const TOOLS: Tool[] = [
     input: object({ start: str('From this time (ISO 8601).'), end: str('Until this time (ISO 8601).'), calendar_ids: { type: 'array', items: id('calendar'), maxItems: 100, description: 'Only these calendars.' },
       include_tasks: bool('Dated tasks too.') }, ['start', 'end']),
     description: 'Events (and, if asked, dated tasks) between two times, from the person\'s calendars and the ones shared with them. Repeating events come as their dates.',
-    run: async (args, { route }) => ({ items: ((await route('GET /api/calendar/events', { query: { range_start: args.start, range_end: args.end,
-      calendar_ids: Array.isArray(args.calendar_ids) ? args.calendar_ids.join(',') : undefined, include_todos: args.include_tasks ? 'true' : undefined } })).events as unknown[]).map(item) }) },
+    run: async (args, { route }) => {
+      assertTimes(args, 'start', 'end');
+      return { items: ((await route('GET /api/calendar/events', { query: { range_start: args.start, range_end: args.end,
+        calendar_ids: Array.isArray(args.calendar_ids) ? args.calendar_ids.join(',') : undefined, include_todos: args.include_tasks ? 'true' : undefined } })).events as unknown[]).map(item) };
+    } },
   { name: 'calendar_list_tasks', title: 'List tasks', module: 'calendar', need: 'read',
     input: object({ calendar_id: id('task list'), include_done: bool('Done and cancelled tasks too.') }),
     description: 'The tasks ToDo shows: those of every calendar whose in_todo is true, with their status and assignee.',
@@ -273,6 +293,8 @@ const TOOLS: Tool[] = [
       online_meeting: bool('With guests: add a Teams or Meet link.') }, ['title']),
     description: 'Creates an event or a task. With guests, the calendar\'s provider sends invitations outside UniHub: show the person the invitation first. UniHub marks such an invitation as sent by an AI assistant, unless the administrator decided otherwise; under "drafts only" it is refused. If UniHub could not confirm that an invitation went out, make the same call again unchanged: it does not go out twice.',
     run: async (args, { route, caller }) => {
+      assertTimes(args, 'start_time', 'end_time');
+      if ((args.start_time === undefined) !== (args.end_time === undefined)) throw invalidInput('Give start_time and end_time together, or neither for a task without a date.');
       const body: Json = { ...pick(args, ['calendar_id', 'title', 'start_time', 'end_time', 'all_day', 'description', 'location']), ...(args.is_task ? { is_todo_only: true } : {}) };
       if (Array.isArray(args.guests) && args.guests.length) {
         await assertCanSend();
@@ -289,7 +311,10 @@ const TOOLS: Tool[] = [
     input: object({ id: id('event or task'), title: str('A new title.', { minLength: 1, maxLength: 255 }), start_time: str('A new start (ISO 8601).'), end_time: str('A new end (ISO 8601).'),
       all_day: bool('All day or not; all day, start and end are midnights with the person\'s own UTC offset, not Z.'), description: str('New notes.', NOTES), location: str('A new place.', { maxLength: 500 }) }, ['id']),
     description: 'Changes the fields you send of an event or task; the others stay. One date of a repeating series changes that date.',
-    run: async (args, { route }) => route('PUT /api/calendar/events/:id', { params: { id: String(args.id) }, body: pick(args, ['title', 'start_time', 'end_time', 'all_day', 'description', 'location']) }) },
+    run: async (args, { route }) => {
+      assertTimes(args, 'start_time', 'end_time');
+      return route('PUT /api/calendar/events/:id', { params: { id: String(args.id) }, body: pick(args, ['title', 'start_time', 'end_time', 'all_day', 'description', 'location']) });
+    } },
   { name: 'calendar_set_task_status', title: 'Set a task\'s status', module: 'calendar', need: 'read_write', destructive: true,
     input: object({ id: id('task'), status: { type: 'string', enum: TASK_STATUSES, description: 'todo, in_progress, done or cancelled.' } }, ['id', 'status']),
     description: 'Sets a task to todo, in progress, done or cancelled.',
