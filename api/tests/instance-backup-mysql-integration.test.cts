@@ -1133,7 +1133,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.match(JSON.stringify(contacts.body), /casey@example\.test/);
   });
 
-  await t.test('a backup made while data changes between its snapshots restores without the Sync mail the providers hold, under another ENCRYPTION_KEY, with its bin', async () => {
+  await t.test('a backup made while data changes between its snapshots restores without the Sync mail the providers hold, under another ENCRYPTION_KEY, with its bin', async t2 => {
     const { encrypt, deriveKey } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
     const admin2 = await signIn('admin'), alex2 = await signIn('alex');
     const id = () => crypto.randomUUID();
@@ -1201,6 +1201,22 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.equal((await put(false)).body.include_synced_mail, false);
     const [switched] = await q("SELECT details FROM audit_log WHERE action = 'admin.instance_backup_settings_changed' ORDER BY created_at DESC LIMIT 1");
     assert.equal((typeof switched.details === 'string' ? JSON.parse(switched.details) : switched.details).include_synced_mail, false);
+
+    // The room a run asks for: 24 MiB of provider copies count only when they are in the backup.
+    const copies: string[] = [];
+    for (let n = 0; n < 24; n++) copies.push(await message('sync', { file: false }));
+    await pool.query('UPDATE emails SET body_text = REPEAT(?, 1048576) WHERE id IN (?)', ['x', copies]);
+    await pool.query('ANALYZE TABLE emails');
+    const statfs = t2.mock.method(fs.promises, 'statfs', async () => ({ bsize: 4096, blocks: 4096, bavail: 0, bfree: 0 }));
+    const needed = async (include: boolean) => {
+      await put(include);
+      const refused = await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin });
+      return Number(/about (\d+) MiB needed/.exec(String(refused!.error))![1]);
+    };
+    const [withMail, without] = [await needed(true), await needed(false)];
+    statfs.mock.restore();
+    assert.ok(withMail - without >= 10, `${withMail} MiB with the synced mail, ${without} MiB without`);
+    await pool.query('DELETE FROM emails WHERE id IN (?)', [copies]);
 
     // A draft with an attachment, saved again between the snapshots with another body and attachment.
     const attachment = (name: string) => ({ filename: name, contentType: 'text/plain', dataBase64: Buffer.from(`${name} bytes`).toString('base64') });

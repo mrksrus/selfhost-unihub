@@ -48,6 +48,8 @@ Fixes for accounts, groups and Admin.
 - After a restore, **Admin › Backups** counts and offers only the backups that
   are in this server's folder, no longer those of the old server; the same for
   **Old personal backups**.
+- With **Include synced mail** off, a backup is no longer refused for lack of
+  space because of the mail it leaves out.
 
 ## 0.49.2 Calendar and ToDo
 

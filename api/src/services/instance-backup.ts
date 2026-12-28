@@ -518,9 +518,16 @@ async function publish(partialPath: string, finalPath: string, name: string) {
 async function checkDestination(settings: InstanceBackupConfig, syncedMail: boolean, signal: AbortSignal) {
   const { problem } = destinationState(settings);
   if (problem) throw new InstanceBackupError(PROBLEMS[problem]);
-  // A run needs about as much as the last one, or the database and the stored files it copies, whichever is more.
+  // A run needs about as much as the last one, or what it copies of the database and the stored files, whichever is more.
   const [[last]] = await db.execute<RowDataPacket[]>("SELECT size_bytes FROM instance_backups WHERE status = 'succeeded' ORDER BY completion_seq DESC LIMIT 1");
-  const [[size]] = await db.execute<RowDataPacket[]>('SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0) AS bytes FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()');
+  const [[size]] = await db.query<RowDataPacket[]>(`SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0) AS bytes, COALESCE(SUM(IF(TABLE_NAME IN (?), DATA_LENGTH + INDEX_LENGTH, 0)), 0) AS mail
+    FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()`, [KEPT_MAIL_TABLES]);
+  let database = Number(size.bytes);
+  if (!syncedMail) {
+    // The mail tables count with the share of the messages the run copies.
+    const [[mail]] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS total, COALESCE(SUM(${keptRowsWhere('emails')}), 0) AS kept FROM emails`);
+    database -= Number(size.mail) * (1 - Number(mail.kept) / (Number(mail.total) || 1));
+  }
   let files = 0;
   for await (const { root, relative } of storedFiles(syncedMail, signal)) {
     files += (await fs.promises.lstat(path.join(root.dir, relative)).catch(() => null))?.size ?? 0;
@@ -528,7 +535,7 @@ async function checkDestination(settings: InstanceBackupConfig, syncedMail: bool
   const space = await fs.promises.statfs(settings.dir);
   // In the default folder the backups share the disk with the installation's data: it keeps room to work.
   const reserve = settings.dirSource === 'default' ? Math.max(SHARED_DISK_RESERVE.bytes, Number(space.blocks) * Number(space.bsize) * SHARED_DISK_RESERVE.share) : 0;
-  const needed = Math.ceil(Math.max(Number(last?.size_bytes) || 0, (Number(size?.bytes) || 0) + files) * 1.1 + reserve) + MIN_FREE_BYTES;
+  const needed = Math.ceil(Math.max(Number(last?.size_bytes) || 0, database + files) * 1.1 + reserve) + MIN_FREE_BYTES;
   const free = Number(space.bavail) * Number(space.bsize);
   if (free < needed) throw new InstanceBackupError(String(reserve
     ? msg`Not enough free space in the backup folder: about ${Math.ceil(needed / 1048576)} MiB needed (with room left for the installation), ${Math.floor(free / 1048576)} MiB free. Nothing was written.`
