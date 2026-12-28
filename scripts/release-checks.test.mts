@@ -234,8 +234,8 @@ test('the instance drill compares every installation-owned row in full and allow
   });
   // The restore command ran from 10:20:00.400 to 10:20:03.700.
   const context = { backupFile: file, restore: { from: new Date('2026-11-01T10:20:00.400Z'), to: new Date('2026-11-01T10:20:03.700Z') } };
-  // The restore clears the sign-in attempt budgets.
-  const check = (change: (report: InstallationReport) => void) => { const target = source(); target.login_attempts.rows = []; change(target); return installationProblems(source(), target, context); };
+  // The restore clears the sign-in attempt budgets and the old personal backup files that are not there.
+  const check = (change: (report: InstallationReport) => void) => { const target = source(); target.login_attempts.rows = []; target.legacy_personal_backups.rows = []; change(target); return installationProblems(source(), target, context); };
   const finishedAt = (report: InstallationReport, value: string | null) => {
     report.instance_backups.rows[0].columns.finished_at = `h-${value}`;
     report.instance_backups.rows[0].plain.finished_at = value;

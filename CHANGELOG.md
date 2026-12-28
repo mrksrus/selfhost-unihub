@@ -45,6 +45,9 @@ Fixes for accounts, groups and Admin.
   tried again the same day: an hour later, up to three times.
 - When no backup has succeeded for more than two days, administrators see it in
   the bell, until the next good one. Not while the daily backup is switched off.
+- After a restore, **Admin › Backups** counts and offers only the backups that
+  are in this server's folder, no longer those of the old server; the same for
+  **Old personal backups**.
 
 ## 0.49.2 Calendar and ToDo
 

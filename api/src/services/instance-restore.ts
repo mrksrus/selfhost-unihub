@@ -7,11 +7,12 @@ import { once } from 'node:events';
 import mysql from 'mysql2/promise';
 import { LATEST_MIGRATION_ID } from './database';
 import { ENCRYPTION_KEY } from '../config';
-import { fileRoots, spawnClient, INSTANCE_BACKUP_ROOTS } from './instance-backup';
+import { backupFolder, fileRoots, spawnClient, INSTANCE_BACKUP_ROOTS } from './instance-backup';
 import { readInstanceBackupHeader, scanInstanceBackup, type FileSink } from './instance-backup-format';
 import { firstRunOpen, storeRestoredKeys } from './instance-backup-key';
 import { syncAccountSql } from './instance-backup-scope';
 import { ensureDefaultMailFoldersForUser } from './mail-folders';
+import { forgetMissingLegacyFiles } from './legacy-personal-backups';
 
 // Restores an instance backup (instance-backup.ts) into an empty
 // installation: the restore command (src/instance-restore.ts), or the first
@@ -221,7 +222,7 @@ async function clearInstallationState(connection: Connection, run: { id: string;
   // upgrade adds the table, empty.
   const [devicesTable] = await connection.query<RowDataPacket[]>("SHOW TABLES LIKE 'devices'");
   // A backup from before 0.30 (upgrade step 27) has neither table.
-  const [organisationTables] = await connection.query<RowDataPacket[]>("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('invites', 'login_attempts', 'sign_in_networks', 'backup_restore_jobs')");
+  const [organisationTables] = await connection.query<RowDataPacket[]>("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('invites', 'login_attempts', 'sign_in_networks', 'backup_restore_jobs', 'legacy_personal_backups')");
   const present = new Set(organisationTables.map(row => String(row.name)));
   // A backup from before upgrade step 43 has no AI access tables.
   const [aiTables] = await connection.query<RowDataPacket[]>("SHOW TABLES LIKE 'ai_c%'");
@@ -284,6 +285,12 @@ async function clearInstallationState(connection: Connection, run: { id: string;
     // needing attention, so only a read-only check of the provider follows.
     const [owners] = await connection.query<RowDataPacket[]>('SELECT DISTINCT user_id FROM mail_accounts');
     for (const { user_id: userId } of owners) await pauseMailRestore(connection, String(userId));
+    // The old server's backups: only those whose file is in this server's folder are still kept.
+    const [kept] = await connection.query<RowDataPacket[]>("SELECT id, file_name FROM instance_backups WHERE status = 'succeeded' AND removed_at IS NULL");
+    for (const row of kept) {
+      if (!row.file_name || !fs.existsSync(path.join(backupFolder(), String(row.file_name)))) await connection.execute('UPDATE instance_backups SET removed_at = UTC_TIMESTAMP() WHERE id = ?', [row.id]);
+    }
+    if (present.has('legacy_personal_backups')) await forgetMissingLegacyFiles(connection);
     await connection.commit();
   } catch (error) {
     await connection.rollback().catch(() => {});

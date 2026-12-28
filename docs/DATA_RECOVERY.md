@@ -428,8 +428,13 @@ The old installation's sessions and credentials of the moment:
   cleared.
 - **Instance backup runs**: the run that wrote this backup shows as
   succeeded with this file; any other run still marked running shows as
-  failed. The security log gains `admin.instance_backup_restored`, with no
-  person of the old installation as its actor.
+  failed. A backup whose file is not in this server's backup folder shows as
+  "file removed" and is not offered for download. The security log gains
+  `admin.instance_backup_restored`, with no person of the old installation as
+  its actor.
+- **Old personal backups** (`legacy_personal_backups`): recorded files that are
+  not on this server go from the list, and so does the count of files the last
+  clean-up left.
 - **The first run** is over.
 
 Provider work the old installation had accepted is never replayed: it may

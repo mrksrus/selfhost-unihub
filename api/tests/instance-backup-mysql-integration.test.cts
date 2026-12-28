@@ -1346,6 +1346,11 @@ test('the first run: its owner restores a backup from the folder in place of the
   assert.equal((await owner.request('POST', '/api/auth/signin', { email: process.env.BOOTSTRAP_ADMIN_EMAIL, password })).status, 200);
   assert.equal((await owner.request('GET', '/api/start')).body.first_run, true);
   assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-15T12:00:00Z')), null, 'no daily run during the first run');
+  // What the old server had besides: a backup and an old personal backup file, neither of them on the new one.
+  await pool.execute(`INSERT INTO instance_backups (id, trigger_kind, status, file_name, size_bytes, app_version, migration_id, started_at, finished_at, completion_seq)
+    VALUES (UUID(), 'schedule', 'succeeded', 'unihub-instance-elsewhere.uhib', 4096, '0.0.0', 0, '2026-01-01 03:30:00', '2026-01-01 03:31:00', 1)`);
+  await pool.execute("INSERT INTO legacy_personal_backups (path_hash, path, kind) VALUES (REPEAT('a', 64), ?, 'file')", [path.join(rootDirs.backups, 'elsewhere.zip')]);
+  await pool.execute("INSERT INTO system_settings (setting_key, setting_value) VALUES ('legacy_backup_leftovers', '3')");
   const made = (await backup.runInstanceBackup({ trigger: 'manual', actorId: null }))!;
   assert.equal(made.status, 'succeeded', String(made.error));
   const status = await owner.request('GET', '/api/admin/instance-backup/restore');
@@ -1402,5 +1407,10 @@ test('the first run: its owner restores a backup from the folder in place of the
   assert.equal((await owner.request('GET', '/health')).status, 200);
   const [[firstRun]] = await pool.query<RowDataPacket[]>("SELECT setting_value FROM system_settings WHERE setting_key = 'first_run'");
   assert.equal(firstRun.setting_value, 'done', 'the restored installation is past its first run');
+  // Admin › Backups lists what is in this server's folder.
+  const listed = await backup.getInstanceBackupStatus();
+  assert.deepEqual([listed.kept.count, listed.runs.map(run => [run.file_name, run.downloadable])], [1, [[made.file_name, true], ['unihub-instance-elsewhere.uhib', false]]]);
+  const { personalBackupsStatus } = require('../dist/src/services/legacy-personal-backups') as typeof import('../src/services/legacy-personal-backups');
+  assert.deepEqual(await personalBackupsStatus(), { files: 0, left: null });
   assert.equal(Number((await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM instance_backups WHERE id = ? AND status = 'succeeded'", [made.id]))[0][0].n), 1);
 });
