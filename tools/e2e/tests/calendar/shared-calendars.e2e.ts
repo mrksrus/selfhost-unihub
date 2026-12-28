@@ -1,7 +1,7 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { people, runId } from '../support/env.ts';
-import { ok, pageApi, signIn } from '../support/api.ts';
+import { ok, pageApi, signIn, todayOf } from '../support/api.ts';
 import { onlyOn } from '../support/ui.ts';
 import { createGroup, seededId, sweep } from '../organisation/organisation-helpers.ts';
 import { calendarsOf, makeCalendar, removeCalendars, share } from './shared-helpers.ts';
@@ -180,17 +180,17 @@ test('an all-day event in a shared calendar is on the same date for a person in 
     const group = await createGroup('Family', [await seededId('alex'), await seededId('blair')]);
     const family = await makeCalendar(blair, `e2e Family ${run}`);
     await share(blair, family.id, { kind: 'group', id: group.id }, 'read');
-    // 10 May of next year, whole, in Berlin.
-    const now = new Date(), year = now.getUTCFullYear() + 1;
+    // 10 May of next year, whole, in Berlin; "next year" and the months to it as alex's calendar counts them.
+    const [thisYear, month] = (await todayOf(alex)).split('-').map(Number), year = thisYear + 1;
     const day = { calendar_id: family.id, all_day: true, start_time: `${year}-05-09T22:00:00Z`, end_time: `${year}-05-10T21:59:00Z` };
     ok(await blair('POST', '/api/calendar/events', { ...day, title: `Birthday ${run}`, repeat: { freq: 'YEARLY' } }), 'a yearly event');
     ok(await blair('POST', '/api/calendar/events', { ...day, title: `Holiday ${run}` }), 'a single event');
 
     await app.open('/calendar');
     await screen.getByRole('radio', 'Month', { exact: true }).tap();
-    const month = screen.getByRole('button', 'Today', { exact: true });
-    if (await month.isEnabled()) await month.tap();
-    for (let left = 12 - now.getUTCMonth() + 4; left > 0; left--) await screen.getByRole('button', 'Next month').tap();
+    const today = screen.getByRole('button', 'Today', { exact: true });
+    if (await today.isEnabled()) await today.tap();
+    for (let left = 12 - month + 5; left > 0; left--) await screen.getByRole('button', 'Next month').tap();
     const name = (date: number) => `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(Date.UTC(year, 4, date)).getUTCDay()]} ${date} May`;
     await screen.getByRole('button', `${name(10)}, 2 events`, { exact: true }).tap();
     const picked = screen.getByRole('region', name(10), { exact: true });

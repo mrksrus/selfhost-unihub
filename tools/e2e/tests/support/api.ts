@@ -58,6 +58,15 @@ export function ok<T>(result: ApiResult<T>, what: string): T {
   return result.data;
 }
 
+/**
+ * Today's date (yyyy-mm-dd) as the person's pages count it: in the account's time zone, without one in the
+ * targets' (UTC). Late in the UTC evening it is already tomorrow for a person further east.
+ */
+export async function todayOf(api: ApiCall) {
+  const { user } = ok(await api<{ user: { timezone: string | null } }>('GET', '/api/auth/me'), 'the account');
+  return new Intl.DateTimeFormat('en-CA', { timeZone: user.timezone ?? 'UTC' }).format(new Date());
+}
+
 type PageEval = { evaluate: <R, A>(fn: (arg: A) => R | Promise<R>, arg: A) => Promise<R> };
 
 /** A JSON API call made by the page itself, with its session cookie and CSRF token. */
