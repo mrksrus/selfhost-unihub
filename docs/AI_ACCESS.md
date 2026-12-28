@@ -134,8 +134,8 @@ permissions, and a module switched off stays off.
 
 **Tasks and events.** ToDo shows the dated events of its lists too, so an item
 counts as a task (`is_task`) when it has no date, has a state or is given to
-someone, or when it is in a group's ToDo list, as in Search. An app sets the state
-of a task only, and `todo` opens it again; for an event it is refused
+someone. An app can set the state of what the person can tick in ToDo, and `todo`
+opens it again; an event of a calendar that ToDo does not show is refused
 (`AI_NOT_A_TASK`).
 
 **Never reachable**, whatever anyone allows: chat in any form (messages,

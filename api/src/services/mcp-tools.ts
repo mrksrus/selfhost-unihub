@@ -339,12 +339,12 @@ const TOOLS: Tool[] = [
     } },
   { name: 'calendar_set_task_status', title: 'Set a task\'s status', module: 'calendar', need: 'read_write', destructive: true,
     input: object({ id: id('task'), status: { type: 'string', enum: TASK_STATUSES, description: 'todo, in_progress, done or cancelled.' } }, ['id', 'status']),
-    description: 'Sets a task to todo (open again), in progress, done or cancelled. An event (is_task false) is refused.',
+    description: 'Sets a task to todo (open again), in progress, done or cancelled, as in ToDo. An event of a calendar that ToDo does not show (in_todo false) is refused.',
     run: async (args, { caller, route }) => {
       const params = { id: String(args.id) };
       const event = (await route('GET /api/calendar/events/:id', { params })).event as Json;
-      // Everything in a group's ToDo list is a task.
-      if (!isTask(event) && !(await listCalendars(caller.userId, { create: false })).some(list => list.id === event.calendar_id && list.auto_todo_enabled && (list as Json).group)) {
+      // A dated task made in ToDo is stored as an event: what ToDo shows has a state there too.
+      if (!isTask(event) && !(await listCalendars(caller.userId, { create: false })).some(list => list.id === event.calendar_id && list.auto_todo_enabled)) {
         throw badRequest('AI_NOT_A_TASK', 'This is an event, not a task.'); // i18n-skip: the model reads it, not a person
       }
       return route('PUT /api/calendar/events/:id/todo-status', { params, body: { todo_status: args.status === 'todo' ? null : args.status } });

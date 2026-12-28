@@ -621,17 +621,21 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.equal((await tool(mine, 'calendar_update_item', { id: blairEvent.id, end_time: '2026-13-01T00:00:00Z' })).refused, 'AI_INPUT_INVALID');
   assert.equal((await query("SELECT COUNT(*) AS n FROM calendar_events WHERE title IN ('Long', 'Wrong time')"))[0].n, 0);
 
-  // A task goes through its states and back to open; an event has none, until the person sets one or gives it to someone.
+  // A task goes through its states and back to open, a dated one of a list too; an event of a calendar ToDo does not show has none.
   const status = (id: string, value: string) => tool(mine, 'calendar_set_task_status', { id, status: value });
   const stored = async (id: string) => (await query('SELECT todo_status, done_at IS NULL AS open FROM calendar_events WHERE id = ?', [id]))[0];
   const task = (await tool(mine, 'calendar_create_item', { title: 'Order paper', is_task: true })).event;
   assert.equal((await status(task.id, 'done')).event.todo_status, 'done');
   assert.equal((await status(task.id, 'todo')).event.todo_status, null);
   assert.deepEqual(await stored(task.id), { todo_status: null, open: 1 });
+  const inTodo = async (auto_todo_enabled: boolean) => assert.equal((await blair.request('PUT', `/api/calendar/calendars/${blairEvent.calendar_id}`, { auto_todo_enabled })).status, 200);
+  await inTodo(false);
   assert.match(await refusalText('calendar_set_task_status', { id: blairEvent.id, status: 'done' }), /"AI_NOT_A_TASK","reason":"This is an event, not a task\."/);
   assert.equal((await status(blairEvent.id, 'todo')).refused, 'AI_NOT_A_TASK');
   assert.deepEqual(await stored(blairEvent.id), { todo_status: null, open: 1 });
   assert.equal((await tool(mine, 'calendar_get_item', { id: blairEvent.id })).item.todo_status, null);
+  await inTodo(true);
+  for (const [value, state] of [['done', 'done'], ['todo', null], ['done', 'done'], ['todo', null]] as const) assert.equal((await status(blairEvent.id, value)).event.todo_status, state);
   const given = await event(blair, 'Call the printer');
   assert.equal((await tool(mine, 'calendar_assign_task', { id: given.id, assignee_id: ids.member })).refused, undefined);
   assert.equal((await status(given.id, 'done')).event.todo_status, 'done', 'a dated item given to a person');
