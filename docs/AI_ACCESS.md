@@ -64,7 +64,9 @@ Settings › AI access shows: `https://<UniHub's address>/api/mcp`. Then:
 1. The app finds UniHub's sign-in by OAuth discovery and opens UniHub's
    **Connect** page. Someone not signed in signs in first, with
    two-factor authentication, and comes back to the request (in the same
-   tab, within ten minutes).
+   tab, within ten minutes). A browser without the app lock the
+   administrator requires can do this too, and only this
+   ([below](#how-long-a-connection-lives)).
 2. The page names the app as it calls itself, shows the address it returns
    to on a line of its own, warns about what connecting means, and offers **What it may do**: each
    module Off, Read or Read and write, Read until the person chooses, levels
@@ -227,7 +229,10 @@ and so are registered apps that never connected.
 
 The app lock does not apply to AI connections: they are not devices. The
 Connect page stands outside the app lock and asks for the password and a
-code itself.
+code itself: its two routes (`GET` and `POST /api/ai/authorize`) also answer a
+browser that lacks an app lock the administrator requires. Every other
+route still refuses that browser until its lock is set up, also after the
+person connected the app.
 
 ## Logging
 

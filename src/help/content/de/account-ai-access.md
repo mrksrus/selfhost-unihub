@@ -54,6 +54,7 @@ Eine Gruppe kann **Was eine Verbindung höchstens darf** und die vier Datenzeile
 ### So funktioniert es
 
 - Eine Person verbindet eine App mit ihrem Passwort und einem frischen Zwei-Faktor-Code. Chat ist nie erreichbar.
+- Die Seite zum Verbinden funktioniert auch in einem Browser, dem die von dir verlangte App-Sperre fehlt. UniHub selbst verlangt die Sperre in diesem Browser weiterhin.
 - UniHub ist sein eigener OAuth-2.1-Server: Dynamic Client Registration, PKCE S256, Access-Token für 1 Stunde, rotierende Refresh-Token.
 - MCP ist nur `POST /api/mcp`, ohne Streams und ohne Sitzungen. Sitzungs-Cookies zählen dort nie.
 - Der Reverse-Proxy muss `/.well-known/oauth-*` und `/api/mcp` durchlassen. Solange **KI-Zugriff** aus ist, antwortet `/.well-known/oauth-*` mit 404 und `/api/mcp` mit 401.

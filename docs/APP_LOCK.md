@@ -132,7 +132,9 @@ any such answer.
   device's lock report and settings; the person's settings and preferences
   (no module data); the rules and their notice; which modules exist; the live
   update stream (ids and counts only); notification set-up (the content rule
-  above applies); and uploading a recording that exists only on the device.
+  above applies); uploading a recording that exists only on the device; and the
+  Connect page's request and answer for an AI app, which show no module data
+  and ask for the password and a fresh code ([AI access](AI_ACCESS.md#connecting-an-app)).
   The list is pinned with a reason per route in
   `api/tests/routes-policy.test.cts`.
 - The Android and iPhone apps' **contacts sync** keeps working while the device is short,

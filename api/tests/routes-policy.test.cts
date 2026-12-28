@@ -165,6 +165,8 @@ const APP_LOCK_EXEMPT: Readonly<Record<string, string>> = {
   'POST /api/policies/acknowledge': 'confirming the rules notice, which comes before the prompt',
   'GET /api/modules': 'which pages the shell shows',
   'GET /api/start': 'the start routes above in one answer',
+  'GET /api/ai/authorize': 'the Connect page shows only an AI app\'s request, no module data; its service refuses anyone without two-factor authentication',
+  'POST /api/ai/authorize': 'as above; it asks for the password and a fresh code',
   'GET /api/events': 'live hints carry ids and counts only (F7); a device needs them to hear of a policy change or a sign-out',
   'GET /api/notifications/config': 'push set-up; a device short of the lock gets notifications without their content',
   'GET /api/notifications/status': 'as above',

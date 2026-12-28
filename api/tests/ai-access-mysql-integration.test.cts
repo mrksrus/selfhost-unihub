@@ -174,6 +174,33 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   try { assert.equal((await Promise.race(uses)).body.error, 'invalid_grant'); } finally { await holder.rollback(); holder.release(); }
   assert.deepEqual((await Promise.all(uses)).map(reply => reply.body.error), ['invalid_grant', 'invalid_grant']);
   assert.equal((await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS live FROM ai_connections WHERE user_id = ? AND revoked_at IS NULL', [ids.stranger]))[0][0].live, 0);
+
+  // A browser without the app lock the administrator requires can answer the AI app, with everything the consent asks for; the rest of the app stays refused, also afterwards.
+  const applied = { scope: ['app'], relock_after: '0', on_device_lock: false, method: 'pin' };
+  assert.equal((await admin.request('PUT', '/api/devices/current/lock', { applied, capabilities: { lock: 'pin', secure_window: false, recents_hidden: false, device_lock_signal: false } })).status, 200);
+  assert.equal((await policies({ 'app_lock.required': ['app'] })).status, 200);
+  const closed = async () => {
+    for (const path of ['/api/mail/accounts', '/api/contacts', '/api/calendar/events', '/api/recordings', '/api/search?q=plan', '/api/ai/connections', '/api/bin']) {
+      const reply = await casey.request('GET', path);
+      assert.deepEqual([reply.status, reply.body.code], [403, 'APP_LOCK_REQUIRED'], path);
+    }
+  };
+  await closed();
+  assert.equal((await read(casey, request(verifier))).status, 200);
+  assert.equal((await approve(casey, ids.stranger, verifier, { current_password: 'not-the-password' })).body.code, 'PASSWORD_INCORRECT');
+  assert.equal((await casey.request('POST', '/api/ai/authorize', { request: request(verifier), current_password: password, days: 30, levels: { calendar: 'read' } })).body.code, 'TWO_FACTOR_CODE_MISSING');
+  assert.equal((await call('POST', '/api/ai/authorize', { headers: { 'content-type': 'application/json', cookie: casey.cookie() }, body: '{}' })).status, 403, 'without the CSRF token');
+  assert.equal((await call('GET', `/api/ai/authorize?${new URLSearchParams(request(verifier))}`)).status, 401, 'signed out');
+  await pool.execute('UPDATE users SET two_factor_enabled = FALSE WHERE id = ?', [ids.manager]);
+  assert.equal((await approve(alex, ids.manager, verifier, { levels: { calendar: 'read' } })).body.code, 'AI_TWO_FACTOR_REQUIRED');
+  await pool.execute('UPDATE users SET two_factor_enabled = TRUE WHERE id = ?', [ids.manager]);
+  const unlocked = await exchange(codeOf(await approve(casey, ids.stranger, verifier, { levels: { calendar: 'read' } })));
+  assert.equal(refusalOf(await listCalendars(unlocked.body.access_token)), null);
+  await closed();
+  assert.equal((await policies({ 'app_lock.required': [] })).status, 200);
+  const [connected] = (await casey.request('GET', '/api/ai/connections')).body.connections as FixtureValue[];
+  assert.equal((await casey.request('DELETE', `/api/ai/connections/${connected.id}`)).status, 200);
+
   const good = codeOf(await approve(blair, ids.member, verifier, { levels: { calendar: 'read', mail: 'read' } }));
   const tokens = await exchange(good);
   assert.equal(tokens.status, 200);

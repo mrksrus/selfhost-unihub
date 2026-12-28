@@ -10,6 +10,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 Fixes for AI apps connected to UniHub. No database upgrade.
 
+- Connecting an AI app works in a browser without the app lock your
+  administrator requires: sign in, confirm with your password and a code, and
+  you are back in the AI app. UniHub itself still asks that browser for the lock.
 - An AI app that gives a time UniHub cannot read, an end before its start or a
   value outside a tool's limits gets an error, instead of a list of the wrong
   days or a task with another date. It can list up to 200 emails at once.

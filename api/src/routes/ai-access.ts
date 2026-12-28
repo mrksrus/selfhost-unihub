@@ -65,11 +65,13 @@ export = defineRoutes({
   'POST /api/ai/oauth/revoke': { ...oauth, body: { limit: 8192, kind: 'form' }, handler: async (_req: Request, _userId: string | null, body: unknown) => revokeToken(body as Form) },
 
   // The consent page (the web app's /ai/connect): what the AI client asks and what may be offered, then the person's answer.
-  'GET /api/ai/authorize': { auth: 'user', module: null, handler: async (req: Request, userId: string) => {
+  // Both also answer a browser without the app lock the person's rules require (gates): they show none of the person's data, and
+  // readAuthorizeRequest refuses anyone without two-factor authentication itself.
+  'GET /api/ai/authorize': { auth: 'user', module: null, gates: 'exempt', handler: async (req: Request, userId: string) => {
     const { grant: _grant, ...shown } = await readAuthorizeRequest(userId, query(req));
     return shown;
   } },
-  'POST /api/ai/authorize': { auth: 'user', module: null, body: { limit: 8192 }, handler: async (req: Request, userId: string, body: Form | null, res: ServerResponse) => {
+  'POST /api/ai/authorize': { auth: 'user', module: null, gates: 'exempt', body: { limit: 8192 }, handler: async (req: Request, userId: string, body: Form | null, res: ServerResponse) => {
     const params = (body?.request && typeof body.request === 'object' ? body.request : {}) as AuthorizeParams;
     await readAuthorizeRequest(userId, params);
     const refused = await identityRefusal(userId, body, res);
