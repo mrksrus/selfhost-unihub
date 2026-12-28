@@ -54,6 +54,7 @@ A group can make **Most a connection may do** and the four data rows stricter, a
 ### How it works
 
 - A person connects with their password and a fresh two-factor code. Chat is never reachable.
+- The Connect page works in a browser that lacks the app lock you require. UniHub itself still asks that browser for the lock.
 - UniHub is its own OAuth 2.1 server: dynamic client registration, PKCE S256, access tokens of 1 hour, rotating refresh tokens.
 - MCP is `POST /api/mcp` only, without streams or sessions. Session cookies never count there.
 - The reverse proxy must pass `/.well-known/oauth-*` and `/api/mcp`. While **AI access** is off, `/.well-known/oauth-*` answers 404 and `/api/mcp` answers 401.

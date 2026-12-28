@@ -1252,8 +1252,10 @@ lock](APP_LOCK.md#required-by-the-administrator)) and the 2FA gate share one
 list, `gates: 'exempt'` on the route spec, pinned by `routes-policy.test.cts`:
 what a person needs to set the lock or 2FA up (`/api/auth/2fa/*`, the device
 routes, settings values, password and profile), sign out, read the rules
-and their modules, keep notifications and live events, and finish work that
-exists only on the device (the recording upload routes). The Android app's
+and their modules, keep notifications and live events, finish work that
+exists only on the device (the recording upload routes), and answer an AI app on
+the Connect page, which needs two-factor authentication by itself
+([AI access](AI_ACCESS.md#connecting-an-app)). The Android app's
 contacts sync (`gates: 'background-sync'`, only with `X-Background-Sync: 1`)
 stays open too, because older apps read any other `403` as a refused change.
 

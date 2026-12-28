@@ -6,6 +6,31 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.49.7 AI access
+
+Fixes for AI apps connected to UniHub. No database upgrade.
+
+- Connecting an AI app works in a browser without the app lock your
+  administrator requires: sign in, confirm with your password and a code, and
+  you are back in the AI app. UniHub itself still asks that browser for the lock.
+- An AI app that gives a time UniHub cannot read, an end before its start or a
+  value outside a tool's limits gets an error, instead of a list of the wrong
+  days or a task with another date. It can list up to 200 emails at once.
+- An AI app that marks an email without saying how is told so, instead of
+  "changed".
+- An AI app that asks for something that does not exist learns just that, also
+  for a mail account or calendar it names to narrow a list.
+- An AI app can open a finished task again. It can no longer mark an event done
+  that is in a calendar ToDo does not show.
+- An AI app that searches contacts learns whether more follow.
+- A task an AI app makes with a date shows that date in ToDo, no longer **No
+  date**. Tasks made before stay under **No date** until you, or the AI app, give
+  them their date.
+- An AI app that asks for your tasks gets what ToDo shows, also those with a date
+  that nobody has started.
+- An AI app that looks in a mail folder that does not exist is told so, and one
+  that changes a draft can no longer empty its text by leaving it out.
+
 ## 0.49.6 Apps
 
 Fixes for the Android app and the iPhone app. No database upgrade. **There is a

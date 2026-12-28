@@ -1,14 +1,17 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { RowDataPacket } from 'mysql2/promise';
 import type { RouteTable } from '../http/route';
 import type { RouteRequest, RouteResponse } from '../types';
 import type { AiCaller, AiModule } from './ai-access';
 
+import { db } from '../state';
 import { DEFAULT_BODY_LIMIT, routePolicies } from '../http/route';
-import { badRequest, forbidden } from '../http/errors';
+import { badRequest, forbidden, notFound } from '../http/errors';
 import { assertAllowed, policyForEveryone } from './settings';
-import { ensureDefaultLocalCalendarForUser, listCalendars } from './calendar';
+import { ensureDefaultLocalCalendarForUser, listCalendars, parseDatetimeToMillis } from './calendar';
+import { loadMailFoldersForUser } from './mail-folders';
 import { textOf } from './html-text';
 import { currentLanguage } from '../i18n/language';
 import { getRecordingForUser, serializeRecording } from './recordings';
@@ -61,6 +64,8 @@ const RECIPIENTS = {
   body_html: str('Optional: the same message as HTML, without images; the plain text goes with it as its plain part.', { maxLength: 500_000 }),
   in_reply_to_email_id: id('message this answers (its threading is kept)'),
 };
+// The column holds 64 KB, and a character takes up to four bytes.
+const NOTES = { maxLength: 16_000 };
 const TASK_STATUSES = ['todo', 'in_progress', 'done', 'cancelled'];
 
 // --- Shaping answers: what an agent needs, never the app's internal fields --------------------
@@ -68,7 +73,9 @@ const pick = (row: unknown, keys: readonly string[]) => Object.fromEntries(keys.
 const capped = (text: string) => (text.length > MAX_TEXT ? { text: text.slice(0, MAX_TEXT), truncated: true } : { text });
 const LISTED_MAIL = ['id', 'mail_account_id', 'folder', 'subject', 'from_name', 'from_address', 'to_addresses', 'received_at', 'is_read', 'is_starred', 'is_draft', 'has_attachments'];
 const ITEM = ['id', 'calendar_id', 'title', 'description', 'location', 'start_time', 'end_time', 'all_day', 'start_date', 'end_date', 'is_todo_only', 'todo_status', 'assignee_id', 'series_id', 'recurrence', 'reminders', 'source_email_id'];
-const item = (row: unknown) => ({ ...pick(row, ITEM), is_task: !!(row as Json)?.is_todo_only || (row as Json)?.todo_status != null });
+// ToDo shows the events of its lists too, so a dated item is a task only when something says so: a state, or a person it is given to.
+const isTask = (row: unknown) => !!(row as Json)?.is_todo_only || (row as Json)?.todo_status != null || (row as Json)?.assignee_id != null;
+const item = (row: unknown) => ({ ...pick(row, ITEM), is_task: isTask(row) });
 const calendarShown = (row: unknown) => ({ ...pick(row, ['id', 'name', 'color']), in_todo: !!(row as Json)?.auto_todo_enabled });
 const CONTACT = ['id', 'version', 'display_name', 'name', 'organization', 'job_title', 'emails', 'phones', 'addresses', 'urls', 'birthday', 'notes', 'is_favorite', 'categories'];
 
@@ -82,6 +89,73 @@ const MODULE_SETTINGS: Readonly<Record<AiModule, readonly string[]>> = {
 };
 const moduleArg = (args: Args) => args.module as AiModule;
 
+// What a tool's input schema cannot say; refused before the tool does anything. i18n-skip: the model reads it, not a person
+const invalidInput = (message: string) => badRequest('AI_INPUT_INVALID', message);
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/i;
+/** The two times a call gives, by name: each ISO 8601 on a day that exists, the second not before the first. */
+function assertTimes(args: Args, first: string, last: string) {
+  const [from, to] = [first, last].map(name => {
+    const value = args[name];
+    if (value === undefined) return null;
+    const written = String(value), at = ISO_TIME.test(written) ? parseDatetimeToMillis(written) : null;
+    // A Date reads 30 February as 2 March.
+    if (at === null || new Date(`${written.slice(0, 10)}T00:00:00Z`).toISOString().slice(0, 10) !== written.slice(0, 10)) {
+      throw invalidInput(`${name} is not a time in ISO 8601, such as 2026-05-04T09:00:00+02:00.`);
+    }
+    return at;
+  });
+  if (from !== null && to !== null && to < from) throw invalidInput(`${last} is before ${first}.`);
+}
+// A list filtered by an account or a calendar the person does not have is refused: an empty answer would read as "nothing there".
+async function assertAccount(args: Args, { caller }: Context) {
+  if (args.account_id === undefined) return;
+  const [[account]] = await db.execute<RowDataPacket[]>('SELECT id FROM mail_accounts WHERE id = ? AND user_id = ?', [args.account_id as string, caller.userId]);
+  if (!account) throw notFound('NOT_FOUND', 'Account not found');
+}
+async function assertFolder({ folder }: Args, { caller }: Context) {
+  if (!folder || ['all', 'starred', 'snoozed'].includes(String(folder))) return;
+  const wanted = String(folder).toLowerCase();
+  if ((await loadMailFoldersForUser(caller.userId)).some(({ slug }) => slug.toLowerCase() === wanted)) return;
+  // A folder only old mail names is listed too, without a row of its own.
+  const [[mail]] = await db.execute<RowDataPacket[]>('SELECT id FROM emails WHERE user_id = ? AND folder = ? LIMIT 1', [caller.userId, String(folder)]);
+  if (!mail) throw notFound('NOT_FOUND', 'Folder not found');
+}
+async function assertCalendars(wanted: unknown[], { caller }: Context) {
+  if (!wanted.length) return;
+  const reached = new Set((await listCalendars(caller.userId, { create: false })).map(calendar => calendar.id));
+  if (!wanted.every(id => reached.has(id as string))) throw notFound('CALENDAR_NOT_FOUND', 'Calendar not found');
+}
+/** A step for tasks only: the person can tick the item in ToDo, which shows every dated item of its lists. */
+async function assertTask({ id: eventId }: Args, { caller, route }: Context) {
+  const event = (await route('GET /api/calendar/events/:id', { params: { id: String(eventId) } })).event as Json;
+  if (isTask(event) || event.calendar_id === null) return;
+  if (!(await listCalendars(caller.userId, { create: false })).some(list => list.id === event.calendar_id && list.auto_todo_enabled)) {
+    throw badRequest('AI_NOT_A_TASK', 'This is an event, not a task.'); // i18n-skip: the model reads it, not a person
+  }
+}
+/** A task with a date is one only in a list ToDo shows; elsewhere it would be an event. */
+function assertDatedTask(list: { auto_todo_enabled?: unknown } | undefined) {
+  // i18n-skip: the model reads it, not a person
+  if (list && !list.auto_todo_enabled) throw badRequest('AI_NOT_A_TASK', 'ToDo does not show this calendar, so a task with a date would be an event there. Choose a calendar whose in_todo is true.');
+}
+/**
+ * What ToDo shows, given by start: first what has no date or is not over, a repeating item once at its next date as in ToDo;
+ * then what is over and still open, then what is closed, both latest first. Years of past events come last this way.
+ */
+function todoOrder(rows: Json[], now = Date.now()) {
+  const ahead: Json[] = [], over: Json[] = [], closed: Json[] = [], series = new Set<string>();
+  for (const row of rows) {
+    if (row.todo_status === 'done' || row.todo_status === 'cancelled') closed.push(row);
+    else if (!row.is_todo_only && parseDatetimeToMillis(row.end_time)! < now) over.push(row);
+    else {
+      const key = `${row.calendar_id}:${row.series_key}`;
+      if (row.series_key && series.has(key)) continue;
+      series.add(key);
+      ahead.push(row);
+    }
+  }
+  return [...ahead, ...over.reverse(), ...closed.reverse()];
+}
 async function assertCanSend() {
   // The tool says so before the send; mail-send.ts and meeting-invitations.ts refuse it again at the moment of sending.
   if ((await policyForEveryone('ai.outgoing')).everyone.value === 'drafts') {
@@ -116,14 +190,19 @@ const TOOLS: Tool[] = [
     run: async (_args, { route }) => ({ accounts: ((await route('GET /api/mail/accounts')).accounts as unknown[]).map(row => pick(row, ['id', 'email_address', 'display_name', 'provider', 'sync_mode', 'is_active', 'unread_count'])) }) },
   { name: 'mail_list_folders', title: 'List mail folders', module: 'mail', need: 'read', input: object({ account_id: id('mail account') }),
     description: 'The mail folders, with their counts. A folder\'s slug is what mail_search_messages and mail_move take.',
-    run: async (args, { route }) => ({ folders: ((await route('GET /api/mail/folders', { query: { account_id: args.account_id } })).folders as unknown[])
-      .map(row => pick(row, ['slug', 'display_name', 'mail_account_id', 'is_system', 'selectable', 'total_count', 'unread_count'])) }) },
+    run: async (args, context) => {
+      await assertAccount(args, context);
+      return { folders: ((await context.route('GET /api/mail/folders', { query: { account_id: args.account_id } })).folders as unknown[])
+        .map(row => pick(row, ['slug', 'display_name', 'mail_account_id', 'is_system', 'selectable', 'total_count', 'unread_count'])) };
+    } },
   { name: 'mail_search_messages', title: 'List or search mail', module: 'mail', need: 'read',
     input: object({ folder: str('A folder slug (inbox, sent, drafts, archive, trash, or one from mail_list_folders).'), account_id: id('mail account'),
       search: str('Words to look for in the sender, subject and text.', { maxLength: 200 }), unread_only: bool('Only unread messages.'), starred_only: bool('Only starred messages.'), ...PAGE }),
     description: 'Messages, newest first, with sender, subject and flags but not their text: read one with mail_read_message.',
-    run: async (args, { route }) => {
-      const answer = await route('GET /api/mail/emails', { query: { folder: args.folder, account_id: args.account_id, search: args.search, limit: args.limit ?? 50, offset: args.offset,
+    run: async (args, context) => {
+      await assertAccount(args, context);
+      await assertFolder(args, context);
+      const answer = await context.route('GET /api/mail/emails', { query: { folder: args.folder, account_id: args.account_id, search: args.search, limit: args.limit ?? 50, offset: args.offset,
         include_count: 'false', ...(args.unread_only ? { is_read: 'false' } : {}), ...(args.starred_only ? { is_starred: 'true' } : {}) } });
       return { messages: (answer.emails as unknown[]).map(row => pick(row, LISTED_MAIL)), has_more: !!(answer.pagination as Json)?.hasMore };
     } },
@@ -136,10 +215,12 @@ const TOOLS: Tool[] = [
     } },
   { name: 'mail_save_draft', title: 'Save a draft', module: 'mail', need: 'read_write', destructive: true,
     input: object({ id: id('draft to change (leave out for a new one)'), account_id: id('mail account to send from'), ...RECIPIENTS }),
-    description: 'Creates a draft, or changes one when id is given, in the Drafts folder. A person can open and send it in UniHub; then it goes out without any AI notice.',
-    run: async (args, { route }) => (typeof args.id === 'string'
-      ? route('PUT /api/mail/drafts/:id', { params: { id: args.id }, body: draftBody(args) })
-      : route('POST /api/mail/drafts', { body: draftBody(args) })) },
+    description: 'Creates a draft, or changes one when id is given, in the Drafts folder. A person can open and send it in UniHub; then it goes out without any AI notice. To change one, always send its whole text in body, and in body_html too when it is to stay formatted: they replace the old text. Other fields you leave out stay as they are.',
+    run: async (args, { route }) => {
+      if (typeof args.id !== 'string') return route('POST /api/mail/drafts', { body: draftBody(args) });
+      if (args.body === undefined) throw invalidInput('Send the draft\'s whole text in body: it replaces the old text.');
+      return route('PUT /api/mail/drafts/:id', { params: { id: args.id }, body: draftBody(args) });
+    } },
   { name: 'mail_send_draft', title: 'Send a draft', module: 'mail', need: 'read_write', outside: true, input: object({ id: id('draft') }, ['id']),
     description: 'Sends a saved draft now. Show the person the message as text and get their yes first. UniHub adds its notice that an AI assistant sent it, unless the administrator decided otherwise; under "drafts only" it is refused.',
     run: async (args, { route }) => { await assertCanSend(); return route('POST /api/mail/drafts/:id/send', { params: { id: String(args.id) }, body: {} }); } },
@@ -153,8 +234,9 @@ const TOOLS: Tool[] = [
     } },
   { name: 'mail_set_flags', title: 'Mark read or starred', module: 'mail', need: 'read_write', destructive: true,
     input: object({ id: id('message'), read: bool('Read (true) or unread (false).'), starred: bool('Starred or not.') }, ['id']),
-    description: 'Marks a message read or unread, starred or not. A Sync account passes the change on to its mail server.',
+    description: 'Marks a message read or unread, starred or not: give read, starred or both. A Sync account passes the change on to its mail server.',
     run: async (args, { route }) => {
+      if (args.read === undefined && args.starred === undefined) throw invalidInput('Give read, starred or both.');
       const params = { id: String(args.id) };
       if (typeof args.read === 'boolean') await route('PUT /api/mail/emails/:id/read', { params, body: { is_read: args.read } });
       if (typeof args.starred === 'boolean') await route('PUT /api/mail/emails/:id/star', { params, body: { is_starred: args.starred } });
@@ -178,7 +260,7 @@ const TOOLS: Tool[] = [
       const query = { q: args.q, limit: args.limit ?? 50, offset: args.offset };
       const book = bookPath(args);
       const answer = book ? await route('GET /api/address-books/:id/contacts', { params: { id: book }, query }) : await route('GET /api/contacts', { query });
-      return { contacts: (answer.contacts as unknown[]).map(row => pick(row, CONTACT)) };
+      return { contacts: (answer.contacts as unknown[]).map(row => pick(row, CONTACT)), has_more: !!answer.has_more };
     } },
   { name: 'contacts_get', title: 'Read a contact', module: 'contacts', need: 'read', input: object({ id: id('contact'), book_id: id('shared address book it is in') }, ['id']),
     description: 'One contact with all its fields and its version (contacts_update needs it).',
@@ -247,32 +329,45 @@ const TOOLS: Tool[] = [
       body: { ...pick(args, ['name', 'color']), ...(typeof args.in_todo === 'boolean' ? { auto_todo_enabled: args.in_todo } : {}) } })).calendar) }) },
   { name: 'calendar_list_events', title: 'List events', module: 'calendar', need: 'read',
     input: object({ start: str('From this time (ISO 8601).'), end: str('Until this time (ISO 8601).'), calendar_ids: { type: 'array', items: id('calendar'), maxItems: 100, description: 'Only these calendars.' },
-      include_tasks: bool('Dated tasks too.') }, ['start', 'end']),
-    description: 'Events (and, if asked, dated tasks) between two times, from the person\'s calendars and the ones shared with them. Repeating events come as their dates.',
-    run: async (args, { route }) => ({ items: ((await route('GET /api/calendar/events', { query: { range_start: args.start, range_end: args.end,
-      calendar_ids: Array.isArray(args.calendar_ids) ? args.calendar_ids.join(',') : undefined, include_todos: args.include_tasks ? 'true' : undefined } })).events as unknown[]).map(item) }) },
+      include_tasks: bool('Tasks without a date too, by when they were made.') }, ['start', 'end']),
+    description: 'Events and tasks with a date between two times (for one day: from its midnight to the next), from the person\'s calendars and the ones shared with them. Repeating events come as their dates.',
+    run: async (args, context) => {
+      assertTimes(args, 'start', 'end');
+      await assertCalendars(Array.isArray(args.calendar_ids) ? args.calendar_ids : [], context);
+      return { items: ((await context.route('GET /api/calendar/events', { query: { range_start: args.start, range_end: args.end,
+        calendar_ids: Array.isArray(args.calendar_ids) ? args.calendar_ids.join(',') : undefined, include_todos: args.include_tasks ? 'true' : undefined } })).events as unknown[]).map(item) };
+    } },
   { name: 'calendar_list_tasks', title: 'List tasks', module: 'calendar', need: 'read',
-    input: object({ calendar_id: id('task list'), include_done: bool('Done and cancelled tasks too.') }),
-    description: 'The tasks ToDo shows: those of every calendar whose in_todo is true, with their status and assignee.',
-    run: async (args, { route }) => {
-      const events = (await route('GET /api/calendar/events', { query: { include_todos: 'true', respect_auto_todo: 'true', include_done: args.include_done ? 'true' : 'false',
-        calendar_ids: args.calendar_id } })).events as Json[];
-      const tasks = events.filter(event => event.is_todo_only || event.todo_status != null);
-      return { tasks: tasks.slice(0, 500).map(item), ...(tasks.length > 500 ? { truncated: true } : {}) };
+    input: object({ calendar_id: id('task list'), include_done: bool('Done and cancelled tasks too.'), ...PAGE }),
+    description: 'What ToDo shows, from every calendar whose in_todo is true: tasks without a date and all items with a date, since UniHub stores a task with a date and an appointment alike. is_task is true when an item is surely a task (it has no date, a status or an assignee); with false it may be either. First come those without a date or not over yet, by date, a repeating one once at its next date; then those past and still open, latest first.',
+    run: async (args, context) => {
+      await assertCalendars(args.calendar_id === undefined ? [] : [args.calendar_id], context);
+      const tasks = todoOrder((await context.route('GET /api/calendar/events', { query: { include_todos: 'true', respect_auto_todo: 'true', include_done: args.include_done ? 'true' : 'false',
+        calendar_ids: args.calendar_id } })).events as Json[]);
+      const from = Number(args.offset ?? 0), to = from + Number(args.limit ?? 50);
+      return { tasks: tasks.slice(from, to).map(item), has_more: tasks.length > to };
     } },
   { name: 'calendar_get_item', title: 'Read an event or task', module: 'calendar', need: 'read', input: object({ id: id('event or task') }, ['id']),
     description: 'One event or task with its points (subtasks), its series and its assignee.',
     run: async (args, { route }) => ({ item: (await route('GET /api/calendar/events/:id', { params: { id: String(args.id) } })).event }) },
   { name: 'calendar_create_item', title: 'Create an event or task', module: 'calendar', need: 'read_write',
     input: object({ calendar_id: id('calendar or task list (leave out for the person\'s default)'), title: str('The title.', { minLength: 1, maxLength: 255 }),
-      start_time: str('Start (ISO 8601); leave out for a task without a date.'), end_time: str('End (ISO 8601).'), all_day: bool('An all-day item: start and end are midnights with the person\'s own UTC offset, not Z.'),
-      description: str('Notes.', { maxLength: 100_000 }), location: str('Where.', { maxLength: 500 }), is_task: bool('A task (shown in ToDo) rather than an event.'),
+      start_time: str('Start (ISO 8601); leave out for a task without a date.'), end_time: str('End (ISO 8601).'), all_day: bool('An all-day item: start is the midnight its first day begins, end the midnight its last day ends, both with the person\'s own UTC offset, not Z.'),
+      description: str('Notes.', NOTES), location: str('Where.', { maxLength: 500 }), is_task: bool('A task (shown in ToDo) rather than an event. With a date it needs a calendar whose in_todo is true.'),
       guests: { type: 'array', items: str('An email address.'), maxItems: 200, description: 'People outside UniHub to invite: only on the person\'s own Microsoft 365 or primary Google calendar, which sends the invitations.' },
       online_meeting: bool('With guests: add a Teams or Meet link.') }, ['title']),
     description: 'Creates an event or a task. With guests, the calendar\'s provider sends invitations outside UniHub: show the person the invitation first. UniHub marks such an invitation as sent by an AI assistant, unless the administrator decided otherwise; under "drafts only" it is refused. If UniHub could not confirm that an invitation went out, make the same call again unchanged: it does not go out twice.',
-    run: async (args, { route, caller }) => {
-      const body: Json = { ...pick(args, ['calendar_id', 'title', 'start_time', 'end_time', 'all_day', 'description', 'location']), ...(args.is_task ? { is_todo_only: true } : {}) };
-      if (Array.isArray(args.guests) && args.guests.length) {
+    run: async (args, context) => {
+      const { route, caller } = context;
+      assertTimes(args, 'start_time', 'end_time');
+      if ((args.start_time === undefined) !== (args.end_time === undefined)) throw invalidInput('Give start_time and end_time together, or neither for a task without a date.');
+      const dated = args.start_time !== undefined, guests = Array.isArray(args.guests) && args.guests.length > 0;
+      if (args.is_task && guests) throw invalidInput('Guests are invited to an event: leave is_task out.');
+      await assertCalendars(args.calendar_id === undefined ? [] : [args.calendar_id], context);
+      if (args.is_task && dated) assertDatedTask((await listCalendars(caller.userId)).find(entry => (args.calendar_id === undefined ? entry.default_for_tasks : entry.id === args.calendar_id)));
+      // As ToDo stores a task: is_todo_only says that it has no date.
+      const body: Json = { ...pick(args, ['calendar_id', 'title', 'start_time', 'end_time', 'all_day', 'description', 'location']), ...(args.is_task && !dated ? { is_todo_only: true } : {}) };
+      if (guests) {
         await assertCanSend();
         const calendar = (await listCalendars(caller.userId, { create: false })).find(entry => entry.id === args.calendar_id) as Json | undefined;
         const key = JSON.stringify([caller.userId, body, args.guests, !!args.online_meeting]);
@@ -285,13 +380,28 @@ const TOOLS: Tool[] = [
     } },
   { name: 'calendar_update_item', title: 'Change an event or task', module: 'calendar', need: 'read_write', destructive: true,
     input: object({ id: id('event or task'), title: str('A new title.', { minLength: 1, maxLength: 255 }), start_time: str('A new start (ISO 8601).'), end_time: str('A new end (ISO 8601).'),
-      all_day: bool('All day or not; all day, start and end are midnights with the person\'s own UTC offset, not Z.'), description: str('New notes.', { maxLength: 100_000 }), location: str('A new place.', { maxLength: 500 }) }, ['id']),
-    description: 'Changes the fields you send of an event or task; the others stay. One date of a repeating series changes that date.',
-    run: async (args, { route }) => route('PUT /api/calendar/events/:id', { params: { id: String(args.id) }, body: pick(args, ['title', 'start_time', 'end_time', 'all_day', 'description', 'location']) }) },
+      all_day: bool('All day or not; all day, start and end are midnights with the person\'s own UTC offset, not Z.'), description: str('New notes.', NOTES), location: str('A new place.', { maxLength: 500 }) }, ['id']),
+    description: 'Changes the fields you send of an event or task; the others stay. A task without a date (is_todo_only) gets one with start_time and end_time together: leave both out to keep it without one, also when it was read with times. One date of a repeating series changes that date.',
+    run: async (args, { caller, route }) => {
+      assertTimes(args, 'start_time', 'end_time');
+      const params = { id: String(args.id) }, body: Json = pick(args, ['title', 'start_time', 'end_time', 'all_day', 'description', 'location']);
+      if (args.start_time !== undefined || args.end_time !== undefined) {
+        const event = (await route('GET /api/calendar/events/:id', { params })).event as Json;
+        if (event.is_todo_only) {
+          if (args.start_time === undefined || args.end_time === undefined) throw invalidInput('This task has no date yet: give start_time and end_time together.');
+          assertDatedTask((await listCalendars(caller.userId, { create: false })).find(entry => entry.id === event.calendar_id));
+          body.is_todo_only = false;
+        }
+      }
+      return route('PUT /api/calendar/events/:id', { params, body });
+    } },
   { name: 'calendar_set_task_status', title: 'Set a task\'s status', module: 'calendar', need: 'read_write', destructive: true,
     input: object({ id: id('task'), status: { type: 'string', enum: TASK_STATUSES, description: 'todo, in_progress, done or cancelled.' } }, ['id', 'status']),
-    description: 'Sets a task to todo, in progress, done or cancelled.',
-    run: async (args, { route }) => route('PUT /api/calendar/events/:id/todo-status', { params: { id: String(args.id) }, body: { todo_status: args.status } }) },
+    description: 'Sets a task to todo (open again), in progress, done or cancelled, as in ToDo. An event of a calendar that ToDo does not show (in_todo false) is refused.',
+    run: async (args, context) => {
+      await assertTask(args, context);
+      return context.route('PUT /api/calendar/events/:id/todo-status', { params: { id: String(args.id) }, body: { todo_status: args.status === 'todo' ? null : args.status } });
+    } },
   { name: 'calendar_move_item', title: 'Move an event or task', module: 'calendar', need: 'read_write', destructive: true,
     input: object({ id: id('event or task'), calendar_id: id('calendar or list to move it to') }, ['id', 'calendar_id']),
     description: 'Moves an event or task to another calendar or task list. A move between servers can stay pending until the new server confirms it.',
@@ -324,8 +434,11 @@ const TOOLS: Tool[] = [
   { name: 'calendar_assign_task', title: 'Give a task to someone', module: 'calendar', need: 'read_write', destructive: true,
     input: object({ id: id('task'), assignee_id: { type: ['string', 'null'], description: 'The person\'s id, or null to take the task back.' },
       share: bool('Also let them see the list (contribute), when they cannot yet.') }, ['id', 'assignee_id']),
-    description: 'Gives a task to a person, changes who has it, or clears it. They are notified as usual.',
-    run: async (args, { route }) => route('PUT /api/calendar/events/:id/assignee', { params: { id: String(args.id) }, body: { assignee_id: args.assignee_id, ...(args.share ? { share: 'contribute' } : {}) } }) },
+    description: 'Gives a task to a person, changes who has it, or clears it. They are notified as usual. An event of a calendar that ToDo does not show (in_todo false) is refused.',
+    run: async (args, context) => {
+      await assertTask(args, context);
+      return context.route('PUT /api/calendar/events/:id/assignee', { params: { id: String(args.id) }, body: { assignee_id: args.assignee_id, ...(args.share ? { share: 'contribute' } : {}) } });
+    } },
 
   // --- Recordings -------------------------------------------------------------------------
   { name: 'recordings_list', title: 'List recordings', module: 'recordings', need: 'read',
@@ -343,7 +456,7 @@ const TOOLS: Tool[] = [
     } },
   { name: 'recordings_update', title: 'Change a recording\'s details', module: 'recordings', need: 'read_write', destructive: true,
     input: object({ id: id('recording'), title: str('A new title.', { maxLength: 255 }), description: str('A new description.', { maxLength: 5000 }),
-      tags: { type: 'array', items: str('A tag.', { maxLength: 100 }), maxItems: 50, description: 'The tags it should have.' } }, ['id']),
+      tags: { type: 'array', items: str('A tag.', { maxLength: 80 }), maxItems: 20, description: 'The tags it should have.' } }, ['id']),
     description: 'Renames a recording, changes its description or its tags. The audio stays as it is.',
     run: async (args, { route }) => route('PUT /api/recordings/:id', { params: { id: String(args.id) }, body: pick(args, ['title', 'description', 'tags']) }) },
   { name: 'recordings_move_to_bin', title: 'Move a recording to the bin', module: 'recordings', need: 'read_write', destructive: true, input: object({ id: id('recording') }, ['id']),

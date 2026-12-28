@@ -174,6 +174,33 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   try { assert.equal((await Promise.race(uses)).body.error, 'invalid_grant'); } finally { await holder.rollback(); holder.release(); }
   assert.deepEqual((await Promise.all(uses)).map(reply => reply.body.error), ['invalid_grant', 'invalid_grant']);
   assert.equal((await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS live FROM ai_connections WHERE user_id = ? AND revoked_at IS NULL', [ids.stranger]))[0][0].live, 0);
+
+  // A browser without the app lock the administrator requires can answer the AI app, with everything the consent asks for; the rest of the app stays refused, also afterwards.
+  const applied = { scope: ['app'], relock_after: '0', on_device_lock: false, method: 'pin' };
+  assert.equal((await admin.request('PUT', '/api/devices/current/lock', { applied, capabilities: { lock: 'pin', secure_window: false, recents_hidden: false, device_lock_signal: false } })).status, 200);
+  assert.equal((await policies({ 'app_lock.required': ['app'] })).status, 200);
+  const closed = async () => {
+    for (const path of ['/api/mail/accounts', '/api/contacts', '/api/calendar/events', '/api/recordings', '/api/search?q=plan', '/api/ai/connections', '/api/bin']) {
+      const reply = await casey.request('GET', path);
+      assert.deepEqual([reply.status, reply.body.code], [403, 'APP_LOCK_REQUIRED'], path);
+    }
+  };
+  await closed();
+  assert.equal((await read(casey, request(verifier))).status, 200);
+  assert.equal((await approve(casey, ids.stranger, verifier, { current_password: 'not-the-password' })).body.code, 'PASSWORD_INCORRECT');
+  assert.equal((await casey.request('POST', '/api/ai/authorize', { request: request(verifier), current_password: password, days: 30, levels: { calendar: 'read' } })).body.code, 'TWO_FACTOR_CODE_MISSING');
+  assert.equal((await call('POST', '/api/ai/authorize', { headers: { 'content-type': 'application/json', cookie: casey.cookie() }, body: '{}' })).status, 403, 'without the CSRF token');
+  assert.equal((await call('GET', `/api/ai/authorize?${new URLSearchParams(request(verifier))}`)).status, 401, 'signed out');
+  await pool.execute('UPDATE users SET two_factor_enabled = FALSE WHERE id = ?', [ids.manager]);
+  assert.equal((await approve(alex, ids.manager, verifier, { levels: { calendar: 'read' } })).body.code, 'AI_TWO_FACTOR_REQUIRED');
+  await pool.execute('UPDATE users SET two_factor_enabled = TRUE WHERE id = ?', [ids.manager]);
+  const unlocked = await exchange(codeOf(await approve(casey, ids.stranger, verifier, { levels: { calendar: 'read' } })));
+  assert.equal(refusalOf(await listCalendars(unlocked.body.access_token)), null);
+  await closed();
+  assert.equal((await policies({ 'app_lock.required': [] })).status, 200);
+  const [connected] = (await casey.request('GET', '/api/ai/connections')).body.connections as FixtureValue[];
+  assert.equal((await casey.request('DELETE', `/api/ai/connections/${connected.id}`)).status, 200);
+
   const good = codeOf(await approve(blair, ids.member, verifier, { levels: { calendar: 'read', mail: 'read' } }));
   const tokens = await exchange(good);
   assert.equal(tokens.status, 200);
@@ -360,6 +387,8 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.equal((await policies({ 'ai.admin': 'on' })).status, 200);
   const people = dataOf(await tool('admin_list_people', { limit: 2 }));
   assert.equal(people.entries.length, 2);
+  assert.match((await tool('admin_list_people', { cursor: 'next' })).body.result.content[0].text, /cursor must match pattern/, 'not the first page again');
+  assert.equal(refusalOf(await tool('admin_list_security_events', { cursor: 'next' })), 'AI_INPUT_INVALID');
   assert.ok(people.cursor && dataOf(await tool('admin_list_people', { cursor: people.cursor })).entries.length >= 1, 'paged');
 
   // Each action keeps its route's guards: the owner stays active; only the owner changes an administrator.
@@ -482,6 +511,11 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     if (reply.result.isError) return { refused: (() => { try { return JSON.parse(content.text).error.code; } catch { return content.text; } })() };
     return content.type === 'text' ? JSON.parse(content.text) : content;
   };
+  const refusalText = async (name: string, args: Record<string, unknown>) => {
+    const { result } = await post(mine.token, { jsonrpc: '2.0', id: ++rpc, method: 'tools/call', params: { name, arguments: args } });
+    assert.equal(result.isError, true, `${name} ${JSON.stringify(args).slice(0, 200)}: ${result.content[0].text?.slice(0, 200)}`);
+    return result.content[0].text as string;
+  };
 
   // Each person's data, made in the app.
   const commands: string[] = [], messages: string[] = [];
@@ -552,9 +586,114 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     ['recordings_get', { id: caseyMemo.id }], ['recordings_get_audio', { id: caseyMemo.id }], ['mail_set_flags', { id: caseyMail, starred: true }],
     ['mail_move_to_trash', { ids: [caseyMail] }], ['contacts_move_to_bin', { id: caseyContact }], ['calendar_update_item', { id: caseyEvent.id, title: 'Taken' }],
     ['calendar_move_to_bin', { id: caseyEvent.id }], ['recordings_update', { id: caseyMemo.id, title: 'Taken' }], ['recordings_move_to_bin', { id: caseyMemo.id }]] as const) {
-    const answer = await tool(mine, name, args);
-    assert.ok(answer.refused, `${name}: ${JSON.stringify(answer).slice(0, 200)}`);
+    // Another person's item is refused as one that does not exist: the same words, and a code that says so.
+    const missing = crypto.randomUUID(), text = await refusalText(name, args);
+    assert.equal(text, await refusalText(name, 'ids' in args ? { ids: [missing] } : { ...args, id: missing }), name);
+    assert.match(JSON.parse(text).error.code, /^([A-Z]+_)?NOT_FOUND$/, name);
   }
+  // So is a filter by an account or a calendar the person does not have: an empty list would say there is nothing.
+  for (const wanted of [crypto.randomUUID(), caseyAccount]) {
+    for (const name of ['mail_list_folders', 'mail_search_messages']) assert.equal((await tool(mine, name, { account_id: wanted })).refused, 'NOT_FOUND', name);
+  }
+  assert.ok((await tool(mine, 'mail_list_folders', { account_id: account })).folders.length);
+  // A folder nobody has, or another person's, is refused too; the slugs of every mailbox and the starred view are not.
+  await pool.execute("INSERT INTO mail_folders (id, user_id, mail_account_id, slug, display_name) VALUES (UUID(), ?, ?, 'casey_only', 'Casey only')", [ids.stranger, caseyAccount]);
+  for (const folder of ['no_such_folder', 'casey_only']) assert.equal((await tool(mine, 'mail_search_messages', { folder })).refused, 'NOT_FOUND', folder);
+  assert.deepEqual((await tool(mine, 'mail_search_messages', { folder: 'INBOX' })).messages.map((row: FixtureValue) => row.id), [blairMail]);
+  await pool.execute("UPDATE emails SET folder = 'old_projects', is_legacy = TRUE WHERE id = ?", [blairMail]);
+  assert.deepEqual((await tool(mine, 'mail_search_messages', { folder: 'old_projects' })).messages.map((row: FixtureValue) => row.id), [blairMail], 'a folder only old mail names');
+  await pool.execute("UPDATE emails SET folder = 'inbox', is_legacy = FALSE WHERE id = ?", [blairMail]);
+  for (const folder of ['drafts', 'starred', 'all']) assert.equal((await tool(mine, 'mail_search_messages', { folder })).refused, undefined, folder);
+  const week = { start: new Date(Date.now()).toISOString(), end: new Date(Date.now() + 7 * 86_400_000).toISOString() };
+  for (const wanted of [crypto.randomUUID(), caseyEvent.calendar_id]) {
+    assert.equal((await tool(mine, 'calendar_list_events', { ...week, calendar_ids: [blairEvent.calendar_id, wanted] })).refused, 'CALENDAR_NOT_FOUND');
+    assert.equal((await tool(mine, 'calendar_list_tasks', { calendar_id: wanted })).refused, 'CALENDAR_NOT_FOUND');
+  }
+  assert.deepEqual((await tool(mine, 'calendar_list_events', { ...week, calendar_ids: [blairEvent.calendar_id] })).items.map((row: FixtureValue) => row.id), [blairEvent.id]);
+
+  // An input outside a tool's schema is refused before anything runs, and what the schema offers is served.
+  await pool.execute(`INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, to_addresses, folder, body_text, received_at)
+    SELECT UUID(), ?, ?, CONCAT('<batch-', seq, '@example.test>'), CONCAT('Batch ', seq), 'sender@example.test', '[]', 'archive', 'Synthetic', UTC_TIMESTAMP() FROM seq_1_to_150`, [ids.member, account]);
+  const page = async (limit: number) => { const { messages: rows, has_more } = await tool(mine, 'mail_search_messages', { search: 'Batch', limit }); return [rows.length, has_more]; };
+  assert.deepEqual([await page(200), await page(120)], [[150, false], [120, true]]);
+  for (const limit of [0, -1, 201]) for (const name of ['mail_search_messages', 'contacts_search']) assert.match(await refusalText(name, { limit }), /limit must be [<>]= (1|200)/);
+  assert.match(await refusalText('calendar_create_item', { title: 'Long', is_task: true, description: 'x'.repeat(16_001) }), /must NOT have more than 16000 characters/);
+  assert.equal((await tool(mine, 'mail_set_flags', { id: blairMail })).refused, 'AI_INPUT_INVALID', 'neither read nor starred');
+  for (const wrong of [{ start: 'yesterday' }, { end: 'tomorrow' }, { start: 'yesterday', end: 'tomorrow' }, { start: '2026-02-30T00:00:00Z' }, { start: week.end, end: week.start }]) {
+    assert.equal((await tool(mine, 'calendar_list_events', { ...week, ...wrong })).refused, 'AI_INPUT_INVALID', JSON.stringify(wrong));
+  }
+  for (const start of [week.start.slice(0, 10), week.start.slice(0, 16), `${week.start.slice(0, 19)}+00:00`]) assert.equal((await tool(mine, 'calendar_list_events', { ...week, start })).items.length, 1, start);
+  for (const wrong of [{ start_time: 'tomorrow', end_time: week.end }, { start_time: week.start }, { end_time: week.end }]) {
+    assert.equal((await tool(mine, 'calendar_create_item', { title: 'Wrong time', is_task: true, ...wrong })).refused, 'AI_INPUT_INVALID', JSON.stringify(wrong));
+  }
+  assert.equal((await tool(mine, 'calendar_update_item', { id: blairEvent.id, end_time: '2026-13-01T00:00:00Z' })).refused, 'AI_INPUT_INVALID');
+  assert.equal((await query("SELECT COUNT(*) AS n FROM calendar_events WHERE title IN ('Long', 'Wrong time')"))[0].n, 0);
+
+  // A task goes through its states and back to open, a dated one of a list too; an event of a calendar ToDo does not show has none.
+  const status = (id: string, value: string) => tool(mine, 'calendar_set_task_status', { id, status: value });
+  const stored = async (id: string) => (await query('SELECT todo_status, done_at IS NULL AS open FROM calendar_events WHERE id = ?', [id]))[0];
+  const task = (await tool(mine, 'calendar_create_item', { title: 'Order paper', is_task: true })).event;
+  assert.equal((await status(task.id, 'done')).event.todo_status, 'done');
+  assert.equal((await status(task.id, 'todo')).event.todo_status, null);
+  assert.deepEqual(await stored(task.id), { todo_status: null, open: 1 });
+  const inTodo = async (auto_todo_enabled: boolean) => assert.equal((await blair.request('PUT', `/api/calendar/calendars/${blairEvent.calendar_id}`, { auto_todo_enabled })).status, 200);
+  await inTodo(false);
+  assert.match(await refusalText('calendar_set_task_status', { id: blairEvent.id, status: 'done' }), /"AI_NOT_A_TASK","reason":"This is an event, not a task\."/);
+  assert.equal((await status(blairEvent.id, 'todo')).refused, 'AI_NOT_A_TASK');
+  assert.deepEqual(await stored(blairEvent.id), { todo_status: null, open: 1 });
+  assert.equal((await tool(mine, 'calendar_get_item', { id: blairEvent.id })).item.todo_status, null);
+  await inTodo(true);
+  for (const [value, state] of [['done', 'done'], ['todo', null], ['done', 'done'], ['todo', null]] as const) assert.equal((await status(blairEvent.id, value)).event.todo_status, state);
+  const given = await event(blair, 'Call the printer');
+  assert.equal((await tool(mine, 'calendar_assign_task', { id: given.id, assignee_id: ids.member })).refused, undefined);
+  assert.equal((await status(given.id, 'done')).event.todo_status, 'done', 'a dated item given to a person');
+  const groupList = (await alex.request('POST', '/api/calendar/shared-calendars', { name: 'Support tasks', group_id: support, group_tasks: true })).body.calendar as FixtureValue;
+  const ofGroup = (await alex.request('POST', '/api/calendar/events', { title: 'Check the lamps', calendar_id: groupList.id, start_time: week.start, end_time: week.end })).body.event as FixtureValue;
+  assert.equal((await alex.request('PUT', `/api/calendar/calendars/${groupList.id}/shares`, { principal: { kind: 'group', id: support }, permission: 'edit' })).status, 200);
+  assert.equal((await status(ofGroup.id, 'in_progress')).event.todo_status, 'in_progress', 'a dated item of a group\'s ToDo list');
+
+  // A task with a date is stored as ToDo stores it, in the given list, a group's or the default one, and only where ToDo shows it.
+  const at = (days: number) => new Date(Date.parse(week.start) + days * 86_400_000).toISOString();
+  const calendarOf = async (args: Record<string, unknown>) => (await tool(mine, 'calendar_create_calendar', args)).calendar.id as string;
+  const [garden, appointments] = [await calendarOf({ name: 'Garden' }), await calendarOf({ name: 'Appointments', in_todo: false })];
+  const dated = (args: Record<string, unknown> = {}) => tool(mine, 'calendar_create_item', { title: 'Water', is_task: true, start_time: at(1), end_time: at(1.1), ...args });
+  for (const [args, list] of [[{ calendar_id: garden }, garden], [{ calendar_id: groupList.id }, groupList.id], [{}, blairEvent.calendar_id]] as const) {
+    const { event: created } = await dated(args);
+    assert.deepEqual([created?.is_todo_only, created?.calendar_id, created?.start_time.slice(0, 19)], [false, list, at(1).slice(0, 19)], JSON.stringify(args));
+  }
+  assert.equal((await dated({ calendar_id: appointments })).refused, 'AI_NOT_A_TASK');
+  assert.equal((await dated({ guests: ['guest@example.test'] })).refused, 'AI_INPUT_INVALID', 'an invitation is no task');
+  await inTodo(false);
+  await tool(mine, 'calendar_update_calendar', { id: garden, in_todo: false });
+  assert.equal((await dated()).refused, 'AI_NOT_A_TASK', 'no list of the person\'s own shows in ToDo');
+  await tool(mine, 'calendar_update_calendar', { id: garden, in_todo: true });
+  await inTodo(true);
+
+  // The list is ToDo's: also what nobody started, a repeating item once, the past last and the closed only when asked for.
+  const planted = async (title: string, days: number, more: Record<string, unknown> = {}) => (await blair.request('POST', '/api/calendar/events',
+    { title, calendar_id: garden, start_time: at(days), end_time: at(days + 0.1), ...more })).body.event as FixtureValue;
+  for (const [title, days] of [['Mow', -7], ['Rake', -2]] as const) await planted(title, days);
+  await planted('Weed', 2, { repeat: { freq: 'DAILY', count: 3 } });
+  await status((await planted('Dig', 3)).id, 'done');
+  await tool(mine, 'calendar_create_item', { title: 'Buy seeds', is_task: true, calendar_id: garden });
+  const tasksOf = async (args: Record<string, unknown> = {}) => { const { tasks, has_more } = await tool(mine, 'calendar_list_tasks', { calendar_id: garden, ...args }); return [tasks.map((row: FixtureValue) => row.title), has_more]; };
+  assert.deepEqual(await tasksOf(), [['Buy seeds', 'Water', 'Weed', 'Rake', 'Mow'], false]);
+  assert.deepEqual(await tasksOf({ limit: 2, offset: 2 }), [['Weed', 'Rake'], true]);
+  assert.deepEqual(await tasksOf({ include_done: true }), [['Buy seeds', 'Water', 'Weed', 'Rake', 'Mow', 'Dig'], false]);
+  // A task without a date gets one with both times.
+  const seeds = (await tool(mine, 'calendar_list_tasks', { calendar_id: garden, limit: 1 })).tasks[0].id as string;
+  assert.equal((await tool(mine, 'calendar_update_item', { id: seeds, start_time: at(4) })).refused, 'AI_INPUT_INVALID');
+  assert.equal((await tool(mine, 'calendar_update_item', { id: seeds, title: 'Buy bulbs' })).event.is_todo_only, true);
+  const bulbs = (await tool(mine, 'calendar_update_item', { id: seeds, start_time: at(4), end_time: at(4.1) })).event;
+  assert.deepEqual([bulbs.is_todo_only, bulbs.start_time.slice(0, 19)], [false, at(4).slice(0, 19)]);
+  assert.equal((await tool(mine, 'calendar_create_item', { title: 'Nowhere', calendar_id: ids.stranger })).refused, 'CALENDAR_NOT_FOUND');
+
+  // What ToDo does not show is given to nobody; what it shows without a calendar has a state.
+  const appointment = await planted('Dentist', 1, { calendar_id: appointments });
+  for (const assignee_id of [ids.member, null]) assert.equal((await tool(mine, 'calendar_assign_task', { id: appointment.id, assignee_id })).refused, 'AI_NOT_A_TASK');
+  assert.equal((await blair.request('PUT', `/api/calendar/events/${appointment.id}`, { calendar_id: null })).status, 200);
+  assert.equal((await status(appointment.id, 'done')).event?.todo_status, 'done');
+
   // A refused move is the app's to read, not a failure for the server's log.
   const logged = t.mock.method(console, 'error', () => {});
   assert.ok((await tool(mine, 'mail_move', { ids: [caseyMail], folder: 'archive' })).refused);
@@ -603,6 +742,8 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.equal(modern.result.isError, undefined, JSON.stringify(modern).slice(0, 300));
   const sky = JSON.parse(modern.result.content[0].text).contact.id;
   const [entry] = await query("SELECT actor_id, source, details FROM activity_log WHERE module = 'contacts' AND action = 'created' AND item_id = ?", [sky]);
+  const contactsFrom = async (offset: number) => { const { contacts, has_more } = await tool(mine, 'contacts_search', { limit: 1, offset }); return [contacts.length, has_more]; };
+  assert.deepEqual([await contactsFrom(0), await contactsFrom(1)], [[1, true], [1, false]]);
   assert.deepEqual([entry.actor_id, entry.source, (typeof entry.details === 'string' ? JSON.parse(entry.details) : entry.details).connection], [ids.member, 'ai', mine.id]);
   assert.equal((await tool(mine, 'mail_move_to_trash', { ids: [blairMail] })).refused, undefined);
   assert.equal((await query('SELECT folder FROM emails WHERE id = ?', [blairMail]))[0].folder, 'trash');
@@ -641,7 +782,11 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.ok(inGerman.includes(german) && inGerman.includes(`<p>${german}</p>`) && !inGerman.includes(notice), inGerman.slice(0, 600));
   assert.match((await query("SELECT body_text FROM emails WHERE user_id = ? AND folder = 'sent' AND subject = 'Tagesordnung' ORDER BY received_at DESC LIMIT 1", [ids.member]))[0].body_text, /^Ein KI-Assistent hat diese Nachricht/);
   assert.equal((await blair.request('PUT', '/api/settings/values', { values: { language: 'en' } })).status, 200);
-  const draft = await tool(mine, 'mail_save_draft', { account_id: account, to: 'friend@example.test', subject: 'From the draft', body: 'Prepared text' });
+  const draft = await tool(mine, 'mail_save_draft', { account_id: account, to: 'friend@example.test', subject: 'From the draft', body: 'First text' });
+  // A change without the text would empty it; with it, what is left out stays.
+  assert.equal((await tool(mine, 'mail_save_draft', { id: draft.draft.id, subject: 'Emptied' })).refused, 'AI_INPUT_INVALID');
+  assert.deepEqual((await query('SELECT subject, body_text FROM emails WHERE id = ?', [draft.draft.id]))[0], { subject: 'From the draft', body_text: 'First text' });
+  assert.equal((await tool(mine, 'mail_save_draft', { id: draft.draft.id, body: 'Prepared text' })).refused, undefined);
   assert.equal((await blair.request('POST', `/api/mail/drafts/${draft.draft.id}/send`, {})).status, 200);
   assert.ok(messages.at(-1)!.includes('Prepared text') && !messages.at(-1)!.includes('An AI assistant'), 'the person sent it');
 

@@ -64,7 +64,9 @@ Settings › AI access shows: `https://<UniHub's address>/api/mcp`. Then:
 1. The app finds UniHub's sign-in by OAuth discovery and opens UniHub's
    **Connect** page. Someone not signed in signs in first, with
    two-factor authentication, and comes back to the request (in the same
-   tab, within ten minutes).
+   tab, within ten minutes). A browser without the app lock the
+   administrator requires can do this too, and only this
+   ([below](#how-long-a-connection-lives)).
 2. The page names the app as it calls itself, shows the address it returns
    to on a line of its own, warns about what connecting means, and offers **What it may do**: each
    module Off, Read or Read and write, Read until the person chooses, levels
@@ -106,7 +108,19 @@ The app reads UniHub's guide for agents when it connects (the MCP
 instructions) and each tool's description. A refused call is a tool error
 with a code, the reason, where it is changed (Settings › AI access, Settings
 › Pages and modules, or the administrator) and a sentence the app can pass to
-the person; nothing was read or changed.
+the person; nothing was read or changed. An item, a mail account, a mail folder or
+a calendar the person does not have is refused as one that does not exist
+(`NOT_FOUND`, or the kind's own code such as `CONTACT_NOT_FOUND`), whether it is
+another person's or nobody's.
+
+An input outside a tool's schema is refused before anything runs: a number
+outside its limits, an unknown choice, a text that is too long. So is what a
+schema cannot say (`AI_INPUT_INVALID`): a time that is not ISO 8601 or on a day
+that does not exist, an end before its start, only one of the two times of a new
+item, a task with guests, a call to mark a message that names neither read nor
+starred, and a change of a draft without its text (`body`), which would empty it;
+other fields left out stay as they are. Lists of mail, contacts and tasks come in
+pages of at most 200 and say in `has_more` whether more follow.
 
 | Module | Read | Read and write adds |
 | --- | --- | --- |
@@ -118,6 +132,17 @@ the person; nothing was read or changed.
 At Read an app also reads each module's own settings. Each tool takes the
 same path as the app, so shared calendars and address books follow their
 permissions, and a module switched off stays off.
+
+**Tasks and events.** UniHub stores a task with a date and an appointment alike,
+and ToDo shows both from its lists. `calendar_list_tasks` answers what ToDo shows:
+first what has no date or is not over yet, a repeating item once at its next date,
+then what is past and still open, latest first. `is_task` is true for what is
+surely a task: it has no date, has a state or is given to someone. An app can set
+the state of what the person can tick in ToDo (`todo` opens it again) and give it
+to someone; an event of a calendar that ToDo does not show is refused
+(`AI_NOT_A_TASK`), and so is a new task with a date in such a calendar. Without a
+calendar a new task goes to the person's default task list. A task without a date
+gets one with a start and an end sent together.
 
 **Never reachable**, whatever anyone allows: chat in any form (messages,
 calls, who wrote when, notifications); deleting for good, emptying the bin,
@@ -210,7 +235,10 @@ and so are registered apps that never connected.
 
 The app lock does not apply to AI connections: they are not devices. The
 Connect page stands outside the app lock and asks for the password and a
-code itself.
+code itself: its two routes (`GET` and `POST /api/ai/authorize`) also answer a
+browser that lacks an app lock the administrator requires. Every other
+route still refuses that browser until its lock is set up, also after the
+person connected the app.
 
 ## Logging
 

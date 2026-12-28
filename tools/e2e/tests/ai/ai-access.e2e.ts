@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { outside, runId, signInPassword, stack } from '../support/env.ts';
-import { authenticatorCode, ok, signIn } from '../support/api.ts';
+import { authenticatorCode, ok, pageApi, signIn } from '../support/api.ts';
 import { createProviderMailbox, receive, sendMail } from '../support/mail.ts';
 import { onlyOn } from '../support/ui.ts';
 import { acknowledge, addPerson, createGroup, dialogPassword, setRules, sweep } from '../organisation/organisation-helpers.ts';
@@ -19,6 +19,7 @@ import { acknowledge, addPerson, createGroup, dialogPassword, setRules, sweep } 
 // the connection to revoke there, which says that a rule blocks it. With AI
 // access off for everyone the client is offered nothing and refused, and the
 // page still lets the person revoke; after that the client's call is refused.
+// The second test connects from a browser that lacks the app lock the person's group requires.
 // The rules behind each step are the database tests' (ai-access-mysql-integration).
 
 const NOTICE = (name: string) => `An AI assistant sent this message on behalf of ${name}.`;
@@ -32,6 +33,19 @@ function authenticator(key: string) {
     used = Math.floor(Date.now() / 30_000);
     return authenticatorCode(key, used);
   };
+}
+
+/** Two-factor authentication on for a person of the test's own; answers their authenticator. */
+async function withTwoFactor(own: Awaited<ReturnType<typeof signIn>>) {
+  const { secret } = ok(await own<{ secret: string }>('POST', '/api/auth/2fa/setup/start', {}), 'start two-factor set-up');
+  ok(await own('POST', '/api/auth/2fa/setup/confirm', { secret, code: authenticatorCode(secret), current_password: signInPassword }), 'turn two-factor authentication on');
+  return authenticator(secret);
+}
+/** The address AI clients are given: the stack's only origin a server offers for it (https, or http on localhost). */
+function aiOrigin() {
+  const at = new URL(stack.url);
+  at.hostname = 'localhost';
+  return at.origin;
 }
 
 /** The AI client: its redirect address on loopback, OAuth discovery, and MCP calls as plain JSON. */
@@ -105,10 +119,7 @@ test('[43-01] a person connects an AI client through sign-in with two-factor aut
   await sweep();
   const admin = await signIn('admin');
   const before = ok(await admin<{ policies: Record<string, { value: unknown }> }>('GET', '/api/admin/policies'), 'policies').policies;
-  // The address AI clients are given: the stack's only origin a server offers for it (https, or http on localhost).
-  const at = new URL(stack.url);
-  at.hostname = 'localhost';
-  const origin = at.origin;
+  const origin = aiOrigin();
 
   // A person of the test's own with a mail account and two-factor authentication.
   const person = await addPerson('ai');
@@ -121,9 +132,7 @@ test('[43-01] a person connects an AI client through sign-in with two-factor aut
     sync_mode: 'sync', sync_fetch_limit: 'all', try_calendar_sync: false,
   }), 'add the mail account');
   const accountId = account.account?.id ?? account.id!;
-  const { secret } = ok(await own<{ secret: string }>('POST', '/api/auth/2fa/setup/start', {}), 'start two-factor set-up');
-  ok(await own('POST', '/api/auth/2fa/setup/confirm', { secret, code: authenticatorCode(secret), current_password: signInPassword }), 'turn two-factor authentication on');
-  const code = authenticator(secret);
+  const code = await withTwoFactor(own);
   const subject = `For the assistant ${runId()}`;
   await sendMail({ from: outside.sam, to: [mailbox], subject, text: 'Please answer Sam about the synthetic report.' });
   const confirmRules = async () => {
@@ -238,6 +247,55 @@ test('[43-01] a person connects an AI client through sign-in with two-factor aut
     const back = (keys: string[]) => Object.fromEntries(keys.map((key) => [key, before[key].value]));
     await setRules(back(['ai.access', 'ai.level', 'ai.outgoing']));
     await setRules(back(['logs.activity']));
+    await sweep();
+  }
+});
+
+test('a new browser without the app lock the person\'s group requires connects an AI app, and UniHub itself still asks it for the lock first', { session: 'admin', timeout: 300_000 }, async ({ screen, browser }) => {
+  await onlyOn(browser, 'desktop', 'phone');
+  await sweep();
+  const admin = await signIn('admin');
+  const before = ok(await admin<{ policies: Record<string, { value: unknown }> }>('GET', '/api/admin/policies'), 'policies').policies;
+  const origin = aiOrigin();
+  const person = await addPerson('ailock');
+  const own = await signIn(person.email);
+  const code = await withTwoFactor(own);
+  const lockPrompt = screen.getByRole('heading', 'Your administrator requires the app lock');
+  let client: Awaited<ReturnType<typeof syntheticClient>> | null = null;
+  try {
+    await setRules({ 'logs.activity': 'on' });
+    ok(await admin('PUT', '/api/admin/policies', { values: { 'ai.access': 'on' }, ai_origin: origin, current_password: signInPassword }), 'turn AI access on');
+    await setRules({ 'app_lock.required': ['app'] }, { groupId: (await createGroup('Locked', [person.id])).id });
+    const rules = ok(await own<{ revision: number }>('GET', '/api/policies/effective'), 'the person\'s rules');
+    ok(await own('POST', '/api/policies/acknowledge', { revision: rules.revision }), 'the person confirms the rules');
+
+    // Nobody is signed in at this address: the sign-in leads to the Connect page, not to the lock's set-up.
+    client = await syntheticClient();
+    await browser.goto(client.authorizeUrl);
+    await screen.getByLabel('Email').fill(person.email);
+    await screen.getByLabel('Password').fill(signInPassword);
+    await screen.getByRole('button', 'Sign in').tap();
+    await screen.getByLabel('Authentication code').fill(await code());
+    await screen.getByRole('button', 'Verify and sign in').tap();
+    await expect(screen.getByRole('heading', 'Connect an AI app')).toBeVisible();
+    await expect(lockPrompt).toHaveCount(0);
+    expect((await pageApi<{ code?: string }>(browser, 'GET', '/api/contacts')).data.code, 'no data for this browser').toBe('APP_LOCK_REQUIRED');
+    await screen.getByLabel('Password', { exact: true }).fill(signInPassword);
+    await screen.getByLabel('Authentication code').fill(await code());
+    await screen.getByLabel('I understand.').tap();
+    await screen.getByRole('button', 'Connect').tap();
+    await expect(browser).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\/callback\?code=/);
+    await client.connect();
+    expect((await client.tool('calendar_list_calendars')).calendars).toEqual(expect.any(Array));
+
+    // UniHub in the same browser: the lock comes first, as before.
+    await browser.goto(`${origin}/contacts`);
+    await expect(lockPrompt).toBeVisible();
+    expect((await pageApi<{ code?: string }>(browser, 'GET', '/api/contacts')).data.code, 'the connection opened nothing here').toBe('APP_LOCK_REQUIRED');
+  } finally {
+    client?.close();
+    await setRules({ 'ai.access': before['ai.access'].value });
+    await setRules({ 'logs.activity': before['logs.activity'].value });
     await sweep();
   }
 });
