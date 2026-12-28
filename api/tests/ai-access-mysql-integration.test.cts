@@ -564,7 +564,17 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     assert.equal(text, await refusalText(name, 'ids' in args ? { ids: [missing] } : { ...args, id: missing }), name);
     assert.match(JSON.parse(text).error.code, /^([A-Z]+_)?NOT_FOUND$/, name);
   }
+  // So is a filter by an account or a calendar the person does not have: an empty list would say there is nothing.
+  for (const wanted of [crypto.randomUUID(), caseyAccount]) {
+    for (const name of ['mail_list_folders', 'mail_search_messages']) assert.equal((await tool(mine, name, { account_id: wanted })).refused, 'NOT_FOUND', name);
+  }
+  assert.ok((await tool(mine, 'mail_list_folders', { account_id: account })).folders.length);
   const week = { start: new Date(Date.now()).toISOString(), end: new Date(Date.now() + 7 * 86_400_000).toISOString() };
+  for (const wanted of [crypto.randomUUID(), caseyEvent.calendar_id]) {
+    assert.equal((await tool(mine, 'calendar_list_events', { ...week, calendar_ids: [blairEvent.calendar_id, wanted] })).refused, 'CALENDAR_NOT_FOUND');
+    assert.equal((await tool(mine, 'calendar_list_tasks', { calendar_id: wanted })).refused, 'CALENDAR_NOT_FOUND');
+  }
+  assert.deepEqual((await tool(mine, 'calendar_list_events', { ...week, calendar_ids: [blairEvent.calendar_id] })).items.map((row: FixtureValue) => row.id), [blairEvent.id]);
 
   // An input outside a tool's schema is refused before anything runs, and what the schema offers is served.
   await pool.execute(`INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, to_addresses, folder, body_text, received_at)

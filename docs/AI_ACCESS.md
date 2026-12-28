@@ -106,9 +106,10 @@ The app reads UniHub's guide for agents when it connects (the MCP
 instructions) and each tool's description. A refused call is a tool error
 with a code, the reason, where it is changed (Settings › AI access, Settings
 › Pages and modules, or the administrator) and a sentence the app can pass to
-the person; nothing was read or changed. An item the person
-does not have is refused as one that does not exist (`NOT_FOUND`, or the kind's own
-code such as `CONTACT_NOT_FOUND`), whether it is another person's or nobody's.
+the person; nothing was read or changed. An item, a mail account or a calendar
+the person does not have is refused as one that does not exist
+(`NOT_FOUND`, or the kind's own code such as `CONTACT_NOT_FOUND`), whether it is
+another person's or nobody's.
 
 An input outside a tool's schema is refused before anything runs: a number
 outside its limits, an unknown choice, a text that is too long. So is what a

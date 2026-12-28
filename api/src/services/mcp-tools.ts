@@ -1,12 +1,14 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { RowDataPacket } from 'mysql2/promise';
 import type { RouteTable } from '../http/route';
 import type { RouteRequest, RouteResponse } from '../types';
 import type { AiCaller, AiModule } from './ai-access';
 
+import { db } from '../state';
 import { DEFAULT_BODY_LIMIT, routePolicies } from '../http/route';
-import { badRequest, forbidden } from '../http/errors';
+import { badRequest, forbidden, notFound } from '../http/errors';
 import { assertAllowed, policyForEveryone } from './settings';
 import { ensureDefaultLocalCalendarForUser, listCalendars, parseDatetimeToMillis } from './calendar';
 import { textOf } from './html-text';
@@ -101,6 +103,17 @@ function assertTimes(args: Args, first: string, last: string) {
   });
   if (from !== null && to !== null && to < from) throw invalidInput(`${last} is before ${first}.`);
 }
+// A list filtered by an account or a calendar the person does not have is refused: an empty answer would read as "nothing there".
+async function assertAccount(args: Args, { caller }: Context) {
+  if (args.account_id === undefined) return;
+  const [[account]] = await db.execute<RowDataPacket[]>('SELECT id FROM mail_accounts WHERE id = ? AND user_id = ?', [args.account_id as string, caller.userId]);
+  if (!account) throw notFound('NOT_FOUND', 'Account not found');
+}
+async function assertCalendars(wanted: unknown[], { caller }: Context) {
+  if (!wanted.length) return;
+  const reached = new Set((await listCalendars(caller.userId, { create: false })).map(calendar => calendar.id));
+  if (!wanted.every(id => reached.has(id as string))) throw notFound('CALENDAR_NOT_FOUND', 'Calendar not found');
+}
 async function assertCanSend() {
   // The tool says so before the send; mail-send.ts and meeting-invitations.ts refuse it again at the moment of sending.
   if ((await policyForEveryone('ai.outgoing')).everyone.value === 'drafts') {
@@ -135,14 +148,18 @@ const TOOLS: Tool[] = [
     run: async (_args, { route }) => ({ accounts: ((await route('GET /api/mail/accounts')).accounts as unknown[]).map(row => pick(row, ['id', 'email_address', 'display_name', 'provider', 'sync_mode', 'is_active', 'unread_count'])) }) },
   { name: 'mail_list_folders', title: 'List mail folders', module: 'mail', need: 'read', input: object({ account_id: id('mail account') }),
     description: 'The mail folders, with their counts. A folder\'s slug is what mail_search_messages and mail_move take.',
-    run: async (args, { route }) => ({ folders: ((await route('GET /api/mail/folders', { query: { account_id: args.account_id } })).folders as unknown[])
-      .map(row => pick(row, ['slug', 'display_name', 'mail_account_id', 'is_system', 'selectable', 'total_count', 'unread_count'])) }) },
+    run: async (args, context) => {
+      await assertAccount(args, context);
+      return { folders: ((await context.route('GET /api/mail/folders', { query: { account_id: args.account_id } })).folders as unknown[])
+        .map(row => pick(row, ['slug', 'display_name', 'mail_account_id', 'is_system', 'selectable', 'total_count', 'unread_count'])) };
+    } },
   { name: 'mail_search_messages', title: 'List or search mail', module: 'mail', need: 'read',
     input: object({ folder: str('A folder slug (inbox, sent, drafts, archive, trash, or one from mail_list_folders).'), account_id: id('mail account'),
       search: str('Words to look for in the sender, subject and text.', { maxLength: 200 }), unread_only: bool('Only unread messages.'), starred_only: bool('Only starred messages.'), ...PAGE }),
     description: 'Messages, newest first, with sender, subject and flags but not their text: read one with mail_read_message.',
-    run: async (args, { route }) => {
-      const answer = await route('GET /api/mail/emails', { query: { folder: args.folder, account_id: args.account_id, search: args.search, limit: args.limit ?? 50, offset: args.offset,
+    run: async (args, context) => {
+      await assertAccount(args, context);
+      const answer = await context.route('GET /api/mail/emails', { query: { folder: args.folder, account_id: args.account_id, search: args.search, limit: args.limit ?? 50, offset: args.offset,
         include_count: 'false', ...(args.unread_only ? { is_read: 'false' } : {}), ...(args.starred_only ? { is_starred: 'true' } : {}) } });
       return { messages: (answer.emails as unknown[]).map(row => pick(row, LISTED_MAIL)), has_more: !!(answer.pagination as Json)?.hasMore };
     } },
@@ -269,16 +286,18 @@ const TOOLS: Tool[] = [
     input: object({ start: str('From this time (ISO 8601).'), end: str('Until this time (ISO 8601).'), calendar_ids: { type: 'array', items: id('calendar'), maxItems: 100, description: 'Only these calendars.' },
       include_tasks: bool('Dated tasks too.') }, ['start', 'end']),
     description: 'Events (and, if asked, dated tasks) between two times, from the person\'s calendars and the ones shared with them. Repeating events come as their dates.',
-    run: async (args, { route }) => {
+    run: async (args, context) => {
       assertTimes(args, 'start', 'end');
-      return { items: ((await route('GET /api/calendar/events', { query: { range_start: args.start, range_end: args.end,
+      await assertCalendars(Array.isArray(args.calendar_ids) ? args.calendar_ids : [], context);
+      return { items: ((await context.route('GET /api/calendar/events', { query: { range_start: args.start, range_end: args.end,
         calendar_ids: Array.isArray(args.calendar_ids) ? args.calendar_ids.join(',') : undefined, include_todos: args.include_tasks ? 'true' : undefined } })).events as unknown[]).map(item) };
     } },
   { name: 'calendar_list_tasks', title: 'List tasks', module: 'calendar', need: 'read',
     input: object({ calendar_id: id('task list'), include_done: bool('Done and cancelled tasks too.') }),
     description: 'The tasks ToDo shows: those of every calendar whose in_todo is true, with their status and assignee.',
-    run: async (args, { route }) => {
-      const events = (await route('GET /api/calendar/events', { query: { include_todos: 'true', respect_auto_todo: 'true', include_done: args.include_done ? 'true' : 'false',
+    run: async (args, context) => {
+      await assertCalendars(args.calendar_id === undefined ? [] : [args.calendar_id], context);
+      const events = (await context.route('GET /api/calendar/events', { query: { include_todos: 'true', respect_auto_todo: 'true', include_done: args.include_done ? 'true' : 'false',
         calendar_ids: args.calendar_id } })).events as Json[];
       const tasks = events.filter(event => event.is_todo_only || event.todo_status != null);
       return { tasks: tasks.slice(0, 500).map(item), ...(tasks.length > 500 ? { truncated: true } : {}) };
