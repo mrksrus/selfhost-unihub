@@ -214,6 +214,7 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.equal(refusalOf(await listCalendars(access)), null);
   assert.equal((await policies({ 'ai.access': 'off' })).status, 200);
   assert.equal(refusalOf(await listCalendars(access)), 'AI_ACCESS_OFF');
+  assert.deepEqual((await mcp(access, 'tools/list')).body.result.tools, [], 'no tool is offered meanwhile');
   assert.equal((await call('GET', '/.well-known/oauth-authorization-server')).status, 404);
   assert.equal((await policies({ 'ai.access': 'on' }, { ai_origin: origin })).status, 200);
   assert.equal(refusalOf(await listCalendars(access)), null);

@@ -196,7 +196,7 @@ A connection ends:
 - at an instance restore, which brings back no connection.
 
 Turning AI access off revokes nothing: every call is refused while it is
-off, and the connections work again when it is turned back on, unless they
+off and the list of tools is empty, and the connections work again when it is turned back on, unless they
 ended meanwhile. Revoked and expired connections are deleted after 30 days,
 and so are registered apps that never connected.
 

@@ -7,7 +7,7 @@ import { McpServer, WebStandardStreamableHTTPServerTransport, createMcpHandler, 
 import packageJson = require('../../package.json');
 import { log } from '../log';
 import { asCaller } from './caller-proof';
-import { toolRefusal } from './ai-access';
+import { aiOrigin, toolRefusal } from './ai-access';
 import { buildAdminServer } from './mcp-admin';
 import { AUDIO_TOOL, TOOLS, recordingAudio, routeCaller } from './mcp-tools';
 
@@ -52,8 +52,7 @@ async function run(caller: AiCaller, module: AiModule, need: 'read' | 'read_writ
   }
 }
 
-function buildServer(caller: AiCaller, original: IncomingMessage) {
-  if (caller.kind === 'admin') return buildAdminServer(caller);
+function buildPersonalServer(caller: AiCaller, original: IncomingMessage) {
   const server = new McpServer({ name: 'UniHub', version: packageJson.version }, { instructions: INSTRUCTIONS });
   const context = (module: AiModule) => ({ caller, route: routeCaller(caller, original, module) });
   for (const tool of TOOLS) {
@@ -73,9 +72,17 @@ function buildServer(caller: AiCaller, original: IncomingMessage) {
   return server;
 }
 
-const callerOf = (authInfo: { extra?: Record<string, unknown> } | undefined) => authInfo?.extra as { caller: AiCaller; req: IncomingMessage };
+interface Asked { caller: AiCaller; req: IncomingMessage; on: boolean }
+function buildServer({ caller, req, on }: Asked) {
+  const server = caller.kind === 'admin' ? buildAdminServer(caller) : buildPersonalServer(caller, req);
+  // While AI access is off no tool is offered; a call still gets the refusal with its reason.
+  if (!on) server.server.setRequestHandler('tools/list', () => ({ tools: [] }));
+  return server;
+}
+
+const callerOf = (authInfo: { extra?: Record<string, unknown> } | undefined) => authInfo?.extra as unknown as Asked;
 // The 2026-07-28 revision; the 2025 revisions go through the stateless transport below, also as plain JSON.
-const modern = createMcpHandler(context => { const { caller, req } = callerOf(context.authInfo); return buildServer(caller, req); }, { legacy: 'reject', responseMode: 'json', logger: {},
+const modern = createMcpHandler(context => buildServer(callerOf(context.authInfo)), { legacy: 'reject', responseMode: 'json', logger: {},
   onerror: error => log.debug('AI', 'An MCP request was refused', { error: error.message }) });
 // Methods that only answer as a stream: refused, as no stream may outlive a revocation.
 const STREAMING = new Set(['subscriptions/listen', 'events/stream']);
@@ -94,10 +101,11 @@ async function serveMcp(req: IncomingMessage, res: ServerResponse, caller: AiCal
     if (typeof value === 'string') headers.set(name, value);
   }
   const request = new Request('http://unihub.invalid/api/mcp', { method: 'POST', headers, body: JSON.stringify(body) });
-  const authInfo = { token: '', clientId: caller.connectionId, scopes: [], extra: { caller, req } };
+  const asked: Asked = { caller, req, on: await aiOrigin() !== null };
+  const authInfo = { token: '', clientId: caller.connectionId, scopes: [], extra: { ...asked } };
   let response: Response;
   if (await isLegacyRequest(request, body)) {
-    const server = buildServer(caller, req);
+    const server = buildServer(asked);
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);
     try {
