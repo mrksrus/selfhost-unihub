@@ -350,7 +350,8 @@ release's image from the registry, the image under test by digest, MariaDB
    there and recorded, the administrator's page counts it, and "Remove old
    personal backups" with the administrator's password removes it and no
    other file. An export completes, opens in 7-Zip with its password and
-   holds no stored password.
+   holds no stored password. The upgrade leaves the administrator no
+   security finding and no notice under Backups or Server.
 5. From 0.28.0, the earlier release also ran with the instance backup set up
    as before 0.42 (`INSTANCE_BACKUP_DIR` and a key file) and made a backup,
    copied off before the upgrade. The upgraded installation is removed; a

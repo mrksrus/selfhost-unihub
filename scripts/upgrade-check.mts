@@ -32,6 +32,7 @@
 //  4. The personal backup's file is still there and recorded; the
 //     administrator's "Remove old personal backups" removes it and no other
 //     file. An export completes, opens in 7-Zip and holds no stored password.
+//     The upgrade leaves no security finding and no notice for the administrator.
 //  5. The earlier release's instance backup restores into a new candidate
 //     installation (its ENCRYPTION_KEY, as a backup without keys needs)
 //     through the first run; everything reads as before, and the restored
@@ -257,6 +258,7 @@ try {
 
   // 3. The candidate on the same database, storage and keys.
   await step(`Upgrade ${from} to the candidate`, () => installation.upgrade(candidateImage));
+  const upgradedAt = Date.now();
   const afterSteps = JSON.parse(installation.exec(helper('upgrade-inspect.cts'))) as { applied: number[]; latestApplied: number; latestKnown: number; inventory: string };
   assert.equal(afterSteps.latestApplied, afterSteps.latestKnown, `Every upgrade step ran: ${JSON.stringify(afterSteps.applied)}`);
   assert.equal(afterSteps.inventory, 'passed', 'The data inventory check passes on the upgraded database');
@@ -325,6 +327,24 @@ try {
       for (const secret of [mail.sync.password, mail.download.password, dav.password, admin.password]) assert.equal(content.includes(Buffer.from(secret)), false, `${file} holds no stored password`);
     }
     evidence.export = { files: names.length };
+  });
+  await step('The upgrade leaves the administrator no finding to review and no notice', async () => {
+    // The security rules run every 30 seconds: a finding the upgrade makes is there after one pass.
+    await sleep(Math.max(0, upgradedAt + 40000 - Date.now()));
+    const findings = await owner.json<{ open: Row[]; unacknowledged: number }>('GET', '/api/admin/security/findings');
+    const { security } = await owner.json<{ security: { findings: number; new_sign_ins: { count: number } } }>('GET', '/api/start');
+    const backups = await owner.json<Row>('GET', '/api/admin/instance-backup');
+    const server = await owner.json<Row>('GET', '/api/admin/settings/signup-mode');
+    assert.deepEqual({
+      findings: findings.open, unacknowledged: findings.unacknowledged, bell: security.findings, new_sign_ins: security.new_sign_ins.count,
+      backups_on: backups.enabled, backup_folder: [backups.destination_problem, backups.destination_warning], last_restore: backups.last_restore,
+      old_chat_backups: (backups.kept as Row).legacy, short_keys: server.short_keys, calls_relay_leftover: server.calls_relay_leftover, key_shown: backups.key_shown,
+    }, {
+      findings: [], unacknowledged: 0, bell: 0, new_sign_ins: 0, backups_on: true, backup_folder: [null, null], last_restore: null,
+      old_chat_backups: 0, short_keys: [], calls_relay_leftover: false,
+      // By design: a release without the instance backup (before 0.28.0) gets a new key, and "Save the backup key" stays until it was shown.
+      key_shown: !!oldInstanceBackup,
+    });
   });
   if (oldInstanceBackup) await step(`The ${from} instance backup restores into a new candidate installation through its first run`, async () => {
     // Gone first, so every sign-in at the providers below is the restored installation's.
