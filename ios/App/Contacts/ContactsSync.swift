@@ -411,10 +411,10 @@ final class ContactsSync {
         // Cards UniHub wrote: merged, or gone from the phone when gone from UniHub.
         for (key, cards) in phone.marked {
             // Two cards of one contact (written by two iPhones at once, say): one stays.
-            for extra in cards.dropFirst() { try execute(pass) { $0.delete(extra.mutableCopy() as! CNMutableContact) } }
+            for extra in cards.dropFirst() { try takeOff(extra, pass) }
             if cards.count > 1 { pass.person.links[key] = nil }
             guard let remote = pass.remote[key] else {
-                try execute(pass) { $0.delete(cards[0].mutableCopy() as! CNMutableContact) }
+                try takeOff(cards[0], pass)
                 pass.person.links[key] = nil
                 continue
             }
@@ -498,7 +498,8 @@ final class ContactsSync {
             now = written
             pass.remote[remote.key] = written
         }
-        pass.person.links[remote.key] = ContactLink(phone: merged.phone, server: now.card.withoutIds(), phonePhoto: base?.phonePhoto ?? "", serverPhoto: base?.serverPhoto ?? "")
+        pass.person.links[remote.key] = ContactLink(phone: merged.phone, server: now.card.withoutIds(), phonePhoto: base?.phonePhoto ?? "", serverPhoto: base?.serverPhoto ?? "",
+                                                     photoComing: base?.photoComing)
         if writesServer { keep(pass) }
     }
 
@@ -537,6 +538,11 @@ final class ContactsSync {
         guard !ids.isEmpty else { return }
         var held: [String: String] = [:]
         try photoCards(ids) { held[$0.identifier] = ContactPhone.photoIdentity($0.imageData) }
+        // Known before the first one is on its card, which would else look like the person's own picture.
+        for key in pass.cards.keys where pass.person.links[key]?.phonePhoto == "" && pass.remote[key]?.photo.isEmpty == false {
+            pass.person.links[key]?.photoComing = true
+        }
+        keep(pass)
         for (key, id) in pass.cards {
             guard var link = pass.person.links[key], let remote = pass.remote[key] else { continue }
             let phone = held[id] ?? ""
@@ -572,6 +578,7 @@ final class ContactsSync {
                     pass.remote[key] = now
                 }
             }
+            link.photoComing = nil
             pass.person.links[key] = link
             // A picture sent is kept at once; one fetched and lost is only fetched again.
             if step == .upload { keep(pass) }
@@ -599,6 +606,39 @@ final class ContactsSync {
         try store.execute(request)
     }
 
+    /// One of this sync's cards goes from the phone.
+    private func takeOff(_ contact: CNContact, _ pass: Pass) throws {
+        guard scope.isCurrent(pass.token) else { throw AppSession.Failure.stale }
+        try store.execute(Self.release([contact], pass.scope, pass.person.links, store: store))
+    }
+
+    /// Deletes UniHub's cards. One that also holds something UniHub did not write stays: without the marker and
+    /// outside the group it is the person's own, and nothing sends it to UniHub.
+    private static func release(_ cards: [CNContact], _ who: String, _ links: [String: ContactLink], store: CNContactStore) throws -> CNSaveRequest {
+        let request = CNSaveRequest()
+        var kept = Set<String>()
+        for contact in cards {
+            let card = contact.mutableCopy() as! CNMutableContact
+            if ContactPhone.holdsOwn(contact, ContactPhone.keys(contact, scope: who).compactMap { links[$0] }) {
+                ContactPhone.unmark(card)
+                request.update(card)
+                kept.insert(contact.identifier)
+            } else {
+                request.delete(card)
+            }
+        }
+        guard !kept.isEmpty else { return request }
+        for group in try store.groups(matching: nil) where group.name == groupName {
+            let members = CNContactFetchRequest(keysToFetch: [CNContactIdentifierKey as CNKeyDescriptor])
+            members.predicate = CNContact.predicateForContactsInGroup(withIdentifier: group.identifier)
+            members.unifyResults = false
+            try store.enumerateContacts(with: members) { contact, _ in
+                if kept.contains(contact.identifier) { request.removeMember(contact, from: group) }
+            }
+        }
+        return request
+    }
+
     private func group(_ id: String) throws -> CNGroup {
         guard let group = try store.groups(matching: CNGroup.predicateForGroups(withIdentifiers: [id])).first else { throw Unexpected() }
         return group
@@ -610,14 +650,17 @@ final class ContactsSync {
         write()
     }
 
-    /// Deletes one person's UniHub cards from the phone, in every account (a former default's too, and after a
+    /// Takes one person's UniHub cards off the phone (`release`), in every account (a former default's too, and after a
     /// reinstall), never anything in UniHub. Throws while any is left.
     private static func remove(_ who: String, from saved: inout Saved, store: CNContactStore) throws {
-        let cards = try markedCards(scope: who, container: nil, store: store)
-        if !cards.isEmpty {
-            let request = CNSaveRequest()
-            cards.forEach { request.delete($0.mutableCopy() as! CNMutableContact) }
-            try store.execute(request)
+        let ids = try markedCards(scope: who, container: nil, store: store).map(\.identifier)
+        if !ids.isEmpty {
+            let request = CNContactFetchRequest(keysToFetch: ContactPhone.fetchKeys)
+            request.predicate = CNContact.predicateForContacts(withIdentifiers: ids)
+            request.unifyResults = false
+            var cards: [CNContact] = []
+            try store.enumerateContacts(with: request) { contact, _ in cards.append(contact) }
+            try store.execute(release(cards, who, saved.people[who]?.links ?? [:], store: store))
             guard try markedCards(scope: who, container: nil, store: store).isEmpty else { throw Unexpected() }
         }
         saved.people[who]?.links = [:]
@@ -651,6 +694,8 @@ final class ContactsSync {
         var server: ContactCard
         var phonePhoto = ""
         var serverPhoto = ""
+        /// UniHub's picture is on its way to a card that had none.
+        var photoComing: Bool?
     }
 
     struct Person: Codable {

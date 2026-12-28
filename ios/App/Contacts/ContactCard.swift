@@ -80,6 +80,19 @@ struct ContactCard: Codable, Equatable {
         }
     }
 
+    /// Whether this card holds something none of `written` does: a field filled in otherwise, or another value.
+    func holdsMore(than written: [ContactCard]) -> Bool {
+        let texts: [KeyPath<ContactCard, String>] = [\.given, \.family, \.middle, \.prefix, \.suffix, \.organization, \.department, \.title]
+        func trimmed(_ card: ContactCard, _ text: KeyPath<ContactCard, String>) -> String { card[keyPath: text].trimmingCharacters(in: .whitespacesAndNewlines) }
+        if texts.contains(where: { text in !trimmed(self, text).isEmpty && !written.contains { trimmed($0, text) == trimmed(self, text) } }) { return true }
+        if birthday != nil && !written.contains(where: { $0.birthday == birthday }) { return true }
+        if anniversary != nil && !written.contains(where: { $0.anniversary == anniversary }) { return true }
+        return ValueKind.allCases.contains { kind in
+            let known = Set(written.flatMap { $0[kind] }.map { kind.key($0.value) })
+            return self[kind].contains { !known.contains(kind.key($0.value)) }
+        }
+    }
+
     private struct Labelled: Hashable {
         let key: String
         let labelling: Value.Labelling

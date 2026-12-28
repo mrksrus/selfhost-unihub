@@ -255,6 +255,26 @@ final class ContactCardTests: XCTestCase {
         XCTAssertTrue(contact.dates.contains { $0.label == "Graduation" })
     }
 
+    func testWhatACardHoldsBeyondWhatUniHubWrote() {
+        XCTAssertFalse(adaOnPhone.holdsMore(than: [adaOnPhone]))
+        // Written otherwise, relabelled or emptied is not more.
+        var card = adaOnPhone
+        card.phones = [Value("+1 555 0100", "home")]
+        card.title = ""
+        XCTAssertFalse(card.holdsMore(than: [adaOnPhone]))
+        let changes: [(inout ContactCard) -> Void] = [
+            { $0.phones.append(Value("+15550101", "mobile")) }, { $0.emails[0] = Value("own@example.com", "work") }, { $0.title = "Pilot" },
+            { $0.nicknames = [Value("Addie")] }, { $0.birthday = PartialDate(year: nil, month: 12, day: 10) },
+        ]
+        for change in changes {
+            var more = adaOnPhone
+            change(&more)
+            XCTAssertTrue(more.holdsMore(than: [adaOnPhone]))
+            // Two of UniHub's cards merged into one hold nothing of the person's own.
+            XCTAssertFalse(more.holdsMore(than: [adaOnPhone, more]))
+        }
+    }
+
     func testIOSLabelsAreUniHubsLabels() {
         XCTAssertEqual(ContactPhone.label(CNLabelPhoneNumberMobile, .phone).0, "mobile")
         XCTAssertEqual(ContactPhone.label(CNLabelHome, .email).0, "home")
