@@ -84,6 +84,7 @@ final class AppSession {
             if !cookies.isEmpty {
                 pending = (token, sent, cookies)
                 await applyPending()
+                guard scope.isCurrent(token) else { throw Failure.stale }
             }
         }
         return Answer(status: http.statusCode, body: data)

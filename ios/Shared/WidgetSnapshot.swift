@@ -151,8 +151,13 @@ extension WidgetSnapshot {
     /// The ToDo widget shows the server's due words ("Today", "Tomorrow"), so it is old from the next midnight.
     func staleFrom(_ kind: WidgetKind) -> Date {
         let dayOld = generatedAt.addingTimeInterval(Self.staleAfter)
-        guard kind == .tasks, let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: generatedAt)) else { return dayOld }
+        guard kind == .tasks, let midnight = dayStart(1, after: generatedAt) else { return dayOld }
         return min(midnight, dayOld)
+    }
+
+    /// When the day `days` after `date`'s begins: at one o'clock where the clocks skip midnight, and only then.
+    private func dayStart(_ days: Int, after date: Date) -> Date? {
+        calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: date)).map(calendar.startOfDay)
     }
 
     func isStale(_ kind: WidgetKind, at now: Date) -> Bool { now >= staleFrom(kind) }
@@ -169,7 +174,7 @@ extension WidgetSnapshot {
         let start = shown(event.start, allDay: event.allDay), end = shown(event.end, allDay: event.allDay)
         guard event.allDay else { return (start, end) }
         // An all-day event lasts to the end of its day at least, however its end is stored.
-        let dayEnd = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: start)) ?? end
+        let dayEnd = dayStart(1, after: start) ?? end
         return (start, max(end, dayEnd))
     }
 
@@ -242,9 +247,8 @@ extension WidgetSnapshot {
         var dates: Set<Date> = [staleFrom(kind)]
         if kind == .calendar && state == .ready {
             for event in events { dates.insert(span(event).end) }
-            let today = calendar.startOfDay(for: now)
             for days in 1...15 {
-                if let midnight = calendar.date(byAdding: .day, value: days, to: today) { dates.insert(midnight) }
+                if let midnight = dayStart(days, after: now) { dates.insert(midnight) }
             }
         }
         return [now] + dates.filter { $0 > now }.sorted()

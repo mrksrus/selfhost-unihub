@@ -8,15 +8,24 @@ import WidgetKit
 @MainActor
 enum WidgetData {
     private static var ticking: Set<String> = []
+    // Two requests may overlap: an older one's answer never replaces a newer one's.
+    private static var asked = 0
+    private static var shownAnswer = 0
 
-    static func refresh(_ server: ContactsServer, store: WidgetStore = .shared, tickFailed: Bool = false) async {
+    /// `failedTick`: the task whose tick got no yes from the server.
+    static func refresh(_ server: ContactsServer, store: WidgetStore = .shared, failedTick: String? = nil) async {
         guard store.folder != nil else { return }
+        asked += 1
+        let mine = asked
         let zone = TimeZone.current.identifier.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "UTC"
         if let answer = try? await server.request("GET", "/api/widgets?tz=\(zone)", body: nil, type: "application/json"),
            var snapshot = WidgetSnapshot(status: answer.status, body: answer.body) {
-            snapshot.tickFailed = tickFailed
+            guard mine > shownAnswer else { return }
+            shownAnswer = mine
+            // Off the list by now: it was done, only the answer to the tick was lost.
+            snapshot.tickFailed = snapshot.tasks.contains { $0.id == failedTick }
             store.write(snapshot)
-        } else if tickFailed, var shown = store.read() {
+        } else if failedTick != nil, var shown = store.read() {
             // No new answer (no connection, a server error): what is shown stays and says that the tick failed.
             shown.tickFailed = true
             store.write(shown)
@@ -62,7 +71,7 @@ enum WidgetData {
             shown.openTasks = max(0, shown.openTasks - 1)
             store.write(shown)
         }
-        await refresh(server, store: store, tickFailed: !done)
+        await refresh(server, store: store, failedTick: done ? nil : id)
     }
 
     static func tick(_ id: String) async {
@@ -73,8 +82,7 @@ enum WidgetData {
         if let open = AppController.current?.session { return open }
         // iOS started the app for the tick, without a window: the stored server and the web view's cookies.
         guard let server = Storage.server, Storage.appMode else { return nil }
-        let scope = SessionScope()
-        scope.onEveryEnd { clear() }
-        return AppSession(server: server, scope: scope, cookieStore: WKWebsiteDataStore.default().httpCookieStore)
+        SessionScope.app.onEnd { clear() }
+        return AppSession(server: server, scope: .app, cookieStore: WKWebsiteDataStore.default().httpCookieStore)
     }
 }

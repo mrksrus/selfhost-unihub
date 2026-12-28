@@ -9,6 +9,9 @@ final class SessionScope {
         fileprivate let generation: Int
     }
 
+    /// The app's one session: of its window, and of a widget's tick iOS starts it for without one.
+    static let app = SessionScope()
+
     private var generation = 0
     private var cleanups: [() -> Void] = []
     private var everyEnd: [() -> Void] = []
