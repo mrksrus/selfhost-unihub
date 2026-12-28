@@ -198,6 +198,40 @@ test.describe('the page itself never scrolls', () => {
     // The lists start under the last page, so this window has about 290 px for them before any scrolling.
     expect(shown).toBeGreaterThanOrEqual(280);
   });
+
+  // Focusing an invisible input that is placed outside its scrolling area once scrolled the whole app out of the window: a black page.
+  const SETTINGS = ['account', 'security', 'ai-access', 'notifications', 'appearance', 'app-lock', 'offline', 'pages', 'mail', 'mail-rules', 'chat', 'calendar', 'export', 'bin', 'delete'].map(section => `/settings?section=${section}`);
+  const ADMIN = ['users', 'groups', 'address-books', 'calendars', 'settings', 'policies', 'backups', 'microsoft', 'google', 'server-mail', 'smime', 'security', 'security?tab=networks', 'logs'].map(page => `/admin/${page}`);
+  test.describe('as an administrator', () => {
+    test.use({ admin: true });
+
+    for (const [name, paths] of [['Settings', SETTINGS], ['Admin', ADMIN]] as const) test(`focus on any control of ${name} brings it into view and leaves the app in place`, async ({ page, open, api }) => {
+      test.setTimeout(300_000);
+      await page.route('**/api/admin/policies', route => {
+        const answer = api.handle(new URL(route.request().url()), 'GET', null).body as { policies: Record<string, object> };
+        const outgoing = { value: 'notice', default: 'notice', source: 'default', values: ['notice', 'drafts', 'unmarked'], effect: null };
+        return route.fulfill({ json: { ...answer, policies: { ...answer.policies, 'ai.outgoing': outgoing } } });
+      });
+      for (const path of paths) {
+        await open(path);
+        if (path === '/admin/policies') await page.getByText('Let assistants send without UniHub adding a notice.').click();
+        const problems = await page.evaluate(() => {
+          const frame = document.querySelector('main')!.parentElement!;
+          return [...document.querySelectorAll<HTMLElement>('main :is(a[href], button, input, select, textarea, [tabindex])')].flatMap(control => {
+            control.focus();
+            if (document.activeElement !== control) return [];
+            const box = control.getBoundingClientRect(), moved = frame.scrollTop + document.scrollingElement!.scrollTop;
+            frame.scrollTop = 0;
+            const seen = box.bottom > 0 && box.top < innerHeight;
+            return moved || !seen ? [`${control.id || control.getAttribute('aria-label') || control.textContent}: the app moved by ${moved}, the control stands at ${Math.round(box.top)}`] : [];
+          });
+        });
+        expect(problems, path).toEqual([]);
+      }
+      // Some sections ask for data no picture needs; they show their error there, which is as good for this.
+      api.unhandled.length = 0;
+    });
+  });
 });
 
 test.describe('P-12 keyboard focus is visible and follows the page', () => {

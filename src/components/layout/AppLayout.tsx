@@ -65,7 +65,7 @@ function TwoFactorGate({ children }: { children: ReactNode }) {
   const prompt = useTwoFactorPrompt();
   if (!prompt) return children;
   return (
-    <div className="h-dvh overflow-hidden bg-background">
+    <div className="h-dvh overflow-clip bg-background">
       <PreferenceAccent />
       {prompt}
       <PolicyNoticeDialog />
@@ -113,7 +113,7 @@ const AppLayout = () => {
   if (loading) return <StartingScreen />;
 
   const page = <PageErrorBoundary at={key}><Outlet /></PageErrorBoundary>;
-  if (alone) return <div className="h-dvh overflow-hidden bg-background pt-[env(safe-area-inset-top,0px)]">{page}</div>;
+  if (alone) return <div className="h-dvh overflow-clip bg-background pt-[env(safe-area-inset-top,0px)]">{page}</div>;
 
   if (!user) {
     // An email link's composer and a waiting share (src/pages/SharePage.tsx) open once signed in.
@@ -128,7 +128,7 @@ const AppLayout = () => {
   // screen. The data rules notice opens over the set-up prompt first.
   if (lock.locked('app')) {
     return (
-      <div className="h-dvh overflow-hidden bg-background">
+      <div className="h-dvh overflow-clip bg-background">
         <PreferenceAccent />
         {lock.status === 'setup' ? <><AppLockRequiredPrompt area="app" variant="page" /><PolicyNoticeDialog /></> : <LockScreen area="app" variant="page" />}
         {/* A call rings and can be answered over the lock screen; it shows only the call. */}
@@ -147,7 +147,7 @@ const AppLayout = () => {
     <TwoFactorGate>
     <SidebarContext.Provider value={sidebar}>
     {/* relative: screen-reader-only labels (position: absolute) in a page's scrolling panel stay clipped here instead of lengthening the document. */}
-    <div className="relative flex h-dvh overflow-hidden bg-background">
+    <div className="relative flex h-dvh overflow-clip bg-background">
       <PreferenceAccent />
       <div className="hidden md:block">
         <AppSidebar folded={folded} onFold={setFolded} slotRef={setSlot} />

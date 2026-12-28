@@ -6,6 +6,14 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.49.5 Black page in Admin
+
+One fix for the pages. No database upgrade.
+
+- Choosing whether AI assistants may send mail (**Admin › Policies**) no longer
+  turns the page black. The same could happen with the file pickers of
+  **Admin › S/MIME**. No page can move out of the window this way any more.
+
 ## 0.49.4 German and wording
 
 German texts, cut-off labels and wording. No database upgrade.
