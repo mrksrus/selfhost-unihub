@@ -677,6 +677,13 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.deepEqual(await tasksOf(), [['Buy seeds', 'Water', 'Weed', 'Rake', 'Mow'], false]);
   assert.deepEqual(await tasksOf({ limit: 2, offset: 2 }), [['Weed', 'Rake'], true]);
   assert.deepEqual(await tasksOf({ include_done: true }), [['Buy seeds', 'Water', 'Weed', 'Rake', 'Mow', 'Dig'], false]);
+  // A task without a date gets one with both times.
+  const seeds = (await tool(mine, 'calendar_list_tasks', { calendar_id: garden, limit: 1 })).tasks[0].id as string;
+  assert.equal((await tool(mine, 'calendar_update_item', { id: seeds, start_time: at(4) })).refused, 'AI_INPUT_INVALID');
+  assert.equal((await tool(mine, 'calendar_update_item', { id: seeds, title: 'Buy bulbs' })).event.is_todo_only, true);
+  const bulbs = (await tool(mine, 'calendar_update_item', { id: seeds, start_time: at(4), end_time: at(4.1) })).event;
+  assert.deepEqual([bulbs.is_todo_only, bulbs.start_time.slice(0, 19)], [false, at(4).slice(0, 19)]);
+  assert.equal((await tool(mine, 'calendar_create_item', { title: 'Nowhere', calendar_id: ids.stranger })).refused, 'CALENDAR_NOT_FOUND');
 
   // What ToDo does not show is given to nobody; what it shows without a calendar has a state.
   const appointment = await planted('Dentist', 1, { calendar_id: appointments });
