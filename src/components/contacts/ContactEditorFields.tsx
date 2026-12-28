@@ -103,7 +103,7 @@ const ADDRESS_PARTS: { key: keyof Omit<AddressDraft, 'key' | 'id' | 'label' | 'c
   { key: 'locality', label: t('City') },
   { key: 'region', label: t('Region') },
   { key: 'country', label: t('Country') },
-  { key: 'po_box', label: 'PO box' },
+  { key: 'po_box', label: t('PO box') },
 ];
 
 /** Structured postal addresses, each with a label and the preferred star. */

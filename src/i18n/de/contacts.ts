@@ -269,6 +269,7 @@ export default {
   'Other name': 'Anderer Name',
   'Outlook has fixed columns: three emails, fixed phone types, three addresses. Values beyond them go into Notes under "More from UniHub".': 'Outlook hat feste Spalten: drei E-Mail-Adressen, feste Telefonarten, drei Adressen. Weitere Werte kommen in die Notizen unter „More from UniHub“.',
   'PO Box {po_box}': 'Postfach {po_box}',
+  'PO box': 'Postfach',
   'Pager': 'Pager',
   'Parent': 'Elternteil',
   'Partner': 'Partner',

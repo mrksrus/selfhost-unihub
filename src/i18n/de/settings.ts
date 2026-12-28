@@ -376,6 +376,8 @@ export default {
   'Open the device mail app': 'Die E-Mail-App des Geräts öffnen',
   'Optional compose features': 'Optionale Funktionen beim Schreiben',
   'Original appearance': 'Ursprüngliches Aussehen',
+  'PIN changed': 'PIN geändert',
+  'PIN set': 'PIN festgelegt',
   'Pages': 'Seiten',
   'Pages and modules': 'Seiten und Module',
   'Pages, notifications and mails from UniHub.': 'Seiten, Benachrichtigungen und E-Mails von UniHub.',

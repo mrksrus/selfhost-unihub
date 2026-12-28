@@ -22,8 +22,6 @@ import ts from 'typescript';
 export const AREAS = ['shell', 'mail', 'calendar', 'todo', 'contacts', 'chat', 'recordings', 'settings', 'admin', 'security', 'organisation'];
 // Areas without German yet. It only shrinks; the release needs it empty.
 export const PENDING = new Set<string>();
-// Single texts without German yet, by their English. It only shrinks too.
-const KNOWN = new Set(['PIN changed', 'PIN set', 'PO box']);
 
 const AREA_RULES: [string, RegExp][] = [
   ['security', /^src\/(components\/security\/|pages\/AdminSecurity|lib\/security-api)/],
@@ -349,7 +347,7 @@ export function check(root: string, pending: Set<string> = PENDING) {
   for (const scan of tree.client) {
     problems.push(...scan.problems);
     if (pending.has(areaOf(scan.file))) continue;
-    for (const p of scan.places) if (!KNOWN.has(p.key)) problems.push(`${p.file}:${p.line}: text outside t(): ${quote(p.key)}`);
+    for (const p of scan.places) problems.push(`${p.file}:${p.line}: text outside t(): ${quote(p.key)}`);
     for (const line of scan.formats) problems.push(`${scan.file}:${line}: format dates and numbers with src/i18n/format.ts`);
   }
   const catalogues = clientCatalogues(root);

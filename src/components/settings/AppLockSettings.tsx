@@ -188,7 +188,7 @@ export default function AppLockSettings() {
 
       {setupDialog}
       <PinDialog open={pinDialog !== null} mode={pinDialog ?? 'set'} onOpenChange={open => { if (!open) setPinDialog(null); }}
-        onDone={() => toast({ title: pinDialog === 'change' ? 'PIN changed' : 'PIN set' })} />
+        onDone={() => toast({ title: pinDialog === 'change' ? t('PIN changed') : t('PIN set') })} />
       <UnlockDialog open={confirming !== null} action="confirm" title={t('Confirm it is you')} description={t('Weakening the app lock asks for the unlock first.')}
         onOpenChange={open => { if (!open) { setConfirming(null); setChoice(null); } }}
         onSuccess={() => { if (confirming) void save(confirming); setConfirming(null); }} />
