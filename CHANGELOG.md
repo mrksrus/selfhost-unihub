@@ -19,6 +19,8 @@ German texts, cut-off labels and wording. No database upgrade.
   your time zone and language instead of a raw timestamp, an all-day event
   shows no time, and a task without a date says "No date" instead of "ToDo".
   Screen readers announce the window as "Search" and its list in your language.
+- The highlighted row of Search, of a menu and of a selection list shows its
+  second line in a colour that can be read, in every look.
 
 ## 0.49.3 People, administration, backups and AI access
 

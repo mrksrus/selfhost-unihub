@@ -206,7 +206,7 @@ function RecipientInput({ compose, field, inputId, autoFocus, inline = false, ch
             <button
               key={suggestion.key}
               type="button"
-              className="flex w-full flex-col rounded-sm px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+              className="flex w-full flex-col rounded-sm px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground [&_.text-muted-foreground]:hover:text-accent-foreground"
               onMouseDown={(event) => {
                 event.preventDefault();
                 compose.replaceActiveRecipient(suggestion, field);
