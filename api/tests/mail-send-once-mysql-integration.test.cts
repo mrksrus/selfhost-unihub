@@ -22,6 +22,14 @@ test('a send with an Idempotency-Key goes out once: repeats get its result, a ru
   const deliver = async () => ({ success: true, messageId: `<${++sent}@example.test>` });
   const once = (clientKey: string | undefined, send: () => Promise<Record<string, unknown>> = deliver, userId = owner, request: unknown = message) =>
     sendOnce({ userId, clientKey, request }, send);
+  /** A send that has started and goes on until `finish()`. */
+  const running = async (clientKey: string, messageId: string) => {
+    let finish!: () => void, begun!: () => void;
+    const started = new Promise<void>(resolve => { begun = resolve; });
+    const result = once(clientKey, () => new Promise(resolve => { finish = () => resolve({ success: true, messageId }); begun(); }));
+    await Promise.race([started, result]);
+    return { result, finish };
+  };
 
   const first = await once('send-a');
   assert.deepEqual(await once('send-a'), first, 'a repeat gets the first result');
@@ -32,9 +40,7 @@ test('a send with an Idempotency-Key goes out once: repeats get its result, a ru
   assert.equal(sent, 2, 'keys are per user');
 
   // A second click while the first send is still running is refused.
-  let finish!: () => void;
-  const slow = once('send-b', () => new Promise(resolve => { finish = () => resolve({ success: true, messageId: '<slow@example.test>' }); }));
-  await new Promise(resolve => setTimeout(resolve, 50));
+  const { result: slow, finish } = await running('send-b', '<slow@example.test>');
   await assert.rejects(once('send-b'), (error: FixtureValue) => error.status === 409 && error.code === 'SEND_IN_PROGRESS');
   finish();
   assert.equal((await slow).messageId, '<slow@example.test>');
@@ -77,9 +83,7 @@ test('a send with an Idempotency-Key goes out once: repeats get its result, a ru
   assert.equal((typeof settled.response_json === 'string' ? JSON.parse(settled.response_json) : settled.response_json).send_pending, true);
   assert.equal(sent, 5);
   // A send running in this process longer than that is still in progress.
-  let finishLong!: () => void;
-  const long = once('send-f', () => new Promise(resolve => { finishLong = () => resolve({ success: true, messageId: '<long@example.test>' }); }));
-  await new Promise(resolve => setTimeout(resolve, 50));
+  const { result: long, finish: finishLong } = await running('send-f', '<long@example.test>');
   await pool.execute("UPDATE mail_command_receipts SET updated_at = UTC_TIMESTAMP() - INTERVAL 10 MINUTE WHERE user_id = ? AND client_key = 'send-f'", [owner]);
   await assert.rejects(once('send-f'), (error: FixtureValue) => error.code === 'SEND_IN_PROGRESS');
   finishLong();
