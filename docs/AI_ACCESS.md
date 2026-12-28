@@ -117,9 +117,9 @@ An input outside a tool's schema is refused before anything runs: a number
 outside its limits, an unknown choice, a text that is too long. So is what a
 schema cannot say (`AI_INPUT_INVALID`): a time that is not ISO 8601 or on a day
 that does not exist, an end before its start, only one of the two times of a new
-item, a call to mark a message that names neither read nor
+item, a task with guests, a call to mark a message that names neither read nor
 starred, and a change of a draft without its text (`body`), which would empty it;
-other fields left out stay as they are. Lists of mail and contacts come in
+other fields left out stay as they are. Lists of mail, contacts and tasks come in
 pages of at most 200 and say in `has_more` whether more follow.
 
 | Module | Read | Read and write adds |
@@ -133,11 +133,15 @@ At Read an app also reads each module's own settings. Each tool takes the
 same path as the app, so shared calendars and address books follow their
 permissions, and a module switched off stays off.
 
-**Tasks and events.** ToDo shows the dated events of its lists too, so an item
-counts as a task (`is_task`) when it has no date, has a state or is given to
-someone. An app can set the state of what the person can tick in ToDo, and `todo`
-opens it again; an event of a calendar that ToDo does not show is refused
-(`AI_NOT_A_TASK`).
+**Tasks and events.** UniHub stores a task with a date and an appointment alike,
+and ToDo shows both from its lists. `calendar_list_tasks` answers what ToDo shows:
+first what has no date or is not over yet, a repeating item once at its next date,
+then what is past and still open, latest first. `is_task` is true for what is
+surely a task: it has no date, has a state or is given to someone. An app can set
+the state of what the person can tick in ToDo (`todo` opens it again) and give it
+to someone; an event of a calendar that ToDo does not show is refused
+(`AI_NOT_A_TASK`), and so is a new task with a date in such a calendar. Without a
+calendar a new task goes to the person's default task list.
 
 **Never reachable**, whatever anyone allows: chat in any form (messages,
 calls, who wrote when, notifications); deleting for good, emptying the bin,

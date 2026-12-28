@@ -23,6 +23,10 @@ Fixes for AI apps connected to UniHub. No database upgrade.
 - An AI app can open a finished task again. It can no longer mark an event done
   that is in a calendar ToDo does not show.
 - An AI app that searches contacts learns whether more follow.
+- A task an AI app makes with a date shows that date in ToDo, no longer **No
+  date**. Tasks made before stay under **No date** until you give them their date.
+- An AI app that asks for your tasks gets what ToDo shows, also those with a date
+  that nobody has started.
 - An AI app that looks in a mail folder that does not exist is told so, and one
   that changes a draft can no longer empty its text by leaving it out.
 

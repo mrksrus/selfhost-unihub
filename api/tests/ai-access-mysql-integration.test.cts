@@ -648,6 +648,42 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   const ofGroup = (await alex.request('POST', '/api/calendar/events', { title: 'Check the lamps', calendar_id: groupList.id, start_time: week.start, end_time: week.end })).body.event as FixtureValue;
   assert.equal((await alex.request('PUT', `/api/calendar/calendars/${groupList.id}/shares`, { principal: { kind: 'group', id: support }, permission: 'edit' })).status, 200);
   assert.equal((await status(ofGroup.id, 'in_progress')).event.todo_status, 'in_progress', 'a dated item of a group\'s ToDo list');
+
+  // A task with a date is stored as ToDo stores it, in the given list, a group's or the default one, and only where ToDo shows it.
+  const at = (days: number) => new Date(Date.parse(week.start) + days * 86_400_000).toISOString();
+  const calendarOf = async (args: Record<string, unknown>) => (await tool(mine, 'calendar_create_calendar', args)).calendar.id as string;
+  const [garden, appointments] = [await calendarOf({ name: 'Garden' }), await calendarOf({ name: 'Appointments', in_todo: false })];
+  const dated = (args: Record<string, unknown> = {}) => tool(mine, 'calendar_create_item', { title: 'Water', is_task: true, start_time: at(1), end_time: at(1.1), ...args });
+  for (const [args, list] of [[{ calendar_id: garden }, garden], [{ calendar_id: groupList.id }, groupList.id], [{}, blairEvent.calendar_id]] as const) {
+    const { event: created } = await dated(args);
+    assert.deepEqual([created?.is_todo_only, created?.calendar_id, created?.start_time.slice(0, 19)], [false, list, at(1).slice(0, 19)], JSON.stringify(args));
+  }
+  assert.equal((await dated({ calendar_id: appointments })).refused, 'AI_NOT_A_TASK');
+  assert.equal((await dated({ guests: ['guest@example.test'] })).refused, 'AI_INPUT_INVALID', 'an invitation is no task');
+  await inTodo(false);
+  await tool(mine, 'calendar_update_calendar', { id: garden, in_todo: false });
+  assert.equal((await dated()).refused, 'AI_NOT_A_TASK', 'no list of the person\'s own shows in ToDo');
+  await tool(mine, 'calendar_update_calendar', { id: garden, in_todo: true });
+  await inTodo(true);
+
+  // The list is ToDo's: also what nobody started, a repeating item once, the past last and the closed only when asked for.
+  const planted = async (title: string, days: number, more: Record<string, unknown> = {}) => (await blair.request('POST', '/api/calendar/events',
+    { title, calendar_id: garden, start_time: at(days), end_time: at(days + 0.1), ...more })).body.event as FixtureValue;
+  for (const [title, days] of [['Mow', -7], ['Rake', -2]] as const) await planted(title, days);
+  await planted('Weed', 2, { repeat: { freq: 'DAILY', count: 3 } });
+  await status((await planted('Dig', 3)).id, 'done');
+  await tool(mine, 'calendar_create_item', { title: 'Buy seeds', is_task: true, calendar_id: garden });
+  const tasksOf = async (args: Record<string, unknown> = {}) => { const { tasks, has_more } = await tool(mine, 'calendar_list_tasks', { calendar_id: garden, ...args }); return [tasks.map((row: FixtureValue) => row.title), has_more]; };
+  assert.deepEqual(await tasksOf(), [['Buy seeds', 'Water', 'Weed', 'Rake', 'Mow'], false]);
+  assert.deepEqual(await tasksOf({ limit: 2, offset: 2 }), [['Weed', 'Rake'], true]);
+  assert.deepEqual(await tasksOf({ include_done: true }), [['Buy seeds', 'Water', 'Weed', 'Rake', 'Mow', 'Dig'], false]);
+
+  // What ToDo does not show is given to nobody; what it shows without a calendar has a state.
+  const appointment = await planted('Dentist', 1, { calendar_id: appointments });
+  for (const assignee_id of [ids.member, null]) assert.equal((await tool(mine, 'calendar_assign_task', { id: appointment.id, assignee_id })).refused, 'AI_NOT_A_TASK');
+  assert.equal((await blair.request('PUT', `/api/calendar/events/${appointment.id}`, { calendar_id: null })).status, 200);
+  assert.equal((await status(appointment.id, 'done')).event?.todo_status, 'done');
+
   // A refused move is the app's to read, not a failure for the server's log.
   const logged = t.mock.method(console, 'error', () => {});
   assert.ok((await tool(mine, 'mail_move', { ids: [caseyMail], folder: 'archive' })).refused);
