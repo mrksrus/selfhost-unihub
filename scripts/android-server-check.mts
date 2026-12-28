@@ -51,16 +51,24 @@ function adb(...args: string[]) {
   return execFileSync(adbPath, [...serialArgs, ...args], { encoding: 'utf8', timeout: 180_000, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 const shell = (command: string) => adb('shell', command);
+/** `adb reverse` from the app to the server under test; a dropped connection to the emulator takes it along. */
+let serverRoute: string[] = [];
+const openServerRoute = () => adb('reverse', ...serverRoute);
 
 interface UiNode { text: string; desc: string; cls: string; pkg: string; hint: string; focused: boolean; password: boolean; x: number; y: number; top: number; bottom: number }
 
 /** The screen as Android's accessibility tree sees it, WebView content included. */
 function screen(): UiNode[] {
   for (let attempt = 0; attempt < 5; attempt++) {
-    // A failed dump leaves no file behind, so an old screen is never read twice.
-    shell('rm -f /data/local/tmp/unihub-ui.xml; uiautomator dump /data/local/tmp/unihub-ui.xml >/dev/null 2>&1; true');
     let xml = '';
-    try { xml = shell('cat /data/local/tmp/unihub-ui.xml 2>/dev/null; true'); } catch { /* retried */ }
+    try {
+      // A failed dump leaves no file behind, so an old screen is never read twice; a hanging one is ended on the phone.
+      shell('rm -f /data/local/tmp/unihub-ui.xml; timeout 60 uiautomator dump /data/local/tmp/unihub-ui.xml >/dev/null 2>&1; true');
+      xml = shell('cat /data/local/tmp/unihub-ui.xml 2>/dev/null; true');
+    } catch (error) {
+      log(`       reading the screen failed, trying again: ${(error as Error).message.replace(/\s+/g, ' ')}`);
+      try { adb('wait-for-device'); if (serverRoute.length) openServerRoute(); } catch { /* the next try shows it */ }
+    }
     if (xml.includes('<hierarchy')) {
       return [...xml.matchAll(/<node [^>]*>/g)].map(match => {
         const attrs = Object.fromEntries([...match[0].matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
@@ -521,7 +529,8 @@ async function runPairing(pairing: Pairing, run: string): Promise<Step[]> {
   try {
     await step('install and connect', async () => {
       install(pairing.apk);
-      adb('reverse', `tcp:${new URL(pairing.origin).port}`, `tcp:${new URL(pairing.base).port || 80}`);
+      serverRoute = [`tcp:${new URL(pairing.origin).port}`, `tcp:${new URL(pairing.base).port || 80}`];
+      openServerRoute();
       await connect(pairing.origin);
       return `${pairing.app} app at ${pairing.origin}`;
     }, { fatal: true });
