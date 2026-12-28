@@ -91,8 +91,11 @@ COPY --from=frontend-builder /build/frontend-dependency-notices.txt /app/license
 COPY --from=crypto-builder /build/crypto-dependency-notices.txt /app/licenses/
 
 COPY api/package*.json ./api/
+# pdf.js only reads text here (api/src/services/pdf-text-child.ts): no canvas, and just the files that needs.
 # Nothing runs a package manager after this step: npm, npx, corepack and yarn leave the image.
 RUN cd api && npm ci --omit=dev \
+    && rm -rf node_modules/@napi-rs \
+    && find node_modules/pdfjs-dist -type f ! -path '*/cmaps/*' ! -path '*/legacy/build/pdf.min.mjs' ! -path '*/legacy/build/pdf.worker.min.mjs' ! -name package.json ! -name LICENSE -delete \
     && apk del .build-deps \
     && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
        /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* /root/.npm

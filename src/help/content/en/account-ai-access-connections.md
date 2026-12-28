@@ -10,6 +10,10 @@ search: disconnect, remove access, unlink, cut off, permissions, scopes, read-on
 
 Open **Settings** and choose **AI access**. Under **Connections**, each app shows what it may do, when it was last used and the day its connection ends. If a rule of your administrator stops it at the moment, "Blocked now" stands there too.
 
+**"An AI app was connected to your account"**
+
+Your other devices show this notification after each new connection. If it was not you, tap it, press **Revoke** beside the app and change your password.
+
 **Change what it may do**
 
 1. Press **Change** beside the app.
@@ -31,7 +35,11 @@ A connection also ends on its date, and when you change your password or sign ou
 
 An email the app sends starts with "An AI assistant sent this message on behalf of …". Your administrator can change that. A draft that you open and send yourself has no such line.
 
-An app can listen to a recording of up to 8 MiB, about 9 minutes at 128 kbit/s. A larger one it gets without the sound.
+**Which attachments it can read**
+
+With **Read** for Mail, an app reads attached text files and PDFs and sees pictures (PNG, JPEG, GIF, WebP). It cannot open Word or Excel files, ZIP files, scanned PDFs or PDFs with a password.
+
+With **Read** for Recordings, an app gets the sound of your recordings, a long one in parts of ten minutes. Not every AI app can listen to sound; UniHub makes no text from it.
 
 No app can delete for good, empty the bin or change your password.
 
@@ -42,7 +50,7 @@ Related: [Connect an AI app to your UniHub](help:account-ai-access) · [Get back
 ### Prompt injection
 
 - What an AI app reads goes to its AI provider.
-- Mail, events, contacts and recordings hold text that other people wrote. Such text can carry instructions, and the app may follow them with the person's rights. UniHub cannot prevent that.
+- Mail and its attachments, events, contacts and recordings hold text that other people wrote. Such text can carry instructions, and the app may follow them with the person's rights. UniHub cannot prevent that.
 - In practice: an incoming email can get an app with Read and write to change or bin things in the person's name, and to send mail where sending is allowed.
 - To limit it, set Read instead of Read and write, allow drafts only and choose a short **Longest connection**. Tell people to approve only a connection they started themselves, to allow the least and to revoke when done.
 - The Policies page says it too: the organisation must check that its use of AI follows the AI Act, the GDPR and local rules. UniHub does not check that.
@@ -55,6 +63,16 @@ Needs the rule **Administrator AI access**. An administrator then chooses **Admi
 - Can: activate or deactivate a person, sign out devices, add or remove group members, acknowledge findings and change network label ranges.
 - Cannot: delete anything, change roles, backups or policies, reach chat or anyone's personal data, or change the account or groups of the administrator who connected it.
 - Use it only while an administrator keeps an eye on it.
+
+### What people are told
+
+A new connection shows "An AI app was connected to your account" on the person's other devices that have notifications on, not on the one that approved it. No setting turns it off. Once the connection is over, a notification not yet delivered is dropped.
+
+### Files
+
+- An attachment reaches the app as text or as a scaled-down picture, never as a file or a link. Limits: 30 MiB, 500 PDF pages, 40 megapixels.
+- A recording over 8 MiB comes in parts of ten minutes, each an MP3 in speech quality (32 kbit/s).
+- A connection gets at most 120 files, pages of them, recordings or parts of them an hour. The app is then told how many minutes to wait.
 
 ### What is logged
 

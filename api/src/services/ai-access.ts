@@ -5,10 +5,11 @@ import type { AiLevel, EffectivePolicy, PolicyKey } from '../contracts/policies'
 
 import { db } from '../state';
 import { badRequest, forbidden, notFound } from '../http/errors';
-import { requestOrigin } from '../log';
+import { log, requestOrigin } from '../log';
 import { can } from '../security/permissions';
 import { recordAudit } from './audit';
 import { recordBounded } from './security-events';
+import { enqueueAiConnection } from './notifications';
 import { policyForEveryone, resolvePolicies } from './settings';
 import { getUserModules } from './module-settings';
 import { withTransaction } from './transactions';
@@ -303,7 +304,7 @@ async function readAuthorizeRequest(userId: string, params: AuthorizeParams) {
 }
 
 // shortcut: pending codes live in this process for 60 s (one API process); a second API replica would need them in the database.
-interface PendingCode { userId: string; clientId: string; redirectUri: string; challenge: string; resource: string | null; kind: ConnectionKind; levels: Levels; days: number; until: number; connectionId?: string; reused?: boolean }
+interface PendingCode { userId: string; clientId: string; redirectUri: string; challenge: string; resource: string | null; kind: ConnectionKind; levels: Levels; days: number; deviceId: string | null; until: number; connectionId?: string; reused?: boolean }
 const codes = new Map<string, PendingCode>();
 
 function sweepCodes(now = Date.now()) {
@@ -315,7 +316,7 @@ function sweepCodes(now = Date.now()) {
  * second factor again: the person's choices within what readAuthorizeRequest
  * offered, as a single-use code for the AI client.
  */
-async function approveAuthorizeRequest(userId: string, params: AuthorizeParams, choice: { kind?: unknown; levels?: unknown; days?: unknown }) {
+async function approveAuthorizeRequest(userId: string, params: AuthorizeParams, choice: { kind?: unknown; levels?: unknown; days?: unknown }, deviceId: string | null = null) {
   const request = await readAuthorizeRequest(userId, params);
   const kind: ConnectionKind = choice.kind === 'admin' ? 'admin' : 'personal';
   if (choice.kind !== undefined && choice.kind !== 'admin' && choice.kind !== 'personal') throw badRequest('AI_REQUEST_INVALID', 'kind is personal or admin.');
@@ -337,7 +338,7 @@ async function approveAuthorizeRequest(userId: string, params: AuthorizeParams, 
   if (codes.size >= 1000) throw forbidden('AI_BUSY', 'Too many connections are being made right now. Try again in a minute.');
   const code = newSecret();
   codes.set(hashOf(code), { userId, clientId: request.client.id, redirectUri: request.grant.redirectUri, challenge: request.grant.challenge, resource: request.grant.resource,
-    kind, levels, days, until: Date.now() + CODE_MS });
+    kind, levels, days, deviceId, until: Date.now() + CODE_MS });
   return { redirect: request.grant.back({ code }) };
 }
 
@@ -393,6 +394,7 @@ async function exchangeCode(input: Record<string, unknown>) {
   }
   pending.connectionId = crypto.randomUUID();
   const connectionId = pending.connectionId;
+  let clientName = '';
   const answer = await withTransaction(async cx => {
     // The person as now: still active, still with 2FA, still under the limit, AI access still on.
     const [[person]] = await cx.execute<PersonRow[]>('SELECT role, is_active, two_factor_enabled FROM users WHERE id = ? FOR UPDATE', [pending.userId]);
@@ -407,6 +409,7 @@ async function exchangeCode(input: Record<string, unknown>) {
       [connectionId, pending.userId, pending.clientId, pending.kind, levelsText(pending.levels), pending.redirectUri, expiresAt]);
     const tokens = await issueTokens(cx, connectionId, expiresAt, null);
     const [[client]] = await cx.execute<ClientRow[]>('SELECT name FROM ai_clients WHERE id = ?', [pending.clientId]);
+    clientName = client?.name ?? '';
     await recordAudit({ action: 'ai.connection_made', actorId: pending.userId, targetUserId: pending.userId,
       details: { connection: connectionId, client: client?.name ?? null, kind: pending.kind, levels: levelsText(pending.levels) || null, days: pending.days } }, cx);
     return tokens;
@@ -415,6 +418,11 @@ async function exchangeCode(input: Record<string, unknown>) {
   if (pending.reused) {
     await revokeConnections(db, { userId: pending.userId, id: connectionId }, 'code_reused', null);
     return oauthError('invalid_grant', 'The code was already used.');
+  }
+  // Not awaited: the notice neither delays the app's answer nor fails it.
+  if ('access_token' in answer) {
+    void enqueueAiConnection({ userId: pending.userId, connectionId, client: clientName, admin: pending.kind === 'admin', approvedOn: pending.deviceId })
+      .catch(error => log.warn('AI', 'The notification about a new AI connection could not be queued', {}, error));
   }
   return answer;
 }

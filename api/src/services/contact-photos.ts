@@ -559,6 +559,7 @@ export {
   photoPath,
   photosRoot,
   sniff as sniffPhoto,
+  loadSharp,
   decodeWithFfmpeg,
   MAX_INPUT_BYTES as CONTACT_PHOTO_MAX_BYTES,
   MAX_INPUT_PIXELS as CONTACT_PHOTO_MAX_PIXELS,

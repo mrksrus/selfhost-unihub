@@ -17,6 +17,7 @@ process.env.MAIL_ATTACHMENT_UPLOAD_ROOT = path.join(files, 'attachments');
 process.on('exit', () => fs.rmSync(files, { recursive: true, force: true }));
 const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 const { seedPeople } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
+const { syntheticPdf } = require('./helpers/synthetic-pdf.cts') as import('./helpers/synthetic-pdf.cts').SyntheticPdfHelpers;
 const { trySelfSigned, listen, smtpPeer } = require('./helpers/mail-peers.cts') as import('./helpers/mail-peers.cts').MailPeerHelpers;
 
 // AI access over MCP through the real request handler: UniHub as its own
@@ -201,9 +202,32 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   const [connected] = (await casey.request('GET', '/api/ai/connections')).body.connections as FixtureValue[];
   assert.equal((await casey.request('DELETE', `/api/ai/connections/${connected.id}`)).status, 200);
 
+  // A new connection is told to the person's other devices, not to the one that approved it.
+  const pushed: FixtureValue[] = [];
+  t.mock.method(require('web-push') as typeof import('web-push'), 'sendNotification', async (subscription: FixtureValue, body: string) => { pushed.push([subscription.endpoint, JSON.parse(body)]); return { statusCode: 201 }; });
+  const { processNotificationJobs } = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
+  const phone = crypto.randomUUID();
+  await pool.execute("INSERT INTO devices (id, user_id, kind) VALUES (?, ?, 'web')", [phone, ids.member]);
+  await pool.execute('INSERT INTO sessions (user_id, token, device_id, expires_at) VALUES (?, ?, ?, UTC_TIMESTAMP() + INTERVAL 30 DAY)', [ids.member, crypto.randomBytes(32).toString('hex'), phone]);
+  await pool.execute(`INSERT INTO push_subscriptions (id, user_id, session_id, device_id, endpoint, endpoint_hash, p256dh, auth)
+    SELECT UUID(), user_id, id, device_id, CONCAT('https://push.example.test/', device_id), SHA2(device_id, 256), 'synthetic', 'synthetic' FROM sessions WHERE user_id = ?`, [ids.member]);
+  // The notice is queued beside the answer the app gets, so it can come a moment later.
+  const noticed = async (count: number) => {
+    for (let tries = 0; tries < 100; tries++) {
+      const [rows] = await pool.query<RowDataPacket[]>("SELECT id, source_id FROM notification_events WHERE kind = 'ai-connection' AND user_id = ? ORDER BY created_at, id", [ids.member]);
+      if (rows.length >= count) return rows;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    throw new Error('No notification about the new connection was queued');
+  };
+  const deliver = async () => { while ('skipped' in await processNotificationJobs()) await new Promise(resolve => setTimeout(resolve, 50)); return pushed.splice(0); };
+
   const good = codeOf(await approve(blair, ids.member, verifier, { levels: { calendar: 'read', mail: 'read' } }));
   const tokens = await exchange(good);
   assert.equal(tokens.status, 200);
+  assert.equal((await noticed(1)).length, 1);
+  assert.deepEqual((await deliver()).map(([to, { title, body, url }]: FixtureValue) => [to, title, body, url]), [[`https://push.example.test/${phone}`, 'An AI app was connected to your account',
+    'An application that calls itself "Synthetic Agent" can now use your UniHub data. Not you? Revoke it in Settings › AI access.', '/settings?section=ai-access']]);
   assert.equal(tokens.body.token_type, 'Bearer');
   assert.ok(tokens.body.expires_in <= 3600);
   const [[stored]] = await pool.query<RowDataPacket[]>('SELECT * FROM ai_connections WHERE user_id = ?', [ids.member]);
@@ -301,8 +325,10 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   // A code used twice revokes the connection it made.
   const twice = codeOf(await approve(blair, ids.member, verifier, { levels: { calendar: 'read' } }));
   const once = (await exchange(twice)).body;
+  await noticed(2);
   assert.equal((await exchange(twice)).body.error, 'invalid_grant');
   assert.equal((await mcp(once.access_token, 'tools/list')).status, 401);
+  assert.deepEqual(await deliver(), [], 'nobody is told of a connection that is over');
 
   // Recorded: one use entry per connection and hour, nothing per read; source ai and the connection.
   const fresh = (await exchange(codeOf(await approve(blair, ids.member, verifier, { levels: { calendar: 'read' } })))).body.access_token as string;
@@ -582,8 +608,44 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   const big = await recording(ids.member, 'Long memo', 'x');
   fs.truncateSync(big.file, 8 * 1024 * 1024 + 1);
   assert.equal((await tool(mine, 'recordings_get_audio', { id: big.id })).refused, 'AI_AUDIO_TOO_LARGE');
+  // A long recording comes in parts of ten minutes, each an MP3 of its own; joined they are as long as the recording.
+  try { (require('node:child_process') as typeof import('node:child_process')).execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); } catch {
+    t.diagnostic('FFmpeg is not installed here: a stand-in answers as many bytes as it would; the container smoke test makes real parts');
+    const bin = path.join(files, 'bin');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, 'ffmpeg'), `#!/usr/bin/env node
+const value = name => { const at = process.argv.indexOf(name); return at < 0 ? 0 : process.argv[at + 1]; };
+const left = (require('node:fs').statSync(value('-i')).size - 44) / 8000 - Number(value('-ss'));
+process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t')))) * 4000, 255));
+`, { mode: 0o755 });
+    process.env.PATH = `${bin}${path.delimiter}${process.env.PATH}`;
+  }
+  // 1,205 seconds of silence, 8 kHz and 8 bit: over 8 MiB.
+  const samples = 1205 * 8000, header = Buffer.alloc(44);
+  header.write('RIFF'); header.writeUInt32LE(36 + samples, 4); header.write('WAVEfmt ', 8); header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(8000, 24); header.writeUInt32LE(8000, 28); header.writeUInt16LE(1, 32); header.writeUInt16LE(8, 34); header.write('data', 36); header.writeUInt32LE(samples, 40);
+  const meeting = await recording(ids.member, 'Meeting', 'x');
+  fs.writeFileSync(meeting.file, Buffer.concat([header, Buffer.alloc(samples, 128)]));
+  const part = async (number: number, who = mine) => {
+    const { result } = await post(who.token, { jsonrpc: '2.0', id: ++rpc, method: 'tools/call', params: { name: 'recordings_get_audio', arguments: { id: meeting.id, part: number } } });
+    if (result.isError) return JSON.parse(result.content[0].text).error.code;
+    const [sound, about] = result.content;
+    assert.deepEqual([sound.type, sound.mimeType], ['audio', 'audio/mpeg']);
+    return { ...JSON.parse(about.text), seconds: Math.round(Buffer.from(sound.data, 'base64').length / 4000) };
+  };
+  assert.deepEqual(await part(1), { part: 1, parts: null, from_seconds: 0, to_seconds: 600, has_more: true, seconds: 600 }, 'without a stored length');
+  await pool.execute('UPDATE recordings SET duration_seconds = 1205 WHERE id = ?', [meeting.id]);
+  assert.match(JSON.parse(await refusalText('recordings_get_audio', { id: meeting.id })).error.reason, /part 1 of 3 first/);
+  assert.deepEqual(await part(2), { part: 2, parts: 3, from_seconds: 600, to_seconds: 1200, has_more: true, seconds: 600 });
+  assert.deepEqual(await part(3), { part: 3, parts: 3, from_seconds: 1200, to_seconds: 1205, has_more: false, seconds: 5 });
+  assert.equal(await part(4), 'AI_AUDIO_NO_SUCH_PART');
+  assert.equal((await tool(mine, 'recordings_get_audio', { id: big.id, part: 1 })).refused, 'AI_AUDIO_UNREADABLE');
+  const listener = await connect(ids.member, 'recordings:read');
+  assert.equal((await part(1, listener)).has_more, true);
+  assert.equal((await blair.request('DELETE', `/api/ai/connections/${listener.id}`)).status, 200);
+  await assert.rejects(part(2, listener), TypeError, 'revoked between two parts: no answer at all');
   for (const [name, args] of [['mail_read_message', { id: caseyMail }], ['contacts_get', { id: caseyContact }], ['calendar_get_item', { id: caseyEvent.id }],
-    ['recordings_get', { id: caseyMemo.id }], ['recordings_get_audio', { id: caseyMemo.id }], ['mail_set_flags', { id: caseyMail, starred: true }],
+    ['recordings_get', { id: caseyMemo.id }], ['recordings_get_audio', { id: caseyMemo.id }], ['recordings_get_audio', { id: caseyMemo.id, part: 1 }], ['mail_set_flags', { id: caseyMail, starred: true }],
     ['mail_move_to_trash', { ids: [caseyMail] }], ['contacts_move_to_bin', { id: caseyContact }], ['calendar_update_item', { id: caseyEvent.id, title: 'Taken' }],
     ['calendar_move_to_bin', { id: caseyEvent.id }], ['recordings_update', { id: caseyMemo.id, title: 'Taken' }], ['recordings_move_to_bin', { id: caseyMemo.id }]] as const) {
     // Another person's item is refused as one that does not exist: the same words, and a code that says so.
@@ -591,6 +653,88 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     assert.equal(text, await refusalText(name, 'ids' in args ? { ids: [missing] } : { ...args, id: missing }), name);
     assert.match(JSON.parse(text).error.code, /^([A-Z]+_)?NOT_FOUND$/, name);
   }
+  // An attachment as what a model can use: text in pages, HTML and a PDF as their text, a picture as a picture.
+  const attach = async (userId: string, emailId: string, filename: string, contentType: string, bytes: Buffer | string) => {
+    const id = crypto.randomUUID(), file = path.join(process.env.MAIL_ATTACHMENT_UPLOAD_ROOT!, userId, `${emailId}-${id}`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, bytes);
+    await pool.execute('INSERT INTO email_attachments (id, email_id, user_id, filename, content_type, size_bytes, storage_path) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [id, emailId, userId, filename, contentType, Buffer.byteLength(bytes), file]);
+    return { message_id: emailId, attachment_id: id, file };
+  };
+  const mailed = (filename: string, contentType: string, bytes: Buffer | string) => attach(ids.member, blairMail, filename, contentType, bytes);
+  const open = async ({ message_id, attachment_id }: { message_id: string; attachment_id: string }, offset?: number, who = mine) => tool(who, 'mail_read_attachment', { message_id, attachment_id, ...(offset === undefined ? {} : { offset }) });
+  // The first page would end between the two halves of a character: it ends before it.
+  const long = `${'a'.repeat(49_999)}\u{1F600}${'b'.repeat(20)}`, longText = await mailed('long.txt', 'text/plain', long);
+  const first = await open(longText), rest = await open(longText, first.next_offset);
+  assert.deepEqual([first.has_more, first.next_offset, first.total_chars, first.filename, rest.has_more, rest.next_offset], [true, 49_999, long.length, 'long.txt', false, undefined]);
+  assert.equal(first.text + rest.text, long);
+  const web = await mailed('page.html', 'text/html', '<style>p{}</style><p>Offer &amp; terms</p><p>Second</p>');
+  assert.equal((await open(web)).text, 'Offer & terms\nSecond');
+  fs.writeFileSync(web.file, 'changed');
+  assert.equal((await open(web, 14)).text, 'Second', 'a later page is of the text that was read');
+  assert.equal((await open(await mailed('prices.csv', 'application/octet-stream', Buffer.from('Gr\u00f6\u00dfe;5', 'latin1')))).text, 'Gr\u00f6\u00dfe;5', 'the older encoding of an office program');
+  const invoice = await mailed('invoice.pdf', 'application/octet-stream', syntheticPdf([['Invoice 4711', 'Total 12 euros'], ['Page two']]));
+  assert.equal((await open(invoice)).text, 'Invoice 4711\nTotal 12 euros\n\nPage two');
+  const sharp = require('sharp') as typeof import('sharp');
+  const photo = await mailed('photo.png', 'image/png', await sharp({ create: { width: 3000, height: 1500, channels: 4, background: '#ff000080' } }).png().toBuffer());
+  const seen = await open(photo);
+  const { format, width, height } = await sharp(Buffer.from(seen.data, 'base64')).metadata();
+  assert.deepEqual([seen.type, seen.mimeType, format, width, height], ['image', 'image/jpeg', 'jpeg', 1568, 784]);
+
+  // What cannot be handed over says why; a file made to use up the server ends the same way, and UniHub goes on.
+  const hugePicture = await sharp({ create: { width: 10, height: 10, channels: 3, background: '#fff' } }).png().toBuffer();
+  hugePicture.writeUInt32BE(100_000, 16);
+  hugePicture.writeUInt32BE(100_000, 20);
+  hugePicture.writeUInt32BE((require('node:zlib') as typeof import('node:zlib')).crc32(hugePicture.subarray(12, 29)), 29);
+  for (const [filename, contentType, bytes, code] of [
+    ['report.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'PK', 'AI_ATTACHMENT_UNSUPPORTED'],
+    ['program.txt', 'text/plain', 'MZ\0\0', 'AI_ATTACHMENT_UNSUPPORTED'],
+    ['drawing.png', 'image/png', '<svg xmlns="http://www.w3.org/2000/svg"/>', 'AI_ATTACHMENT_UNSUPPORTED'],
+    ['huge.png', 'image/png', hugePicture, 'AI_ATTACHMENT_TOO_LARGE'],
+    ['broken.pdf', 'application/pdf', '%PDF-1.4 cut off', 'AI_ATTACHMENT_UNSUPPORTED'],
+    ['scan.pdf', 'application/pdf', syntheticPdf([[]]), 'AI_ATTACHMENT_NO_TEXT'],
+    ['atlas.pdf', 'application/pdf', syntheticPdf(Array.from({ length: 501 }, () => ['x'])), 'AI_ATTACHMENT_TOO_LARGE'],
+    ['swollen.pdf', 'application/pdf', syntheticPdf([], { unpacked: Buffer.alloc(1_000_000_000, ' ') }), 'AI_ATTACHMENT_UNSUPPORTED'],
+  ] as const) assert.equal((await open(await mailed(filename, contentType, bytes))).refused, code, filename);
+  const heavy = await mailed('heavy.txt', 'text/plain', 'x');
+  fs.truncateSync(heavy.file, 30 * 1024 * 1024 + 1);
+  assert.equal((await open(heavy)).refused, 'AI_ATTACHMENT_TOO_LARGE');
+
+  // Another person's file, one of another message, one gone from the disk and one that never was are the same: not there. Nor has a locked message any.
+  const caseyFile = await attach(ids.stranger, caseyMail, 'private.txt', 'text/plain', 'Casey only');
+  const gone = await mailed('gone.txt', 'text/plain', 'x');
+  fs.rmSync(gone.file);
+  const missingFile = await refusalText('mail_read_attachment', { message_id: blairMail, attachment_id: crypto.randomUUID() });
+  assert.equal(JSON.parse(missingFile).error.code, 'ATTACHMENT_NOT_FOUND');
+  for (const args of [{ message_id: blairMail, attachment_id: caseyFile.attachment_id }, { message_id: largeMail, attachment_id: invoice.attachment_id }, { message_id: blairMail, attachment_id: gone.attachment_id }]) {
+    assert.equal(await refusalText('mail_read_attachment', args), missingFile);
+  }
+  assert.equal(await refusalText('mail_read_attachment', { message_id: caseyMail, attachment_id: caseyFile.attachment_id }), await refusalText('mail_read_attachment', { message_id: crypto.randomUUID(), attachment_id: caseyFile.attachment_id }));
+  const caseyAi = await connect(ids.stranger, all);
+  assert.equal((await open(invoice, undefined, caseyAi)).refused, 'NOT_FOUND', 'also while its text is kept for the person it belongs to');
+  await pool.execute("UPDATE emails SET smime_encryption = 'locked' WHERE id = ?", [blairMail]);
+  assert.equal((await open(invoice)).refused, 'ATTACHMENT_NOT_FOUND');
+  await pool.execute('UPDATE emails SET smime_encryption = NULL WHERE id = ?', [blairMail]);
+  assert.equal((await open(longText, undefined, await connect(ids.member, 'recordings:read_write'))).refused, 'AI_CONNECTION_LIMIT');
+
+  // Revoked between two pages, the second is not answered; at 120 files in an hour the connection waits, another one does not.
+  const pager = await connect(ids.member, 'mail:read,recordings:read');
+  const { next_offset } = await open(longText, undefined, pager);
+  for (let read = 1; read < 120; read++) assert.equal((await open(heavy, undefined, pager)).refused, 'AI_ATTACHMENT_TOO_LARGE');
+  assert.deepEqual([(await open(longText, next_offset, pager)).refused, (await tool(pager, 'recordings_get_audio', { id: blairMemo.id })).refused, (await open(longText, next_offset)).has_more], ['AI_FILE_LIMIT', 'AI_FILE_LIMIT', false]);
+  assert.equal((await blair.request('DELETE', `/api/ai/connections/${pager.id}`)).status, 200);
+  assert.ok((await post(pager.token, { jsonrpc: '2.0', id: ++rpc, method: 'tools/call', params: { name: 'mail_read_attachment', arguments: { message_id: blairMail, attachment_id: longText.attachment_id, offset: next_offset } } })).result === undefined);
+  // Nor does a file go out when the connection ended while UniHub prepared it.
+  const ending = await connect(ids.member, 'mail:read');
+  const reader = t.mock.method(require('../dist/src/services/pdf-text') as typeof import('../src/services/pdf-text'), 'pdfText', async () => {
+    assert.equal((await blair.request('DELETE', `/api/ai/connections/${ending.id}`)).status, 200);
+    return { text: 'Late', truncated: false };
+  });
+  assert.equal((await open(await mailed('late.pdf', 'application/pdf', 'x'), undefined, ending)).refused, 'AI_ACCESS_CHANGED');
+  assert.equal(reader.mock.callCount(), 1);
+  reader.mock.restore();
+
   // So is a filter by an account or a calendar the person does not have: an empty list would say there is nothing.
   for (const wanted of [crypto.randomUUID(), caseyAccount]) {
     for (const name of ['mail_list_folders', 'mail_search_messages']) assert.equal((await tool(mine, name, { account_id: wanted })).refused, 'NOT_FOUND', name);

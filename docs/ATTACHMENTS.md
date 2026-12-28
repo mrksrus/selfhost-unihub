@@ -109,6 +109,7 @@ without a Content-ID, and one with a Content-ID unless the HTML shows it as a
 picture (`filesNotShown` in `api/src/services/mail-attachments.ts`). The server
 decides this when a message is read, so it holds for older mail; a forward, the
 offline copy, a task made from the email and AI assistants get the same files.
+What an AI app reads of a file is in [AI access](AI_ACCESS.md#files-and-recordings).
 Clicking one opens the
 attachment viewer (`src/components/mail/AttachmentViewer.tsx`), which fetches
 it with `api.getBlob('/mail/attachments/<id>')` and cookie credentials and

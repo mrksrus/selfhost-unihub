@@ -8,7 +8,7 @@ const path = (require('node:path') as typeof import('node:path'));
 const { spawnSync } = (require('node:child_process') as typeof import('node:child_process'));
 const apiRoot = process.env.UNIHUB_API_ROOT || path.resolve(__dirname, '../../dist');
 const { inspectRecordingAudio } = require(path.join(apiRoot, 'src/services/recording-audio')) as typeof import('../../src/services/recording-audio');
-const { runAudioConversion } = require(path.join(apiRoot, 'src/services/audio-transcode')) as typeof import('../../src/services/audio-transcode');
+const { audioPiece, runAudioConversion } = require(path.join(apiRoot, 'src/services/audio-transcode')) as typeof import('../../src/services/audio-transcode');
 
 async function main() {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'unihub-audio-smoke-'));
@@ -48,6 +48,12 @@ async function main() {
       // output and a duration within 30ms of the 250ms input plus codec padding.
       assert.ok(decoded.stdout.length >= 22000 && decoded.stdout.length <= 27000,
         `Unexpected decoded length for ${extension}: ${decoded.stdout.length}`);
+      // A piece from the middle (a part of a long recording for an AI app) is as long as asked, and there is none after the end (FFmpeg answers the last moment of an Ogg file there).
+      const piece = await audioPiece(input, format.demuxer, 0.1, 0.1);
+      const heard = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'error', '-i', '-', '-f', 's16le', '-'], { input: piece, timeout: 10000 });
+      assert.equal(heard.status, 0, heard.stderr?.toString());
+      assert.ok(heard.stdout.length >= 2200 && heard.stdout.length <= 6400, `Unexpected piece for ${extension}: ${heard.stdout.length}`);
+      if (extension !== 'ogg') assert.equal((await audioPiece(input, format.demuxer, 600, 1)).length, 0);
       console.log(`${extension}: canonical ${format.contentType}, MP3 decoded ${decoded.stdout.length / 2} samples`);
     }
     assert.deepEqual(fs.readFileSync(source), buffer, 'Original recording must remain unchanged');

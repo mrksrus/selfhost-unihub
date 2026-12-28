@@ -31,6 +31,11 @@ versions and source tarballs. In particular, `web-push` is MPL-2.0; its source a
 license remain available in that directory, with a license copy in
 `licenses/third-party/web-push-MPL-2.0.txt`.
 
+The text of a PDF is read with Mozilla's [PDF.js](https://github.com/mozilla/pdf.js)
+(`pdfjs-dist`), under Apache-2.0. The image keeps the files that takes, with
+the licences beside them: PDF.js's own and, in `cmaps`, that of Adobe's
+character maps.
+
 ### Contact photos: sharp and libvips
 
 Contact photos are converted with [sharp](https://github.com/lovell/sharp)

@@ -145,6 +145,15 @@ const fs=require("node:fs");const open=["tcp","tcp6","udp","udp6"].filter(name=>
 if(open.length)throw new Error(`Something listens on port 3478 (${open})`);
 console.log("Nothing listens on port 3478")'
 docker exec "$container_name" ffmpeg -version
+# A PDF's text comes from a process with limits of its own (pdf-text.ts): here with the image's Node.js and files, as the
+# API's user. One page is read; a small file that unpacks to a gigabyte meets the memory limit.
+read_pdf() {
+  node -e 'process.stdout.write(require(process.argv[1]).syntheticPdf([["Invoice 4711"]], process.argv[2] ? { unpacked: Buffer.alloc(1e9, " ") } : {}))' \
+    "$script_dir/../api/tests/helpers/synthetic-pdf.cts" "$1" | docker exec -i -u 10001:10001 "$container_name" sh -c 'cat > /tmp/smoke.pdf && node -e "
+      require(\"/app/api/src/services/pdf-text.js\").pdfText(\"/tmp/smoke.pdf\",{maxPages:5,maxChars:1000}).then(read=>console.log(JSON.stringify(read)))" && rm /tmp/smoke.pdf'
+}
+[[ "$(read_pdf '')" == '{"text":"Invoice 4711","truncated":false}' ]] || { echo 'The image cannot read the text of a PDF.' >&2; exit 1; }
+[[ "$(read_pdf swollen)" == '{"problem":"limits"}' ]] || { echo 'The image must stop a PDF that uses up memory.' >&2; exit 1; }
 docker exec "$container_name" node -e 'const fs=require("node:fs");for(const name of ["LICENSE","LICENSING.md","THIRD_PARTY_NOTICES.md","frontend-dependency-notices.txt","crypto-dependency-notices.txt","alpine-packages.txt","ffmpeg-license.txt"]){if(!fs.statSync("/app/licenses/"+name).size)throw Error("Empty license notice: "+name)}'
 [[ "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.licenses"}}' "$container_name")" == 'PolyForm-Noncommercial-1.0.0' ]]
 # Security headers on every static response: nginx drops inherited add_header

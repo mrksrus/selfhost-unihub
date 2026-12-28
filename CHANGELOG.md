@@ -6,6 +6,23 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.0 AI access: files and recordings
+
+No database upgrade. **An AI app that may read your mail can now read its
+attachments too, also one you connected before this version.** To stop that,
+set Mail to Off for it under Settings › AI access › Change.
+
+- An AI app can read the files attached to your email: ask it to summarise the
+  PDF in a message. It reads text files, HTML and PDFs, and sees pictures. It
+  says so when it cannot open one: a Word or Excel file, an archive, a scanned
+  PDF or one with a password.
+- An AI app that can listen gets long recordings too, in parts of ten minutes in
+  speech quality. Before, it was refused every recording over 8 MiB.
+- An AI connection reads at most 120 files or parts of recordings an hour.
+- When an AI app is connected to your account, your other devices show a
+  notification that names it and opens Settings › AI access, where you can
+  revoke it.
+
 ## 0.49.7 AI access
 
 Fixes for AI apps connected to UniHub. No database upgrade.
