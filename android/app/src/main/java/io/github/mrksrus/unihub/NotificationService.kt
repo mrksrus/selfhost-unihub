@@ -211,8 +211,8 @@ class NotificationService : Service() {
     private fun once(run: Run): Outcome {
         val origin = ServerAddress.saved(this) ?: return Outcome.Stop
         AppSession.renewSession(this)
-        val session = AppSession.cookie(origin)?.takeIf { "auth-token=" in it } ?: return Outcome.SignedOut
-        val current = Current { !run.stopped && ServerAddress.saved(this) == origin && AppSession.sessionOf(AppSession.cookie(origin)) == AppSession.sessionOf(session) }
+        val session = AppSession.cookie(this, origin)?.takeIf { "auth-token=" in it } ?: return Outcome.SignedOut
+        val current = Current { !run.stopped && ServerAddress.saved(this) == origin && AppSession.sessionOf(AppSession.cookie(this, origin)) == AppSession.sessionOf(session) }
         val user = AppNotifications.signedInUser(this, origin, session, current) ?: return Outcome.SignedOut
         current.check()
         if (!AppNotifications.enabled(this, origin, user)) return Outcome.Stop
@@ -377,7 +377,7 @@ class NotificationService : Service() {
         fun startIfWanted(context: Context): Boolean {
             val origin = ServerAddress.saved(context) ?: return false
             if (!AppNotifications.wantedOn(context, origin)) return false
-            if (AppSession.cookie(origin)?.contains("auth-token=") != true) return false
+            if (AppSession.cookie(context, origin)?.contains("auth-token=") != true) return false
             if (!connected) start(context)
             // Signing in again or coming back to this server brings the check back too.
             scheduleWatchdog(context)

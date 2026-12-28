@@ -426,6 +426,7 @@ class MainActivity : Activity() {
                 if (isSignInPage(url)) {
                     endFileSession()
                     hideCover()
+                    signOutPending(view, server)
                 }
                 // The page reads the link (or the share) and moves on; a sign-in page in between brings it back after.
                 compose?.let { path ->
@@ -508,6 +509,18 @@ class MainActivity : Activity() {
 
         // A composer still waiting goes before the page restored with the activity, which would drop it.
         if (compose != null || savedInstanceState?.let { web.restoreState(it) } == null) web.loadUrl(server + (path ?: compose ?: ""))
+    }
+
+    // A sign-out the server has not heard of yet (src/lib/sign-out.ts): the app's own parts stop with it all the same.
+    private fun signOutPending(web: WebView, server: String) = web.evaluateJavascript("localStorage.getItem('unihub:sign-out-pending')!==null") { pending ->
+        if (pending != "true" || web !== webView) return@evaluateJavascript
+        AppSession.signedOut(this, server)
+        NotificationService.stop(this)
+        AppNotifications.clearShown(this)
+        // The next sign-in brings the connection back at once.
+        notificationsResumedAt = 0L
+        ContactsSync.requestSync(this)
+        Widgets.refreshSoon(this)
     }
 
     private fun destroyWeb() {
@@ -674,8 +687,7 @@ class MainActivity : Activity() {
     private fun resumeNotifications() {
         val now = SystemClock.elapsedRealtime()
         if (notificationsResumedAt != 0L && now - notificationsResumedAt < 60_000) return
-        notificationsResumedAt = now
-        NotificationService.startIfWanted(this)
+        if (NotificationService.startIfWanted(this)) notificationsResumedAt = now
     }
 
     private fun questionClosed() {
@@ -689,7 +701,7 @@ class MainActivity : Activity() {
     // (an old WebView without its message bridge).
     private fun offerNotifications(server: String) {
         if (questionOpen || cover != null || notificationsChecking || AppNotifications.offered(this, server)) return
-        if (AppSession.cookie(server)?.contains("auth-token=") != true) return
+        if (AppSession.cookie(this, server)?.contains("auth-token=") != true) return
         val now = SystemClock.elapsedRealtime()
         if (notificationsCheckedAt != 0L && now - notificationsCheckedAt < CONTACTS_CHECK_INTERVAL_MS) return
         notificationsCheckedAt = now
@@ -1239,6 +1251,7 @@ class MainActivity : Activity() {
         webView?.onResume()
         // The page asks again what Android allows (src/lib/app-events.ts); the person may have changed it in Android's settings.
         webView?.evaluateJavascript("dispatchEvent(new Event('unihub:app-resumed'))", null)
+        webView?.let { web -> if (isSignInPage(web.url)) origin?.let { signOutPending(web, it) } }
         // Copies for other apps expire after six hours even while the app stays open.
         FileActions.pruneLater(this)
         ContactsSync.renewSession(this)

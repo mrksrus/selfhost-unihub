@@ -357,7 +357,7 @@ class CallService : Service() {
             val app = context.applicationContext
             Thread {
                 try {
-                    val session = AppSession.cookie(origin) ?: return@Thread
+                    val session = AppSession.cookie(app, origin) ?: return@Thread
                     val body = JSONObject().apply { if (failed) put("failed", true) }
                     val status = AppSession.request(app, origin, "POST", "/api/chat/calls/$id/end", session, AppSession.Current { true }, body).status
                     Log.i(TAG, "Ended at the server: $status")
