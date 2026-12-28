@@ -9,6 +9,8 @@ import { searchBooks } from '../services/address-books';
 import { reachedCalendars } from '../services/calendar-shares';
 import { tr } from '../i18n';
 import { currentLanguage } from '../i18n/language';
+import { allDayDates } from '../services/calendar-ical';
+import { parseDatetimeToMillis } from '../services/calendar';
 
 function isoDate(value: unknown) {
   return value instanceof Date ? value.toISOString() : (value || null);
@@ -62,7 +64,7 @@ export = defineRoutes({
       const read = modules.get('calendar') ? [...await reachedCalendars(userId)].filter(([, level]) => level !== 'freebusy' && level !== 'titles').map(([id]) => id) : [];
       const [events] = await queryModule('calendar',
         // ToDo shows the events of its lists too, so a dated item is a task only when something says so: a state, a person it is given to, a group's task list.
-        `SELECT e.id, e.title, e.start_time, e.is_todo_only, e.todo_status,
+        `SELECT e.id, e.title, e.start_time, e.end_time, e.all_day, e.all_day_zone, e.is_todo_only, e.todo_status,
            (e.is_todo_only OR (COALESCE(c.auto_todo_enabled, TRUE) AND (e.todo_status IS NOT NULL OR e.assignee_id IS NOT NULL OR c.group_id IS NOT NULL))) AS is_task
          FROM calendar_events e LEFT JOIN calendar_calendars c ON c.id = e.calendar_id
          WHERE (e.user_id = ?${read.length ? ` OR e.calendar_id IN (${read.map(() => '?').join(', ')})` : ''})
@@ -121,7 +123,10 @@ export = defineRoutes({
           id: `calendar:${event.id}`,
           type: Number(event.is_task) ? 'todo' : 'calendar',
           title: event.title,
-          subtitle: event.is_todo_only ? 'ToDo' : isoDate(event.start_time),
+          // The page writes the second line from these: the day in the person's zone and language, an all-day event by its own dates.
+          all_day: !!Number(event.all_day),
+          ...allDayDates(event, parseDatetimeToMillis(event.start_time), parseDatetimeToMillis(event.end_time)),
+          undated: !!Number(event.is_todo_only),
           // ToDo lists no cancelled task; Calendar opens any item.
           href: Number(event.is_task) && event.todo_status !== 'cancelled' ? `/todo?task=${encodeURIComponent(event.id)}` : `/calendar?event=${encodeURIComponent(event.id)}`,
           entity_id: event.id,

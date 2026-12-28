@@ -15,6 +15,10 @@ German texts, cut-off labels and wording. No database upgrade.
   calendar **Default** are **Lokaler Kalender** and **Standard**. Nothing
   stored changes, and a calendar you named yourself keeps its name.
 - File sizes use your language's decimal sign everywhere: "17,5 MB" in German.
+- Search (Ctrl K): an event's or a task's second line is its day and time in
+  your time zone and language instead of a raw timestamp, an all-day event
+  shows no time, and a task without a date says "No date" instead of "ToDo".
+  Screen readers announce the window as "Search" and its list in your language.
 
 ## 0.49.3 People, administration, backups and AI access
 

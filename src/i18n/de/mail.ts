@@ -447,7 +447,6 @@ export default {
   'No calendars yet': 'Noch keine Kalender',
   'No certificate to encrypt for': 'Kein Zertifikat zum Verschlüsseln für',
   'No currently verified provider occurrence; local copy retained': 'Derzeit kein geprüftes Vorkommen beim Anbieter; lokale Kopie behalten',
-  'No date': 'Ohne Datum',
   'No email': 'Keine E-Mail',
   'No folder': 'Kein Ordner',
   'No mail account uses {addresses}': 'Kein E-Mail-Konto verwendet {addresses}',

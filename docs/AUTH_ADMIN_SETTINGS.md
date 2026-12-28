@@ -1328,7 +1328,10 @@ Behavior:
   Company contacts, the contacts of shared address books together, mail,
   calendar events and to-dos together (the person's own and those of calendars
   they can read), and recordings
-- result objects include `type`, `title`, `subtitle`, `href`, and `entity_id`
+- result objects include `type`, `title`, `subtitle`, `href`, and `entity_id`.
+  An event or a task has no `subtitle`: it carries `date`, `all_day` (with
+  `start_date` and `end_date`, its own days) and `undated`, and the page
+  writes the second line in the person's time zone and language
 
 ## Stats Endpoint
 
