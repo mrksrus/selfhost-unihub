@@ -26,6 +26,7 @@ const HTML_PREVIEW_LENGTH = 32_000;
 const HOLDS_HTML = /^\s*<(?:!doctype html|!--|(?:html|head|meta|title|style|body|div|p|span|font|table|center|a|b|strong|br|img|h[1-6])[\s/>])/i;
 const MAIL_THREAD_MAX_MESSAGES = 200;
 const PARTICIPANTS_PER_THREAD = 5;
+const MAIL_LIST_MAX = 200;
 
 type SqlParam = string | number | Date | null;
 interface MailListView {
@@ -93,7 +94,7 @@ function mailListView(searchParams: URLSearchParams, userId: string, keepSnoozed
 
   const requestedLimit = parseInt(searchParams.get('limit') || '50', 10);
   const requestedOffset = parseInt(searchParams.get('offset') || '0', 10);
-  const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 50;
+  const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), MAIL_LIST_MAX) : 50;
   const offset = Number.isFinite(requestedOffset) ? Math.max(requestedOffset, 0) : 0;
   return { whereSql: where.join(' AND '), params, folder, accountId, hasFolderFilter, hasAccountFilter, showsSnoozed,
     includeCount: searchParams.get('include_count') !== 'false', limit, offset, page: Math.max(1, Math.floor(offset / limit) + 1) };

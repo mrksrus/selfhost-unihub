@@ -360,6 +360,8 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.equal((await policies({ 'ai.admin': 'on' })).status, 200);
   const people = dataOf(await tool('admin_list_people', { limit: 2 }));
   assert.equal(people.entries.length, 2);
+  assert.match((await tool('admin_list_people', { cursor: 'next' })).body.result.content[0].text, /cursor must match pattern/, 'not the first page again');
+  assert.equal(refusalOf(await tool('admin_list_security_events', { cursor: 'next' })), 'AI_INPUT_INVALID');
   assert.ok(people.cursor && dataOf(await tool('admin_list_people', { cursor: people.cursor })).entries.length >= 1, 'paged');
 
   // Each action keeps its route's guards: the owner stays active; only the owner changes an administrator.
@@ -482,6 +484,11 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     if (reply.result.isError) return { refused: (() => { try { return JSON.parse(content.text).error.code; } catch { return content.text; } })() };
     return content.type === 'text' ? JSON.parse(content.text) : content;
   };
+  const refusalText = async (name: string, args: Record<string, unknown>) => {
+    const { result } = await post(mine.token, { jsonrpc: '2.0', id: ++rpc, method: 'tools/call', params: { name, arguments: args } });
+    assert.equal(result.isError, true, `${name} ${JSON.stringify(args).slice(0, 200)}: ${result.content[0].text?.slice(0, 200)}`);
+    return result.content[0].text as string;
+  };
 
   // Each person's data, made in the app.
   const commands: string[] = [], messages: string[] = [];
@@ -555,6 +562,15 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
     const answer = await tool(mine, name, args);
     assert.ok(answer.refused, `${name}: ${JSON.stringify(answer).slice(0, 200)}`);
   }
+
+  // An input outside a tool's schema is refused before anything runs, and what the schema offers is served.
+  await pool.execute(`INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, to_addresses, folder, body_text, received_at)
+    SELECT UUID(), ?, ?, CONCAT('<batch-', seq, '@example.test>'), CONCAT('Batch ', seq), 'sender@example.test', '[]', 'archive', 'Synthetic', UTC_TIMESTAMP() FROM seq_1_to_150`, [ids.member, account]);
+  const page = async (limit: number) => { const { messages: rows, has_more } = await tool(mine, 'mail_search_messages', { search: 'Batch', limit }); return [rows.length, has_more]; };
+  assert.deepEqual([await page(200), await page(120)], [[150, false], [120, true]]);
+  for (const limit of [0, -1, 201]) for (const name of ['mail_search_messages', 'contacts_search']) assert.match(await refusalText(name, { limit }), /limit must be [<>]= (1|200)/);
+  assert.match(await refusalText('calendar_create_item', { title: 'Long', is_task: true, description: 'x'.repeat(16_001) }), /must NOT have more than 16000 characters/);
+  assert.equal((await query("SELECT COUNT(*) AS n FROM calendar_events WHERE title IN ('Long', 'Wrong time')"))[0].n, 0);
   // A refused move is the app's to read, not a failure for the server's log.
   const logged = t.mock.method(console, 'error', () => {});
   assert.ok((await tool(mine, 'mail_move', { ids: [caseyMail], folder: 'archive' })).refused);

@@ -108,6 +108,10 @@ with a code, the reason, where it is changed (Settings › AI access, Settings
 › Pages and modules, or the administrator) and a sentence the app can pass to
 the person; nothing was read or changed.
 
+An input outside a tool's schema is refused before anything runs: a number
+outside its limits, an unknown choice, a text that is too long. Lists of mail and
+contacts come in pages of at most 200.
+
 | Module | Read | Read and write adds |
 | --- | --- | --- |
 | Mail | Accounts, folders, list and search, a message as text with its attachments listed and the address answers go to | Drafts, sending ([below](#mail-and-invitations-an-assistant-sends)), read and starred, moving, Trash, Mail's own settings |

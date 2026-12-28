@@ -8,6 +8,7 @@ import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
 import packageJson = require('../../package.json');
 import { APP_LOG_SECTIONS } from '../contracts/logs';
 import { log } from '../log';
+import { badRequest } from '../http/errors';
 import { db } from '../state';
 import { can } from '../security/permissions';
 import { asCaller } from './caller-proof';
@@ -113,6 +114,8 @@ const selfRefusal = (caller: AiCaller, ids: string[]) => ids.some(id => id.toLow
 
 const ID = { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' } as const;
 const CURSOR = { type: 'string', maxLength: 128, description: 'The cursor of the previous page; leave out for the first.' } as const;
+// A page of a list the service gives whole: `page` counts from this offset.
+const OFFSET = { ...CURSOR, pattern: '^[0-9]{1,6}$' } as const;
 const LIMIT = { type: 'integer', minimum: 1, maximum: LIST_MAX, description: `Entries per page, at most ${LIST_MAX}; 50 when left out.` } as const;
 const input = <T>(properties: Record<string, unknown>, required: string[] = []) =>
   fromJsonSchema<T>({ type: 'object', properties, required, additionalProperties: false } as JsonSchemaType);
@@ -122,7 +125,7 @@ const CHANGE = (destructive: boolean) => ({ readOnlyHint: false, destructiveHint
 
 /** A page of a list the service gives whole (and bounded): `cursor` is the offset. */
 function page<T>(items: T[], cursor: string | undefined, limit: number | undefined) {
-  const start = /^\d{1,6}$/.test(cursor ?? '') ? Number(cursor) : 0;
+  const start = Number(cursor ?? 0);
   const size = limit ?? 50;
   return { entries: items.slice(start, start + size), cursor: start + size < items.length ? String(start + size) : null };
 }
@@ -138,12 +141,12 @@ function buildAdminServer(caller: AiCaller) {
   server.registerTool('admin_list_people', {
     title: 'List people',
     description: `The people of this UniHub server, newest first: id, email, name, role (owner, admin, user), status (active, invited, not_set_up, inactive), two-factor state, groups, last activity. Paged. ${DATA_NOTE}`,
-    inputSchema: input<{ cursor?: string; limit?: number }>({ cursor: CURSOR, limit: LIMIT }), annotations: READ,
+    inputSchema: input<{ cursor?: string; limit?: number }>({ cursor: OFFSET, limit: LIMIT }), annotations: READ,
   }, async ({ cursor, limit }) => run(caller, 'users.read', async () => page(await listPeople(), cursor, limit)));
 
   server.registerTool('admin_list_groups', {
     title: 'List groups', description: `The organisation's groups: id, name, description, member and manager counts. Paged. ${DATA_NOTE}`,
-    inputSchema: input<{ cursor?: string; limit?: number }>({ cursor: CURSOR, limit: LIMIT }), annotations: READ,
+    inputSchema: input<{ cursor?: string; limit?: number }>({ cursor: OFFSET, limit: LIMIT }), annotations: READ,
   }, async ({ cursor, limit }) => run(caller, 'users.read', async () => page(await listGroups(), cursor, limit)));
 
   server.registerTool('admin_list_devices', {
@@ -163,6 +166,8 @@ function buildAdminServer(caller: AiCaller) {
   }, async ({ kind, person_id, source, cursor, limit }) => run(caller, 'audit.read', async () => {
     const [createdAt, id] = cursor ? cursor.split('|') : [];
     const before = createdAt && id && !Number.isNaN(Date.parse(createdAt)) && /^[0-9a-f-]{36}$/i.test(id) ? { createdAt, id } : null;
+    // i18n-skip: the model reads it, not a person
+    if (cursor && !before) throw badRequest('AI_INPUT_INVALID', 'cursor is the cursor of an earlier page.');
     const { entries, more } = await listAuditLog({ limit: limit ?? 50, before, kind: kind ?? null, user: person_id ?? null, source: source ?? null });
     const last = entries[entries.length - 1];
     return { entries: entries.filter(entry => !CHAT.test(entry.action)), cursor: more && last ? `${last.createdAt}|${last.id}` : null };
@@ -198,7 +203,7 @@ function buildAdminServer(caller: AiCaller) {
   server.registerTool('admin_list_findings', {
     title: 'Security findings',
     description: `The security review's findings: open ones (newest first) or reviewed ones, with the rule, the person, the device and its user agent, the network and its label. Paged. ${DATA_NOTE}`,
-    inputSchema: input<{ state?: 'open' | 'reviewed'; cursor?: string; limit?: number }>({ state: { type: 'string', enum: ['open', 'reviewed'] }, cursor: CURSOR, limit: LIMIT }), annotations: READ,
+    inputSchema: input<{ state?: 'open' | 'reviewed'; cursor?: string; limit?: number }>({ state: { type: 'string', enum: ['open', 'reviewed'] }, cursor: OFFSET, limit: LIMIT }), annotations: READ,
   }, async ({ state, cursor, limit }) => run(caller, 'audit.read', async () => {
     const findings = await listFindings();
     return { unacknowledged: findings.unacknowledged, ...page(state === 'reviewed' ? findings.reviewed : findings.open, cursor, limit) };
