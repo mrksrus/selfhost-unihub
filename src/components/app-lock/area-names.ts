@@ -3,7 +3,7 @@
 import type { AppLockArea, AppLockRequirement, RelockAfter } from '@/hooks/use-app-lock';
 import type { ModuleId, ModulePreference } from '@/lib/modules';
 import { t, tn } from '@/i18n';
-import { iosApp } from '@/lib/platform';
+import { androidApp, iosApp } from '@/lib/platform';
 
 /** The module labels of the catalog (api/src/services/module-catalog.ts), until the modules have loaded. */
 export const AREA_LABELS: Readonly<Record<Exclude<AppLockArea, 'app'>, string>> = {
@@ -31,6 +31,15 @@ const PHONE_WORDS = {
   pinGone: t('The PIN kept in this browser is gone. Sign out, then sign in again to set a new one.'),
   screenshots: t('Blocked in the UniHub app.'),
 };
+// In the Android app the PIN belongs to the app, not to a browser.
+const ANDROID_WORDS: typeof PHONE_WORDS = {
+  ...PHONE_WORDS,
+  pinSet: t('Set for this phone.'),
+  pinNotSet: t('Not set yet. The PIN stays on this phone.'),
+  pinKept: t('You unlock with a UniHub PIN kept on this phone.'),
+  pinStays: t('6 to 12 digits. It stays on this phone; UniHub asks for it when it locks.'),
+  pinGone: t('The PIN kept on this phone is gone. Sign out, then sign in again to set a new one.'),
+};
 const IPHONE_WORDS: typeof PHONE_WORDS = {
   ways: t('Face ID, Touch ID or the iPhone\'s passcode'),
   use: t('Use Face ID, Touch ID or the iPhone\'s passcode.'),
@@ -50,8 +59,8 @@ const IPHONE_WORDS: typeof PHONE_WORDS = {
   screenshots: t('A screenshot of UniHub shows a black page.'),
 };
 
-/** How this device's own unlock and its PIN are called: the iPhone app names Face ID and the passcode. */
-export const lockWords = () => (iosApp() ? IPHONE_WORDS : PHONE_WORDS);
+/** How this device's own unlock and its PIN are called: the iPhone app names Face ID and the passcode, the Android app the phone. */
+export const lockWords = () => (iosApp() ? IPHONE_WORDS : androidApp() ? ANDROID_WORDS : PHONE_WORDS);
 
 /** For an Android app from before Chat, which locks the other areas only. */
 export const UPDATE_APP_TO_LOCK_CHAT = t('Update the UniHub app to lock Chat.');

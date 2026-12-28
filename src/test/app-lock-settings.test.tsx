@@ -112,6 +112,14 @@ describe('Settings → App lock', () => {
     expect(saveSettings).not.toHaveBeenCalled();
   });
 
+  it('the Android app without a screen lock says that the PIN is set for the phone', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 16; wv) UniHubAndroid/0.49.5 (49005) UniHubBridge/7');
+    mount({ settings: settingsWith({ scope: ['app'] }), method: { ...fakeAppLock().method, pinSet: true } });
+    expect(screen.getByText('Set for this phone.')).toBeInTheDocument();
+    expect(screen.queryByText(/this browser/)).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
   it('changing the PIN asks for the current one and sends both', async () => {
     const setPin = vi.fn(async () => ({ ok: true as const }));
     mount({ settings: settingsWith({ scope: ['app'] }), method: { ...fakeAppLock().method, pinSet: true }, setPin });
