@@ -180,6 +180,13 @@ final class AppController: UIViewController {
                 Task { await WidgetData.refresh(session) }
             }
         }
+        web.onSignOutPending = { [weak self] in
+            Task {
+                await session.signedOut()
+                // What began with the session since the sign-in page showed goes too.
+                self?.scope.end()
+            }
+        }
         show(web)
         self.session = session
         contacts = appMode ? ContactsSync(origin: server, server: session, scope: scope) : nil

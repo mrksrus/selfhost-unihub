@@ -12,6 +12,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     var contacts: ContactsSync?
     /// Every address the page shows, also those it reaches without loading (signing out, signing in).
     var onPageShown: (URL?) -> Void = { _ in }
+    /// The page shows its sign-in page after a sign-out the server has not heard of yet.
+    var onSignOutPending: () -> Void = {}
     /// The origin of the page that committed last in the main frame.
     private(set) var committedOrigin: String?
     private var webView: WKWebView!
@@ -172,7 +174,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 applySecure()
             }
             // The sign-in page shows nothing of the account.
-            if ServerAddress.isSignInPage(url) { removeCover(.lock, .pause) }
+            if ServerAddress.isSignInPage(url) {
+                removeCover(.lock, .pause)
+                webView.evaluateJavaScript("localStorage.getItem('unihub:sign-out-pending') !== null") { [weak self] pending, _ in
+                    if pending as? Bool == true { self?.onSignOutPending() }
+                }
+            }
         }
         onPageShown(url)
     }
