@@ -168,7 +168,10 @@ revoke. It shows:
 - **Connections**, each with the app's name and return address,
   "Administration" for an administration connection, what it may do, when it
   was made, last used and ends, and the name the logs know it by
-  ("connection" and the first eight characters of its id);
+  ("connection" and the first eight characters of its id), and what is blocked
+  now although the connection allows it: everything while AI access is off, an
+  administration connection while its rule is off, or the kinds of data the
+  administrator's rules or a page that is off take away;
 - **Change**: the Connect page's "What it may do" for that connection. Less
   is saved at once; more needs the password and an authentication code, and
   nothing goes above the administrator's levels. The app follows at its

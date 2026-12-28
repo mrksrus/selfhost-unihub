@@ -8,7 +8,7 @@ search: disconnect, remove access, unlink, cut off, permissions, scopes, read-on
 
 ## user
 
-Open **Settings** and choose **AI access**. Under **Connections**, each app shows what it may do, when it was last used and the day its connection ends.
+Open **Settings** and choose **AI access**. Under **Connections**, each app shows what it may do, when it was last used and the day its connection ends. If a rule of your administrator stops it at the moment, "Blocked now" stands there too.
 
 **Change what it may do**
 

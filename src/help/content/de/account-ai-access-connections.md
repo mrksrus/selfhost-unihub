@@ -8,7 +8,7 @@ search: trennen, Zugriff entziehen, entkoppeln, abklemmen, Berechtigungen, Scope
 
 ## user
 
-Öffne **Einstellungen** und wähle **KI-Zugriff**. Unter **Verbindungen** steht bei jeder App, was sie darf, wann sie zuletzt verwendet wurde und an welchem Tag ihre Verbindung endet.
+Öffne **Einstellungen** und wähle **KI-Zugriff**. Unter **Verbindungen** steht bei jeder App, was sie darf, wann sie zuletzt verwendet wurde und an welchem Tag ihre Verbindung endet. Hält eine Regel deiner Administration sie gerade auf, steht dort auch „Gerade blockiert“.
 
 **Ändern, was sie darf**
 

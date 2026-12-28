@@ -121,6 +121,24 @@ describe('the Connect page of AI access', () => {
   });
 });
 
+describe('Settings › AI access, a connection a rule blocks', () => {
+  const connection = { id: '7c1d2e3f-0000-4000-8000-000000000002', client_name: 'Synthetic assistant', redirect_host: 'assistant.example', kind: 'personal',
+    levels: { mail: 'read_write', contacts: 'read_write', calendar: 'read' }, created_at: '2026-06-01T09:00:00.000Z', expires_at: '2026-08-30T09:00:00.000Z', last_used_at: null };
+  const off = { value: 'off' as const, reason: '' }, on = { value: 'on' as const, allowed: true, reason: '' };
+  const open = { mail: 'read_write', contacts: 'read_write', calendar: 'read_write', recordings: 'read_write' };
+  it.each([
+    ['AI access off', {}, connection, open, 'Blocked now: your administrator has turned AI access off.'],
+    ['some kinds of data', { 'ai.access': on }, connection, { ...open, mail: 'off', contacts: 'read', recordings: 'off' },
+      'Blocked now: Mail. Your administrator\'s rules do not allow it, or the page is turned off. Your administrator\'s rules allow only reading now: Contacts.'],
+    ['the administration tools', { 'ai.access': on, 'ai.admin': off }, { ...connection, kind: 'admin', levels: {} }, open, 'Blocked now: your administrator does not allow AI apps to use the administration tools.'],
+  ])('says so: %s', { timeout: 20_000 }, async (_name, rules, row, ceilings, text) => {
+    window.history.replaceState(null, '', '/settings');
+    vi.mocked(api.get).mockImplementation(async (asked: string) => (asked === '/policies/effective' ? policiesAnswer(rules) : { data: { connections: [row], ceilings } }) as never);
+    render(<App user={ADA} />);
+    expect(await screen.findByText(text, {}, { timeout: 10_000 })).toBeInTheDocument();
+  });
+});
+
 describe('Settings › AI access, Change', () => {
   it('sends less at once, and more only with the password and a code', { timeout: 20_000 }, async () => {
     const connection = { id: '7c1d2e3f-0000-4000-8000-000000000002', client_name: 'Synthetic assistant', redirect_host: 'assistant.example', kind: 'personal',

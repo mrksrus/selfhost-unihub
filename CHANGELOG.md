@@ -68,6 +68,8 @@ Fixes for accounts, groups and Admin.
 - When the **Connect** page refuses an AI app, it offers the way back to the
   app, which is told that it was refused.
 - While AI access is off, a connected AI app is offered no tools.
+- **Settings › AI access** says at a connection when a rule of the administrator
+  blocks it now, for everything or for some kinds of data.
 
 ## 0.49.2 Calendar and ToDo
 
