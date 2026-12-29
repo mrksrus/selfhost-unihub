@@ -2,11 +2,23 @@
 // 50 MB, so each pattern passes over a stretch of text once: one that starts
 // again at every "<" would hold up the server for minutes.
 
-/** Style and script elements out; an unfinished one hides the rest, as in a browser. */
-const withoutStyles = (html: string) => html.replace(/<(style|script)(?=[\s/>])[\s\S]*?(?:<\/\1(?=[\s/>])[^>]*(?:>|$)|$)/gi, ' ');
+/** The most of one HTML text that is read. */
+const MAX_HTML_CHARS = 5_000_000;
+/** Cut before a tag that the limit goes through: a picture's address, written into the HTML, is no text. */
+function firstPart(html: string) {
+  if (html.length <= MAX_HTML_CHARS) return html;
+  const cut = html.slice(0, MAX_HTML_CHARS), tag = cut.lastIndexOf('<');
+  return tag > cut.lastIndexOf('>') ? cut.slice(0, tag) : cut;
+}
+
+/** Style and script elements out, of the first MAX_HTML_CHARS; an unfinished one hides the rest, as in a browser. */
+const withoutStyles = (html: string) => firstPart(html).replace(/<(style|script)(?=[\s/>])[\s\S]*?(?:<\/\1(?=[\s/>])[^>]*(?:>|$)|$)/gi, ' ');
 
 /** Every tag becomes a space; a "<" that no ">" follows is text. */
-const withoutTags = (html: string) => html.replace(/<[^>]+(>|$)/g, (text, end: string) => (end ? ' ' : text));
+function withoutTags(html: string) {
+  const end = html.lastIndexOf('>') + 1;
+  return html.slice(0, end).replace(/<[^>]+>/g, ' ') + html.slice(end);
+}
 
 const usualEntities = (text: string) => text.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
@@ -17,4 +29,4 @@ const textOf = (html: unknown, entities = usualEntities) => entities(withoutTags
 /** Whether the HTML shows one word of thousands of characters, tags inside it or not. */
 const hasLongWord = (html: string) => withoutStyles(html).replace(/<[^>]*(>|$)/g, '').split(/[ \t\r\n\f]+/).some(word => word.length > 4000);
 
-export { withoutStyles, withoutTags, textOf, hasLongWord };
+export { MAX_HTML_CHARS, withoutStyles, withoutTags, textOf, hasLongWord };

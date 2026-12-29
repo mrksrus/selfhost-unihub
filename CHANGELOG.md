@@ -41,6 +41,8 @@ your email. No database upgrade.
 - While **Administrator AI access** is off, an AI app connected for administration
   is offered no tools and is told why. Once it is on again, they are back
   without connecting anew.
+- An AI app that opens an email of many megabytes gets the text of its first
+  part and is told that more was left out.
 
 ## 0.50.0 AI access: files and recordings
 

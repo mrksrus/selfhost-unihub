@@ -11,7 +11,7 @@ import { badRequest, forbidden, notFound } from '../http/errors';
 import { assertAllowed, policyForEveryone } from './settings';
 import { ensureDefaultLocalCalendarForUser, listCalendars, parseDatetimeToMillis } from './calendar';
 import { loadMailFoldersForUser } from './mail-folders';
-import { textOf } from './html-text';
+import { MAX_HTML_CHARS, textOf } from './html-text';
 import { currentLanguage } from '../i18n/language';
 import { getRecordingForUser, serializeRecording } from './recordings';
 
@@ -225,7 +225,8 @@ const TOOLS: Tool[] = [
     run: async (args, context) => {
       const email = (await context.route('GET /api/mail/emails/:id', { params: { id: String(args.id) } })).email as Json;
       return { ...pick(email, ['id', 'mail_account_id', 'folder', 'subject', 'from_name', 'from_address', 'reply_to_addresses', 'to_addresses', 'cc_addresses', 'received_at', 'is_read', 'is_starred', 'is_draft']), attachments: await filesOfMessage(email, context),
-        ...capped(typeof email.body_text === 'string' && email.body_text.trim() ? email.body_text : textOf(email.body_html)) };
+        ...(typeof email.body_text === 'string' && email.body_text.trim() ? capped(email.body_text)
+          : { ...capped(textOf(email.body_html)), ...(String(email.body_html ?? '').length > MAX_HTML_CHARS ? { truncated: true } : {}) }) };
     } },
   { name: 'mail_save_draft', title: 'Save a draft', module: 'mail', need: 'read_write', destructive: true,
     input: object({ id: id('draft to change (leave out for a new one)'), account_id: id('mail account to send from'), ...RECIPIENTS }),

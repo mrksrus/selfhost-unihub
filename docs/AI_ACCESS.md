@@ -191,7 +191,7 @@ app: UniHub makes no transcripts.
 | Limit | |
 | --- | --- |
 | Text in one answer | 50,000 characters |
-| Text of one file | 2,000,000 characters, of HTML the first 5,000,000 of its source; `truncated` says that more was left out |
+| Text of one file | 2,000,000 characters, of HTML the first 5,000,000 of its source, also of a message without a text version; `truncated` says that more was left out |
 | Size of an attachment | 30 MiB, a PDF of up to 500 pages, a picture of up to 40 megapixels (`AI_ATTACHMENT_TOO_LARGE`) |
 | Time | 30 seconds for a PDF, 10 for a picture, 60 for a part of a recording; they are made one after another, in turn by person: someone's first file waits for the one being made, at most a minute, not for all of another person's. `AI_BUSY` answers a fifth file of one person at once, a ninth waiting on the server, and one that waited for a minute |
 | Files an hour | 120 answers for each connection, attachments, pages of them, recordings and parts of them together; then `AI_FILE_LIMIT` with the minutes left. A restart of UniHub begins a new hour. |
