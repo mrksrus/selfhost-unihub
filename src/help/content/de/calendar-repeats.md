@@ -37,6 +37,7 @@ In einem solchen Kalender ist ein einzelner Termin, den du löschst, endgültig 
 
 ### Wenn es nicht klappt
 
+- **Hier nicht geändert** bei einem Termin von Google oder einem anderen Dienst: UniHub verschiebt nicht alle Termine auf einen anderen Tag, wenn der Dienst sie an festen Tagen wiederholt, zum Beispiel an jedem zweiten Montag im Monat. Ändere das bei diesem Dienst oder verschiebe einen einzelnen Termin.
 - Du willst diesen und alle späteren Termine ändern: Diese Auswahl hat UniHub nicht. Stelle **Endet** auf **An einem Datum** und gib den letzten Termin ein, der bleiben soll. Lege dann einen neuen Serientermin an, der danach beginnt.
 
 Verwandt: [Einen Termin hinzufügen, ändern oder löschen](help:calendar-add-event) · [Einen Kalender von Google, Microsoft oder einem anderen Dienst verbinden](help:calendar-connect-account) · [Etwas Gelöschtes zurückholen](help:account-bin)

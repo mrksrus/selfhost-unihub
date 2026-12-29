@@ -59,10 +59,10 @@ function zoneOffsetMs(ms: number, timeZone: string) {
 // forward by the gap, as most calendar clients do.
 function zonedWallTimeToUtc({ year, month, day, hour = 0, minute = 0, second = 0 }: WallTime, timeZone: string) {
   const wall = Date.UTC(year, month - 1, day, hour, minute, second);
-  let guess = wall - zoneOffsetMs(wall, timeZone);
+  const guess = wall - zoneOffsetMs(wall, timeZone);
   const corrected = wall - zoneOffsetMs(guess, timeZone);
-  if (corrected !== guess) guess = corrected;
-  return guess;
+  // Skipped: neither moment shows this time, and they are the gap apart.
+  return wallClock(corrected, timeZone) === wall ? corrected : Math.max(guess, corrected);
 }
 
 // A zone by its IANA name, or one an object brings with it (VTIMEZONE).
@@ -83,10 +83,7 @@ const shiftInZone = (ms: number, deltaMs: number, anchorMs: number, zone: Zone) 
   : fromWallClock(wallClock(ms, zone) + wallClock(anchorMs + deltaMs, zone) - wallClock(anchorMs, zone), zone);
 
 // A date's first moment in a zone: midnight, or an hour later where that night's clock change skips it.
-function dayStart(date: WallTime, timeZone: string) {
-  const ms = zonedWallTimeToUtc({ year: date.year, month: date.month, day: date.day }, timeZone);
-  return utcToZonedFields(ms, timeZone).hour === 23 ? ms + 3600000 : ms;
-}
+const dayStart = ({ year, month, day }: WallTime, timeZone: string) => zonedWallTimeToUtc({ year, month, day }, timeZone);
 
 function startsDay(ms: number, timeZone: string) {
   const { day, hour, minute, second } = utcToZonedFields(ms, timeZone);
@@ -555,6 +552,10 @@ function updateEventIcs(ics: unknown, fields: Fields, { recurrenceId = '', scope
         const dayOf = (ms: number) => Math.floor(wallClock(ms, zone) / 86400000);
         days = dayOf(move(first)) - dayOf(first);
         next = { ...fields, startMs: move(first), endMs: move(first) + fields.endMs! - fields.startMs };
+      }
+      if (!!fields.allDay !== !!start.isDate && !tzid && (days || master.hasProperty('exdate') || root.getAllSubcomponents('vevent').length > 1)) {
+        // The dates its rule, removed and changed dates name would no longer fit.
+        throw forbidden('CALENDAR_READ_ONLY', 'UniHub cannot switch all dates of this event between all day and a time of day. Do that where the calendar comes from, or change one date. Nothing was changed.');
       }
       if (delta && !!fields.allDay === !!start.isDate) shiftSeriesDates(root, master, days, userTimeZone, move, !tzid);
     }

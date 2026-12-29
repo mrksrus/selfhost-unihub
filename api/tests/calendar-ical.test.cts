@@ -31,6 +31,9 @@ const window = { windowStartMs: Date.UTC(2026, 0, 1), windowEndMs: Date.UTC(2027
 test('time zone helpers convert wall time across DST', () => {
   assert.equal(zonedWallTimeToUtc({ year: 2026, month: 1, day: 15, hour: 9 }, 'Europe/Berlin'), Date.UTC(2026, 0, 15, 8));
   assert.equal(zonedWallTimeToUtc({ year: 2026, month: 7, day: 15, hour: 9 }, 'Europe/Berlin'), Date.UTC(2026, 6, 15, 7));
+  // A time the clocks skip goes forward by the gap, east and west of Greenwich.
+  assert.equal(zonedWallTimeToUtc({ year: 2027, month: 3, day: 28, hour: 2, minute: 30 }, 'Europe/Berlin'), Date.UTC(2027, 2, 28, 1, 30));
+  assert.equal(zonedWallTimeToUtc({ year: 2027, month: 3, day: 14, hour: 2, minute: 30 }, 'America/New_York'), Date.UTC(2027, 2, 14, 7, 30));
   assert.equal(resolveUserTimeZone('Not/AZone'), Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
   assert.equal(resolveUserTimeZone('America/New_York'), 'America/New_York');
 });
@@ -181,6 +184,12 @@ test('a synced series on fixed days of the month or year keeps its day: a move o
     assert.throws(() => save(rule, day), { code: 'CALENDAR_READ_ONLY', status: 403 }, rule);
     assert.match(save(rule, 3600000), /DTSTART:20270111T100000Z/, rule);
   }
+  // Made all day: on another day, or with a removed date, its dates would no longer fit.
+  const allDay = (day: number, ...lines: string[]) => updateEventIcs(calendar('BEGIN:VEVENT', 'UID:a', 'DTSTART:20270111T090000Z', 'DTEND:20270111T100000Z', 'RRULE:FREQ=WEEKLY;BYDAY=MO', ...lines, 'END:VEVENT'),
+    { startMs: Date.UTC(2027, 0, day), endMs: Date.UTC(2027, 0, day + 1) - 60000, allDay: true }, { recurrenceId: '20270111T090000Z', scope: 'series', previousStartMs: startMs, userTimeZone: 'UTC' });
+  assert.throws(() => allDay(12), { code: 'CALENDAR_READ_ONLY' });
+  assert.throws(() => allDay(11, 'EXDATE:20270118T090000Z'), { code: 'CALENDAR_READ_ONLY' });
+  assert.match(allDay(11), /DTSTART;VALUE=DATE:20270111/);
   // Without named days the rule follows its first date.
   for (const rule of ['FREQ=MONTHLY', 'FREQ=YEARLY', 'FREQ=WEEKLY;BYDAY=MO', 'FREQ=DAILY;INTERVAL=3']) assert.match(save(rule, day), /DTSTART:20270112T090000Z/, rule);
 });

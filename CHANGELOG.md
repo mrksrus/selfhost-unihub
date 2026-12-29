@@ -25,6 +25,8 @@ database upgrade.
 - UniHub no longer moves all dates of an event that a calendar server repeats on
   fixed days of the month or year ("the second Monday") to another day: dates
   could vanish there. It says where to change them; one date can still be moved.
+  The same goes for switching all dates between all day and a time of day where
+  dates could vanish or removed ones come back.
 - An all-day event or task keeps its number of days when its dates or those of
   the whole series move around a clock change, also in time zones whose clocks
   change at midnight.

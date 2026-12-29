@@ -1438,6 +1438,8 @@ a mail account wait until that account is reconnected.
 - All dates of a synced series whose rule names days of the month or year (the
   15th, the second Monday) are not moved to another day: UniHub refuses it. Its
   time of day changes as for others; the day is changed in the calendar it comes from.
+  Nor are all dates of a synced series switched between all day and a time of
+  day together with a new day, or when the series has removed or changed dates.
 - Events outside the window (365 days back, 730 days ahead) are not shown.
 - UniHub series offer no hourly rules, extra dates or "this and following";
   a deleted date restored from the bin comes back as a single event, not into
