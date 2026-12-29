@@ -482,6 +482,47 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.equal(((await admin.request('GET', '/api/admin/instance-backup')).body as FixtureValue).keep, 2, 'the environment\'s again');
   });
 
+  await t.test('a retry and a late start count for the day they belong to: one backup for each day, none left out', async t2 => {
+    const time = async (time_utc: string) => assert.equal((await admin.request('PUT', '/api/admin/instance-backup/settings', { time_utc, keep: 1, current_password: password })).status, 200);
+    const statfs = fs.promises.statfs;
+    let full = false;
+    t2.mock.method(fs.promises, 'statfs', async (dir: string) => ({ ...await statfs(dir), ...(full ? { bavail: 0 } : {}) }));
+    // The schedule's tick at a moment of February 2030; the run it made is moved to that moment.
+    const tick = async (now: string, outcome: 'fails' | 'succeeds' = 'succeeds') => {
+      full = outcome === 'fails';
+      const moment = new Date(`2030-02-${now}:00Z`);
+      const run = await backup.runDueInstanceBackup(moment);
+      if (!run) return null;
+      await pool.execute('UPDATE instance_backups SET started_at = ?, finished_at = ? WHERE id = ?', [moment, moment, run.id]);
+      return run.status;
+    };
+    const next = async (now: string) => (await backup.getInstanceBackupStatus(new Date(`2030-02-${now}:00Z`))).next_run_at;
+
+    // Two failures in a row, the retries after midnight: the next day keeps its own backup.
+    await time('23:30');
+    assert.deepEqual([await tick('01T23:30', 'fails'), await tick('02T00:29'), await tick('02T00:30', 'fails'), await tick('02T01:30')], ['failed', null, 'failed', 'succeeded']);
+    assert.equal(await next('02T12:00'), '2030-02-02T23:30:00.000Z');
+    assert.deepEqual([await tick('02T12:00'), await tick('02T23:30'), await tick('02T23:45')], [null, 'succeeded', null]);
+    // The time moved between a failure and its retry, to an earlier and to a later one.
+    assert.equal(await tick('03T23:30', 'fails'), 'failed');
+    await time('04:00');
+    assert.deepEqual([await tick('04T00:30'), await tick('04T03:00'), await tick('04T04:00'), await tick('04T05:00')], ['succeeded', null, 'succeeded', null]);
+    assert.equal(await tick('05T04:00', 'fails'), 'failed');
+    await time('22:00');
+    assert.deepEqual([await tick('05T05:00'), await next('05T12:00'), await tick('05T22:00'), await tick('06T22:00')], ['succeeded', '2030-02-06T22:00:00.000Z', null, 'succeeded']);
+    // A server that was down at the time and starts after midnight.
+    assert.deepEqual([await tick('08T00:10'), await tick('08T22:00')], ['succeeded', 'succeeded']);
+    // The clock set back: by minutes no second backup, from a wrong year no waiting for it.
+    assert.deepEqual([await tick('09T22:00'), await tick('09T21:50')], ['succeeded', null]);
+    await pool.execute(`INSERT INTO instance_backups (id, trigger_kind, status, app_version, migration_id, started_at, finished_at, removed_at)
+      VALUES (UUID(), 'schedule', 'succeeded', '0.0.0', 0, '2031-01-01', '2031-01-01', '2031-01-01')`);
+    assert.equal(await tick('10T22:00'), 'succeeded');
+
+    await pool.execute("DELETE FROM instance_backups WHERE app_version = '0.0.0'");
+    await pool.execute("UPDATE instance_backups SET started_at = UTC_TIMESTAMP(), finished_at = UTC_TIMESTAMP() WHERE started_at > '2030-01-01'");
+    await pool.execute("DELETE FROM system_settings WHERE setting_key IN ('instance_backup_time_utc', 'instance_backup_keep', 'instance_backup_scheduled', 'instance_backup_day')");
+  });
+
   await t.test('the status is one snapshot, and a run is running until its retention has removed the old files', async () => {
     backup.useInstanceBackupConfig({ ...settings, keep: 1 });
     const holder = await pool.getConnection();
@@ -1217,8 +1258,20 @@ test('the instance backup copies the installation, keeps only verified runs, ref
       return Number(/about (\d+) MiB needed/.exec(String(refused!.error))![1]);
     };
     const [withMail, without] = [await needed(true), await needed(false)];
-    statfs.mock.restore();
     assert.ok(withMail - without >= 10, `${withMail} MiB with the synced mail, ${without} MiB without`);
+    // The kept mail counts by its size: three of these messages hold 24 MiB.
+    const heavy = [mail.keepsCopy, mail.keepsOnly, mail.deletesCopy];
+    await pool.query('UPDATE emails SET body_html = REPEAT(?, 8388608) WHERE id IN (?)', ['x', heavy]);
+    const withHeavy = await needed(false);
+    assert.ok(withHeavy - without >= 24 && withHeavy - without < 40, `${withHeavy} MiB with 24 MiB of kept mail, ${without} MiB before`);
+    await pool.query('UPDATE emails SET body_html = NULL WHERE id IN (?)', [heavy]);
+    // The last backup's size counts while the choice is the one it was made with, also when the same choice is saved again; not one from before the choice changed.
+    await pool.execute('UPDATE instance_backups SET size_bytes = ? WHERE id = ?', [1024 ** 3, everything.id]);
+    assert.equal(await needed(false), without, 'the larger backup held the synced mail');
+    await pool.execute("UPDATE system_settings SET updated_at = ? WHERE setting_key = 'instance_backup_synced_mail'", [new Date(new Date(everything.started_at).getTime() - 60_000)]);
+    assert.ok(await needed(false) > 1024, 'as large as the last one of the same choice');
+    await pool.execute('UPDATE instance_backups SET size_bytes = ? WHERE id = ?', [everything.size_bytes, everything.id]);
+    statfs.mock.restore();
     await pool.query('DELETE FROM emails WHERE id IN (?)', [copies]);
 
     // A draft with an attachment, saved again between the snapshots with another body and attachment.

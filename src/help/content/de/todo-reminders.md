@@ -51,7 +51,7 @@ Erinnerungen einer Aufgabe: Zeilenmenü › **Bearbeiten** › **Erinnerungen (b
 
 - Nur eine Aufgabe mit Datum hat Erinnerungen; eine neue bekommt „Zum Terminbeginn“. Eine Aufgabe ohne Datum hat keine, und das Fälligkeitsdatum einer Unteraufgabe löst keine aus.
 - Erinnerungen gelten je Person: Der Inhaber des Kalenders setzt seine, und alle anderen mit **Darf lesen** oder mehr setzen ihre eigenen.
-- Der Server prüft Erinnerungen alle 30 Sekunden. Eine Erinnerung entfällt, wenn die Aufgabe bis dahin erledigt oder gestrichen ist.
+- Der Server prüft Erinnerungen alle 30 Sekunden. Eine Erinnerung entfällt, wenn die Aufgabe bis dahin erledigt oder gestrichen ist. Kommt sie später, zum Beispiel nach dem Wiederherstellen aus dem Papierkorb, nennt sie die Zeit, die noch bleibt; eine nach ihrem Beginn wiederhergestellte Aufgabe schickt keine.
 - Text der Erinnerung: der Titel der Aufgabe, mit „Termin beginnt jetzt“, „Termin beginnt in <n> Minuten“ (oder Stunden), „Termin beginnt morgen um <Uhrzeit>“ oder „Termin beginnt am <Datum> um <Uhrzeit>“, auch bei Aufgaben; ganztägig heißt es „Heute ganztägig“, „Morgen ganztägig“ oder „Am <Datum> ganztägig“. Tag und Uhrzeit gelten in der gespeicherten Zeitzone der Person. Ohne eine bleibt es bei Stunden oder Minuten, und ganztägig gilt der Tag in der Zone des Termins oder, wenn auch die nicht bekannt ist, nur „Ganztägig“. Bei der Auswahl **Nichts, nur „Terminerinnerung“**: „Aufgabenerinnerung“ für eine Aufgabe ohne Zeit im Kalender, sonst „Terminerinnerung“.
 - „Aufgabe für dich“: „<Person>: <Titel>“, bei einer Unteraufgabe „<Unteraufgabe> in <Aufgabe>“.
 - „Aufgabe erledigt“: „<Person> hat <Titel> erledigt“, an die zuweisende Person, wenn jemand anderes die Aufgabe erledigt.

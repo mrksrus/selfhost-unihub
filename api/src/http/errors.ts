@@ -37,20 +37,21 @@ const conflict = (code: string, message: Message, details?: unknown) => new ApiE
 type ClientErrorResponse = { error: Message; status: number; code?: string; details?: unknown };
 
 // A change that waited too long for rows another change holds (MariaDB's
-// lock wait timeout) was rolled back and did nothing; the request can simply
+// lock wait timeout), or lost a deadlock after every retry
+// (services/transactions.ts), was rolled back and did nothing; the request can simply
 // be sent again. Nothing replays it here: a provider command is never sent
 // twice by the server (final-step.ts takes its locks before the command).
 const changeInProgress = (): ClientErrorResponse => ({ error: 'Another change is in progress. Try again in a moment.', status: 503, code: 'CHANGE_IN_PROGRESS' });
-const isLockWaitTimeout = (error: unknown) => (error as { code?: unknown } | null | undefined)?.code === 'ER_LOCK_WAIT_TIMEOUT';
+const isLockFailure = (error: unknown) => ['ER_LOCK_WAIT_TIMEOUT', 'ER_LOCK_DEADLOCK'].includes(String((error as { code?: unknown } | null | undefined)?.code));
 
 // Route catch blocks and the request boundary answer a caught error through
-// this: a 4xx with a message meant for the client keeps it, a lock wait
-// timeout is a 503 to try again, a 502 marked `expose: true` (a remote
+// this: a 4xx with a message meant for the client keeps it, a lock
+// failure is a 503 to try again, a 502 marked `expose: true` (a remote
 // server's failure in UniHub's own words, nothing changed) or a 503 marked
 // so (try again) keeps its status and message, everything else becomes the route's fallback text with
 // status 500.
 function clientError(error: unknown, fallback: string): ClientErrorResponse {
-  if (isLockWaitTimeout(error)) return changeInProgress();
+  if (isLockFailure(error)) return changeInProgress();
   const thrown = error as (ThrownError & { expose?: boolean; details?: unknown; msg?: Msg }) | null | undefined;
   const status = thrown?.status;
   const client = typeof status === 'number' && Number.isInteger(status) && status >= 400 && status < 500 && thrown!.expose !== false;
@@ -65,5 +66,5 @@ function clientError(error: unknown, fallback: string): ClientErrorResponse {
   return { error: fallback, status: 500 };
 }
 
-export { ApiError, refusalError, badRequest, unauthorized, forbidden, notFound, conflict, clientError, changeInProgress, isLockWaitTimeout };
+export { ApiError, refusalError, badRequest, unauthorized, forbidden, notFound, conflict, clientError, changeInProgress, isLockFailure };
 export type { ClientErrorResponse, Message };

@@ -24,8 +24,9 @@ import { msg, s } from '../i18n';
 
 // Events, tasks and local calendars in the bin (bin.ts).
 //
-// - A UniHub event or task: its row with subtasks, attendees and hand rank;
-//   restored into its list, or the default list when that is gone.
+// - A UniHub event or task: its row with subtasks, attendees, hand rank and
+//   each person's own reminders; restored into its list, or the default list
+//   when that is gone.
 // - A local calendar: the calendar and its settings, with each of its events
 //   as an item of the same group; restored together.
 // - A synced one (CalDAV): the provider deletes it first, as before, with
@@ -47,10 +48,14 @@ interface LocalPayload {
   subtasks: Stored[];
   attendees: Stored[];
   task_order: Stored[];
-  /** A whole repeating event: its series row, and its other dates beside event. */
+  /** Each person's own reminders on it (calendar_reminders): nobody but the restore reads them. */
+  own_reminders?: Stored[];
+  /** A whole repeating event: its series row, the own reminders for all its dates, and its other dates beside event. */
   series?: Stored;
-  dates?: Pick<LocalPayload, 'event' | 'subtasks' | 'attendees' | 'task_order'>[];
+  series_reminders?: Stored[];
+  dates?: LocalDate[];
 }
+type LocalDate = Pick<LocalPayload, 'event' | 'subtasks' | 'attendees' | 'task_order' | 'own_reminders'>;
 interface SyncedPayload extends Omit<LocalPayload, 'provider'> {
   provider: 'caldav';
   calendar: { id: string | null; account_id: string | null; external_id: string | null; name: string | null };
@@ -115,7 +120,10 @@ async function snapshotLocalEvent(cx: SqlExecutor, ownerId: string | null, event
   const [attendees] = await cx.execute<RowDataPacket[]>('SELECT * FROM calendar_event_attendees WHERE event_id = ? AND user_id <=> ? ORDER BY created_at, id', [eventId, ownerId]);
   const [ranks] = await cx.execute<RowDataPacket[]>('SELECT * FROM task_order WHERE user_id <=> ? AND event_id = ?', [ownerId, eventId]);
   const [[calendar]] = await cx.execute<RowDataPacket[]>('SELECT name FROM calendar_calendars WHERE id = ? AND user_id <=> ?', [event.calendar_id, ownerId]);
-  return { provider: 'local', origin: calendar?.name ?? null, event: toStored(event), subtasks: subtasks.map(toStored), attendees: attendees.map(toStored), task_order: ranks.map(toStored) };
+  // One date of a series comes back as an event of its own: a person's reminders for all dates are its too, after those for this date.
+  const [reminders] = await cx.execute<RowDataPacket[]>('SELECT user_id, reminders FROM calendar_reminders WHERE event_id = ? OR series_id = ? ORDER BY event_id IS NOT NULL', [eventId, event.series_id ?? null]);
+  return { provider: 'local', origin: calendar?.name ?? null, event: toStored(event), subtasks: subtasks.map(toStored), attendees: attendees.map(toStored), task_order: ranks.map(toStored),
+    own_reminders: [...new Map(reminders.map(row => [String(row.user_id), toStored(row)])).values()] };
 }
 
 /**
@@ -156,12 +164,13 @@ async function binSeries(cx: SqlExecutor, ownerId: string | null, seriesId: stri
   const [subtasks] = await cx.execute<RowDataPacket[]>(`SELECT * FROM calendar_event_subtasks WHERE event_id ${ofSeries} ORDER BY position, created_at, id`, [seriesId, ownerId]);
   const [attendees] = await cx.execute<RowDataPacket[]>(`SELECT * FROM calendar_event_attendees WHERE event_id ${ofSeries} ORDER BY created_at, id`, [seriesId, ownerId]);
   const [ranks] = await cx.execute<RowDataPacket[]>(`SELECT * FROM task_order WHERE event_id ${ofSeries}`, [seriesId, ownerId]);
+  const [reminders] = await cx.execute<RowDataPacket[]>('SELECT user_id, event_id, series_id, reminders FROM calendar_reminders WHERE series_id = ? OR event_id IN (SELECT id FROM calendar_events WHERE series_id = ?)', [seriesId, seriesId]);
   const [[calendar]] = await cx.execute<RowDataPacket[]>('SELECT name FROM calendar_calendars WHERE id = ?', [series.calendar_id]);
   const of = (rows: RowDataPacket[], id: unknown) => rows.filter(row => row.event_id === id).map(toStored);
-  const [head, ...rest] = events.map(event => ({ event: toStored(event), subtasks: of(subtasks, event.id), attendees: of(attendees, event.id), task_order: of(ranks, event.id) }));
+  const [head, ...rest] = events.map(event => ({ event: toStored(event), subtasks: of(subtasks, event.id), attendees: of(attendees, event.id), task_order: of(ranks, event.id), own_reminders: of(reminders, event.id) }));
   const [binned] = head ? await putInBin(cx, ownerId ?? { calendarId: String(series.calendar_id) }, [{ module: 'calendar', itemType: itemTypeOf(head.event),
     itemId: String(head.event.id), title: String(head.event.title ?? ''), reason, groupId, calendarId: String(series.calendar_id),
-    payload: { provider: 'local', origin: calendar?.name ?? null, ...head, series: toStored(series), dates: rest } satisfies LocalPayload }]) : [];
+    payload: { provider: 'local', origin: calendar?.name ?? null, ...head, series: toStored(series), series_reminders: reminders.filter(row => row.series_id).map(toStored), dates: rest } satisfies LocalPayload }]) : [];
   // Its dates go with it (foreign key), and with them their points, attendees and ranks.
   await cx.execute('DELETE FROM calendar_series WHERE id = ?', [seriesId]);
   return binned ?? null;
@@ -317,7 +326,7 @@ async function localTarget(cx: SqlExecutor, userId: string, calendarId: unknown)
  * null for a calendar no person owns); its id and identity stay unless
  * taken. Returns the row's id, or null when it is the owner's again (already back).
  */
-async function restoreLocalEvent(cx: SqlExecutor, userId: string | null, payload: Pick<LocalPayload, 'event' | 'subtasks' | 'attendees' | 'task_order'>, calendarId: string, seriesId: string | null = null) {
+async function restoreLocalEvent(cx: SqlExecutor, userId: string | null, payload: LocalDate, calendarId: string, seriesId: string | null = null) {
   const event = payload.event || {};
   const [[idTaken]] = ID_PATTERN.test(String(event.id)) ? await cx.execute<RowDataPacket[]>('SELECT id, user_id FROM calendar_events WHERE id = ?', [String(event.id)]) : [[{ id: '', user_id: undefined }]];
   if (idTaken && (idTaken.user_id ?? null) === userId) return null;
@@ -352,7 +361,17 @@ async function restoreLocalEvent(cx: SqlExecutor, userId: string | null, payload
     await cx.execute(`INSERT IGNORE INTO task_order (user_id, item_key, calendar_id, event_id, remote_uid, recurrence_id, sort_rank) VALUES (?, ?, NULL, ?, NULL, '', ?)`,
       [userId, itemKey({ event_id: id }), id, Number(rank.sort_rank)]);
   }
+  await restoreOwnReminders(cx, calendarId, id, payload.own_reminders);
   return id;
+}
+
+/** People's own reminders on a restored event or series, for those who may read the calendar it came back to. */
+async function restoreOwnReminders(cx: SqlExecutor, calendarId: string, target: string | { seriesId: string }, rows: readonly Stored[] = []) {
+  const { levelOn, atLeast, setOwnReminders } = require('./calendar-shares') as typeof import('./calendar-shares');
+  for (const { user_id: person, reminders } of rows) {
+    const level = await levelOn(String(person), calendarId, cx);
+    if (level && atLeast(level, 'read')) await setOwnReminders(cx, String(person), target, typeof reminders === 'string' ? JSON.parse(reminders) : reminders);
+  }
 }
 
 /** An event, or a whole repeating one (its series under its own id unless taken, then each date), back into a UniHub calendar. */
@@ -368,6 +387,7 @@ async function restoreBinned(cx: SqlExecutor, userId: string | null, payload: Lo
     first ??= id;
   }
   if (!first) await cx.execute('DELETE FROM calendar_series WHERE id = ?', [seriesId]);
+  else await restoreOwnReminders(cx, calendarId, { seriesId }, payload.series_reminders);
   return first;
 }
 

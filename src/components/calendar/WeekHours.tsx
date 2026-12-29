@@ -93,9 +93,10 @@ const tint = (color: string, share: number) => `color-mix(in srgb, ${color} ${sh
 const SMALL = 'rounded-[5px] text-[11px] leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 const startTime = (event: CalendarEvent, timezone: string | null) => formatEventTime(event.start_time, 'HH:mm', timezone);
 
-/** One event as a line of time and title. */
-function Line({ event, prefix, timezone, describe, onOpen }: { event: CalendarEvent; prefix?: string } & Handlers) {
-  const lead = [prefix, !event.all_day && startTime(event, timezone)].filter(Boolean).join(' ');
+/** One event as a line of title and, on the day it starts, its time, as in Month. */
+function Line({ event, day, prefix, timezone, describe, onOpen }: { event: CalendarEvent; day: Date; prefix?: string } & Handlers) {
+  const starts = eventDays(event, timezone).first === formatPattern(day, 'yyyy-MM-dd');
+  const lead = [prefix, !event.all_day && starts && startTime(event, timezone)].filter(Boolean).join(' ');
   return (
     <button type="button" onClick={() => onOpen(event)} title={describe(event)} aria-label={describe(event)}
       className={cn(SMALL, 'mb-0.5 flex h-[18px] w-full min-w-0 items-center gap-1 px-1.5 text-left hover:brightness-125')}
@@ -112,7 +113,7 @@ function Lines({ entries, rows, ...handlers }: { entries: { event: CalendarEvent
   const hidden = entries.slice(shown.length);
   return (
     <>
-      {shown.map(entry => <Line key={entry.event.id} event={entry.event} prefix={entry.prefix} {...handlers} />)}
+      {shown.map(entry => <Line key={entry.event.id} {...entry} {...handlers} />)}
       {hidden.length > 0 && <More onClick={() => handlers.onMore(hidden[0].day)}>{t('{count} more', { count: hidden.length })}</More>}
     </>
   );

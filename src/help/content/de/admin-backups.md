@@ -37,7 +37,7 @@ Ein Schlüssel aus der Serverumgebung wird hier nicht angezeigt; bewahre von ihm
 - Nicht im Backup: E-Mails im Abgleich-Modus, die noch beim Anbieter liegen, außer **Abgeglichene E-Mails einschließen** ist eingeschaltet; `JWT_SECRET`; der Backup-Schlüssel selbst; die Exporte der Personen; alte persönliche Backups; das App-Protokoll.
 - Nach dem ersten Start der Installation erzeugt UniHub einen Schlüssel aus 32 Zufallsbytes und speichert ihn mit `ENCRYPTION_KEY` verschlüsselt. Ist `INSTANCE_BACKUP_KEY` oder `INSTANCE_BACKUP_KEY_FILE` gesetzt, gibt es weder **Schlüssel anzeigen…** noch **Schlüssel ersetzen…**.
 - Nach **Schlüssel ersetzen…** tragen frühere Dateien den Vermerk „Braucht den früheren Schlüssel“.
-- Ein tägliches Backup, das fehlschlägt oder unterbrochen wird, versucht UniHub nach einer Stunde erneut, bis zu dreimal vor dem Lauf des nächsten Tages.
+- Ein tägliches Backup, das fehlschlägt oder unterbrochen wird, versucht UniHub nach einer Stunde erneut, bis zu dreimal vor dem Lauf des nächsten Tages. Auch nach Mitternacht zählt ein solcher Lauf noch für den Tag davor.
 - **Herunterladen…** fragt nach deinem Passwort und wird im Sicherheitsprotokoll festgehalten. Ein unterbrochener Download lässt sich eine Stunde lang fortsetzen.
 - **Zeitplan ändern…** schaltet das tägliche Backup ein oder aus und legt Uhrzeit (UTC) und Anzahl (1 bis 1000) fest. `INSTANCE_BACKUP_TIME` und `INSTANCE_BACKUP_KEEP` ersetzen die Standardwerte nur, bis auf der Seite Werte gespeichert sind.
 

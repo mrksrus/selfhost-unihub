@@ -15,6 +15,8 @@ interface ReminderEvent {
 interface SubscriptionInput { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } | null }
 
 const REMINDER_GRACE_MS = 2 * 60 * 60 * 1000;
+// The worker looks every 30 seconds: a reminder due longer ago than this is late, and its set minutes no longer hold.
+const REMINDER_LATE_MS = 2 * 60 * 1000;
 
 function asUtcDate(value: unknown) {
   if (value instanceof Date) return value;
@@ -45,12 +47,17 @@ function reminderIsCurrent(event: ReminderEvent | null | undefined, payload: { r
  * the day and the time on the person's clock. An all-day event has only its day.
  * zone null, none saved: the server does not know that clock, so the hours or
  * minutes stay, and the day is told only where the all-day event has a zone.
+ * A late one says the time that is left.
  */
 function reminderText(event: { start_time: unknown; all_day?: boolean | number | null; all_day_zone?: unknown }, minutes: number, zone: string | null, lang: Lang, now = Date.now()) {
   const start = asUtcDate(event.start_time).getTime();
   if (!event.all_day) {
+    if (now - (start - minutes * 60000) > REMINDER_LATE_MS) {
+      if (start <= now) return tr(lang, 'Event has started');
+      minutes = Math.round((start - now) / 60000);
+    }
     if (minutes === 0) return tr(lang, 'Event is starting now');
-    if (minutes < 60 || (!zone && minutes % 60)) return tr(lang, msg`Event starts in ${minutes} minutes`);
+    if (minutes < 60 || (!zone && minutes % 60)) return tr(lang, minutes === 1 ? 'Event starts in 1 minute' : msg`Event starts in ${minutes} minutes`);
     if ((minutes < 1440 || !zone) && minutes % 60 === 0) return tr(lang, minutes === 60 ? 'Event starts in 1 hour' : msg`Event starts in ${minutes / 60} hours`);
   }
   const startZone = allDayZone(event, start) ?? zone;
@@ -91,6 +98,7 @@ function retryDisposition(error: { statusCode?: unknown } | null | undefined, at
 }
 export {
   REMINDER_GRACE_MS,
+  REMINDER_LATE_MS,
   asUtcDate,
   reminderMinutes,
   reminderKey,

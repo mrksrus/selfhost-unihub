@@ -362,7 +362,7 @@ function releaseSlot(slot: Slot) {
  * Starts a run and answers its row (status running) without waiting for it;
  * `done` settles with the finished row. Refused while a run is going on.
  */
-async function startInstanceBackup({ trigger, actorId = null, hooks = {} }: { trigger: 'schedule' | 'manual'; actorId?: string | null; hooks?: RunHooks }) {
+async function startInstanceBackup({ trigger, day, actorId = null, hooks = {} }: { trigger: 'schedule' | 'manual'; /** A scheduled run's day. */ day?: Date; actorId?: string | null; hooks?: RunHooks }) {
   const ready = runSettings();
   if (!ready.ok) throw conflict('INSTANCE_BACKUP_OFF', ready.reason);
   const settings = ready.settings;
@@ -383,6 +383,7 @@ async function startInstanceBackup({ trigger, actorId = null, hooks = {} }: { tr
       releaseSlot(slot);
       throw conflict('INSTANCE_BACKUP_RUNNING', 'An instance backup is already running.');
     }
+    if (day) await db.execute('INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', [DAY_SETTING, `${id} ${day.toISOString().slice(0, 10)}`]);
     // The chat archive copies under the old encryption, counted now: during the run they only become fewer.
     // A database of an earlier step (restore tests of old schemas) has none to count.
     await db.execute('UPDATE instance_backups SET legacy_chat_copies = (SELECT COUNT(*) FROM chat_archive WHERE format = 1) WHERE id = ?', [id])
@@ -407,7 +408,7 @@ async function startInstanceBackup({ trigger, actorId = null, hooks = {} }: { tr
 }
 
 /** Runs a backup to its end (the schedule); answers the finished row. */
-async function runInstanceBackup(options: { trigger: 'schedule' | 'manual'; actorId?: string | null; hooks?: RunHooks }) {
+async function runInstanceBackup(options: Parameters<typeof startInstanceBackup>[0]) {
   return (await startInstanceBackup(options)).done;
 }
 
@@ -519,14 +520,17 @@ async function checkDestination(settings: InstanceBackupConfig, syncedMail: bool
   const { problem } = destinationState(settings);
   if (problem) throw new InstanceBackupError(PROBLEMS[problem]);
   // A run needs about as much as the last one, or what it copies of the database and the stored files, whichever is more.
-  const [[last]] = await db.execute<RowDataPacket[]>("SELECT size_bytes FROM instance_backups WHERE status = 'succeeded' ORDER BY completion_seq DESC LIMIT 1");
+  // A last one from before the choice of synced mail changed held something else and says nothing.
+  const [[last]] = await db.execute<RowDataPacket[]>(`SELECT size_bytes FROM instance_backups WHERE status = 'succeeded'
+    AND started_at >= COALESCE((SELECT updated_at FROM system_settings WHERE setting_key = ?), started_at) ORDER BY completion_seq DESC LIMIT 1`, [SYNCED_MAIL_SETTING]);
   const [[size]] = await db.query<RowDataPacket[]>(`SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0) AS bytes, COALESCE(SUM(IF(TABLE_NAME IN (?), DATA_LENGTH + INDEX_LENGTH, 0)), 0) AS mail
     FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()`, [KEPT_MAIL_TABLES]);
   let database = Number(size.bytes);
   if (!syncedMail) {
-    // The mail tables count with the share of the messages the run copies.
-    const [[mail]] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS total, COALESCE(SUM(${keptRowsWhere('emails')}), 0) AS kept FROM emails`);
-    database -= Number(size.mail) * (1 - Number(mail.kept) / (Number(mail.total) || 1));
+    // Of the mail tables only the messages the run copies count: their texts, and 2 KiB for the rest of a row and what hangs on it.
+    const [[mail]] = await db.query<RowDataPacket[]>(`SELECT COALESCE(SUM(2048 + COALESCE(LENGTH(body_text), 0) + COALESCE(LENGTH(body_html), 0)), 0) AS kept
+      FROM emails WHERE ${keptRowsWhere('emails')}`);
+    database += Number(mail.kept) - Number(size.mail);
   }
   let files = 0;
   for await (const { root, relative } of storedFiles(syncedMail, signal)) {
@@ -982,42 +986,60 @@ function latestSlot(now: Date, timeUtc: string) {
   return slot;
 }
 
-// One scheduled run a UTC day: a slot is due while no scheduled run of its day
-// succeeded or is running, so a time moved later after the day's run waits for
-// tomorrow. A failed one is tried again until the next slot.
+// One scheduled run for each slot's UTC day: a slot is due while no scheduled
+// run for its day succeeded or is running, so a time moved later after the
+// day's run waits for tomorrow. A failed one is tried again until the next
+// slot, for the same day, also when that is after midnight. The latest
+// scheduled run's day is kept beside its id (DAY_SETTING): the time may have
+// changed since, so its start alone does not tell.
+const DAY_SETTING = 'instance_backup_day';
 const RETRIES = 3;
 const RETRY_GAP_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 // Administrators are told once no backup has succeeded for this long.
-const OVERDUE_MS = 2 * 24 * 60 * 60 * 1000;
-interface ScheduledRun { failed: boolean; started: Date; finished: Date }
+const OVERDUE_MS = 2 * DAY_MS;
+interface ScheduledRun { failed: boolean; started: Date; finished: Date; /** The UTC day it is the backup of. */ day: Date }
 const utcDay = (time: Date) => new Date(Date.UTC(time.getUTCFullYear(), time.getUTCMonth(), time.getUTCDate()));
 
-/** The first slot after `now` on a UTC day without a scheduled run (`lastScheduled`: when the latest one started). */
-function nextRun(now: Date, timeUtc: string, lastScheduled: Date | null = null) {
+/** The first slot after `now` on a UTC day that has no backup yet (`done`: the latest day that has one). */
+function nextRun(now: Date, timeUtc: string, done: Date | null = null) {
   const next = latestSlot(now, timeUtc);
   next.setUTCDate(next.getUTCDate() + 1);
-  if (lastScheduled && lastScheduled >= utcDay(next)) next.setUTCDate(next.getUTCDate() + 1);
+  if (done && done >= utcDay(next)) next.setUTCDate(next.getUTCDate() + 1);
   return next;
 }
 
-/** The scheduled runs since the day of the latest slot, newest first: they decide when the next one is due. */
+/** The scheduled runs since the day of the latest slot, newest first: they decide when the next one is due. One far in the future is of a clock set back since. */
 async function scheduledRuns(now: Date, timeUtc: string, executor: SqlExecutor = db): Promise<ScheduledRun[]> {
-  const [rows] = await executor.execute<RunRow[]>("SELECT status, started_at, finished_at FROM instance_backups WHERE trigger_kind = 'schedule' AND started_at >= ? ORDER BY started_at DESC",
-    [utcDay(latestSlot(now, timeUtc)).toISOString().slice(0, 19).replace('T', ' ')]);
-  return rows.map(row => ({ failed: row.status === 'failed', started: new Date(iso(row.started_at)!), finished: new Date(iso(row.finished_at ?? row.started_at)!) }));
+  const sqlTime = (time: Date) => time.toISOString().slice(0, 19).replace('T', ' ');
+  const [rows] = await executor.execute<RunRow[]>("SELECT id, status, started_at, finished_at FROM instance_backups WHERE trigger_kind = 'schedule' AND started_at BETWEEN ? AND ? ORDER BY started_at DESC",
+    [sqlTime(utcDay(latestSlot(now, timeUtc))), sqlTime(new Date(now.getTime() + DAY_MS))]);
+  const [[latest]] = await executor.execute<RowDataPacket[]>('SELECT setting_value FROM system_settings WHERE setting_key = ?', [DAY_SETTING]);
+  const [id, day] = String(latest?.setting_value ?? '').split(' ');
+  return rows.map(row => {
+    const started = new Date(iso(row.started_at)!);
+    return { failed: row.status === 'failed', started, finished: new Date(iso(row.finished_at ?? row.started_at)!), day: row.id === id ? new Date(day) : utcDay(started) };
+  });
 }
 
-/** When the latest slot's run is due: at its time, or an hour after a failed run ended; null once it is done or was tried often enough. */
+/** The latest slot's run, when it is due and its day: at its time, or an hour after a failed run ended; null once it is done or was tried often enough. */
 function slotDue(now: Date, timeUtc: string, runs: readonly ScheduledRun[]) {
   const slot = latestSlot(now, timeUtc);
-  if (runs.some(run => !run.failed) || runs.filter(run => run.started >= slot).length > RETRIES) return null;
-  return new Date(Math.max(slot.getTime(), ...runs.map(run => run.finished.getTime() + RETRY_GAP_MS)));
+  const [newest] = runs;
+  let day = utcDay(slot);
+  if (newest && newest.day >= day) {
+    if (!newest.failed) return null;
+    // A time moved later since that failure: its next try is still for its own day.
+    day = newest.day;
+  }
+  if (runs.filter(run => run.started >= slot).length > RETRIES) return null;
+  return { at: new Date(Math.max(slot.getTime(), ...runs.map(run => run.finished.getTime() + RETRY_GAP_MS))), day };
 }
 
 /** The run the page names as the next one: a failed one's next try, or the next slot. */
 function nextScheduledRun(now: Date, timeUtc: string, runs: readonly ScheduledRun[]) {
-  const retry = slotDue(now, timeUtc, runs);
-  const next = nextRun(now, timeUtc, runs.find(run => !run.failed)?.started ?? null);
+  const retry = slotDue(now, timeUtc, runs)?.at;
+  const next = nextRun(now, timeUtc, runs[0] && !runs[0].failed ? runs[0].day : null);
   return retry && retry > now && retry < next ? retry : next;
 }
 
@@ -1096,8 +1118,8 @@ async function runDueInstanceBackup(now = new Date()) {
   const schedule = await scheduleSettings();
   if (!schedule.scheduled) return null;
   const due = slotDue(now, schedule.timeUtc, await scheduledRuns(now, schedule.timeUtc));
-  if (!due || due > now) return null;
-  return runInstanceBackup({ trigger: 'schedule' }).catch(error => {
+  if (!due || due.at > now) return null;
+  return runInstanceBackup({ trigger: 'schedule', day: due.day }).catch(error => {
     if ((error as { code?: string }).code !== 'INSTANCE_BACKUP_RUNNING') throw error;
     return null;
   });

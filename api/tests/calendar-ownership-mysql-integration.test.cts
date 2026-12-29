@@ -6,6 +6,7 @@ const assert: typeof import('node:assert/strict') = require('node:assert/strict'
 const crypto = require('node:crypto') as typeof import('node:crypto');
 const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 const { seedPeople } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
+const { installSqlHooks, deadlock } = require('./helpers/sql-hooks.cts');
 
 // A calendar's change of owner through the real request handler with the
 // shared people: Blair offers her calendar to Alex, who declines and then
@@ -16,6 +17,7 @@ const { seedPeople } = require('./helpers/people.cts') as import('./helpers/peop
 // and who deletes their own account leaves what they share to the organisation.
 test('calendar ownership: offers, a manager\'s hand-over, the administrator\'s hand-over and archive, deprovision', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const pool = await withTestDatabase(t);
+  const hooks = installSqlHooks(pool as FixtureValue);
   const { ids, groups, clients, api, password } = await seedPeople(t, pool);
   const { admin: ada, manager: alex, member: blair, stranger: casey } = clients;
   type Client = typeof alex;
@@ -251,7 +253,22 @@ test('calendar ownership: offers, a manager\'s hand-over, the administrator\'s h
   assert.deepEqual([ariCalendar.id, late.id, unshared.id, caldavCalendar].map(id => shownToAri[id]), [1, 0, 0, 0]);
   // A share given after the dialog listed them.
   await call(ari, 'PUT', `/api/calendar/calendars/${late.id}/shares`, { principal: { kind: 'user', id: ids.stranger }, permission: 'read' });
+  // Alex's changes reach the calendar just as it is handed over: none is lost behind a success or told as deleted.
+  const more = (await call(ari, 'POST', '/api/calendar/events', { title: 'Second', start_time: '2031-05-06T09:00:00Z', end_time: '2031-05-06T10:00:00Z', calendar_id: ariCalendar.id })).event.id;
+  let handedOver!: () => void;
+  const gate = new Promise<void>(resolve => { handedOver = resolve; });
+  const waiting = [0, 1, 2].map(() => new Promise<void>(reached => hooks.once({ match: /FROM calendar_calendars WHERE id = \? LOCK IN SHARE MODE/, before: () => { reached(); return gate; } })));
+  const overlapping = Promise.all([refused(alex, 'PUT', ev(ariCalendar.event), { title: 'Changed' }), refused(alex, 'POST', ev(ariCalendar.event, '/subtasks'), { title: 'Added' }),
+    refused(alex, 'DELETE', ev(more))]);
+  await Promise.all(waiting);
   await call(ari, 'DELETE', '/api/settings/account', { current_password: password });
+  handedOver();
+  assert.deepEqual(await overlapping, Array(3).fill([409, 'CALENDAR_EVENT_CHANGED']));
+  assert.equal((await call(alex, 'PUT', ev(ariCalendar.event), { title: 'Changed' })).event.title, 'Changed', 'tried again, it is saved');
+  // A new event that loses a deadlock against the deletion is written again, once.
+  hooks.once({ match: /INSERT INTO calendar_events/, before: () => { throw deadlock(); } });
+  await call(alex, 'POST', '/api/calendar/events', { title: 'Third', start_time: '2031-05-06T09:00:00Z', end_time: '2031-05-06T10:00:00Z', calendar_id: ariCalendar.id });
+  assert.equal((await rows("SELECT id FROM calendar_events WHERE calendar_id = ? AND title = 'Third'", [ariCalendar.id])).length, 1);
   assert.deepEqual([await owners(ariCalendar.id), await owners(late.id)], [[null], [null]]);
   assert.deepEqual([await grants(ariCalendar.id), await grants(late.id)], [[[groups.support, 'edit']], [[ids.stranger, 'only:read']]]);
   assert.ok((await call(casey, 'GET', '/api/calendar/events')).events.some((found: FixtureValue) => found.id === late.event), 'Casey still reads it');

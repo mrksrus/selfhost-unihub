@@ -247,7 +247,10 @@ database is created; other users when the calendar routes first need them.
   (`allDayZone` in `calendar-ical.ts`), as after the upgrade when the owner had
   another zone saved than the event was written in. Changing the dates writes them in the zone of whoever changes them; a
   series and a server's copy keep their own. A reminder is due by the stored
-  instant.
+  instant. Their length is a number of days, never of hours, wherever a new
+  start keeps it: a day on which the clocks change has 23 or 25 hours.
+- A time the clocks skip goes forward by the gap, on the page as on the
+  server; a day without a midnight (Santiago, Havana) begins at 01:00.
 - Every view puts an event on each day it covers, by one helper (`eventDays` in
   `src/lib/calendar-api.ts`); one that ends at midnight does not reach that day.
 
@@ -262,7 +265,7 @@ never taken from the screen or the zoom:
 | Look | When | Shows |
 | --- | --- | --- |
 | Hours | An hour is at least 8 px high | Events at their time. 06:00 to 22:00 while an hour has 28 px, otherwise 08:00 to 20:00. An hour line every 1, 2, 3, 4 or 6 hours, never closer than 40 px. |
-| Compact | Below that, while two lines per day fit | Each day's events as lines of time and title, all-day ones first, then "n more". |
+| Compact | Below that, while two lines per day fit | Each day's events as lines of time (on the day it starts) and title, all-day ones first, then "n more". |
 | Ribbon | Below that | One bar per day from 06:00 to 22:00 with the events as blocks. |
 
 The shown hours do not depend on the week's events, so the scale does not jump
@@ -273,8 +276,8 @@ times, lower.
 
 - **Days and times** are those of the account's time zone. An event is on each
   day it touches; one that lasts 24 hours or longer counts as all-day and
-  stands in the row at the top. That row shows at most three lines per day,
-  fewer in a low window, then "n more".
+  stands in the row at the top, with its start time on its first day only. That
+  row shows at most three lines per day, fewer in a low window, then "n more".
 - **Blocks.** A block is as high as the event lasts, at least 18 px (16 px
   below 20 px an hour), and stays inside the grid. Blocks that overlap as
   drawn stand side by side, each in the first free column, three at most; the
@@ -649,9 +652,12 @@ and emptying need the owner's `bin.delete` rule as well: the stricter of the
 two holds (`403 POLICY_FORBIDS`). A calendar nobody owns keeps its items as a book's bin does (above).
 
 A restored event comes back with its row, subtasks, attendees and the
-owner's ToDo order. What other people kept for themselves is not kept:
-their own reminders on it and their place for it in their own task order
-start afresh.
+owner's ToDo order. The bin also keeps [each person's own
+reminders](#each-persons-reminders), of a series those for all dates and for
+single ones, and gives them back, whoever deletes or restores, to those who
+may still read the calendar it comes back to; no answer and no list tells
+anyone of another's. Other people's place for it in their own task order
+starts afresh.
 
 ### Each person's reminders
 
@@ -742,6 +748,9 @@ no owner change.
   shared calendars before Deactivate or Delete; who deletes their own account
   leaves every shared one to the organisation
   ([Auth and admin](AUTH_ADMIN_SETTINGS.md#deactivate-delete-and-devices)).
+- **A change at the moment of any hand-over** is refused with
+  `409 CALENDAR_EVENT_CHANGED` when the event's owner changed under it; the
+  page reloads and the person tries again. A new event goes to the new owner.
 
 ## Team tasks: assigning, projects and boards
 
@@ -1232,7 +1241,11 @@ are then rebuilt from the server's answer, so the server stays the authority.
   This event writes an overridden occurrence or an `EXDATE`; all events edits
   the series. Changing a series' time creates new occurrences: the edited row
   (and its attendees) is gone, nothing more is written for its id, and the
-  response says `replaced: true` with `event: null`.
+  response says `replaced: true` with `event: null`. The series moves by the
+  clock of the zone its start is written in (its `VTIMEZONE`, a zone name, or
+  the account's zone where it names none), so over a clock change every date
+  keeps its hour. Removed, changed and extra dates, the rule's end and a daily
+  or weekly rule's weekdays move with it; a changed date keeps its own time.
 - **No calendar.** A synced event cannot be detached from its calendar
   (`calendar_id: null` is refused): without the calendar its later edits would
   stay local and be overwritten by the next sync. Move it or delete it instead.
@@ -1422,6 +1435,11 @@ a mail account wait until that account is reconnected.
   the next sync.
 - Changing the time of a whole synced series creates new occurrences; their
   ToDo status and subtasks start empty. A UniHub series keeps them.
+- All dates of a synced series whose rule names days of the month or year (the
+  15th, the second Monday) are not moved to another day: UniHub refuses it. Its
+  time of day changes as for others; the day is changed in the calendar it comes from.
+  Nor are all dates of a synced series switched between all day and a time of
+  day together with a new day, or when the series has removed or changed dates.
 - Events outside the window (365 days back, 730 days ahead) are not shown.
 - UniHub series offer no hourly rules, extra dates or "this and following";
   a deleted date restored from the bin comes back as a single event, not into

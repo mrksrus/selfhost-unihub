@@ -183,9 +183,11 @@ that time catches up when it starts), again after one that failed, and on Back u
 `instance_backups`.
 
 1. It checks the folder and its free space: about 1.1 times the larger of the
-   last backup and what it copies of the database and the stored files (synced
-   mail it leaves out does not count), plus 64 MiB, and in the default folder also 1 GiB or 5 % of the disk, whichever is
-   more, left free for the installation. A run that does not fit is refused
+   last backup and what it copies of the database and the stored files, plus
+   64 MiB, and in the default folder also 1 GiB or 5 % of the disk, whichever is
+   more, left free for the installation. Synced mail it leaves out does not
+   count, the mail it keeps counts by its size, and a last backup made before
+   **Include synced mail** was changed is not compared. A run that does not fit is refused
    before it writes anything and the page shows the numbers. In the default
    folder a run that would write into that room while it runs (the disk
    filled meanwhile) stops, fails and removes its partial file. It checks the
@@ -220,7 +222,10 @@ for it. A run that a stopped process left running is recorded as failed, and
 its partial file removed, when the next worker owner starts. A run is stopped
 after 12 hours. A failed or interrupted scheduled run is tried again an hour
 after it ended, up to three times before the next day's time, and the page
-names that moment as the next run. Back up now runs one at once and changes
+names that moment as the next run. Each UTC day whose time has come has one
+daily backup: a retry, or a run made up for after a start, counts for the day
+whose time it belongs to, also after midnight UTC and when the time is changed
+in between (`system_settings` `instance_backup_day`). Back up now runs one at once and changes
 nothing about the retries.
 
 **The bell** tells every administrator "No backup for more than two days" while

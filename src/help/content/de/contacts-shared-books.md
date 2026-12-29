@@ -29,7 +29,7 @@ Die anderen finden das Adressbuch unter **Kontakte** bei **Geteilt**.
 
 **Löschen**
 
-Löschst du einen Kontakt im Adressbuch, kommt er in dessen eigenen Papierkorb. Wer das Adressbuch bearbeiten darf, kann ihn unter **Gelöscht** wiederherstellen. Dort findest du ihn mit **Kontakte durchsuchen** über den Namen.
+Löschst du einen Kontakt im Adressbuch, kommt er in dessen eigenen Papierkorb. Wer das Adressbuch bearbeiten darf, kann ihn unter **Gelöscht** wiederherstellen. Dort findest du ihn mit **Kontakte durchsuchen** über den Namen. **Papierkorb leeren** leert immer den ganzen Papierkorb, nicht nur, was eine Suche gefunden hat.
 
 **Adressbuch löschen** im Menü **⋯** des Adressbuchs nimmt allen das Adressbuch und seine Kontakte weg. Nur die Administration kann es zurückholen, mindestens 30 Tage lang.
 

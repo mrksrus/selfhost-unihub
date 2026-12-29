@@ -25,7 +25,7 @@ import { canRunModule } from './access-policy';
 import { assertFinalStep, underFinalStep, isRefusal } from './final-step';
 import { accountSnapshot, assertUnchanged, lockUnchanged } from './account-identity';
 import type { AccountSnapshot } from './account-identity';
-import { changeInProgress, conflict, forbidden, isLockWaitTimeout, refusalError, type Message } from '../http/errors';
+import { changeInProgress, conflict, forbidden, isLockFailure, refusalError, type Message } from '../http/errors';
 import type { PolicyActor } from './settings';
 import { publishCalendarChanged } from './realtime';
 import { sweepRemoteRanks } from './task-order';
@@ -1634,7 +1634,7 @@ async function accountsSeen(userId: string, account: Pick<Account, 'id'>) {
 // Route response for a failed sync or writeback. Raw server statuses must not
 // reach the browser as-is: a 401 there would look like an expired session.
 function calendarErrorResponse(error: unknown, fallback: string) {
-  if (isLockWaitTimeout(error)) return changeInProgress();
+  if (isLockFailure(error)) return changeInProgress();
   if ((error as ApiError)?.code && (error as ApiError).status) {
     const { message, status, code, details } = error as ApiError & { details?: unknown };
     // A refused Exchange login is not a lost UniHub session.

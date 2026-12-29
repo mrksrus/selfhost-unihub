@@ -208,4 +208,53 @@ test('shared calendars beyond the page: reminders, change notifications, revocat
   for (const title of ['Back alone', 'Back repeating', 'Trip']) await call(blair, 'POST', `/api/bin/${binned.find((entry: FixtureValue) => entry.title === title).id}/restore`, {});
   await pass();
   assert.deepEqual(await planned(), [['Back alone', 1], ['Back repeating', 3], ['Back with Trip', 1]]);
+
+  // Back after its reminder was due: before its start in words that hold now, once it has begun not at all.
+  for (const [title, starts] of [['Late back', 4.4], ['Begun', -3]] as const) {
+    const event = await from(blair, title, 30, { calendar_id: team.id });
+    const binId = (await call(blair, 'DELETE', `/api/calendar/events/${event.id}`)).bin_item_ids[0];
+    await pool.query("UPDATE bin_items SET payload = JSON_SET(payload, '$.event.start_time', ?) WHERE id = ?", [soon(starts), binId]);
+    await call(blair, 'POST', `/api/bin/${binId}/restore`, {});
+  }
+  await pass();
+  assert.deepEqual(sentTo(endpoints.blair, 'reminder').filter(payload => ['Late back', 'Begun'].includes(payload.title)).map(payload => [payload.title, payload.body]), [['Late back', 'Termin beginnt in 4 Minuten']]);
+
+  // ── The bin keeps each person's own reminders and brings them back, whoever deleted or restored, to those who still read the calendar ──
+  await share(team.id, 'edit');
+  // Drew is in no group of Blair's, so an administrator's share is written as its row.
+  await pool.execute("INSERT INTO grants (id, resource_kind, resource_id, principal_kind, principal_id, permission) VALUES (UUID(), 'calendar', ?, 'user', ?, 'only:read')", [team.id, ids.revoked]);
+  const remindersOf = async (client: Client, id: string) => (await call(client, 'GET', `/api/calendar/events/${id}`)).event.reminders;
+  const remove = async (client: Client, id: string, scope = '') => (await call(client, 'DELETE', `/api/calendar/events/${id}${scope}`)).bin_item_ids[0];
+  const restore = async (client: Client, binId: string) => {
+    const answer = await call(client, 'POST', `/api/bin/${binId}/restore`, {});
+    assert.ok(!JSON.stringify(answer).includes('reminders'), 'nobody is told of another\'s reminders');
+    return answer.restored[0].item_id;
+  };
+  await call(alex, 'PUT', `/api/calendar/events/${alone.id}`, { reminders: [20] });
+  await call(drew, 'PUT', `/api/calendar/events/${alone.id}`, { reminders: [30] });
+  assert.equal(await restore(blair, await remove(alex, alone.id)), alone.id);
+  assert.deepEqual([await remindersOf(blair, alone.id), await remindersOf(alex, alone.id), await remindersOf(drew, alone.id)], [[10], [20], [30]]);
+  await pass();
+  assert.deepEqual(await scheduled(alone.id), [[ids.member, 10], [ids.manager, 20], [ids.revoked, 30]]);
+  // Drew no longer reads the calendar when it comes back: the bin does not bring back theirs.
+  const gone = await remove(blair, alone.id);
+  await call(blair, 'PUT', `/api/calendar/calendars/${team.id}/shares`, { principal: { kind: 'user', id: ids.revoked }, permission: null });
+  assert.equal(await restore(alex, gone), alone.id);
+  assert.deepEqual((await rows('SELECT user_id FROM calendar_reminders WHERE event_id = ?', [alone.id])).map(row => row.user_id), [ids.manager]);
+  // A series: Alex's for all dates and for the second one, back with the whole series and with a date alone.
+  const dates = async () => (await rows("SELECT id FROM calendar_events WHERE title = 'Back repeating' ORDER BY start_time")).map(row => String(row.id));
+  const [one, two, three] = await dates();
+  await call(alex, 'PUT', `/api/calendar/events/${one}`, { reminders: [40], scope: 'series' });
+  await call(alex, 'PUT', `/api/calendar/events/${two}`, { reminders: [50] });
+  await restore(alex, await remove(blair, one, '?scope=series'));
+  assert.deepEqual([await dates(), await remindersOf(alex, one), await remindersOf(alex, two), await remindersOf(alex, three), await remindersOf(blair, two)], [[one, two, three], [40], [50], [40], [10]]);
+  for (const [date, minutes] of [[two, 50], [three, 40]] as const) {
+    assert.equal(await restore(blair, await remove(alex, date)), date);
+    assert.deepEqual([await remindersOf(alex, date), await remindersOf(blair, date)], [[minutes], [10]], 'one date alone');
+  }
+  // In a group's calendar every reminder is someone's own.
+  const shift = await from(blair, 'Shift', day, { calendar_id: rota.id });
+  await call(alex, 'PUT', `/api/calendar/events/${shift.id}`, { reminders: [60] });
+  await restore(alex, await remove(blair, shift.id));
+  assert.deepEqual([await remindersOf(blair, shift.id), await remindersOf(alex, shift.id)], [[10], [60]]);
 });

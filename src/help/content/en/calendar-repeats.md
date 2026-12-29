@@ -37,6 +37,7 @@ In such a calendar, one date you delete is gone for good and not in the bin.
 
 ### If it does not work
 
+- **Not changed here** for an event from Google or another service: UniHub does not move all its dates to another day when the service repeats it on fixed days, for example every second Monday of the month. Change it at that service, or move one date.
 - You want to change this date and all later ones: UniHub has no such choice. Set **Ends** to **On a date** and enter the last date to keep. Then add a new repeating event that starts after it.
 
 Related: [Add, change or delete an event](help:calendar-add-event) · [Connect a calendar from Google, Microsoft or another service](help:calendar-connect-account) · [Get back something you deleted](help:account-bin)

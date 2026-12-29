@@ -671,10 +671,14 @@ export function toDatetimeLocalValue(isoOrDatetime: string, timeZone?: string | 
 /**
  * Convert a datetime-local value to UTC ISO string.
  * If timeZone is set, interprets localValue as being in that IANA zone; otherwise device local.
+ * A time the clocks skip goes forward by the gap, as on the server and in device local time;
+ * fromZonedTime goes back, which for a skipped midnight is the day before.
  */
 export function localDatetimeToIso(localValue: string, timeZone?: string | null): string {
   if (timeZone && timeZone.trim()) {
-    return fromZonedTime(localValue, timeZone).toISOString();
+    const at = fromZonedTime(localValue, timeZone);
+    const gap = Date.parse(`${localValue}Z`) - Date.parse(`${formatPattern(at, "yyyy-MM-dd'T'HH:mm:ss.SSS", timeZone)}Z`);
+    return new Date(at.getTime() + Math.max(0, gap)).toISOString();
   }
   return new Date(localValue).toISOString();
 }

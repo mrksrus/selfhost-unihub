@@ -6,6 +6,42 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.3 Calendar, contacts and backups, fixes
+
+Fixes in Calendar, its reminders and the bin, and in the daily backup. No
+database upgrade.
+
+- In a week with hours, the row above the hours shows the start time of an event
+  over several days on its first day only, as Month does.
+- An event restored from the bin, also with **Undo**, brings back each person's own
+  reminders, whoever deleted or restored it. In a group calendar every reminder
+  is such a personal one.
+- An event restored after its reminder was due sends that reminder only before
+  the event starts, and it says how long that is from now.
+- When all dates of a repeating event from a calendar server move over a clock
+  change, every date keeps its hour, also the removed and the changed ones. A
+  weekly event moved to another weekday no longer loses its first date or brings
+  a removed one back.
+- UniHub no longer moves all dates of an event that a calendar server repeats on
+  fixed days of the month or year ("the second Monday") to another day: dates
+  could vanish there. It says where to change them; one date can still be moved.
+  The same goes for switching all dates between all day and a time of day where
+  dates could vanish or removed ones come back.
+- An all-day event or task keeps its number of days when its dates or those of
+  the whole series move around a clock change, also in time zones whose clocks
+  change at midnight.
+- **Empty bin** beside a search says that it empties the whole bin, not only what
+  the search found.
+- A daily backup that failed and succeeded only after midnight UTC no longer
+  takes the place of the next day's backup.
+- Before a backup, UniHub asks for the free space this backup needs: not for the
+  size of an older one that still had synced mail in it, and for large kept
+  emails by their size.
+- A change to a shared calendar's event at the moment the calendar gets another
+  owner, for example because its owner deletes their account, is saved or asks
+  you to try again. It could end in a server error, say that the event does not
+  exist, or be lost without a word.
+
 ## 0.50.2 Mail, fixes
 
 No database upgrade.

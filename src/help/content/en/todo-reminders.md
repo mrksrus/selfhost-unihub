@@ -51,7 +51,7 @@ A task's reminders: its row menu › **Edit** › **Reminders (up to 3)**. Each 
 
 - Only a dated task has reminders; a new one gets "At event time". An undated task has none, and a subtask's due day sends none.
 - Reminders are per person: the calendar's owner sets them, and anyone else with **Can read** or more sets their own.
-- The server checks reminders every 30 seconds. A reminder is dropped if the task is done or cancelled by then.
+- The server checks reminders every 30 seconds. A reminder is dropped if the task is done or cancelled by then. A late one, for example after a restore from the bin, says the time that is left; a task restored after its start sends none.
 - Reminder text: the task's title, with "Event is starting now", "Event starts in <n> minutes" (or hours), "Event starts tomorrow at <time>" or "Event starts on <date> at <time>", for tasks too; one for all day says "All day today", "All day tomorrow" or "All day on <date>". Days and times are in the person's saved time zone. Without one the text stays at hours or minutes, and an all-day one says the day in the event's own zone, or only "All day" when that is not known. At the detail **Nothing, just “Event reminder”**: "ToDo reminder" for a task without a calendar time, otherwise "Event reminder".
 - "Task for you": "<actor>: <title>", for a subtask "<subtask> in <task>".
 - "Task done": "<actor> finished <title>", to whoever gave the task, when someone else sets it done.

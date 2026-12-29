@@ -216,8 +216,9 @@ export function BinView({ module, showSettingsLink = true, book, calendar, searc
 
   const confirmEmpty = () => setConfirm({
     title: of ? t('Empty the bin of {name}?', { name: of.name }) : module ? MODULE_BIN[module].empty : t('Empty the bin?'),
-    description: query.hasNextPage ? t('Everything in it, also the older items not shown yet, is deleted for good. Nothing can be restored afterwards.')
-      : tn('{count} item is deleted for good. Nothing can be restored afterwards.', '{count} items are deleted for good. Nothing can be restored afterwards.', binItems.length),
+    description: [wanted && t('This empties the whole bin, not only what your search found.'),
+      query.hasNextPage ? t('Everything in it, also the older items not shown yet, is deleted for good. Nothing can be restored afterwards.')
+        : tn('{count} item is deleted for good. Nothing can be restored afterwards.', '{count} items are deleted for good. Nothing can be restored afterwards.', binItems.length)].filter(Boolean).join(' '),
     action: t('Delete for good'), run: () => actions.empty.mutate(module),
   });
   const confirmDelete = (group: BinItem[]) => setConfirm({

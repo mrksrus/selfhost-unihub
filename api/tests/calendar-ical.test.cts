@@ -31,6 +31,9 @@ const window = { windowStartMs: Date.UTC(2026, 0, 1), windowEndMs: Date.UTC(2027
 test('time zone helpers convert wall time across DST', () => {
   assert.equal(zonedWallTimeToUtc({ year: 2026, month: 1, day: 15, hour: 9 }, 'Europe/Berlin'), Date.UTC(2026, 0, 15, 8));
   assert.equal(zonedWallTimeToUtc({ year: 2026, month: 7, day: 15, hour: 9 }, 'Europe/Berlin'), Date.UTC(2026, 6, 15, 7));
+  // A time the clocks skip goes forward by the gap, east and west of Greenwich.
+  assert.equal(zonedWallTimeToUtc({ year: 2027, month: 3, day: 28, hour: 2, minute: 30 }, 'Europe/Berlin'), Date.UTC(2027, 2, 28, 1, 30));
+  assert.equal(zonedWallTimeToUtc({ year: 2027, month: 3, day: 14, hour: 2, minute: 30 }, 'America/New_York'), Date.UTC(2027, 2, 14, 7, 30));
   assert.equal(resolveUserTimeZone('Not/AZone'), Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
   assert.equal(resolveUserTimeZone('America/New_York'), 'America/New_York');
 });
@@ -69,6 +72,25 @@ test('an all-day event keeps its date where the clocks skip that midnight, and h
     const range = allDayRange(event.startMs, event.endMs, zone);
     assert.deepEqual([String(range.start), Date.parse(String(range.end)) - Date.parse(date)], [date, 86400000]);
     assert.deepEqual(allDayDates({ all_day: 1, all_day_zone: 'Asia/Tokyo' }, event.startMs, event.endMs), {});
+  }
+});
+
+test('an all-day series saved or moved for all dates around a clock change stays as many days long', () => {
+  // The day the clocks go forward: at 02:00 in Berlin, at midnight (which that day has not) in Santiago and Havana.
+  for (const [userTimeZone, change] of [['Europe/Berlin', '2027-03-28'], ['America/Santiago', '2027-09-05'], ['America/Havana', '2027-03-14']] as const) {
+    const day = (offset: number) => new Date(Date.parse(change) + offset * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+    const midnight = (offset: number) => expandCalendarObject(calendar('BEGIN:VEVENT', 'UID:day', `DTSTART;VALUE=DATE:${day(offset)}`, 'END:VEVENT'),
+      { windowStartMs: 0, windowEndMs: Date.UTC(2100, 0, 1), userTimeZone }).occurrences[0].startMs;
+    for (const length of [1, 2]) {
+      // Weekly, from one week before the change or on it, with a date removed; the date a week or more later is the one saved.
+      for (const [first, from, to] of [[0, 14, 14], [0, 14, 16], [-7, 0, 0], [-7, 0, 2], [-7, 14, 12], [-14, -7, 0]]) {
+        const series = calendar('BEGIN:VEVENT', 'UID:s', 'SUMMARY:Fair', `DTSTART;VALUE=DATE:${day(first)}`, `DTEND;VALUE=DATE:${day(first + length)}`, 'RRULE:FREQ=WEEKLY;COUNT=5', `EXDATE;VALUE=DATE:${day(first + 21)}`, 'END:VEVENT');
+        const saved = updateEventIcs(series, { startMs: midnight(to), endMs: midnight(to + length) - 60000, allDay: true }, { recurrenceId: day(from), scope: 'series', previousStartMs: midnight(from), userTimeZone });
+        const by = to - from;
+        assert.deepEqual([/DTSTART;VALUE=DATE:(\d+)/, /DTEND;VALUE=DATE:(\d+)/, /EXDATE;VALUE=DATE:(\d+)/].map(line => line.exec(saved)?.[1]),
+          [day(first + by), day(first + by + length), day(first + by + 21)], `${userTimeZone}, ${length} day(s), first ${first}, ${from} to ${to}`);
+      }
+    }
   }
 });
 
@@ -115,6 +137,61 @@ test('moving one occurrence of a series moves the series and its overrides', () 
   const override = occurrences.find((item) => item.title === 'Standup (moved)');
   assert.equal(override!.recurrenceId, '20260316T090000Z');
   assert.equal(override!.startMs, Date.UTC(2026, 2, 16, 10));
+});
+
+test('a synced series moved for all dates over a clock change keeps every date at its time by the clock, each once, whatever the server writes', () => {
+  // Weekends at 09:00 from 13 March to 11 April 2027 (the clocks go forward on 28 March), two dates removed and two changed to 15:00.
+  const dates = [13, 14, 20, 21, 27, 28, 34, 35, 41, 42], removed = [21, 35], changed = [20, 34];
+  const text = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15);
+  const local = (day: number, hour: number, minute = 0) => text(Date.UTC(2027, 2, day, hour, minute));
+  const inZone = (zone: string, day: number, hour: number, minute = 0) => { const date = new Date(Date.UTC(2027, 2, day)); return zonedWallTimeToUtc({ year: 2027, month: date.getUTCMonth() + 1, day: date.getUTCDate(), hour, minute }, zone); };
+  const utc = (zone: string, day: number, hour: number) => `:${text(inZone(zone, day, hour))}Z`;
+  const named = (tzid: string) => (day: number, hour: number) => `;TZID=${tzid}:${local(day, hour)}`;
+  const windows = 'W. Europe Standard Time';
+  type Form = (day: number, hour: number) => string;
+  const shapes: [string, string, string[], Form, Form][] = [
+    ['CalDAV and Google', 'Europe/Berlin', BERLIN_TZ, named('Europe/Berlin'), named('Europe/Berlin')],
+    ['an Exchange zone name, single dates in UTC', 'Europe/Berlin', BERLIN_TZ.map(line => line.replace('Europe/Berlin', windows)), named(windows), (day, hour) => utc('Europe/Berlin', day, hour)],
+    ['a zone named but not described', 'Europe/Berlin', [], named('Europe/Berlin'), named('Europe/Berlin')],
+    ['no zone', 'Europe/Berlin', [], (day, hour) => `:${local(day, hour)}`, (day, hour) => `:${local(day, hour)}`],
+    ['UTC', 'UTC', [], (day, hour) => utc('UTC', day, hour), (day, hour) => utc('UTC', day, hour)],
+  ];
+  for (const [shape, zone, head, written, single] of shapes) {
+    // The end is the last date itself; where the times name no known zone, the evening of that day.
+    const series = calendar(...head, 'BEGIN:VEVENT', 'UID:w', 'SUMMARY:Duty', `DTSTART${written(13, 9)}`, `DTEND${written(13, 10)}`, `RRULE:FREQ=WEEKLY;BYDAY=SA,SU;UNTIL${utc(zone, 42, head.length || zone === 'UTC' ? 9 : 20).replace(':', '=')}`,
+      ...removed.map(day => `EXDATE${single(day, 9)}`), 'END:VEVENT',
+      ...changed.flatMap(day => ['BEGIN:VEVENT', 'UID:w', `RECURRENCE-ID${single(day, 9)}`, 'SUMMARY:Changed', `DTSTART${written(day, 15)}`, `DTEND${written(day, 16)}`, 'END:VEVENT']));
+    const range = { ...window, windowStartMs: Date.UTC(2027, 0, 1), windowEndMs: Date.UTC(2027, 11, 31) };
+    assert.equal(expandCalendarObject(series, range).occurrences.length, 8, shape);
+    // Saturday to Sunday onto the change and back, two weeks earlier and later at another time, and the time alone.
+    for (const [from, to, hour, minute] of [[27, 28, 9, 0], [28, 27, 9, 0], [34, 20, 10, 30], [14, 35, 8, 0], [28, 28, 11, 0]] as const) {
+      const [previousStartMs, startMs] = [inZone(zone, from, 9), inZone(zone, to, hour, minute)];
+      const moved = expandCalendarObject(updateEventIcs(series, { startMs, endMs: startMs + 3600000, allDay: false },
+        { recurrenceId: `${text(previousStartMs)}Z`, scope: 'series', previousStartMs, userTimeZone: 'Europe/Berlin' }), range).occurrences;
+      const at = (day: number) => inZone(zone, day + to - from, hour, minute);
+      assert.deepEqual(moved.map(date => [date.recurrenceId, date.title, new Date(date.startMs).toISOString(), date.endMs - date.startMs]).sort(),
+        dates.filter(day => !removed.includes(day)).map(day => [`${text(at(day))}Z`, changed.includes(day) ? 'Changed' : 'Duty', new Date(changed.includes(day) ? inZone(zone, day, 15) : at(day)).toISOString(), 3600000]).sort(),
+        `${shape}: ${from} to ${to}`);
+    }
+  }
+});
+
+test('a synced series on fixed days of the month or year keeps its day: a move of all dates to another day is refused, another time of day is not', () => {
+  const [startMs, day] = [Date.UTC(2027, 0, 11, 9), 86400000];
+  const save = (rule: string, by: number) => updateEventIcs(calendar('BEGIN:VEVENT', 'UID:m', 'DTSTART:20270111T090000Z', 'DTEND:20270111T100000Z', `RRULE:${rule}`, 'END:VEVENT'),
+    { startMs: startMs + by, endMs: startMs + by + 3600000, allDay: false }, { recurrenceId: '20270111T090000Z', scope: 'series', previousStartMs: startMs, userTimeZone: 'Europe/Berlin' });
+  for (const rule of ['FREQ=MONTHLY;BYDAY=2MO', 'FREQ=MONTHLY;BYMONTHDAY=11', 'FREQ=MONTHLY;BYDAY=MO;BYSETPOS=2', 'FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=11']) {
+    assert.throws(() => save(rule, day), { code: 'CALENDAR_READ_ONLY', status: 403 }, rule);
+    assert.match(save(rule, 3600000), /DTSTART:20270111T100000Z/, rule);
+  }
+  // Made all day: on another day, or with a removed date, its dates would no longer fit.
+  const allDay = (day: number, ...lines: string[]) => updateEventIcs(calendar('BEGIN:VEVENT', 'UID:a', 'DTSTART:20270111T090000Z', 'DTEND:20270111T100000Z', 'RRULE:FREQ=WEEKLY;BYDAY=MO', ...lines, 'END:VEVENT'),
+    { startMs: Date.UTC(2027, 0, day), endMs: Date.UTC(2027, 0, day + 1) - 60000, allDay: true }, { recurrenceId: '20270111T090000Z', scope: 'series', previousStartMs: startMs, userTimeZone: 'UTC' });
+  assert.throws(() => allDay(12), { code: 'CALENDAR_READ_ONLY' });
+  assert.throws(() => allDay(11, 'EXDATE:20270118T090000Z'), { code: 'CALENDAR_READ_ONLY' });
+  assert.match(allDay(11), /DTSTART;VALUE=DATE:20270111/);
+  // Without named days the rule follows its first date.
+  for (const rule of ['FREQ=MONTHLY', 'FREQ=YEARLY', 'FREQ=WEEKLY;BYDAY=MO', 'FREQ=DAILY;INTERVAL=3']) assert.match(save(rule, day), /DTSTART:20270112T090000Z/, rule);
 });
 
 test('created events round-trip through expansion', () => {
