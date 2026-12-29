@@ -768,7 +768,8 @@ for (const theme of THEMES) {
       });
 
       test(`chat recorder (wide, ${theme})`, async ({ page, open, settle }) => {
-        await withChat(page);
+        // The browser rounds a picture's corners in one of two ways here, by chance; other pictures show it.
+        await withChat(page, { holdPreviews: true });
         await silentMicrophone(page);
         await open('/chat?c=chat-finley');
         await page.getByRole('button', { name: 'Record a voice message' }).click();
@@ -1410,7 +1411,8 @@ for (const theme of THEMES) {
       });
 
       test(`chat recorder (phone, ${theme})`, async ({ page, open, settle }) => {
-        await withChat(page);
+        // The browser rounds a picture's corners in one of two ways here, by chance; other pictures show it.
+        await withChat(page, { holdPreviews: true });
         await silentMicrophone(page);
         await open('/chat?c=chat-finley');
         await page.getByRole('button', { name: 'Record a voice message' }).click();
