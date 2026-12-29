@@ -24,6 +24,7 @@ import { calendarName } from './built-in-names';
 import type { DeliveryTarget, NotificationTransport } from './notification-transports';
 import {
   REMINDER_GRACE_MS,
+  REMINDER_LATE_MS,
   asUtcDate,
   reminderMinutes,
   reminderKey,
@@ -776,7 +777,8 @@ async function reconcileReminders(connection: PoolConnection, now: Date) {
         for (const [person, reminders] of people) {
           for (const minutes of reminderMinutes(reminders)) {
             const dueAt = start - minutes * 60000;
-            if (dueAt >= now.getTime() - REMINDER_GRACE_MS) wanted.push([person, minutes, new Date(dueAt)]);
+            // Late already (the event comes from the bin, or its time was changed): only while it has not begun.
+            if (dueAt >= now.getTime() - (start > now.getTime() ? REMINDER_GRACE_MS : REMINDER_LATE_MS)) wanted.push([person, minutes, new Date(dueAt)]);
           }
         }
       }

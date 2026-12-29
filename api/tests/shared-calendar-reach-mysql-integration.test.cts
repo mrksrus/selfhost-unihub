@@ -209,6 +209,16 @@ test('shared calendars beyond the page: reminders, change notifications, revocat
   await pass();
   assert.deepEqual(await planned(), [['Back alone', 1], ['Back repeating', 3], ['Back with Trip', 1]]);
 
+  // Back after its reminder was due: before its start in words that hold now, once it has begun not at all.
+  for (const [title, starts] of [['Late back', 4.4], ['Begun', -3]] as const) {
+    const event = await from(blair, title, 30, { calendar_id: team.id });
+    const binId = (await call(blair, 'DELETE', `/api/calendar/events/${event.id}`)).bin_item_ids[0];
+    await pool.query("UPDATE bin_items SET payload = JSON_SET(payload, '$.event.start_time', ?) WHERE id = ?", [soon(starts), binId]);
+    await call(blair, 'POST', `/api/bin/${binId}/restore`, {});
+  }
+  await pass();
+  assert.deepEqual(sentTo(endpoints.blair, 'reminder').filter(payload => ['Late back', 'Begun'].includes(payload.title)).map(payload => [payload.title, payload.body]), [['Late back', 'Termin beginnt in 4 Minuten']]);
+
   // ── The bin keeps each person's own reminders and brings them back, whoever deleted or restored, to those who still read the calendar ──
   await share(team.id, 'edit');
   // Drew is in no group of Blair's, so an administrator's share is written as its row.

@@ -71,6 +71,14 @@ test('a reminder an hour or more ahead reads in hours or as the day and time on 
   assert.deepEqual([says('2026-02-01T23:00:00Z', 0, 'en', true), says('2026-02-02T23:00:00Z', 1440, 'en', true), says('2026-02-08T23:00:00Z', 10080, 'de', true)],
     ['All day today', 'All day tomorrow', 'Am Montag, 9. Februar ganztägig']);
 });
+test('a reminder that comes late says the time that is left, and one minute is one minute', () => {
+  const at = (now: string, minutes: number, zone: string | null = 'Europe/Berlin', lang: 'en' | 'de' = 'en') =>
+    reminderText({ start_time: '2026-02-02T10:00:00Z' }, minutes, zone, lang, Date.parse(`2026-02-02T${now}Z`));
+  assert.deepEqual([at('09:51:30', 10), at('09:53:00', 10), at('09:59:10', 10), at('09:59:00', 1), at('08:20:00', 120), at('08:20:00', 120, null), at('09:00:00', 1440)],
+    ['Event starts in 10 minutes', 'Event starts in 7 minutes', 'Event starts in 1 minute', 'Event starts in 1 minute', 'Event starts today at 11:00', 'Event starts in 100 minutes', 'Event starts in 1 hour']);
+  // Late after its start (a server that was down); at the start it is on time.
+  assert.deepEqual([at('10:01:00', 0), at('10:05:00', 0), at('10:05:00', 10, null, 'de')], ['Event is starting now', 'Event has started', 'Termin hat begonnen']);
+});
 test('without a saved time zone a reminder names no clock time, and a day only where the all-day event has a zone', () => {
   const now = Date.parse('2027-05-08T22:00:10Z');
   const says = (start: string, minutes: number, event: FixtureValue = {}, lang: 'en' | 'de' = 'en') => reminderText({ start_time: start, ...event }, minutes, null, lang, now);

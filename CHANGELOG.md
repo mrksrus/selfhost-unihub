@@ -16,6 +16,8 @@ database upgrade.
 - An event restored from the bin, also with **Undo**, brings back each person's own
   reminders, whoever deleted or restored it. In a group calendar every reminder
   is such a personal one.
+- An event restored after its reminder was due sends that reminder only before
+  the event starts, and it says how long that is from now.
 - **Empty bin** beside a search says that it empties the whole bin, not only what
   the search found.
 - A daily backup that failed and succeeded only after midnight UTC no longer
