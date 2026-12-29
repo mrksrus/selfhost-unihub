@@ -1015,6 +1015,7 @@ export default {
   'The export could not do that': 'Der Export konnte das nicht ausführen',
   'The export is not being made': 'Der Export wird gerade nicht erstellt',
   'The export is not ready': 'Der Export ist noch nicht fertig',
+  'The file "{0}" cannot be read in UniHub. Remove it from the message to go on.': 'Die Datei „{0}“ lässt sich in UniHub nicht lesen. Entferne sie aus der Nachricht, um weiterzumachen.',
   'The file "{0}" is no longer in UniHub. Remove it from the message to go on.': 'Die Datei „{0}“ ist nicht mehr in UniHub. Entferne sie aus der Nachricht, um weiterzumachen.',
   'The file has more than {0} columns.': 'Die Datei hat mehr als {0} Spalten.',
   'The file holds more than {0} contacts. Split it and import the parts.': 'Die Datei enthält mehr als {0} Kontakte. Teile sie und importiere die Teile.',

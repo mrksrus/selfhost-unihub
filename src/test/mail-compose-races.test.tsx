@@ -98,7 +98,7 @@ describe('a send or save that ends after its message was closed', () => {
     expect(hook.result.current.isDraftSaving).toBe(false);
   });
 
-  it('a Discard that answers after the message was saved and closed leaves the next message open', async () => {
+  it('a Discard at work on the draft cannot be taken back by Keep editing or Save draft, and is not asked for twice', async () => {
     const deletion = deferred<Awaited<ReturnType<typeof api.delete>>>();
     vi.mocked(api.delete).mockReturnValueOnce(deletion.promise);
     vi.mocked(api.post).mockResolvedValueOnce({ data: { draft: { ...draft, id: 'draft-new' }, uploaded: [] } });
@@ -110,25 +110,27 @@ describe('a send or save that ends after its message was closed', () => {
     act(() => hook.result.current.closeComposeFlow());
     let discarding!: Promise<void>;
     act(() => { discarding = hook.result.current.discardCurrentCompose(); });
-    // The same prompt's Save draft is chosen while the deletion runs.
+    await waitFor(() => expect(api.delete).toHaveBeenCalled());
+    expect(hook.result.current.discardPhase).toBe('working');
     act(() => hook.result.current.saveAndClose());
-    await waitFor(() => expect(hook.result.current.isComposeOpen).toBe(false));
-    act(() => hook.result.current.openCompose());
-    act(() => hook.result.current.updateComposeForm({ to: 'b@example.test', subject: 'Unsaved B' }));
+    act(() => hook.result.current.setComposeClosePromptOpen(false));
+    await act(async () => { await hook.result.current.discardCurrentCompose(); });
+    expect(hook.result.current.composeClosePromptOpen).toBe(true);
     await act(async () => { deletion.resolve({ data: {} }); await discarding; });
-    expect(hook.result.current.isComposeOpen).toBe(true);
-    expect(hook.result.current.composeForm.subject).toBe('Unsaved B');
+    expect(hook.result.current).toMatchObject({ isComposeOpen: false, composeClosePromptOpen: false, discardPhase: null });
+    expect([vi.mocked(api.delete).mock.calls.length, vi.mocked(api.put).mock.calls.length]).toEqual([1, 0]);
+    expect(state.toast).toHaveBeenCalledTimes(1); // Draft saved
   });
 
-  it('Discard pressed twice closes a new message, and the second press finds its draft gone without an error', async () => {
+  it('Discard of a new message whose draft is gone already closes it without an error', async () => {
     vi.mocked(api.post).mockResolvedValueOnce({ data: { draft: { ...draft, id: 'draft-new' }, uploaded: [] } });
-    vi.mocked(api.delete).mockResolvedValueOnce({ data: {} }).mockResolvedValueOnce({ error: 'Draft not found', status: 404 });
+    vi.mocked(api.delete).mockResolvedValueOnce({ error: 'Draft not found', status: 404 });
     const hook = mount();
     act(() => hook.result.current.openCompose());
     act(() => hook.result.current.updateComposeForm({ to: 'a@example.test', subject: 'A' }));
     await act(async () => { await hook.result.current.saveCurrentDraft({ quiet: true }); });
-    await act(async () => { await Promise.all([hook.result.current.discardCurrentCompose(), hook.result.current.discardCurrentCompose()]); });
-    expect(api.delete).toHaveBeenCalledTimes(2);
+    await act(async () => { await hook.result.current.discardCurrentCompose(); });
+    expect(api.delete).toHaveBeenCalledTimes(1);
     expect(hook.result.current.isComposeOpen).toBe(false);
     expect(state.toast).not.toHaveBeenCalled();
   });
@@ -223,6 +225,23 @@ describe('Discard after the opened draft was scheduled here', () => {
     expect(hook.result.current.isComposeOpen).toBe(true);
     await waitFor(() => expect(vi.mocked(api.put).mock.lastCall?.[1]).toEqual(expect.objectContaining({ subject: 'A written on' })), { timeout: 2500 });
     expect(api.delete).not.toHaveBeenCalled();
+  });
+
+  it('waits visibly for the send; taken back, Send again in its notice still belongs to the open message', async () => {
+    const answer = deferred<Awaited<ReturnType<typeof api.post>>>();
+    vi.mocked(api.post).mockReturnValueOnce(answer.promise);
+    const hook = scheduled(draft);
+    send(hook);
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    let discarding!: Promise<void>;
+    act(() => { discarding = hook.result.current.discardCurrentCompose(); });
+    expect(hook.result.current.discardPhase).toBe('waiting');
+    act(() => hook.result.current.setComposeClosePromptOpen(false));
+    expect(hook.result.current.discardPhase).toBeNull();
+    await act(async () => { answer.resolve({ error: 'It may have been sent.', status: 409, code: 'SEND_OUTCOME_UNKNOWN' }); await discarding; });
+    const [notice] = state.toast.mock.lastCall!;
+    await act(async () => { notice.action.props.onClick(); });
+    await waitFor(() => expect(writes().filter(entry => entry.endsWith('/send'))).toHaveLength(2));
   });
 
   it('waits for a schedule still on its way, and says nothing of sending', async () => {
@@ -455,6 +474,15 @@ describe('attachments and saves of one draft (B-12)', () => {
     expect(putBody(3)).toEqual(expect.objectContaining({ existing_attachment_ids: ['att-stored'], attachments: [] }));
     expect(hook.result.current.isComposeOpen).toBe(false);
     expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it('a file the server does not hand out is named when it stops a send', async () => {
+    vi.mocked(api.getBlob).mockRejectedValue(new TypeError('Failed to fetch'));
+    const hook = mount();
+    act(() => hook.result.current.openDraftForCompose({ ...draft, attachments: [stored] } as Email));
+    act(() => hook.result.current.removeExistingDraftAttachment('att-stored'));
+    await act(async () => { await hook.result.current.send(); });
+    expect(state.toast).toHaveBeenLastCalledWith(expect.objectContaining({ description: 'Failed to read kept.txt' }));
   });
 
   it.each(['the reopened draft', 'a new message'])('Discard leaves %s alone when another window changed it since, and says so', async which => {

@@ -1272,22 +1272,26 @@ export function MailComposeDialogs({ compose }: { compose: MailCompose }) {
         <AlertDialogHeader>
           <AlertDialogTitle>{t('Save this draft?')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {compose.isOpenedDraft ? t('You changed this draft since you opened it. Discard drops only these changes: the draft stays as you had saved it.')
+            {compose.discardPhase === 'waiting' && compose.isSending ? t('This message is being sent right now. Discard waits for the outcome: what is out cannot be discarded.')
+              : compose.isOpenedDraft ? t('You changed this draft since you opened it. Discard drops only these changes: the draft stays as you had saved it.')
               : t('This message has unsaved changes. Save it as a draft, discard it, or keep editing.')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{t('Keep editing')}</AlertDialogCancel>
+          {compose.discardPhase !== 'working' && <AlertDialogCancel>{t('Keep editing')}</AlertDialogCancel>}
           <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            disabled={!!compose.discardPhase}
             onClick={(event) => {
               event.preventDefault();
               void compose.discardCurrentCompose();
             }}
           >
-            {t('Discard')}
+            {compose.discardPhase && <Loader2 aria-hidden="true" className="h-4 w-4 mr-2 animate-spin" />}
+            {compose.discardPhase ? t('Discarding…') : t('Discard')}
           </AlertDialogAction>
           <AlertDialogAction
+            disabled={compose.discardPhase === 'working'}
             onClick={(event) => {
               event.preventDefault();
               compose.saveAndClose();

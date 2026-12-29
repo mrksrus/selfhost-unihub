@@ -1,7 +1,6 @@
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 
-import fs from 'fs';
 import { db } from '../state';
 import { log, requestOrigin } from '../log';
 import { ApiError } from '../http/errors';
@@ -17,6 +16,7 @@ import {
   stageAttachments,
   discardStagedAttachments,
   insertStagedAttachments,
+  readStored,
 } from './mail-attachments';
 
 interface DraftRow extends RowDataPacket {
@@ -31,7 +31,6 @@ interface DraftRow extends RowDataPacket {
   smime_signature: string | null;
   smime_encryption: string | null;
 }
-const readFile = fs.promises.readFile;
 
 const aiDraftScheduled = () => Object.assign(new Error('This message is scheduled to be sent. The person cancels the schedule in UniHub before an AI assistant can change it.'),
   { status: 409, code: 'AI_DRAFT_SCHEDULED' });
@@ -239,7 +238,7 @@ async function sendStoredDraft(userId: string, draftId: string, replyTo?: unknow
   const attachments = [];
   for (const attachment of attachmentRows || []) {
     if (!attachment.storage_path) continue;
-    const content = await readFile(attachment.storage_path);
+    const content = await readStored(attachment.storage_path, attachment.filename);
     attachments.push({
       filename: attachment.filename,
       contentType: attachment.content_type || 'application/octet-stream',

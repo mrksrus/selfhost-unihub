@@ -38,6 +38,11 @@ function normalizeComposerAttachments(attachments: unknown = []) {
   return normalized;
 }
 
+/** A stored file's content; one that cannot be read is named, so the person knows which to take out. */
+const readStored = (path: string, filename: string) => fs.readFile(path).catch(() => {
+  throw attachmentError(msg`The file "${filename}" cannot be read in UniHub. Remove it from the message to go on.`);
+});
+
 /**
  * The composer's files with the content of those it names by `attachment_id`:
  * attachments of the person's own stored messages (a forward's), read here so
@@ -55,7 +60,7 @@ async function filesFromStorage(userId: string, attachments: unknown) {
   validateAttachmentTotals(files.filter(file => file !== null));
   return Promise.all(attachments.map(async (entry, index) => {
     const file = files[index];
-    return file ? { filename: file.filename, contentType: file.contentType, content: await fs.readFile(file.path) } : entry;
+    return file ? { filename: file.filename, contentType: file.contentType, content: await readStored(file.path, file.filename) } : entry;
   }));
 }
 
@@ -174,6 +179,7 @@ function attachmentContentType(declared: string | null, filename: string) {
 export {
   attachmentFileForUser,
   filesFromStorage,
+  readStored,
   normalizeComposerAttachments,
   validateAttachmentTotals,
   stageAttachments,

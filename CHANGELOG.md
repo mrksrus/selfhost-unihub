@@ -24,6 +24,11 @@ No database upgrade.
   or a notification.
 - **Discard** leaves a draft alone that you changed in another window or on
   another device since, and says so.
+- While **Discard** waits for a send to end or works on a draft with files, it
+  shows that. **Keep editing** is offered only as long as it still helps.
+- **Send again** in a notice works also after you pressed Discard and then Keep
+  editing.
+- When a file stops a draft from being saved or sent, the message names the file.
 
 ## 0.50.1 AI access, fixes
 
