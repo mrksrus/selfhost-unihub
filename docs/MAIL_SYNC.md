@@ -470,7 +470,7 @@ messages again (**Sync now**). A message above 50 MiB, one that cannot be parsed
 whose rows the database refuses (`persist_failure`; the operator log carries the error
 code, never message content) is set aside for good (`deferred`); the provider keeps the
 message, and a rolled-back import releases no held notification. All keep the "Loading
-message" placeholder. A deadlock, a lost database connection, a full disk or a lost lease
+message" placeholder in the list; the open message says why it has no text. A deadlock, a lost database connection, a full disk or a lost lease
 is not the message's fault: the job fails and the message stays queued for the next one.
 Header-derived values (Message-ID, sender address and name, attachment file name, content
 type and content ID) are cut to their column lengths before the import, so an overlong
@@ -1154,8 +1154,8 @@ the `sent` folder. Drafts are app-local rows in the `drafts` folder with
 
 A draft that another mail program left in the provider's Drafts folder is an
 imported message there (`is_draft = false`). It opens in the composer, with the
-names and Bcc from its raw source; without its content, or locked (S/MIME), it
-opens in the reader and can only be read. The first save, from the autosave, Send
+names and Bcc from its raw source; without all of its content (`import_complete`),
+or locked (S/MIME), it opens in the reader and can only be read. The first save, from the autosave, Send
 or an AI app, takes it over (`takeOverProviderDraft`): one transaction stores an
 app-local copy with its files and moves the original to Trash like any message,
 so in Sync mode the provider's copy goes there too, and in Download mode the

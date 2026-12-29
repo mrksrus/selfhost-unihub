@@ -58,6 +58,8 @@ describe('mail reader requests', () => {
     };
     expect(await opened({ import_complete: true })).toEqual([1, undefined]);
     expect(await opened({ import_complete: false, content_state: 'queued' })).toEqual([0, 'd']);
+    // Stored before UniHub fetched messages whole: a save of it is refused.
+    expect(await opened({ import_complete: false, content_state: 'legacy' })).toEqual([0, 'd']);
     expect(await opened({ import_complete: true, smime_encryption: 'locked' })).toEqual([0, 'd']);
   });
 

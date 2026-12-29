@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2, UserPlus } from 'lucide-react';
-import { bodyPending, type Email, type EmailAttachment } from '@/lib/mail-api';
+import { bodyPending, contentRefused, type Email, type EmailAttachment } from '@/lib/mail-api';
 import { useContactActions } from '@/hooks/use-contact-actions';
 import { useEmailLink } from '@/hooks/use-email-link';
 import { Button } from '@/components/ui/button';
@@ -48,6 +48,7 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
   const openId = viewing?.emailId === email.id ? viewing.attachmentId : null;
   const openAttachment = onOpenAttachment ?? ((attachment: EmailAttachment) => setViewing({ emailId: email.id, attachmentId: attachment.id }));
   const waiting = loading || bodyPending(email);
+  const refused = waiting ? null : contentRefused(email);
   return (
     <div className="space-y-4">
       <div>
@@ -82,7 +83,8 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
       {!loading && email.attachments && <AttachmentList attachments={email.attachments} onOpen={openAttachment} />}
       {!onOpenAttachment && email.attachments && <AttachmentViewer attachments={email.attachments} openId={openId} onClose={() => setViewing(null)} />}
 
-      {!waiting && (
+      {refused && <p role="status" className="py-4 text-sm text-muted-foreground">{refused}</p>}
+      {!waiting && !refused && (
         <div className="pt-2">
           <SafeEmailContent emailId={email.id} bodyHtml={email.body_html} bodyText={email.body_text} readingFormat={readingFormat} composeLink={composeLink} remoteImages={remoteImages}
             couldBeChanged={email.smime_detail?.integrity !== 'none' ? undefined : email.smime_signature ? 'unconfirmed' : 'unsigned'} />

@@ -1288,7 +1288,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     activeDraftId, isDirty: isComposeDirty || attachmentsDirty, isDraftSaving, draftSavedAt,
     isSending: sending,
     /** Set while a reply or forward waits for the message's content. */
-    waitsForContent: !!awaited, stopWaiting: () => setAwaited(null), respondWithoutContent: () => { if (awaited) startResponse(awaited.email, awaited.mode, true); },
+    awaitsContentOf: awaited?.email ?? null, stopWaiting: () => setAwaited(null), respondWithoutContent: () => { if (awaited) startResponse(awaited.email, awaited.mode, true); },
     openDraftForCompose, startResponse, resetComposeState, closeComposeFlow, saveCurrentDraft,
     composeClosePromptOpen, setComposeClosePromptOpen: (open: boolean) => { if (open || keepMessage()) setComposeClosePromptOpen(open); },
     discardCurrentCompose, saveAndClose, discardPhase,

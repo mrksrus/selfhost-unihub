@@ -8,6 +8,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## 0.50.4 Screens and apps, fixes
 
+Texts and layouts that were cut or untranslated, drafts and reminders that could
+get lost in rare cases, and two gaps in the phone apps. No database upgrade.
+
 - A red menu entry such as **Delete** can be read while it is highlighted: it
   takes the highlight's text colour, as the other entries do, in every look.
 - On a tablet (768 px) Calendar shows its title and **All calendars** whole: the
@@ -36,6 +39,11 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - **Reload** under "Something went wrong on this page" fetches the page's code
   from the server again and replaces a damaged copy on the device. Before, such a
   copy was taken again at every start, and the page stayed broken.
+- An email UniHub could not fetch, for example because it is too large, says so
+  instead of looking empty. **Reply** and **Forward** no longer say that they go
+  on once its text is here.
+- A draft of another mail program that UniHub never fetched completely opens to
+  be read, not in the composer, where it could not be saved.
 
 ## 0.50.3 Calendar, contacts and backups, fixes
 
