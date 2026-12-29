@@ -1266,11 +1266,12 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.ok(withHeavy - without >= 24 && withHeavy - without < 40, `${withHeavy} MiB with 24 MiB of kept mail, ${without} MiB before`);
     await pool.query('UPDATE emails SET body_html = NULL WHERE id IN (?)', [heavy]);
     // The last backup's size counts while the choice is the one it was made with, also when the same choice is saved again; not one from before the choice changed.
-    await pool.execute('UPDATE instance_backups SET size_bytes = ? WHERE id = ?', [1024 ** 3, everything.id]);
+    // Both times hold whole seconds: the backup is moved clearly before the change.
+    await pool.execute('UPDATE instance_backups SET size_bytes = ?, started_at = started_at - INTERVAL 2 SECOND WHERE id = ?', [1024 ** 3, everything.id]);
     assert.equal(await needed(false), without, 'the larger backup held the synced mail');
     await pool.execute("UPDATE system_settings SET updated_at = ? WHERE setting_key = 'instance_backup_synced_mail'", [new Date(new Date(everything.started_at).getTime() - 60_000)]);
     assert.ok(await needed(false) > 1024, 'as large as the last one of the same choice');
-    await pool.execute('UPDATE instance_backups SET size_bytes = ? WHERE id = ?', [everything.size_bytes, everything.id]);
+    await pool.execute('UPDATE instance_backups SET size_bytes = ?, started_at = ? WHERE id = ?', [everything.size_bytes, new Date(everything.started_at), everything.id]);
     statfs.mock.restore();
     await pool.query('DELETE FROM emails WHERE id IN (?)', [copies]);
 
