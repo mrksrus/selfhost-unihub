@@ -26,6 +26,8 @@ port=8098
 server="http://10.0.2.2:$port"
 control="http://127.0.0.1:$port/_control"
 
+. "$(dirname "${BASH_SOURCE[0]}")/type-address.sh"
+
 work="$(mktemp -d)"
 stub_pid=
 cleanup() {
@@ -360,7 +362,7 @@ unlock
 echo 'Connect and sign in; the app asks once'
 adb shell am start -W -n "$package/.MainActivity" >/dev/null
 tap_id "$package:id/server_input"
-adb shell input text "$server"
+type_address "$server"
 tap_id "$package:id/connect_button"
 wait_for 'bridge !== null' 'the page did not load'
 bridge="$(field bridge)"

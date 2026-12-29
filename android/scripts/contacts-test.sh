@@ -31,6 +31,8 @@ package=io.github.mrksrus.unihub
 port=8097
 server="http://10.0.2.2:$port"
 
+. "$(dirname "${BASH_SOURCE[0]}")/type-address.sh"
+
 work="$(mktemp -d)"
 stub_pid=
 cleanup() {
@@ -572,7 +574,7 @@ fresh_install() { # apk
 connect_and_accept() {
   adb shell am start -W -n "$package/.MainActivity" >/dev/null
   tap_id "$package:id/server_input"
-  adb shell input text "$server"
+  type_address "$server"
   tap_id "$package:id/connect_button"
   tap_button 'Show UniHub contacts on this phone?' android:id/button1
   for _ in $(seq 1 20); do has_account && break; sleep 1; done
@@ -877,8 +879,8 @@ for _ in $(seq 1 30); do
   if grep -q "resource-id=\"$package:id/server_input\"" <<<"$shown"; then
     tap_id "$package:id/server_input"
     # The link filled the field; delete that, then type the plain-HTTP address.
-    adb shell 'input keyevent KEYCODE_MOVE_END; n=0; while [ "$n" -lt 40 ]; do input keyevent KEYCODE_DEL; n=$((n+1)); done'
-    adb shell input text "http://localhost:$port"
+    clear_address
+    type_address "http://localhost:$port"
     tap_id "$package:id/connect_button"
     switched=1
     break
@@ -966,7 +968,7 @@ set_server user-1 "$(flat3 c-ada Ada Example +15550100 +15550101 +15550102 ada@e
 connect_full() {
   adb shell am start -W -n "$package/.MainActivity" >/dev/null
   tap_id "$package:id/server_input"
-  adb shell input text "$server"
+  type_address "$server"
   tap_id "$package:id/connect_button"
   tap_button 'Show UniHub contacts on this phone?' android:id/button1
   for _ in $(seq 1 20); do has_account && break; sleep 1; done
