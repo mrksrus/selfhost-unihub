@@ -145,7 +145,7 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onClick={() => setDialog('import')}>{t('Import from a file…')}</DropdownMenuItem>
                       {manages && <DropdownMenuItem onClick={() => setDialog('rename')}>{t('Rename')}</DropdownMenuItem>}
-                      {manages && <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={confirmDeleteBook}>{t('Delete book')}</DropdownMenuItem>}
+                      {manages && <DropdownMenuItem destructive onClick={confirmDeleteBook}>{t('Delete book')}</DropdownMenuItem>}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>

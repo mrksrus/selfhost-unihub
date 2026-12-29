@@ -171,7 +171,7 @@ export function ContactDetail({ contact, onEmail, onBack, onEdit, onDelete, onTo
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 {copyBooks.map(target => <DropdownMenuItem key={target.id} onClick={() => copyTo!.onCopy(target.id)}>{t('Copy to {name}', { name: target.name })}</DropdownMenuItem>)}
-                {onDelete && <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={onDelete}>{t('Delete contact')}</DropdownMenuItem>}
+                {onDelete && <DropdownMenuItem destructive onClick={onDelete}>{t('Delete contact')}</DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>
           )}

@@ -188,7 +188,7 @@ export function CalendarPanel({ data, shownIds, onShow, layout, onStrips, onNewE
                       {remote && <DropdownMenuItem onClick={() => onAccountCalendars(account.id)}>{t('Calendars of this account…')}</DropdownMenuItem>}
                       {!remote && <DropdownMenuItem onClick={() => onAddCalendar(account.id)}>{t('Add a calendar')}</DropdownMenuItem>}
                       <DropdownMenuSeparator />
-                      <PolicyMenuItem lock={remote ? removePolicy.lock : lastLocal ? t('Your only local account.') : undefined} className="text-destructive focus:text-destructive" onClick={() => setConfirm(remote ? {
+                      <PolicyMenuItem lock={remote ? removePolicy.lock : lastLocal ? t('Your only local account.') : undefined} destructive onClick={() => setConfirm(remote ? {
                         title: t('Remove {name}?', { name }),
                         description: t('Its calendars and events are removed from UniHub. Nothing is deleted on the calendar server.'),
                         action: t('Remove account'), run: () => data.deleteAccount.mutate(account.id),

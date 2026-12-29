@@ -74,13 +74,16 @@ const DropdownMenuItem = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & {
     inset?: boolean;
+    /** Red while it is not highlighted; the highlight keeps its own text colour, which red cannot be read on. */
+    destructive?: boolean;
   }
->(({ className, inset, ...props }, ref) => (
+>(({ className, inset, destructive, ...props }, ref) => (
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
       "relative flex cursor-default select-none items-center rounded-[10px] px-2 py-1.5 text-sm outline-none touch:py-3 transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-accent focus:text-accent-foreground [&_.text-muted-foreground]:focus:text-accent-foreground",
       inset && "pl-8",
+      destructive && "text-destructive",
       className,
     )}
     {...props}

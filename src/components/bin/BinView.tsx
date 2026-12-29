@@ -276,7 +276,7 @@ export function BinView({ module, showSettingsLink = true, book, calendar, searc
                       <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={t('More actions for {name}', { name })}><MoreHorizontal aria-hidden="true" /></Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <PolicyMenuItem lock={deletePolicy.lock} className="text-destructive focus:text-destructive" onClick={() => confirmDelete(group)}>{t('Delete for good')}</PolicyMenuItem>
+                      <PolicyMenuItem lock={deletePolicy.lock} destructive onClick={() => confirmDelete(group)}>{t('Delete for good')}</PolicyMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>

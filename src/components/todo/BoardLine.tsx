@@ -179,7 +179,7 @@ export function BoardLine({ item, actions, timezone, me, drag, heading = false, 
           </>}
           {subtask && item.edits && <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => actions.deleteSubtask.mutate({ eventId: task.id, subtaskId: subtask.id })}>{t('Delete')}</DropdownMenuItem>
+            <DropdownMenuItem destructive onClick={() => actions.deleteSubtask.mutate({ eventId: task.id, subtaskId: subtask.id })}>{t('Delete')}</DropdownMenuItem>
           </>}
         </DropdownMenuContent>
       </DropdownMenu>

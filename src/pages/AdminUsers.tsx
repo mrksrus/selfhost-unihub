@@ -107,7 +107,7 @@ const AdminUsers = () => {
                         {able.deactivate && <PolicyMenuItem lock={able.protectedLock} onClick={() => actions.open('deactivate', person)}>{t('Deactivate')}</PolicyMenuItem>}
                         {able.remove && <>
                           <DropdownMenuSeparator />
-                          <PolicyMenuItem lock={able.protectedLock} className="text-destructive focus:text-destructive" onClick={() => actions.open('delete', person)}>{t('Delete person')}</PolicyMenuItem>
+                          <PolicyMenuItem lock={able.protectedLock} destructive onClick={() => actions.open('delete', person)}>{t('Delete person')}</PolicyMenuItem>
                         </>}
                       </DropdownMenuContent>
                     </DropdownMenu>

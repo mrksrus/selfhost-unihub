@@ -6,6 +6,11 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.4 Screens and apps, fixes
+
+- A red menu entry such as **Delete** can be read while it is highlighted: it
+  takes the highlight's text colour, as the other entries do, in every look.
+
 ## 0.50.3 Calendar, contacts and backups, fixes
 
 Fixes in Calendar, its reminders and the bin, and in the daily backup. No

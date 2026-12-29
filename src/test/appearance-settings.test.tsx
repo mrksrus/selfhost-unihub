@@ -11,6 +11,7 @@ import { THEMES } from '@/lib/theme';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import { PreferenceAccent } from '@/components/theme/PreferenceAccent';
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
 
@@ -186,6 +187,23 @@ describe('surfaces', () => {
           expect(contrastRatio(tokens[text], tokens[surface]), `${text} on ${surface}, ${theme.mode} ${theme.id}`).toBeGreaterThanOrEqual(theme.minContrast ?? 4.5);
         }
       }
+    }
+  });
+});
+
+describe('menus', () => {
+  it('a red entry takes the highlight\'s text colour while it is highlighted, legible in every look, and is red otherwise', () => {
+    render(<DropdownMenu open><DropdownMenuTrigger>Menu</DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem destructive>Delete</DropdownMenuItem></DropdownMenuContent></DropdownMenu>);
+    const classes = screen.getByRole('menuitem', { name: 'Delete' }).className.split(/\s+/);
+    expect(classes).toContain('text-destructive');
+    // What the highlighted entry is drawn with: the classes that win for its text and its ground.
+    const highlighted = (prefix: string) => classes.filter(name => name.startsWith(prefix)).map(name => name.slice(prefix.length));
+    const [text, ...otherTexts] = highlighted('focus:text-');
+    const [ground, ...otherGrounds] = highlighted('focus:bg-');
+    expect([otherTexts, otherGrounds]).toEqual([[], []]);
+    for (const theme of THEMES) {
+      const tokens = lookTokens(theme.mode, theme.id);
+      expect(contrastRatio(tokens[text], tokens[ground]), `${text} on ${ground}, ${theme.mode} ${theme.id}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
