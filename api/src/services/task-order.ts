@@ -156,12 +156,13 @@ async function identities(userId: string, eventIds: readonly string[], executor:
   };
   for (let index = 0; index < eventIds.length; index += CHUNK) {
     const chunk = eventIds.slice(index, index + CHUNK);
+    // Before the database has counted a newly synced calendar it may take the person's index instead, and reads all their links for each event: minutes.
     const [rows] = await executor.execute<RowDataPacket[]>(
       `SELECT e.id, o.calendar_id AS object_calendar_id, o.uid, r.recurrence_id, a.id AS account_id, a.provider,
               c.external_id AS calendar_href, COALESCE(a.base_url, a.discovery_url, '') AS account_server,
               CASE WHEN a.provider = 'ics' THEN a.encrypted_password END AS feed_secret
        FROM calendar_events e
-       LEFT JOIN calendar_event_external_refs r ON r.event_id = e.id AND r.user_id = e.user_id
+       LEFT JOIN calendar_event_external_refs r FORCE INDEX (idx_event_refs_event) ON r.event_id = e.id AND r.user_id = e.user_id
        LEFT JOIN calendar_remote_objects o ON o.id = r.remote_object_id AND o.user_id = e.user_id
        LEFT JOIN calendar_calendars c ON c.id = o.calendar_id
        LEFT JOIN calendar_accounts a ON a.id = c.account_id
