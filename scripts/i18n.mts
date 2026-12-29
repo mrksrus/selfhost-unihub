@@ -84,7 +84,7 @@ export function cleanJsx(raw: string) {
     : ENTITIES[name] ?? all);
 }
 
-export const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t').replace(/\u00a0/g, '\\u00a0')}'`;
+export const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t').replace(/\u00a0/g, '\\u00a0').replace(/\u00ad/g, '\\u00ad')}'`;
 const lineOf = (sf: ts.SourceFile, node: ts.Node) => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
 const isLiteral = (node: ts.Node): node is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral => ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
 const propName = (name: ts.Node) => ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : '';
