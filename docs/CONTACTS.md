@@ -422,7 +422,8 @@ routes. Each action is checked against the book again inside its
 transaction and follows the acting person's own Contacts switch, restore
 lock and `bin.delete` rule. The administrator's path for a person never
 reaches a book's items. The page's search field finds an item there by its
-name: the browser reads the older pages of the bin for it.
+name: the browser reads the older pages of the bin for it. **Empty bin**
+still empties the whole bin, and its window says so while a search is on.
 
 **How long a book's bin keeps items.** A book belongs to no one person, so
 no personal `bin_retention` applies: a book's bin keeps items 30 days. While

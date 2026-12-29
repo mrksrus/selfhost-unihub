@@ -402,6 +402,15 @@ describe('the bin in pages', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search contacts' }), { target: { value: 'j. do' } });
     expect(await screen.findByText('Jane Doe')).toBeInTheDocument();
     expect(screen.queryByText('Alan Turing')).not.toBeInTheDocument();
+    // Emptying does not follow the search, and its window says so only while there is one.
+    fireEvent.click(screen.getByRole('button', { name: 'Empty bin' }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('This empties the whole bin, not only what your search found. 3 items are deleted for good.');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search contacts' }), { target: { value: '' } });
+    expect(await screen.findByText('Alan Turing')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Empty bin' }));
+    expect(await screen.findByRole('alertdialog')).not.toHaveTextContent('your search');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search contacts' }), { target: { value: 'nobody' } });
     expect(await screen.findByText('Nothing in the bin matches')).toBeInTheDocument();
   });

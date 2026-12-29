@@ -13,6 +13,8 @@ database upgrade.
 
 - In a week with hours, the row above the hours shows the start time of an event
   over several days on its first day only, as Month does.
+- **Empty bin** beside a search says that it empties the whole bin, not only what
+  the search found.
 
 ## 0.50.1 AI access, fixes
 

@@ -557,6 +557,7 @@ export default {
   'This install expires on {expires}.': 'Diese Installation läuft am {expires} ab.',
   'This install has no widgets.': 'Diese Installation hat keine Widgets.',
   'This is a task for administrators.': 'Das ist eine Aufgabe für die Administration.',
+  'This empties the whole bin, not only what your search found.': 'Das leert den ganzen Papierkorb, nicht nur, was deine Suche gefunden hat.',
   'This is not the key of this backup. Its key starts {its}.': 'Das ist nicht der Schlüssel dieses Backups. Sein Schlüssel beginnt mit {its}.',
   'This is not the key of this backup. Its key starts {its}; yours starts {yours}.': 'Das ist nicht der Schlüssel dieses Backups. Sein Schlüssel beginnt mit {its}, deiner mit {yours}.',
   'This item is still being put back on its server calendar. Try again in a moment, or restore it to the same calendar.': 'Dieser Eintrag wird noch in seinen Serverkalender zurückgelegt. Versuche es gleich noch einmal oder stelle ihn im selben Kalender wieder her.',
