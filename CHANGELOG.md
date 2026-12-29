@@ -6,6 +6,45 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.1 AI access, fixes
+
+Fixes for AI apps connected to UniHub, most of them about files attached to
+your email. No database upgrade.
+
+- An AI app that reads a filled-in PDF form gets the words you see in its choice
+  lists, "Germany" and not the code "1".
+- For a scanned PDF form with nothing filled in, an AI app is told that the file
+  holds no text, instead of getting "Agree: Off".
+- An AI app also reads text that someone typed onto a page of a PDF, and its
+  sticky notes. They are marked as comments.
+- One damaged page no longer makes a whole PDF unreadable for an AI app: the
+  text names the page and has the others.
+- A text file with a few damaged characters keeps its umlauts and accents for an
+  AI app; only the damaged ones are replaced.
+- An AI app can look at the pictures shown inside an email's text, not only at
+  attached ones.
+- One person's large files no longer hold up another person's AI app: UniHub
+  prepares files in turn by person. The same goes for MP3 exports of recordings.
+- An AI app that answers an email which does not exist is told so, instead of a
+  draft or a message that answers nothing.
+- An event that an AI app adds without naming a calendar goes to your default
+  calendar, no longer to your default task list.
+- A task with a date that an AI app adds reminds you at its start, like one you
+  make in ToDo.
+- ToDo, Calendar and an AI app's task list no longer take minutes right after a
+  calendar with thousands of events was connected.
+- After Google or Microsoft refused an invitation from an AI app, the next try is
+  a new invitation. After a lost connection it still goes out only once.
+- An invitation whose event you deleted at Google after an unclear answer is no
+  longer reported as sent when it is tried again: UniHub says that nothing went
+  out.
+- While **Administrator AI access** is off, an AI app connected for administration
+  is offered no tools and is told why. Once it is on again, they are back
+  without connecting anew.
+- An AI app that opens an email of many megabytes gets the text of its first
+  part and is told that more was left out.
+- Sign-in handles every address in the same way.
+
 ## 0.50.0 AI access: files and recordings
 
 No database upgrade. **An AI app that may read your mail can now read its

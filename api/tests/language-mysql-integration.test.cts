@@ -15,7 +15,7 @@ const { trySelfSigned, listen, smtpPeer } = require('./helpers/mail-peers.cts') 
 // choice; with 'auto' the page's, kept as the one last seen; else the
 // installation's default), and the administrator's default.
 test('the server answers, notifies and mails in each person\'s language', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
-  const webPush = require('web-push');
+  const webPush = require('./helpers/web-push.cts');
   const originalSend = webPush.sendNotification;
   webPush.sendNotification = async () => ({ statusCode: 201 });
   t.after(() => { webPush.sendNotification = originalSend; });

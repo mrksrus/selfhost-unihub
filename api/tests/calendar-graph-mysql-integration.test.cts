@@ -19,6 +19,7 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
   const { ids, clients, password, api } = await seedPeople(t, pool);
   const blair = clients.member, userId = ids.member;
   const oauth = require('../dist/src/services/microsoft-oauth') as FixtureValue;
+  const { stopCalendarAccountWork } = require('../dist/src/services/calendar-sync') as typeof import('../src/services/calendar-sync');
   const { encrypt } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
   const ms = installMicrosoftFake(oauth);
   t.after(ms.restore);
@@ -291,10 +292,29 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
     assert.equal((await tool('calendar_create_item', again)).submitted, true);
     const ids = writes().filter(request => String(request.body?.subject).endsWith('Lost answer')).map(request => request.body!.transactionId);
     assert.deepEqual([ids.length, ids[0] === ids[1], ids[1] === ids[2]], [3, true, false]);
+    // Refused in clear words, nothing went out: the next try is a new invitation. Not when the try before it was lost, which may have gone out.
+    const idsOf = (title: string) => writes().filter(request => String(request.body?.subject).endsWith(title)).map(request => request.body!.transactionId);
+    const refuseOnce = async (title: string) => {
+      graph.refuseNextCreate = true;
+      assert.equal(await tool('calendar_create_item', { ...invite, title }), 'REFUSED');
+    };
+    await refuseOnce('Refused once');
+    assert.equal((await tool('calendar_create_item', { ...invite, title: 'Refused once' })).submitted, true);
+    assert.equal(new Set(idsOf('Refused once')).size, 2);
+    graph.loseNextCreate = true;
+    assert.equal(await tool('calendar_create_item', { ...invite, title: 'Lost, then refused' }), 'INTERNAL');
+    await refuseOnce('Lost, then refused');
+    assert.equal((await tool('calendar_create_item', { ...invite, title: 'Lost, then refused' })).submitted, true);
+    assert.deepEqual([idsOf('Lost, then refused').length, new Set(idsOf('Lost, then refused')).size], [3, 1]);
+    // Paused while Microsoft's answer is outstanding: UniHub's own refusal says nothing about what went out.
+    graph.loseNextCreate = () => stopCalendarAccountWork(accountId, 'paused');
+    assert.equal(await tool('calendar_create_item', { ...invite, title: 'Paused meanwhile' }), 'CALENDAR_SYNC_PAUSED');
+    assert.equal((await tool('calendar_create_item', { ...invite, title: 'Paused meanwhile' })).submitted, true);
+    assert.deepEqual([idsOf('Paused meanwhile').length, new Set(idsOf('Paused meanwhile')).size], [2, 1]);
     assert.equal(await tool('calendar_share_at_provider', { calendar_id, email: 'reader@example.test', role: 'read' }), 'AI_PROVIDER_SHARE_REFUSED');
     assert.equal((await policies({ 'ai.outgoing': 'drafts' })).status, 200);
     assert.equal(await tool('calendar_create_item', invite), 'AI_DRAFTS_ONLY');
-    assert.equal(writes().length, before + 4, 'nothing more went out');
+    assert.equal(writes().length, before + 11, 'nothing more went out');
     await sync();
   });
 

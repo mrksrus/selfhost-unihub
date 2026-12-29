@@ -478,4 +478,23 @@ test('task order and calendar defaults: owner-scoped, gated, kept over re-sync',
     await pool.execute('DELETE e FROM calendar_events e JOIN calendar_calendars c ON c.id = e.calendar_id WHERE c.account_id IN (?, ?)', made);
     await pool.execute('DELETE FROM calendar_accounts WHERE id IN (?, ?)', made);
   });
+
+  await t.test('a calendar that was just synced is ordered by reading each event\'s own link, not all of the person\'s', async () => {
+    const accountId = crypto.randomUUID(), calendarId = crypto.randomUUID(), count = 1000;
+    await pool.execute("INSERT INTO calendar_accounts (id, user_id, provider, display_name, is_active) VALUES (?, ?, 'caldav', 'Large', TRUE)", [accountId, ids.owner]);
+    await pool.execute("INSERT INTO calendar_calendars (id, user_id, account_id, name, external_id) VALUES (?, ?, ?, 'Large', '/large/')", [calendarId, ids.owner, accountId]);
+    await pool.query(`INSERT INTO calendar_events (id, user_id, calendar_id, title, start_time, end_time) SELECT UUID(), ?, ?, 'Large', UTC_TIMESTAMP(), UTC_TIMESTAMP() FROM seq_1_to_${count}`, [ids.owner, calendarId]);
+    await pool.query("INSERT INTO calendar_event_external_refs (id, user_id, event_id, calendar_id, account_id, provider, external_event_id) SELECT UUID(), user_id, id, calendar_id, ?, 'caldav', id FROM calendar_events WHERE calendar_id = ?", [accountId, calendarId]);
+    const connection = await pool.getConnection();
+    try {
+      const [events] = await connection.query<RowDataPacket[]>('SELECT * FROM calendar_events WHERE calendar_id = ?', [calendarId]);
+      const read = async () => Number((await connection.query<RowDataPacket[]>("SHOW SESSION STATUS LIKE 'Handler_read_next'"))[0][0].Value);
+      const before = await read();
+      assert.equal((await runtime('services/task-order').attachRanks(ids.owner, events, connection)).length, count);
+      const rows = await read() - before;
+      assert.ok(rows < 10 * count, `${rows} rows read for ${count} events`);
+    } finally { connection.release(); }
+    await pool.execute('DELETE FROM calendar_events WHERE calendar_id = ?', [calendarId]);
+    await pool.execute('DELETE FROM calendar_accounts WHERE id = ?', [accountId]);
+  });
 });

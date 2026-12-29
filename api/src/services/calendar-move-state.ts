@@ -9,7 +9,6 @@ import { withNamedLock, stillHeld } from './named-locks';
 import type { Lease } from './named-locks';
 import { withTransaction } from './transactions';
 
-const CHUNK = 500;
 const iso = (value: unknown) => value instanceof Date ? value.toISOString() : String(value ?? '');
 
 /**
@@ -18,18 +17,13 @@ const iso = (value: unknown) => value instanceof Date ? value.toISOString() : St
  * (calendar-move.ts), or null.
  */
 async function attachMoveState<T extends { id: string }>(userId: string, events: readonly T[], executor: SqlExecutor = db): Promise<(T & { move_pending: TaskMovePending | null })[]> {
+  if (!events.length) return [];
   const pending = new Map<string, TaskMovePending>();
-  const ids = events.map(event => event.id);
-  for (let index = 0; index < ids.length; index += CHUNK) {
-    const chunk = ids.slice(index, index + CHUNK);
-    const [rows] = await executor.execute<RowDataPacket[]>(
-      `SELECT event_id, state, target_calendar_id, created_at, attempts FROM calendar_event_moves
-       WHERE user_id = ? AND state IN ('creating', 'removing') AND event_id IN (${chunk.map(() => '?').join(', ')})`,
-      [userId, ...chunk]
-    );
-    for (const row of rows) {
-      pending.set(String(row.event_id), { state: row.state, target_calendar_id: row.target_calendar_id ?? null, since: iso(row.created_at), attempts: Number(row.attempts) });
-    }
+  // All of the person's: they are few, the events can be thousands.
+  const [rows] = await executor.execute<RowDataPacket[]>(
+    "SELECT event_id, state, target_calendar_id, created_at, attempts FROM calendar_event_moves WHERE user_id = ? AND state IN ('creating', 'removing')", [userId]);
+  for (const row of rows) {
+    pending.set(String(row.event_id), { state: row.state, target_calendar_id: row.target_calendar_id ?? null, since: iso(row.created_at), attempts: Number(row.attempts) });
   }
   return events.map(event => ({ ...event, move_pending: pending.get(event.id) ?? null }));
 }

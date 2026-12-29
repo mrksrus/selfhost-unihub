@@ -17,7 +17,7 @@ This needs two-factor authentication on your UniHub account.
 
 **What you allow**
 
-With **Read**, the app passes what it reads to the company behind it. For **Mail**, that includes the attachments. With **Read and write**, it also changes entries in your name. It sends email in your name too, unless your administrator allows drafts only. Hidden instructions in an email can make it do this unasked. Allow as little as it needs, for a short time. Chat stays closed to it.
+With **Read**, the app passes what it reads to the company behind it. For **Mail**, that includes the attachments and the pictures in the text. With **Read and write**, it also changes entries in your name. It sends email in your name too, unless your administrator allows drafts only. Hidden instructions in an email can make it do this unasked. Allow as little as it needs, for a short time. Chat stays closed to it.
 
 5. Under **What it may do**, choose **Off**, **Read** or **Read and write** for each kind of data.
 
@@ -32,7 +32,6 @@ UniHub sends you back to the AI app and lists it under **Connections**.
 
 - No **AI access** in **Settings**: your administrator has not allowed it for you.
 - After you sign in, UniHub shows its start page: signing in took more than ten minutes, or you did it in another tab. Start again in the AI app.
-- The AI app does not see a picture that is shown inside an email's text: it gets only the files listed as attachments.
 
 Related: [Change what an AI app may do, or end its connection](help:account-ai-access-connections) · [Set up two-factor authentication](help:account-two-factor)
 

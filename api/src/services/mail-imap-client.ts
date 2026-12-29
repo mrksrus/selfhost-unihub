@@ -60,6 +60,8 @@ function imapFlowOptions(config: MailConnectionConfig): ImapFlowOptions & { conn
     socketTimeout: idleMs ? idleMs + 60 * 1000
       : imap.keepalive ? Math.max(socketTimeout, KEEPALIVE_SOCKET_TIMEOUT_MS) : socketTimeout,
     ...(idleMs ? { maxIdleTime: idleMs } : {}),
+    // The mail server need not know this server's operating system and kernel version.
+    clientInfo: { os: false },
     // Never log protocol traffic: it carries credentials and message content.
     logger: false,
     logRaw: false,

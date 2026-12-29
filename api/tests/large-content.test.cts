@@ -1,7 +1,7 @@
 import type { FixtureValue } from './helpers/test-types.cts';
 const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
-const { withoutStyles, withoutTags } = require('../dist/src/services/html-text') as typeof import('../src/services/html-text');
+const { textOf, withoutStyles, withoutTags } = require('../dist/src/services/html-text') as typeof import('../src/services/html-text');
 const { addressesOf } = require('../dist/src/services/mail-threading') as typeof import('../src/services/mail-threading');
 const { filesNotShown, rewriteInlineAttachments } = require('../dist/src/services/mail-attachments') as typeof import('../src/services/mail-attachments');
 const { normalizeMailFolderSlug } = require('../dist/src/services/mail-folders') as typeof import('../src/services/mail-folders');
@@ -40,6 +40,12 @@ test('large content of any shape is read within two seconds', async () => {
   // Beside a text part the parser turns every HTML part into text itself.
   await quickly('forty parts of one long word each', () => parseMessage(Buffer.from(`Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nx\r\n${part.repeat(40)}--b--`)));
   await quickly('HTML of one long word', () => parseMessage(Buffer.from(`Content-Type: text/html\r\n\r\n${filled('synthetic<td>')}`)));
+});
+
+test('of very large HTML the first five million characters become text, without half a tag at the end', () => {
+  const text = textOf(`<p>First</p>${filled('<b>x</b> ', 6 * MB)}<p>Last</p>`);
+  assert.deepEqual([text.slice(0, 7), text.endsWith('x'), text.includes('Last')], ['First\nx', true, false]);
+  assert.equal(textOf(`<p>Look</p><img src="data:image/png;base64,${filled('A', 6 * MB)}">`), 'Look');
 });
 
 test('mail HTML becomes its visible text, and each inline image its own attachment', () => {

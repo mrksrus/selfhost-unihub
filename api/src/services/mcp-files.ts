@@ -8,9 +8,9 @@ import { log } from '../log';
 import { createAudioConversionQueue } from './audio-conversion-queue';
 import { PIECE_BYTES_PER_SECOND, audioPiece } from './audio-transcode';
 import { CONTACT_PHOTO_MAX_PIXELS, loadSharp, sniffPhoto } from './contact-photos';
-import { textOf } from './html-text';
+import { MAX_HTML_CHARS, textOf } from './html-text';
 import { attachmentFileForUser } from './mail-attachments';
-import { id, int, object } from './mcp-tools';
+import { filesOfMessage, id, int, object } from './mcp-tools';
 import { pdfText } from './pdf-text';
 import { inspectRecordingAudio } from './recording-audio';
 import { getRecordingForUser } from './recordings';
@@ -25,8 +25,6 @@ const MIB = 1024 * 1024;
 const AUDIO_MAX_BYTES = 8 * MIB;
 const PAGE_CHARS = 50_000;
 const FILE_CHARS = 2_000_000;
-// Of an HTML file's source: turning 30 MiB of tags into text would hold up the server for seconds.
-const HTML_CHARS = 5_000_000;
 const FILE_MAX_BYTES = 30 * MIB;
 const PDF_MAX_PAGES = 500;
 const PICTURE_SIDE = 1568;
@@ -53,7 +51,7 @@ function countFile({ connectionId }: AiCaller, now = Date.now()) {
   hours.set(connectionId, hour);
 }
 
-// The heavy work, one at a time as for the MP3 export, in a queue of its own: an AI app and a person's export do not wait for each other.
+// The heavy work, one at a time and in turn by person as for the MP3 export, in a queue of its own: an AI app and a person's export do not wait for each other.
 const queue = createAudioConversionQueue({ maxWaiting: 8, maxPerUser: 4 });
 const inTurn = <T>(userId: string, work: () => Promise<T>) => queue.enqueue(userId, work).catch(error => {
   throw (error as ApiError).status === 429 ? refuse(429, 'AI_BUSY', 'UniHub is still preparing other files. Ask for this one again in a minute.') : error; // i18n-skip: the model reads it
@@ -68,7 +66,19 @@ const TEXT_NAMES = /\.(txt|md|log|csv|tsv|json|xml|html?|ics|vcf|svg|ya?ml)$/i;
 function decode(bytes: Buffer) {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { /* bytes that are not UTF-8 */ }
+  // A few of them in a UTF-8 file, or a file in the older encoding of office programs? There a letter outside
+  // ASCII is one byte, which is wrong as UTF-8, so the wrong ones are more than the characters that read well.
+  // The first MiB from the first such byte decides: decoding many wrong bytes is slow, and this holds the server's thread.
+  let first = 0;
+  while (bytes[first] < 0x80) first++;
+  const sample = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes.subarray(first, first + 2 ** 20), { stream: true });
+  let wrong = 0, well = 0;
+  for (let at = 0; at < sample.length; at++) {
+    const code = sample.charCodeAt(at);
+    if (code === 0xfffd) wrong++; else if (code > 0x7f) well++;
+  }
+  return new TextDecoder(well > wrong ? 'utf-8' : 'windows-1252').decode(bytes);
 }
 
 // A file's text is made in turn and kept for ten minutes, so its next page does not read the file again. Answered only after the caller's own access was checked.
@@ -101,9 +111,9 @@ async function textOfPdf(file: string): Promise<FileText> {
 async function textOfFile(file: string, html: boolean): Promise<FileText> {
   const written = decode(await fs.promises.readFile(file));
   if (written.includes('\0')) throw refuse(415, 'AI_ATTACHMENT_UNSUPPORTED', 'This file says it is text but is not. The person can open it in UniHub.'); // i18n-skip: the model reads it
-  const text = html ? textOf(written.slice(0, HTML_CHARS)) : written;
+  const text = html ? textOf(written) : written;
   // A copy: a slice would keep the whole file in memory with it.
-  return { text: Buffer.from(text.slice(0, boundary(text, FILE_CHARS)), 'utf16le').toString('utf16le'), truncated: text.length > FILE_CHARS || (html && written.length > HTML_CHARS) };
+  return { text: Buffer.from(text.slice(0, boundary(text, FILE_CHARS)), 'utf16le').toString('utf16le'), truncated: text.length > FILE_CHARS || (html && written.length > MAX_HTML_CHARS) };
 }
 
 /** The picture as a JPEG of the size models look at, without its place and camera data; refused by its header before a pixel is decoded. */
@@ -124,9 +134,9 @@ async function picture(bytes: Buffer) {
 
 async function readAttachment(args: Args, { caller, route }: Context): Promise<CallToolResult['content']> {
   const attachmentId = String(args.attachment_id);
-  // The files the open message lists, for the person it belongs to: none of a locked message.
-  const email = (await route('GET /api/mail/emails/:id', { params: { id: String(args.message_id) } })).email as { attachments: { id: string }[] };
-  const file = email.attachments.some(entry => entry.id === attachmentId) ? await attachmentFileForUser(caller.userId, attachmentId) : null;
+  // The files of the open message, for the person it belongs to: none of a locked one.
+  const email = (await route('GET /api/mail/emails/:id', { params: { id: String(args.message_id) } })).email as Record<string, unknown>;
+  const file = (await filesOfMessage(email, { caller })).some(entry => entry.id === attachmentId) ? await attachmentFileForUser(caller.userId, attachmentId) : null;
   if (!file) throw notFound('ATTACHMENT_NOT_FOUND', 'Attachment not found');
   countFile(caller);
   const about = { filename: file.filename, content_type: file.contentType, size_bytes: file.size };

@@ -177,9 +177,10 @@ test('a Google mailbox\'s token serves mail and calendar; "sign in again" only w
     const sent: { url: string; version: string | null; body: unknown }[] = [];
     // The test uses no CalDAV server. Do not start a network sync after the response.
     service.syncCalendarAccountInBackground = () => {};
-    let summary = 'Appointment', known = false;
+    let summary = 'Appointment', known = false, deleted = false;
     oauth.googleFetch = async (url: string, init: RequestInit) => {
       if (!url.startsWith('https://www.googleapis.com/calendar/v3/')) return originalFetch(url, init);
+      if (init.method === 'GET' && !url.includes('?')) return Response.json({ id: url.split('/').at(-1), status: deleted ? 'cancelled' : 'confirmed' });
       if (init.method === 'GET') return Response.json({ items: [{ id: 'guestcopy', iCalUID: 'meeting-one', etag: '"rest-version"', summary,
         organizer: { email: 'host@example.test' }, attendees: [{ email: address, self: true, responseStatus: 'needsAction' }, { email: 'other@example.test' }],
         start: { dateTime: '2031-02-02T09:00:00Z' }, end: { dateTime: '2031-02-02T10:00:00Z' } }] });
@@ -217,8 +218,13 @@ test('a Google mailbox\'s token serves mail and calendar; "sign in again" only w
       const repeated = await client.request('POST', '/api/calendar/events', { calendar_id: calendar, title: 'Review',
         start_time: '2031-02-02T09:00:00Z', end_time: '2031-02-02T10:00:00Z', invitation: invite });
       assert.deepEqual([repeated.status, repeated.body.submitted], [200, true], JSON.stringify(repeated.body));
+      // Its event was deleted at Google meanwhile: no mail goes out, and UniHub says so.
+      deleted = true;
+      const gone = await client.request('POST', '/api/calendar/events', { calendar_id: calendar, title: 'Review',
+        start_time: '2031-02-02T09:00:00Z', end_time: '2031-02-02T10:00:00Z', invitation: invite });
+      assert.deepEqual([gone.status, gone.body.code], [409, 'INVITATION_DELETED']);
       known = false;
-      sent.pop();
+      sent.length = 2;
       const share = `/api/calendar/calendars/${calendar}/provider-share`;
       const recipient = { mailbox: address, email: 'reader@example.test' };
       assert.equal((await client.request('POST', share, { ...recipient, role: 'subjectAndLocation' })).status, 400);

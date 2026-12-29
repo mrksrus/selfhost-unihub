@@ -276,6 +276,45 @@ test('the web push transport classifies expired, temporary and permanent push se
   assert.deepEqual(deletes, [['DELETE FROM push_subscriptions WHERE id = ?', ['s1']]]);
 });
 
+test('the web-push library sends what the device can open, over our checked connection, and its answers are read right', async t => {
+  const crypto = require('node:crypto') as typeof import('node:crypto');
+  const { EventEmitter } = require('node:events') as typeof import('node:events');
+  const https = require('node:https') as typeof import('node:https');
+  const ece = require('http_ece');
+  const { pushAgent } = require('../dist/src/services/push-transport') as typeof import('../src/services/push-transport');
+  const pair = () => { const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys(); return ecdh; };
+  const vapid = pair(), device = pair(), auth = crypto.randomBytes(16).toString('base64url');
+  const requests: FixtureValue[] = [];
+  t.mock.method(https, 'request', ((options: FixtureValue, answered: FixtureValue) => {
+    const status = Number(options.path.split('/')[2].split('?')[0]), body: Buffer[] = [];
+    return Object.assign(new EventEmitter(), {
+      write: (chunk: Buffer) => body.push(chunk), destroy() {},
+      end(this: FixtureValue) {
+        requests.push({ options, body: Buffer.concat(body) });
+        if (!status) return void this.emit('error', new Error('connect ECONNREFUSED'));
+        const response = Object.assign(new EventEmitter(), { statusCode: status, headers: {} });
+        answered(response); response.emit('end');
+      },
+    });
+  }) as FixtureValue);
+  const service: FixtureValue = loadService({ async execute() { return [[{ public_key: vapid.getPublicKey('base64url'), encrypted_private_key: `encrypted:${vapid.getPrivateKey('base64url')}`, subject: 'mailto:admin@example.com' }]]; } }, require('web-push'));
+  const send = (status: number) => service.testInternals.transports.webpush.send({ kind: 'webpush', id: 's1', endpoint: `https://push.example/send/${status}?token=a%3d%3d`, p256dh: device.getPublicKey('base64url'), auth },
+    { eventId: 'n1', kind: 'reminder', module: 'calendar', payload: { title: 'Zahnärztin', dedupeKey: 'r1' }, expiresAt: new Date(Date.now() + 60_500) }, 1);
+
+  assert.equal(JSON.stringify(await send(201)), '{"sent":true}');
+  const [{ options, body }] = requests;
+  assert.deepEqual([options.method, options.hostname, options.path, options.agent === pushAgent, options.timeout], ['POST', 'push.example', '/send/201?token=a%3d%3d', true, 10000]);
+  const { TTL, Urgency, Topic, Authorization, 'Content-Encoding': encoding } = options.headers;
+  assert.deepEqual([TTL, Urgency, Topic.length, encoding], [60, 'high', 32, 'aes128gcm']);
+  assert.match(Authorization, new RegExp(`^vapid t=.+, k=${vapid.getPublicKey('base64url')}$`));
+  assert.deepEqual(JSON.parse(ece.decrypt(body, { version: 'aes128gcm', privateKey: device, authSecret: auth }).toString()), { title: 'Zahnärztin', dedupeKey: 'r1', module: 'calendar', notificationId: 'n1' });
+
+  // Only 404 and 410 end the subscription; no answer at all is tried again.
+  const outcomes = await Promise.all([404, 410, 400, 403, 413, 429, 500, 0].map(async status => { const { targetGone, retry, error } = await send(status); return [status, targetGone, retry, error]; }));
+  assert.deepEqual(outcomes, [[404, true, false, 'Push service 404'], [410, true, false, 'Push service 410'], [400, false, false, 'Push service 400'], [403, false, false, 'Push service 403'],
+    [413, false, false, 'Push service 413'], [429, false, true, 'Push service 429'], [500, false, true, 'Push service 500'], [0, false, true, 'Push service network error']]);
+});
+
 test('paused modules scope notification query exclusions to their person and kinds', async () => {
   const active = new Map([['u1', new Set(['calendar', 'mail'])], ['u2', new Set(['contacts'])]]);
   const calls: FixtureValue[] = [];

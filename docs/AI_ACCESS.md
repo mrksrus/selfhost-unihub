@@ -146,8 +146,11 @@ surely a task: it has no date, has a state or is given to someone. An app can se
 the state of what the person can tick in ToDo (`todo` opens it again) and give it
 to someone; an event of a calendar that ToDo does not show is refused
 (`AI_NOT_A_TASK`), and so is a new task with a date in such a calendar. Without a
-calendar a new task goes to the person's default task list. A task without a date
-gets one with a start and an end sent together.
+calendar a new task goes to the person's default task list and a new event to
+their default calendar, or where the page would start one when that takes nothing.
+A new task with a date reminds at its start, as one made in ToDo; no tool sets
+other reminders. A task without a date gets one with a start and an end sent
+together.
 
 ### Files and recordings
 
@@ -161,18 +164,21 @@ reads messages; there is no rule or choice of its own, and a connection made
 before 0.50.0 reads attachments too. The app gets:
 
 - the text of text files, HTML, CSV, JSON, XML, calendar and contact files, and
-  the text of a PDF with what is filled into its form fields, 50,000 characters
+  the text of a PDF with what is filled into its form fields and, marked
+  "Comment:", text typed onto a page and sticky notes, 50,000 characters
   at a time (`offset`, `next_offset`, `has_more`, `total_chars`);
 - a PNG, JPEG, GIF or WebP picture as a JPEG of at most 1568 pixels on its
   longest side, without the place and camera data of a photo.
 
 Everything else is refused with the reason: Office files, archives, forwarded
-messages, and a PDF that is only scanned, needs a password or is damaged. The
-person can open the file in UniHub. Pictures shown inside a message's text are not
-listed as attachments, so an app does not get them. A PDF page whose drawing
-unpacks to about 100 MB can lack text that follows the drawing. A locked S/MIME message lists no files; a
-file that does not exist, is another person's or is gone from the disk is
-`ATTACHMENT_NOT_FOUND`.
+messages, and a PDF that is only scanned, needs a password or is damaged as a
+whole; of one with a damaged page the text names that page and has the others. The
+person can open the file in UniHub. A picture shown inside a message's text is no
+attachment on screen; `mail_read_message` lists it after them with
+`shown_in_text`, and it is read by its id like them. A PDF page whose drawing
+unpacks to about 100 MB can lack text that follows the drawing. A locked S/MIME
+message lists no files; a file that does not exist, is another person's or is gone
+from the disk is `ATTACHMENT_NOT_FOUND`.
 
 **A recording** (`recordings_get_audio`) needs Recordings at Read. Up to 8 MiB it
 comes whole, as it was stored. A longer one comes in parts of ten minutes
@@ -186,9 +192,9 @@ app: UniHub makes no transcripts.
 | Limit | |
 | --- | --- |
 | Text in one answer | 50,000 characters |
-| Text of one file | 2,000,000 characters, of HTML the first 5,000,000 of its source; `truncated` says that more was left out |
+| Text of one file | 2,000,000 characters, of HTML the first 5,000,000 of its source, also of a message without a text version; `truncated` says that more was left out |
 | Size of an attachment | 30 MiB, a PDF of up to 500 pages, a picture of up to 40 megapixels (`AI_ATTACHMENT_TOO_LARGE`) |
-| Time | 30 seconds for a PDF, 10 for a picture, 60 for a part of a recording; they are made one after another, and an app that asks for too many at once gets `AI_BUSY` |
+| Time | 30 seconds for a PDF, 10 for a picture, 60 for a part of a recording; they are made one after another, in turn by person: someone's first file waits for the one being made and one of each person before them, not for all of another person's. `AI_BUSY` answers a fifth file of one person at once, a ninth waiting on the server, and one that waited for a minute |
 | Files an hour | 120 answers for each connection, attachments, pages of them, recordings and parts of them together; then `AI_FILE_LIMIT` with the minutes left. A restart of UniHub begins a new hour. |
 
 A PDF is read by a process of its own that has no network, writes nothing, sees
@@ -231,8 +237,11 @@ on the EU AI Act; the time zone is read in the browser and sent nowhere.
 
 An invitation whose sending the calendar's server did not confirm keeps its id:
 the assistant is told to make the same call again, and the server knows the
-invitation by the id, so it goes out once. The id is kept in memory for a day,
-so a restart of UniHub in between forgets it.
+invitation by the id, so it goes out once. The id is kept in memory for a day, so
+a restart of UniHub in between forgets it. A first try that the calendar's server
+refused in clear words keeps none. If the invitation had reached Google and its
+event was deleted there meanwhile, nothing is sent and the call is refused with
+`INVITATION_DELETED`; the same call after that sends a new invitation.
 
 Inside UniHub, a task given or a shared calendar changed through an assistant
 says so in its notification.
@@ -281,10 +290,12 @@ A connection ends:
 - under fewer connections per person ([above](#turning-it-on));
 - at an instance restore, which brings back no connection.
 
-Turning AI access off revokes nothing: every call is refused while it is
-off and the list of tools is empty, and the connections work again when it is turned back on, unless they
-ended meanwhile. Revoked and expired connections are deleted after 30 days,
-and so are registered apps that never connected.
+Turning AI access off revokes nothing: every call is refused while it is off, the
+list of tools is empty and the guide for agents begins with the reason. The
+connections work again when it is turned back on, unless they ended meanwhile.
+Administrator AI access does the same to administration connections. Revoked and
+expired connections are deleted after 30 days, and so are registered apps that
+never connected.
 
 The app lock does not apply to AI connections: they are not devices. The
 Connect page stands outside the app lock and asks for the password and a

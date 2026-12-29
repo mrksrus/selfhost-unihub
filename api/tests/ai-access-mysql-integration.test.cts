@@ -204,7 +204,7 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
 
   // A new connection is told to the person's other devices, not to the one that approved it.
   const pushed: FixtureValue[] = [];
-  t.mock.method(require('web-push') as typeof import('web-push'), 'sendNotification', async (subscription: FixtureValue, body: string) => { pushed.push([subscription.endpoint, JSON.parse(body)]); return { statusCode: 201 }; });
+  t.mock.method(require('./helpers/web-push.cts') as typeof import('web-push'), 'sendNotification', async (subscription: FixtureValue, body: string) => { pushed.push([subscription.endpoint, JSON.parse(body)]); return { statusCode: 201 }; });
   const { processNotificationJobs } = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
   const phone = crypto.randomUUID();
   await pool.execute("INSERT INTO devices (id, user_id, kind) VALUES (?, ?, 'web')", [phone, ids.member]);
@@ -396,11 +396,16 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   const adminTools = ['admin_health', 'admin_list_people', 'admin_list_groups', 'admin_list_devices', 'admin_list_security_events', 'admin_list_activity',
     'admin_read_app_log', 'admin_list_findings', 'admin_list_network_labels', 'admin_set_person_active', 'admin_sign_out_devices', 'admin_add_group_members',
     'admin_remove_group_member', 'admin_acknowledge_findings', 'admin_review_finding', 'admin_replace_network_label'];
+  // While only the administration tools are off none is offered, and the reason heads the guide; on, the same connection has them at its next request.
+  const guideOf = async () => (await mcp(token, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'synthetic-test-client', version: '1' } })).body.result.instructions as string;
+  assert.deepEqual((await mcp(token, 'tools/list')).body.result.tools, []);
+  assert.match(await guideOf(), /^AI clients may not use the administration tools on this UniHub server\. No tool is offered/);
+  assert.equal(refusalOf(await mcp(token, 'tools/call', { name: 'admin_list_people', arguments: {} })), 'AI_ADMIN_OFF');
+  assert.equal((await policies({ 'ai.admin': 'on' })).status, 200);
   const adminListed = (await mcp(token, 'tools/list')).body.result.tools as FixtureValue[];
   assert.deepEqual(adminListed.map(tool => tool.name), adminTools, 'nothing that deletes, backs up, sets policies, roles, sign-in or invites, nor chat');
   assert.ok(adminListed.every(tool => tool.annotations.readOnlyHint || tool.annotations.destructiveHint || tool.name === 'admin_add_group_members'));
-  assert.match((await mcp(token, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'synthetic-test-client', version: '1' } }))
-    .body.result.instructions, /data written by others[\s\S]*wait for their yes/);
+  assert.match(await guideOf(), /^UniHub is[\s\S]*data written by others[\s\S]*wait for their yes/);
   assert.ok(!(await mcp(token, 'tools/call', { name: 'calendar_list_calendars', arguments: {} })).body.result?.content?.[0]?.text?.includes('calendars'), 'no personal tool');
   assert.ok(((await mcp(personal, 'tools/list')).body.result.tools as FixtureValue[]).every(tool => !tool.name.startsWith('admin_')));
   const personalCall = await mcp(personal, 'tools/call', { name: 'admin_list_people', arguments: {} });
@@ -409,8 +414,6 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
 
   const tool = (name: string, args: Record<string, unknown> = {}) => mcp(token, 'tools/call', { name, arguments: args });
   const dataOf = (reply: FixtureValue) => JSON.parse(reply.body.result.content[0].text);
-  assert.equal(refusalOf(await tool('admin_list_people')), 'AI_ADMIN_OFF');
-  assert.equal((await policies({ 'ai.admin': 'on' })).status, 200);
   const people = dataOf(await tool('admin_list_people', { limit: 2 }));
   assert.equal(people.entries.length, 2);
   assert.match((await tool('admin_list_people', { cursor: 'next' })).body.result.content[0].text, /cursor must match pattern/, 'not the first page again');
@@ -674,6 +677,7 @@ process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t'))
   fs.writeFileSync(web.file, 'changed');
   assert.equal((await open(web, 14)).text, 'Second', 'a later page is of the text that was read');
   assert.equal((await open(await mailed('prices.csv', 'application/octet-stream', Buffer.from('Gr\u00f6\u00dfe;5', 'latin1')))).text, 'Gr\u00f6\u00dfe;5', 'the older encoding of an office program');
+  assert.equal((await open(await mailed('cut.csv', 'text/csv', Buffer.concat([Buffer.from('Gr\u00f6\u00dfe;5'), Buffer.from([0xc3])])))).text, 'Gr\u00f6\u00dfe;5\ufffd', 'UTF-8 with one wrong byte');
   const invoice = await mailed('invoice.pdf', 'application/octet-stream', syntheticPdf([['Invoice 4711', 'Total 12 euros'], ['Page two']]));
   assert.equal((await open(invoice)).text, 'Invoice 4711\nTotal 12 euros\n\nPage two');
   const sharp = require('sharp') as typeof import('sharp');
@@ -681,6 +685,19 @@ process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t'))
   const seen = await open(photo);
   const { format, width, height } = await sharp(Buffer.from(seen.data, 'base64')).metadata();
   assert.deepEqual([seen.type, seen.mimeType, format, width, height], ['image', 'image/jpeg', 'jpeg', 1568, 784]);
+
+  // A picture shown inside the text is no file the app lists; an AI app gets it, marked, by the same checks.
+  const shownMail = await message(ids.member, account, 'With a picture inside');
+  const dot = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#0f0' } }).png().toBuffer();
+  const [inside, beside] = [await attach(ids.member, shownMail, 'inside.png', 'image/png', dot), await attach(ids.member, shownMail, 'plan.txt', 'text/plain', 'The plan')];
+  await pool.execute("UPDATE email_attachments SET content_id = '<inside@example.test>' WHERE id = ?", [inside.attachment_id]);
+  await pool.execute('UPDATE emails SET folder = \'archive\', body_html = ? WHERE id = ?', [`<p>Look</p><img src="data:image/png;base64,${dot.toString('base64')}">`, shownMail]);
+  assert.deepEqual(((await blair.request('GET', `/api/mail/emails/${shownMail}`)).body.email as FixtureValue).attachments.map((file: FixtureValue) => file.id), [beside.attachment_id]);
+  const filesOf = async () => (await tool(mine, 'mail_read_message', { id: shownMail })).attachments.map((file: FixtureValue) => [file.id, file.filename, file.shown_in_text]);
+  assert.deepEqual(await filesOf(), [[beside.attachment_id, 'plan.txt', undefined], [inside.attachment_id, 'inside.png', true]]);
+  assert.equal((await open(inside)).type, 'image');
+  await pool.execute("UPDATE emails SET smime_encryption = 'locked' WHERE id = ?", [shownMail]);
+  assert.deepEqual([await filesOf(), (await open(inside)).refused], [[], 'ATTACHMENT_NOT_FOUND'], 'a locked message has none');
 
   // What cannot be handed over says why; a file made to use up the server ends the same way, and UniHub goes on.
   const hugePicture = await sharp({ create: { width: 10, height: 10, channels: 3, background: '#fff' } }).png().toBuffer();
@@ -803,9 +820,19 @@ process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t'))
   const dated = (args: Record<string, unknown> = {}) => tool(mine, 'calendar_create_item', { title: 'Water', is_task: true, start_time: at(1), end_time: at(1.1), ...args });
   for (const [args, list] of [[{ calendar_id: garden }, garden], [{ calendar_id: groupList.id }, groupList.id], [{}, blairEvent.calendar_id]] as const) {
     const { event: created } = await dated(args);
-    assert.deepEqual([created?.is_todo_only, created?.calendar_id, created?.start_time.slice(0, 19)], [false, list, at(1).slice(0, 19)], JSON.stringify(args));
+    assert.deepEqual([created?.is_todo_only, created?.calendar_id, created?.start_time.slice(0, 19), created?.reminders], [false, list, at(1).slice(0, 19), [0]], JSON.stringify(args));
   }
   assert.equal((await dated({ calendar_id: appointments })).refused, 'AI_NOT_A_TASK');
+  // An event without a calendar goes where a new one starts on the page: the default calendar, or UniHub's choice once that takes nothing.
+  assert.equal((await blair.request('PUT', '/api/settings/values', { values: { default_calendar_id: appointments, default_task_list_id: garden } })).status, 200);
+  const placed = async (args: Record<string, unknown> = {}) => (await tool(mine, 'calendar_create_item', { title: 'Placed', start_time: at(1), end_time: at(1.1), ...args })).event?.calendar_id;
+  assert.deepEqual([await placed(), await placed({ is_task: true })], [appointments, garden]);
+  await pool.execute('UPDATE calendar_calendars SET read_only = TRUE WHERE id = ?', [appointments]);
+  const start = ((await blair.request('GET', '/api/calendar/calendars')).body.calendars as FixtureValue[]).find(entry => entry.default_for_events).id;
+  assert.deepEqual([start !== appointments, await placed()], [true, start]);
+  await pool.execute('UPDATE calendar_calendars SET read_only = FALSE WHERE id = ?', [appointments]);
+  await pool.execute("DELETE FROM calendar_events WHERE title = 'Placed'");
+  assert.equal((await blair.request('PUT', '/api/settings/values', { values: { default_calendar_id: '', default_task_list_id: '' } })).status, 200);
   assert.equal((await dated({ guests: ['guest@example.test'] })).refused, 'AI_INPUT_INVALID', 'an invitation is no task');
   await inTodo(false);
   await tool(mine, 'calendar_update_calendar', { id: garden, in_todo: false });
@@ -931,6 +958,17 @@ process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t'))
   assert.equal((await tool(mine, 'mail_save_draft', { id: draft.draft.id, subject: 'Emptied' })).refused, 'AI_INPUT_INVALID');
   assert.deepEqual((await query('SELECT subject, body_text FROM emails WHERE id = ?', [draft.draft.id]))[0], { subject: 'From the draft', body_text: 'First text' });
   assert.equal((await tool(mine, 'mail_save_draft', { id: draft.draft.id, body: 'Prepared text' })).refused, undefined);
+  // An answer to a message that is not there, or another person's, is refused in the words of reading it; nothing is saved or sent.
+  const [answered] = await query("SELECT id, message_id FROM emails WHERE user_id = ? AND subject = 'Batch 1'", [ids.member]);
+  const noMail = await refusalText('mail_read_message', { id: caseyMail }), sentBefore = messages.length;
+  for (const in_reply_to_email_id of [crypto.randomUUID(), caseyMail]) {
+    for (const [name, args] of [['mail_save_draft', {}], ['mail_save_draft', { id: draft.draft.id }], ['mail_send', { to: 'friend@example.test' }]] as const) {
+      assert.equal(await refusalText(name, { account_id: account, subject: 'No answer', body: 'Text', in_reply_to_email_id, ...args }), noMail, name);
+    }
+  }
+  assert.deepEqual([(await query("SELECT COUNT(*) AS n FROM emails WHERE subject = 'No answer'"))[0].n, messages.length], [0, sentBefore]);
+  const answer = await tool(mine, 'mail_save_draft', { account_id: account, subject: 'An answer', body: 'Text', in_reply_to_email_id: answered.id });
+  assert.equal((await query('SELECT in_reply_to FROM emails WHERE id = ?', [answer.draft.id]))[0].in_reply_to, answered.message_id);
   assert.equal((await blair.request('POST', `/api/mail/drafts/${draft.draft.id}/send`, {})).status, 200);
   assert.ok(messages.at(-1)!.includes('Prepared text') && !messages.at(-1)!.includes('An AI assistant'), 'the person sent it');
 

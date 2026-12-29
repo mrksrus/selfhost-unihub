@@ -203,7 +203,7 @@ outbound mail through SMTP. The mail system includes:
 
 | Component | Module/library | Role |
 | --- | --- | --- |
-| IMAP client | `imapflow` (pinned 2.1.2) via `api/src/services/mail-imap-client.ts` | Connect, list, select, fetch, flag, move |
+| IMAP client | `imapflow` (exact version pinned in `api/package.json`) via `api/src/services/mail-imap-client.ts` | Connect, list, select, fetch, flag, move |
 | Parser | `mailparser` | Parse RFC 822 messages |
 | SMTP sender | `nodemailer` | Send composed mail |
 | Encryption | `api/src/security/encryption.ts` | AES-256-GCM encryption for stored credentials |

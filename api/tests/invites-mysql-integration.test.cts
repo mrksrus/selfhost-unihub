@@ -45,7 +45,7 @@ test('Add person: a setup link works once and only for its person, or the admini
   assert.ok(!JSON.stringify(stored).includes(token));
   assert.ok(Math.abs(new Date(link.expires_at).getTime() - Date.now() - 7 * 86400000) < 120000, 'valid for 7 days');
 
-  // Eve has no password: no password signs her in, and bcrypt is never asked.
+  // Eve has no password: no password signs her in, after the same work as for everybody.
   const bcrypt = require('bcryptjs') as typeof import('bcryptjs');
   const compare = bcrypt.compare;
   let compared = 0;
@@ -56,7 +56,7 @@ test('Add person: a setup link works once and only for its person, or the admini
       assert.equal(signin.status, 401);
     }
   } finally { bcrypt.compare = compare; }
-  assert.equal(compared, 0);
+  assert.equal(compared, 3);
 
   // The page asks who the link is for, with her rules and their revision.
   const anonymous = api.client();

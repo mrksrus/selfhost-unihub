@@ -63,10 +63,12 @@ export async function inviteGuests(userId: string, input: Record<string, unknown
         start: { dateTime: new Date(startMs).toISOString() }, end: { dateTime: new Date(endMs).toISOString() },
         reminders: { useDefault: false, overrides: reminders.map(minutes => ({ method: 'popup', minutes })) },
         ...(conference ? { conferenceData: { createRequest: { requestId: id, conferenceSolutionKey: { type: 'hangoutsMeet' } } } } : {}),
-      }).catch((error: { answered?: number }) => {
-        // The id is this invitation's own: Google has it from an earlier try whose answer was lost.
-        if (error.answered === 409) return { id, hangoutLink: undefined };
-        throw error;
+      }).catch(async (error: { answered?: number }) => {
+        if (error.answered !== 409) throw error;
+        // The id is this invitation's own: Google has it from an earlier try whose answer was lost. It also keeps the id of an event deleted since.
+        const known = await googleRequest<{ id?: string; status?: string; hangoutLink?: string }>(login, 'GET', `/calendars/primary/events/${id}`);
+        if (known.status === 'cancelled') throw conflict('INVITATION_DELETED', 'Nothing was sent: this invitation had reached Google, and its event was deleted there. To invite the guests after all, create the event again.');
+        return known;
       });
     if (!result.id) throw new Error('Unconfirmed meeting');
     return !conference || !!result.hangoutLink;
