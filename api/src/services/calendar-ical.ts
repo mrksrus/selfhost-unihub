@@ -292,6 +292,18 @@ function allDayRange(startMs: number, endMs: number, timeZone: string) {
   return { start, end };
 }
 
+/** Whole days between two dates. */
+const daysBetween = (from: Time, to: Time) => (to.toUnixTime() - from.toUnixTime()) / 86400;
+/** The first moment of the day that many days after the one a moment falls on. */
+const daysAfter = (ms: number, days: number, timeZone: string) => icalTimeToMillis(dateInZone(ms, timeZone, days), timeZone);
+
+/** The end (or, from a new end, the start) that keeps an all-day event as many days long as it was; zone: the new times', from: the old ones'. */
+function allDaySameLength(moved: { startMs: number } | { endMs: number }, old: { startMs: number; endMs: number }, from: string, zone: string) {
+  const { start, end } = allDayRange(old.startMs, old.endMs, from);
+  const days = daysBetween(start, end);
+  return 'startMs' in moved ? daysAfter(moved.startMs, days, zone) : daysAfter(moved.endMs - 1, 1 - days, zone);
+}
+
 interface AllDayRow { all_day?: unknown; all_day_zone?: unknown; [column: string]: unknown }
 /** The zone an all-day row's midnights are written in; null when it is not known: none kept, or one the row's start is no midnight in (or the row has times). */
 const allDayZone = (row: AllDayRow, startMs: number | null) => Number(row.all_day) && startMs !== null && isValidTimeZone(row.all_day_zone) && startsDay(startMs, row.all_day_zone) ? row.all_day_zone : null;
@@ -488,12 +500,17 @@ function updateEventIcs(ics: unknown, fields: Fields, { recurrenceId = '', scope
     let next = fields;
     if (recurring && fields.startMs !== undefined && Number.isFinite(previousStartMs)) {
       // Moving one occurrence of a series by N minutes moves the whole series.
-      const delta = fields.startMs - previousStartMs!;
-      const length = fields.endMs! - fields.startMs;
+      let delta = fields.startMs - previousStartMs!;
       // UniHub's own series (tzid) moves by the clock of its zone; a synced one by the same instant, as before.
       const move = (ms: number) => tzid ? shiftInZone(ms, delta, previousStartMs!, tzid) : ms + delta;
-      const masterStart = move(icalTimeToMillis(start, userTimeZone));
-      next = { ...fields, startMs: masterStart, endMs: masterStart + length };
+      const first = icalTimeToMillis(start, userTimeZone);
+      if (fields.allDay) {
+        // Dates, not hours: a day around a clock change has 23 or 25 of them, and may begin at 01:00.
+        const range = allDayRange(fields.startMs, fields.endMs!, userTimeZone);
+        const days = daysBetween(dateInZone(previousStartMs!, userTimeZone), range.start);
+        delta = days * 86400000;
+        next = { ...fields, startMs: daysAfter(first, days, userTimeZone), endMs: daysAfter(first, days + daysBetween(range.start, range.end), userTimeZone) };
+      } else next = { ...fields, startMs: move(first), endMs: move(first) + fields.endMs! - fields.startMs };
       if (delta && !!fields.allDay === !!start.isDate) shiftSeriesExceptions(root, master, delta, userTimeZone, move);
     }
     applyFields(target, next, { template: { start, end }, userTimeZone, tzid });
@@ -564,6 +581,7 @@ export {
   allDayZone,
   allDayDates,
   allDayIn,
+  allDaySameLength,
   expandCalendarObject,
   splitIcsFeed,
   MAX_FEED_OBJECTS,

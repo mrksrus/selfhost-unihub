@@ -18,6 +18,9 @@ database upgrade.
   is such a personal one.
 - An event restored after its reminder was due sends that reminder only before
   the event starts, and it says how long that is from now.
+- An all-day event or task keeps its number of days when its dates or those of
+  the whole series move around a clock change, also in time zones whose clocks
+  change at midnight.
 - **Empty bin** beside a search says that it empties the whole bin, not only what
   the search found.
 - A daily backup that failed and succeeded only after midnight UTC no longer

@@ -10,7 +10,7 @@ import { db } from '../state';
 import { currentLanguage } from '../i18n/language';
 import { clientError, conflict, forbidden, notFound } from '../http/errors';
 import { withTransaction } from '../services/transactions';
-import { allDayZone as knownZone, isValidTimeZone } from '../services/calendar-ical';
+import { allDayZone as knownZone, allDaySameLength, isValidTimeZone } from '../services/calendar-ical';
 import { idempotencyKey } from './mail-route-helpers';
 import { sourceEmailPresentSql, snapshotSourceEmail, sourceEmailLinkRefusal } from '../services/email-tasks';
 import {
@@ -957,20 +957,22 @@ export = {
 
         let movedStart = parsedStart;
         let movedEnd = parsedEnd;
+        const movedZone = Number(target.event.all_day) ? await writtenZone(userId, body) : null;
 
-        if (movedStart && !movedEnd) {
-          const computedEndMs = (parseDatetimeToMillis(movedStart) || 0) + durationMs;
-          movedEnd = toMysqlDatetime(new Date(computedEndMs).toISOString());
-        } else if (!movedStart && movedEnd) {
-          const computedStartMs = (parseDatetimeToMillis(movedEnd) || 0) - durationMs;
-          movedStart = toMysqlDatetime(new Date(computedStartMs).toISOString());
+        // The end that was not sent keeps the length: an all-day task's in days, where its zone is known.
+        if (!movedStart || !movedEnd) {
+          const [startMs, endMs] = [parseDatetimeToMillis(movedStart), parseDatetimeToMillis(movedEnd)];
+          const other = movedZone && currentStartMs !== null && currentEndMs !== null
+            ? allDaySameLength(startMs !== null ? { startMs } : { endMs: endMs! }, { startMs: currentStartMs, endMs: currentEndMs }, knownZone(target.event, currentStartMs) ?? movedZone, movedZone)
+            : startMs !== null ? startMs + durationMs : endMs! - durationMs;
+          if (startMs !== null) movedEnd = toMysqlDatetime(new Date(other).toISOString());
+          else movedStart = toMysqlDatetime(new Date(other).toISOString());
         }
 
         if (movedStart && movedEnd && parseDatetimeToMillis(movedEnd)! < parseDatetimeToMillis(movedStart)!) {
           return { error: 'End time must be after start time', status: 400 };
         }
 
-        const movedZone = Number(target.event.all_day) ? await writtenZone(userId, body) : null;
         if (movedStart && movedEnd && !target.own) {
           // A calendar others share is UniHub's own: nothing to write back.
           if (movedStart !== toMysqlDatetime(target.event.start_time)) await taskOrder.clearRank(db, userId, id);

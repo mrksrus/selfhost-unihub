@@ -247,7 +247,10 @@ database is created; other users when the calendar routes first need them.
   (`allDayZone` in `calendar-ical.ts`), as after the upgrade when the owner had
   another zone saved than the event was written in. Changing the dates writes them in the zone of whoever changes them; a
   series and a server's copy keep their own. A reminder is due by the stored
-  instant.
+  instant. Their length is a number of days, never of hours, wherever a new
+  start keeps it: a day on which the clocks change has 23 or 25 hours.
+- A time the clocks skip goes forward by the gap, on the page as on the
+  server; a day without a midnight (Santiago, Havana) begins at 01:00.
 - Every view puts an event on each day it covers, by one helper (`eventDays` in
   `src/lib/calendar-api.ts`); one that ends at midnight does not reach that day.
 

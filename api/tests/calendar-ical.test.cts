@@ -72,6 +72,25 @@ test('an all-day event keeps its date where the clocks skip that midnight, and h
   }
 });
 
+test('an all-day series saved or moved for all dates around a clock change stays as many days long', () => {
+  // The day the clocks go forward: at 02:00 in Berlin, at midnight (which that day has not) in Santiago and Havana.
+  for (const [userTimeZone, change] of [['Europe/Berlin', '2027-03-28'], ['America/Santiago', '2027-09-05'], ['America/Havana', '2027-03-14']] as const) {
+    const day = (offset: number) => new Date(Date.parse(change) + offset * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+    const midnight = (offset: number) => expandCalendarObject(calendar('BEGIN:VEVENT', 'UID:day', `DTSTART;VALUE=DATE:${day(offset)}`, 'END:VEVENT'),
+      { windowStartMs: 0, windowEndMs: Date.UTC(2100, 0, 1), userTimeZone }).occurrences[0].startMs;
+    for (const length of [1, 2]) {
+      // Weekly, from one week before the change or on it, with a date removed; the date a week or more later is the one saved.
+      for (const [first, from, to] of [[0, 14, 14], [0, 14, 16], [-7, 0, 0], [-7, 0, 2], [-7, 14, 12], [-14, -7, 0]]) {
+        const series = calendar('BEGIN:VEVENT', 'UID:s', 'SUMMARY:Fair', `DTSTART;VALUE=DATE:${day(first)}`, `DTEND;VALUE=DATE:${day(first + length)}`, 'RRULE:FREQ=WEEKLY;COUNT=5', `EXDATE;VALUE=DATE:${day(first + 21)}`, 'END:VEVENT');
+        const saved = updateEventIcs(series, { startMs: midnight(to), endMs: midnight(to + length) - 60000, allDay: true }, { recurrenceId: day(from), scope: 'series', previousStartMs: midnight(from), userTimeZone });
+        const by = to - from;
+        assert.deepEqual([/DTSTART;VALUE=DATE:(\d+)/, /DTEND;VALUE=DATE:(\d+)/, /EXDATE;VALUE=DATE:(\d+)/].map(line => line.exec(saved)?.[1]),
+          [day(first + by), day(first + by + length), day(first + by + 21)], `${userTimeZone}, ${length} day(s), first ${first}, ${from} to ${to}`);
+      }
+    }
+  }
+});
+
 const SERIES = calendar(...BERLIN_TZ,
   'BEGIN:VEVENT', 'UID:series', 'SUMMARY:Standup', 'DTSTART;TZID=Europe/Berlin:20260302T090000', 'DTEND;TZID=Europe/Berlin:20260302T091500',
   'RRULE:FREQ=WEEKLY;COUNT=6', 'EXDATE;TZID=Europe/Berlin:20260309T090000', 'END:VEVENT',

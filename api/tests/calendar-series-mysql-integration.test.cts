@@ -259,6 +259,12 @@ test('repeating local events: dates in place, one or all, the bin, levels, remin
   assert.deepEqual(await datesSeen(alex, july), [may(9, 7), may(9, 7)], 'known again once the series is written');
   await call(alex, 'PUT', ev(holiday.id), days(10, 10, berlin));
   assert.deepEqual(await datesSeen(blair, holiday.id), [undefined, undefined]);
+  // Two days moved by a start alone onto the weekend the clocks go forward in Berlin, and back by an end alone: two days still.
+  await call(blair, 'PUT', ev(fair.id), days(10, 11, berlin));
+  await call(blair, 'PUT', ev(fair.id, '/todo-status'), { todo_status: 'time_moved', start_time: at(change - 1, -1) });
+  assert.deepEqual(await datesSeen(blair, fair.id), [at(change - 1, 0).slice(0, 10), at(change, 0).slice(0, 10)]);
+  await call(blair, 'PUT', ev(fair.id, '/todo-status'), { todo_status: 'time_moved', end_time: days(10, 11, berlin).end_time });
+  assert.deepEqual(await datesSeen(blair, fair.id), [may(10), may(11)]);
   // Without a known zone there are no dates, as before; a timed event has none either.
   await pool.query('UPDATE users SET timezone = NULL WHERE id = ?', [ids.member]);
   const [unknown, sent] = [await make('Zone unknown', days(10, 10, berlin)), await make('Zone sent', { ...days(10, 10, berlin), time_zone: 'Europe/Berlin' })];

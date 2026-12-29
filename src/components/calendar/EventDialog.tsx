@@ -54,8 +54,15 @@ function moment(shown: string, at: string, timezone: string | null) {
 const startOf = (form: Form, timezone: string | null) => moment(form.start_time, form.start_at, timezone);
 const endOf = (form: Form, timezone: string | null) => moment(form.end_time, form.end_at, timezone);
 
-/** The End this long after the Start, where it stays until the person types one. */
+/** What a field shows, counted as UTC counts it: every day has 24 hours. */
+const wall = (shown: string) => Date.parse(`${shown}Z`);
+
+/** The End this long after the Start, where it stays until the person types one. All day, the length is one of whole days, whatever the clocks do between. */
 function withLength(form: Form, length: number, timezone: string | null): Form {
+  if (form.all_day) {
+    const end = wall(form.start_time) + length * 60_000;
+    return { ...form, length, ...(Number.isNaN(end) ? {} : { end_at: '', end_time: new Date(end).toISOString().slice(0, 16) }) };
+  }
   const start = startOf(form, timezone);
   if (Number.isNaN(start)) return { ...form, length };
   const end_at = new Date(start + length * 60_000).toISOString();
@@ -73,8 +80,8 @@ const withDay = (shown: string, day: string, time: string) => day && `${day}T${s
 
 function toggleAllDay(form: Form, timezone: string | null): Form {
   const length = (endOf(form, timezone) - startOf(form, timezone)) / 60_000;
-  if (!form.all_day) return { ...form, all_day: true, length: length >= 0 ? length : null };
-  return length > 0 ? { ...form, all_day: false } : withLength({ ...form, all_day: false }, 60, timezone);
+  if (!form.all_day) return { ...form, all_day: true, length: length >= 0 ? (wall(form.end_time) - wall(form.start_time)) / 60_000 : null };
+  return length > 0 ? { ...form, all_day: false, length: form.length === null ? null : length } : withLength({ ...form, all_day: false }, 60, timezone);
 }
 
 // A new event starts with the account's default reminder and length (Settings, Calendar and ToDo).
