@@ -1258,8 +1258,20 @@ test('the instance backup copies the installation, keeps only verified runs, ref
       return Number(/about (\d+) MiB needed/.exec(String(refused!.error))![1]);
     };
     const [withMail, without] = [await needed(true), await needed(false)];
-    statfs.mock.restore();
     assert.ok(withMail - without >= 10, `${withMail} MiB with the synced mail, ${without} MiB without`);
+    // The kept mail counts by its size: three of these messages hold 24 MiB.
+    const heavy = [mail.keepsCopy, mail.keepsOnly, mail.deletesCopy];
+    await pool.query('UPDATE emails SET body_html = REPEAT(?, 8388608) WHERE id IN (?)', ['x', heavy]);
+    const withHeavy = await needed(false);
+    assert.ok(withHeavy - without >= 24 && withHeavy - without < 40, `${withHeavy} MiB with 24 MiB of kept mail, ${without} MiB before`);
+    await pool.query('UPDATE emails SET body_html = NULL WHERE id IN (?)', [heavy]);
+    // The last backup's size counts while the choice is the one it was made with, also when the same choice is saved again; not one from before the choice changed.
+    await pool.execute('UPDATE instance_backups SET size_bytes = ? WHERE id = ?', [1024 ** 3, everything.id]);
+    assert.equal(await needed(false), without, 'the larger backup held the synced mail');
+    await pool.execute("UPDATE system_settings SET updated_at = ? WHERE setting_key = 'instance_backup_synced_mail'", [new Date(new Date(everything.started_at).getTime() - 60_000)]);
+    assert.ok(await needed(false) > 1024, 'as large as the last one of the same choice');
+    await pool.execute('UPDATE instance_backups SET size_bytes = ? WHERE id = ?', [everything.size_bytes, everything.id]);
+    statfs.mock.restore();
     await pool.query('DELETE FROM emails WHERE id IN (?)', [copies]);
 
     // A draft with an attachment, saved again between the snapshots with another body and attachment.

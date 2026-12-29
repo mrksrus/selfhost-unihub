@@ -520,14 +520,17 @@ async function checkDestination(settings: InstanceBackupConfig, syncedMail: bool
   const { problem } = destinationState(settings);
   if (problem) throw new InstanceBackupError(PROBLEMS[problem]);
   // A run needs about as much as the last one, or what it copies of the database and the stored files, whichever is more.
-  const [[last]] = await db.execute<RowDataPacket[]>("SELECT size_bytes FROM instance_backups WHERE status = 'succeeded' ORDER BY completion_seq DESC LIMIT 1");
+  // A last one from before the choice of synced mail changed held something else and says nothing.
+  const [[last]] = await db.execute<RowDataPacket[]>(`SELECT size_bytes FROM instance_backups WHERE status = 'succeeded'
+    AND started_at >= COALESCE((SELECT updated_at FROM system_settings WHERE setting_key = ?), started_at) ORDER BY completion_seq DESC LIMIT 1`, [SYNCED_MAIL_SETTING]);
   const [[size]] = await db.query<RowDataPacket[]>(`SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0) AS bytes, COALESCE(SUM(IF(TABLE_NAME IN (?), DATA_LENGTH + INDEX_LENGTH, 0)), 0) AS mail
     FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()`, [KEPT_MAIL_TABLES]);
   let database = Number(size.bytes);
   if (!syncedMail) {
-    // The mail tables count with the share of the messages the run copies.
-    const [[mail]] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS total, COALESCE(SUM(${keptRowsWhere('emails')}), 0) AS kept FROM emails`);
-    database -= Number(size.mail) * (1 - Number(mail.kept) / (Number(mail.total) || 1));
+    // Of the mail tables only the messages the run copies count: their texts, and 2 KiB for the rest of a row and what hangs on it.
+    const [[mail]] = await db.query<RowDataPacket[]>(`SELECT COALESCE(SUM(2048 + COALESCE(LENGTH(body_text), 0) + COALESCE(LENGTH(body_html), 0)), 0) AS kept
+      FROM emails WHERE ${keptRowsWhere('emails')}`);
+    database += Number(mail.kept) - Number(size.mail);
   }
   let files = 0;
   for await (const { root, relative } of storedFiles(syncedMail, signal)) {

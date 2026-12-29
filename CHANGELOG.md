@@ -17,6 +17,9 @@ database upgrade.
   the search found.
 - A daily backup that failed and succeeded only after midnight UTC no longer
   takes the place of the next day's backup.
+- Before a backup, UniHub asks for the free space this backup needs: not for the
+  size of an older one that still had synced mail in it, and for large kept
+  emails by their size.
 
 ## 0.50.1 AI access, fixes
 

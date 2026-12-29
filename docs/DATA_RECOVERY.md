@@ -183,9 +183,11 @@ that time catches up when it starts), again after one that failed, and on Back u
 `instance_backups`.
 
 1. It checks the folder and its free space: about 1.1 times the larger of the
-   last backup and what it copies of the database and the stored files (synced
-   mail it leaves out does not count), plus 64 MiB, and in the default folder also 1 GiB or 5 % of the disk, whichever is
-   more, left free for the installation. A run that does not fit is refused
+   last backup and what it copies of the database and the stored files, plus
+   64 MiB, and in the default folder also 1 GiB or 5 % of the disk, whichever is
+   more, left free for the installation. Synced mail it leaves out does not
+   count, the mail it keeps counts by its size, and a last backup made before
+   **Include synced mail** was changed is not compared. A run that does not fit is refused
    before it writes anything and the page shows the numbers. In the default
    folder a run that would write into that room while it runs (the disk
    filled meanwhile) stops, fails and removes its partial file. It checks the
