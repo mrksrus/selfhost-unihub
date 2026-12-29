@@ -8,6 +8,7 @@ import { parseStoredRecipients, providerDraftRecipients, replyToRecipients } fro
 import { db } from '../state';
 import { trMaybe } from '../i18n';
 import { currentLanguage } from '../i18n/language';
+import { draftVersion } from '../services/mail-drafts';
 import { attachmentFileForUser, filesNotShown } from '../services/mail-attachments';
 import { tasksForEmail } from '../services/email-tasks';
 import { isModuleEnabled } from '../services/module-settings';
@@ -124,6 +125,7 @@ export = {
         [id, userId]
       );
 
+      if (email.is_draft || email.folder === 'drafts') parsedEmail.draft_version = draftVersion(email, attachments);
       // A locked message's only file is its own ciphertext; the raw archive keeps it.
       parsedEmail.attachments = email.smime_encryption === 'locked' ? [] : filesNotShown(attachments, email.body_html).map(att => ({
         id: att.id,

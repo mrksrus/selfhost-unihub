@@ -14,7 +14,7 @@ UniHub has no outbox. An email leaves when you press **Send**, or after the **Se
 - **The email may have been sent**: look in **Sent**, or ask a recipient. Send it again only if it did not arrive, or it can go out twice.
 - **Still sending**: wait a moment, then look in **Sent**.
 - **No answer from UniHub yet**: the connection broke. Press **Send** again when it is back. The email goes out only once.
-- **This message is no longer in Drafts**: it was sent or deleted meanwhile, for example on another device. Look in **Sent**.
+- **This message is no longer in Drafts**: it was sent or deleted meanwhile, for example on another device. Look in **Sent** first. What you wrote is still open, as a new message: press **Send** again only if the email did not go out.
 
 **The line under "Failed to send email"**
 
@@ -55,7 +55,8 @@ A send is one request to the server. There is no outbox; only a scheduled or del
 - "Still sending" with "This message is still being sent. Wait a moment, then check Sent."
 - "Not sent" with "The message was closed before it was sent."
 - "No answer from UniHub yet" (20 s): the answer to **Send** or **Send later** was lost on the way. The app asks the server again when the connection returns or the person presses **Send**, and then says what became of the message: sent, scheduled or still a draft.
-- "This message is no longer in Drafts": it was sent or deleted elsewhere meanwhile. The text stays open.
+- "This message is no longer in Drafts": it was sent, deleted or replaced elsewhere meanwhile. The text stays open and goes on as a new message; files stored only with the old draft are named and are gone.
+- "The draft was changed elsewhere": another window or device saved it meanwhile. Nothing was sent or overwritten; the text goes on as a new message beside that draft.
 - Before sending: "Please select an account", "Add at least one recipient", "Please enter a message or add an attachment".
 - Delivery worked but the Sent copy failed: the server answers "Message sent, but the local Sent copy failed. Do not resend the message." The app shows only "✓ Email sent successfully".
 - Signed or encrypted mail: see [S/MIME: signing and encryption](help:mail-smime).

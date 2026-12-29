@@ -32,6 +32,10 @@ Schließt du eine E-Mail mit ungespeicherten Änderungen, fragt UniHub **Diesen 
 
 ![Die Frage „Diesen Entwurf speichern?“ mit „Weiter bearbeiten“, „Verwerfen“ und „Entwurf speichern“.](img:mail-write-save-draft)
 
+**Derselbe Entwurf an zwei Stellen**
+
+**Der Entwurf wurde woanders geändert** heißt: Ein anderes Fenster oder Gerät hat ihn gespeichert, seit du ihn hier geöffnet hast. UniHub überschreibt nichts: Jener Entwurf bleibt in den **Entwürfen**, und was du hier geschrieben hast, geht als neue Nachricht weiter. Lösche den, den du nicht brauchst.
+
 ### Wenn es nicht klappt
 
 - **E-Mail konnte nicht gesendet werden** oder **Die E-Mail wurde vielleicht gesendet**: Lies [Herausfinden, warum eine E-Mail nicht gesendet wird](help:mail-not-sending).

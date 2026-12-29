@@ -924,7 +924,7 @@ conflict response.
 | POST | `/api/mail/emails/bulk-move` | Move selected messages to another app folder |
 | GET | `/api/mail/unread-counts` | Unread counts by folder and optionally account |
 | GET | `/api/mail/attachments/:id` | Authenticated attachment download |
-| POST | `/api/mail/drafts` | Create an app-local draft; answers the draft and `uploaded` (see below) |
+| POST | `/api/mail/drafts` | Create an app-local draft; answers the draft and `uploaded` (see below); one draft per `Idempotency-Key` |
 | PUT | `/api/mail/drafts/:id` | Update an app-local draft; answers the draft and `uploaded`. A provider's draft becomes an app-local one, with a new id (see [SMTP sending](#smtp-sending)) |
 | DELETE | `/api/mail/drafts/:id` | Delete an app-local draft and its attachments; a provider's draft moves to Trash |
 | POST | `/api/mail/drafts/:id/send` | Send an app-local draft and remove it after SMTP succeeds |
@@ -1166,6 +1166,21 @@ files) leaves the original where it is; where it cannot be moved, as on a server
 without a Trash folder, it stays in Drafts beside the copy, and changing the
 original again makes another copy. The copy keeps recipients, subject, text,
 files and the thread; it is From the account's address and has no Reply-To.
+
+**One draft in two windows.** A stored draft and the open message carry
+`draft_version`, a hash of what is stored (account, recipients, subject, text,
+S/MIME choice, the ids of its files). The app names the one it knows with each
+`PUT /api/mail/drafts/:id`. When another is stored, the save changes nothing and
+answers `409 DRAFT_CHANGED`, unless it repeats exactly what is stored: that is the
+person's own save, sent again after its answer was lost. A save without
+`draft_version` (an AI app) is not checked. The first save, `POST
+/api/mail/drafts`, takes an `Idempotency-Key`: repeated with it, it answers the
+same draft under the same rule. A draft that is gone answers `404
+DRAFT_NOT_FOUND`. After either refusal the composer says so, sends nothing and
+goes on as a new message with a new send key, its text and those of its files
+that UniHub still has. Such a message no longer carries the link to the one it
+answered when the draft was opened from Drafts. After a save without an answer
+the composer repeats that save before the next one.
 
 Both send routes accept an `Idempotency-Key` header; the app sends one per
 composed message. The key is claimed in `mail_command_receipts` before SMTP and

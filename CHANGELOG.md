@@ -44,6 +44,14 @@ get lost in rare cases, and two gaps in the phone apps. No database upgrade.
   on once its text is here.
 - A draft of another mail program that UniHub never fetched completely opens to
   be read, not in the composer, where it could not be saved.
+- The same draft open in two windows, or on two devices: the older window no
+  longer overwrites what the other one saved, text or files. It says so, and what
+  was typed there goes on as a new message.
+- A draft that was deleted, sent or saved again by its own mail program while it
+  is open here: UniHub says so and goes on with your text as a new message,
+  instead of refusing every save and **Send**. Nothing is sent before that notice.
+- When the answer to the first save of a new email is lost on the way, the next
+  save goes to the same draft instead of making a second one.
 
 ## 0.50.3 Calendar, contacts and backups, fixes
 

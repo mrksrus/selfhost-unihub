@@ -14,7 +14,7 @@ UniHub hat keinen Postausgang. Eine E-Mail geht hinaus, wenn du auf **Senden** t
 - **Die E-Mail wurde vielleicht gesendet**: Sieh unter **Gesendet** nach oder frage einen Empfänger. Sende sie nur erneut, wenn sie nicht angekommen ist. Sonst kann sie zweimal hinausgehen.
 - **Wird noch gesendet**: Warte einen Moment und sieh dann unter **Gesendet** nach.
 - **Noch keine Antwort von UniHub**: Die Verbindung ist abgebrochen. Tippe noch einmal auf **Senden**, wenn sie wieder da ist. Die E-Mail geht nur einmal hinaus.
-- **Diese Nachricht ist nicht mehr in den Entwürfen**: Sie wurde inzwischen gesendet oder gelöscht, zum Beispiel auf einem anderen Gerät. Sieh unter **Gesendet** nach.
+- **Diese Nachricht ist nicht mehr in den Entwürfen**: Sie wurde inzwischen gesendet oder gelöscht, zum Beispiel auf einem anderen Gerät. Sieh zuerst unter **Gesendet** nach. Was du geschrieben hast, ist noch offen, als neue Nachricht: Tippe nur dann erneut auf **Senden**, wenn die E-Mail nicht hinausgegangen ist.
 
 **Die Zeile unter „E-Mail konnte nicht gesendet werden“**
 
@@ -55,7 +55,8 @@ Jedes Senden ist eine einzige Anfrage an den Server. Einen Postausgang gibt es n
 - „Wird noch gesendet“ mit „Diese Nachricht wird noch gesendet. Warte einen Moment und sieh dann unter Gesendet nach.“
 - „Nicht gesendet“ mit „Die Nachricht wurde geschlossen, bevor sie gesendet war.“
 - „Noch keine Antwort von UniHub“ (20 s): Die Antwort auf **Senden** oder **Später senden** ging unterwegs verloren. Die App fragt den Server erneut, wenn die Verbindung zurückkommt oder die Person auf **Senden** tippt, und sagt dann, was aus der Nachricht wurde: gesendet, geplant oder noch ein Entwurf.
-- „Diese Nachricht ist nicht mehr in den Entwürfen“: Sie wurde inzwischen anderswo gesendet oder gelöscht. Der Text bleibt offen.
+- „Diese Nachricht ist nicht mehr in den Entwürfen“: Sie wurde inzwischen anderswo gesendet, gelöscht oder ersetzt. Der Text bleibt offen und geht als neue Nachricht weiter; Dateien, die nur beim alten Entwurf lagen, sind weg und werden genannt.
+- „Der Entwurf wurde woanders geändert“: Ein anderes Fenster oder Gerät hat ihn inzwischen gespeichert. Nichts wurde gesendet oder überschrieben; der Text geht neben jenem Entwurf als neue Nachricht weiter.
 - Vor dem Senden: „Wähle ein Konto“, „Füge mindestens einen Empfänger hinzu“, „Gib eine Nachricht ein oder füge einen Anhang hinzu“.
 - Die Zustellung hat geklappt, aber die Kopie unter Gesendet nicht: Der Server antwortet „Nachricht gesendet, aber die lokale Kopie unter Gesendet ist fehlgeschlagen. Sende die Nachricht nicht erneut.“ Die App zeigt nur „✓ E-Mail gesendet“.
 - Signierte oder verschlüsselte E-Mails: Siehe [S/MIME: Signieren und Verschlüsseln](help:mail-smime).

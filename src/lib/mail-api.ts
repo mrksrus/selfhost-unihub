@@ -171,6 +171,8 @@ export interface Email {
   read_sync_pending?: boolean;
   star_sync_pending?: boolean;
   is_draft?: boolean;
+  /** Drafts only: what the stored draft holds, as one value a later save names. */
+  draft_version?: string;
   received_at: string;
   has_attachments?: boolean;
   attachments?: EmailAttachment[];

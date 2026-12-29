@@ -52,12 +52,24 @@ interface DraftMutation {
   userId: string;
   emailId: string;
   isNew?: boolean;
+  /** The draft_version this save was written on; undefined when it does not say. */
+  version?: string;
   body: { attachments?: unknown; existing_attachment_ids?: unknown[] | null };
   mutate: (connection: PoolConnection) => Promise<unknown>;
   deleteFiles: (paths: string[]) => Promise<unknown>;
 }
 
-async function saveDraftMutation({ db, userId, emailId, isNew = false, body, mutate, deleteFiles }: DraftMutation) {
+interface DraftFile { id: string; filename: string; content_type: string | null; size_bytes: number }
+/** What a stored draft holds, as one short value: it changes with the content, not with each save. */
+const draftVersion = (draft: Record<string, unknown>, files: readonly (RowDataPacket | DraftFile)[], fileIs = (file: RowDataPacket | DraftFile): unknown => file.id) =>
+  crypto.createHash('sha256').update(JSON.stringify([draft.mail_account_id, draft.subject, draft.body_text, draft.body_html,
+    ...[draft.to_addresses, draft.cc_addresses, draft.bcc_addresses].map(parseStoredRecipients), draft.smime_signature, draft.smime_encryption,
+    files.map(file => JSON.stringify(fileIs(file))).sort()])).digest('hex');
+/** The same without the files' ids: equal before and after a save that repeats what is stored. */
+const draftContent = (draft: Awaited<ReturnType<typeof loadDraftEmail>>) =>
+  draft && draftVersion(draft, draft.attachments, file => [file.filename, file.content_type, file.size_bytes]);
+
+async function saveDraftMutation({ db, userId, emailId, isNew = false, version, body, mutate, deleteFiles }: DraftMutation) {
   const changesAttachments = Array.isArray(body?.existing_attachment_ids) || body?.attachments !== undefined;
   const normalized = normalizeComposerAttachments(body?.attachments === undefined ? [] : body.attachments);
   const staged = await stageAttachments({ userId, emailId, attachments: normalized });
@@ -70,13 +82,14 @@ async function saveDraftMutation({ db, userId, emailId, isNew = false, body, mut
     await connection.beginTransaction();
     if (!isNew) {
       const locked = await lockDraftForSend(connection, userId, emailId);
-      if (!locked) throw Object.assign(new Error('Draft not found'), { status: 404 });
+      if (!locked) throw notFound('DRAFT_NOT_FOUND', 'Draft not found');
       // A send claims the draft's send row before it reads the draft: holding
       // the row here, an edit lands either before the send starts or is refused.
       if (locked.send?.status === 'sending') throw sendInProgress();
       // Held under the same lock as a schedule, so an AI edit cannot land on a draft scheduled meanwhile.
       if (locked.send?.status === 'scheduled' && requestOrigin()?.source === 'ai') throw aiDraftScheduled();
     }
+    const stored = version === undefined ? null : await loadDraftEmail(userId, emailId, connection);
     let kept: ExistingAttachment[] = [];
     if (changesAttachments && !isNew) {
       const [existing] = await connection.execute<ExistingAttachment[]>('SELECT id, storage_path, filename, size_bytes FROM email_attachments WHERE email_id = ? AND user_id = ?', [emailId, userId]);
@@ -99,6 +112,11 @@ async function saveDraftMutation({ db, userId, emailId, isNew = false, body, mut
       }
       await insertStagedAttachments(connection, staged);
       await connection.execute('UPDATE emails SET has_attachments = ? WHERE id = ? AND user_id = ?', [kept.length + staged.length > 0 ? 1 : 0, emailId, userId]);
+    }
+    // Written on an older version, a save would drop what another window or device stored since. One that repeats what is
+    // stored is the person's own, sent again after its answer was lost.
+    if (stored && stored.draft_version !== version && draftContent(stored) !== draftContent(await loadDraftEmail(userId, emailId, connection))) {
+      throw conflict('DRAFT_CHANGED', 'This draft was changed in another window or on another device.');
     }
     commitAttempted = true;
     await connection.commit();
@@ -130,14 +148,14 @@ async function loadMailAccountForDraft(userId: string, accountId: unknown) {
   return accounts[0] || null;
 }
 
-async function loadDraftEmail(userId: string, draftId: string) {
-  const [rows] = await db.execute<DraftRow[]>(
+async function loadDraftEmail(userId: string, draftId: string, executor: SqlExecutor = db) {
+  const [rows] = await executor.execute<DraftRow[]>(
     'SELECT * FROM emails WHERE id = ? AND user_id = ? AND is_draft = TRUE LIMIT 1',
     [draftId, userId]
   );
   if (!rows.length) return null;
   const draft = rows[0];
-  const [attachments] = await db.execute<RowDataPacket[]>(
+  const [attachments] = await executor.execute<(RowDataPacket & DraftFile)[]>(
     'SELECT id, filename, content_type, size_bytes FROM email_attachments WHERE email_id = ? AND user_id = ? ORDER BY filename',
     [draftId, userId]
   );
@@ -151,6 +169,7 @@ async function loadDraftEmail(userId: string, draftId: string) {
     is_draft: !!draft.is_draft,
     has_attachments: !!draft.has_attachments,
     attachments: attachments || [],
+    draft_version: draftVersion(draft, attachments || []),
   };
 }
 
@@ -353,5 +372,5 @@ async function sendStoredDraft(userId: string, draftId: string, replyTo?: unknow
   };
 }
 
-export { saveDraftMutation, takeOverProviderDraft, loadMailAccountForDraft, loadDraftEmail, deleteDraftWithFiles, deleteDraftUnlessSending, lockDraftForSend, sendStoredDraft, trackDraftSend, isDraftSendRunning };
+export { saveDraftMutation, draftVersion, takeOverProviderDraft, loadMailAccountForDraft, loadDraftEmail, deleteDraftWithFiles, deleteDraftUnlessSending, lockDraftForSend, sendStoredDraft, trackDraftSend, isDraftSendRunning };
 export type { DraftRow };

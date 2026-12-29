@@ -32,6 +32,10 @@ When you close an email with unsaved changes, UniHub asks **Save this draft?**.
 
 ![The question Save this draft? with Keep editing, Discard and Save draft.](img:mail-write-save-draft)
 
+**The same draft in two places**
+
+**The draft was changed elsewhere** means that another window or device has saved it since you opened it here. UniHub overwrites nothing: that draft stays in **Drafts**, and what you wrote here goes on as a new message. Delete the one you do not need.
+
 ### If it does not work
 
 - **Failed to send email** or **The email may have been sent**: see [Find out why an email does not send](help:mail-not-sending).
