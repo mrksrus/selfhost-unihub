@@ -496,6 +496,7 @@ test('a draft another mail program wrote becomes the person\'s own on the first 
     assert.deepEqual({ ...draft, uploaded: saved.body.uploaded }, { ...draft, is_draft: true, subject: 'Changed here', body_html: opened.body_html, mail_account_id: account, ...recipients, uploaded: [{ client_id: 'plan', id: draft.attachments[0].id }] });
     assert.deepEqual([draft.attachments.length, await content(draft.attachments[0].id)], [1, 'the plan']);
     assert.deepEqual([await listed('drafts'), (await listed('trash')).includes(source)], [[draft.id], true], `${mode}: one draft, the original in Trash`);
+    assert.equal((await detail(source)).folder, 'trash', `${mode}: opened there it is read, not written into the draft again`);
 
     // The answer was lost: the same save again goes to the same draft.
     const again = await save(owner, source, { ...edit, subject: 'Changed twice' });

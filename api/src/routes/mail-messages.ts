@@ -2,6 +2,7 @@ import type { RowDataPacket } from 'mysql2/promise';
 import type { RouteRequest, ApiError } from '../types';
 import { presentMailFiling } from '../services/mail-filing';
 import { mailListColumns, mailListView, presentMailListRow, SCHEDULED_SEND_SQL } from '../services/mail-list';
+import { pendingMoveSql } from '../services/mail-folder-view';
 import { keepsSnoozedInLists } from '../services/mail-snooze';
 import { parseStoredRecipients, providerDraftRecipients, replyToRecipients } from '../services/mail-recipients';
 import { db } from '../state';
@@ -87,6 +88,7 @@ export = {
           ${pendingFlagSql('read')} AS read_sync_pending,
           ${pendingFlagSql('star')} AS star_sync_pending,
           ${SCHEDULED_SEND_SQL},
+          COALESCE(${pendingMoveSql}, folder) AS folder,
           EXISTS (SELECT 1 FROM smime_peer_certificates p WHERE p.email = LOWER(emails.from_address)
             AND p.last_seen_at > UTC_TIMESTAMP() - INTERVAL 90 DAY) AS earlier_signed FROM emails WHERE id = ? AND user_id = ?`,
         [id, userId]
