@@ -87,7 +87,7 @@ Rebuild workers after editing their source during a running development session.
 Chat's MLS module is Rust (`crypto/chat-mls`) built to WebAssembly
 ([Chat](CHAT.md#mls-and-the-library)). Building it needs:
 
-- Rust 1.100.0 with the `wasm32-unknown-unknown` target. With `rustup`,
+- Rust 1.100.1 with the `wasm32-unknown-unknown` target. With `rustup`,
   running `rustup toolchain install` in `crypto/chat-mls/` installs both from
   `rust-toolchain.toml`.
 - The `wasm-bindgen` command line tool 0.2.130, the version `Cargo.lock`
