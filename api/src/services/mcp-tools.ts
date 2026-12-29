@@ -109,6 +109,12 @@ async function assertAccount(args: Args, { caller }: Context) {
   const [[account]] = await db.execute<RowDataPacket[]>('SELECT id FROM mail_accounts WHERE id = ? AND user_id = ?', [args.account_id as string, caller.userId]);
   if (!account) throw notFound('NOT_FOUND', 'Account not found');
 }
+// The composer drops the link to a message that is gone; an AI app is told, or its answer would stand alone without a word.
+async function assertAnswered(args: Args, { caller }: Context) {
+  if (args.in_reply_to_email_id === undefined) return;
+  const [[email]] = await db.execute<RowDataPacket[]>('SELECT id FROM emails WHERE id = ? AND user_id = ?', [args.in_reply_to_email_id as string, caller.userId]);
+  if (!email) throw notFound('NOT_FOUND', 'Email not found');
+}
 async function assertFolder({ folder }: Args, { caller }: Context) {
   if (!folder || ['all', 'starred', 'snoozed'].includes(String(folder))) return;
   const wanted = String(folder).toLowerCase();
@@ -222,7 +228,9 @@ const TOOLS: Tool[] = [
   { name: 'mail_save_draft', title: 'Save a draft', module: 'mail', need: 'read_write', destructive: true,
     input: object({ id: id('draft to change (leave out for a new one)'), account_id: id('mail account to send from'), ...RECIPIENTS }),
     description: 'Creates a draft, or changes one when id is given, in the Drafts folder. A person can open and send it in UniHub; then it goes out without any AI notice. To change one, always send its whole text in body, and in body_html too when it is to stay formatted: they replace the old text. Other fields you leave out stay as they are.',
-    run: async (args, { route }) => {
+    run: async (args, context) => {
+      const { route } = context;
+      await assertAnswered(args, context);
       if (typeof args.id !== 'string') return route('POST /api/mail/drafts', { body: draftBody(args) });
       if (args.body === undefined) throw invalidInput('Send the draft\'s whole text in body: it replaces the old text.');
       return route('PUT /api/mail/drafts/:id', { params: { id: args.id }, body: draftBody(args) });
@@ -233,8 +241,10 @@ const TOOLS: Tool[] = [
   { name: 'mail_send', title: 'Send a message', module: 'mail', need: 'read_write', outside: true,
     input: object({ account_id: id('mail account to send from'), ...RECIPIENTS }, ['account_id', 'subject', 'body']),
     description: 'Sends a new message now. Show the person the message as text and get their yes first. UniHub adds its notice that an AI assistant sent it, unless the administrator decided otherwise; under "drafts only" it is refused.',
-    run: async (args, { route }) => {
+    run: async (args, context) => {
+      const { route } = context;
       await assertCanSend();
+      await assertAnswered(args, context);
       const body = draftBody(args);
       return route('POST /api/mail/send', { body: { ...body, to: body.to ?? '' } });
     } },

@@ -945,6 +945,17 @@ process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t'))
   assert.equal((await tool(mine, 'mail_save_draft', { id: draft.draft.id, subject: 'Emptied' })).refused, 'AI_INPUT_INVALID');
   assert.deepEqual((await query('SELECT subject, body_text FROM emails WHERE id = ?', [draft.draft.id]))[0], { subject: 'From the draft', body_text: 'First text' });
   assert.equal((await tool(mine, 'mail_save_draft', { id: draft.draft.id, body: 'Prepared text' })).refused, undefined);
+  // An answer to a message that is not there, or another person's, is refused in the words of reading it; nothing is saved or sent.
+  const [answered] = await query("SELECT id, message_id FROM emails WHERE user_id = ? AND subject = 'Batch 1'", [ids.member]);
+  const noMail = await refusalText('mail_read_message', { id: caseyMail }), sentBefore = messages.length;
+  for (const in_reply_to_email_id of [crypto.randomUUID(), caseyMail]) {
+    for (const [name, args] of [['mail_save_draft', {}], ['mail_save_draft', { id: draft.draft.id }], ['mail_send', { to: 'friend@example.test' }]] as const) {
+      assert.equal(await refusalText(name, { account_id: account, subject: 'No answer', body: 'Text', in_reply_to_email_id, ...args }), noMail, name);
+    }
+  }
+  assert.deepEqual([(await query("SELECT COUNT(*) AS n FROM emails WHERE subject = 'No answer'"))[0].n, messages.length], [0, sentBefore]);
+  const answer = await tool(mine, 'mail_save_draft', { account_id: account, subject: 'An answer', body: 'Text', in_reply_to_email_id: answered.id });
+  assert.equal((await query('SELECT in_reply_to FROM emails WHERE id = ?', [answer.draft.id]))[0].in_reply_to, answered.message_id);
   assert.equal((await blair.request('POST', `/api/mail/drafts/${draft.draft.id}/send`, {})).status, 200);
   assert.ok(messages.at(-1)!.includes('Prepared text') && !messages.at(-1)!.includes('An AI assistant'), 'the person sent it');
 

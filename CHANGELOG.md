@@ -25,6 +25,8 @@ your email. No database upgrade.
   attached ones.
 - One person's large files no longer hold up another person's AI app: UniHub
   prepares files in turn by person. The same goes for MP3 exports of recordings.
+- An AI app that answers an email which does not exist is told so, instead of a
+  draft or a message that answers nothing.
 
 ## 0.50.0 AI access: files and recordings
 
