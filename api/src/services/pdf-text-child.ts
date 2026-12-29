@@ -23,8 +23,10 @@ async function read(root: string, maxPages: number, maxChars: number): Promise<P
       const page = await document.getPage(number);
       for (const item of (await page.getTextContent()).items) if ('str' in item) text += item.str + (item.hasEOL ? '\n' : '');
       // What a person filled into a form is not part of the page's text; buttons of one choice repeat its value.
-      const filled = (form ? await page.getAnnotations() : []).flatMap(({ alternativeText, fieldName, fieldValue }) =>
-        [fieldValue].flat().filter(value => typeof value === 'string' && value.trim()).map(value => `${alternativeText || fieldName}: ${value}`));
+      const filled = (form ? await page.getAnnotations() : []).flatMap(({ alternativeText, fieldName, fieldValue, options }) =>
+        [fieldValue].flat().filter(value => typeof value === 'string' && value.trim())
+          // A choice list stores a code; the person sees the words beside it.
+          .map(value => `${alternativeText || fieldName}: ${options?.find((option: { exportValue: unknown }) => option.exportValue === value)?.displayValue ?? value}`));
       if (filled.length) text += `\n${[...new Set(filled)].join('\n')}`;
       text += '\n\n';
       page.cleanup();

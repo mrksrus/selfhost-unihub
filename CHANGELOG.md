@@ -6,6 +6,14 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.1 AI access, fixes
+
+Fixes for AI apps connected to UniHub, most of them about files attached to
+your email. No database upgrade.
+
+- An AI app that reads a filled-in PDF form gets the words you see in its choice
+  lists, "Germany" and not the code "1".
+
 ## 0.50.0 AI access: files and recordings
 
 No database upgrade. **An AI app that may read your mail can now read its
