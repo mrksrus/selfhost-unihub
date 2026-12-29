@@ -164,7 +164,7 @@ const phones: Phone[] = [];
 function phone(on: Browser | [string, string]): Phone {
   const at = Array.isArray(on) ? browser(...on) : on;
   const id = crypto.randomUUID();
-  if (Array.isArray(on)) server.devices.set(id, { id, user_id: at.userId, device: `${at.userId}:${at.device}`, packages: [], last_resort: [], preview: null, joined: true, challenge: null, pair: null });
+  if (Array.isArray(on)) server.devices.set(id, { id, user_id: at.userId, device: `${at.userId}:${at.device}`, packages: [], last_resort: [], preview: null, joined: true, challenges: new Set(), pair: null });
   const calls = context.run(at, () => startChatCalls(at.userId));
   const made: Phone = { browser: at, calls, view: () => calls.snapshot(), as: act => context.run(at, () => act(calls)) };
   phones.push(made);

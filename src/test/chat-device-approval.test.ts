@@ -179,15 +179,16 @@ describe('joining Chat on a device', { timeout: 60_000 }, () => {
     own(BLAIR, 'b1').device = null;
     blair.engine.stop();
     const again = tab(blair.browser);
-    await until(again, engine => engine.snapshot().readiness.state === 'waiting');
-    expect(again.engine.snapshot().holds_history_key).toBe(false);
+    // It learns that it waits from the server, a moment before its emptied store is read again.
+    await until(again, engine => engine.snapshot().readiness.state === 'waiting' && !engine.snapshot().holds_history_key);
     expect(own(BLAIR, 'b1').joined).toBe(false);
     await again.as(engine => engine.enterPassphrase(PASSPHRASES[BLAIR]));
 
-    // A refusal for a device the store holds as joined says it waits, and it proves itself again.
+    // A refusal for a device the store holds as joined says it waits, and the next sync proves it again.
     own(BLAIR, 'b1').joined = false;
     await again.as(engine => engine.sync());
-    await until(again, () => own(BLAIR, 'b1').joined);
+    await again.as(engine => engine.sync());
+    expect(own(BLAIR, 'b1').joined).toBe(true);
     expect(state(again)).toBe('ready');
   });
 

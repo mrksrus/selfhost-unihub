@@ -160,7 +160,7 @@ export const PASSWORD = 'account password';
 interface Device {
   id: string; user_id: string; device: string | null; packages: string[]; last_resort: string[]; preview: { p256dh: string; auth: string } | null;
   /** Every new device waits until it joins; `pair` is its request for an approval and, once approved, the sealed history key. */
-  joined: boolean; challenge: string | null; pair: { public_key: string; sealed: string | null; at: number } | null;
+  joined: boolean; challenges: Set<string>; pair: { public_key: string; sealed: string | null; at: number } | null;
 }
 // The routes a waiting device may use; every other chat route answers it 403 CHAT_DEVICE_WAITING.
 const OPEN_TO_WAITING = ['GET /chat/account', 'POST /chat/account', 'POST /chat/account/new-key', 'POST /chat/devices', 'GET /chat/devices/current',
@@ -429,13 +429,14 @@ function deliveryService() {
           .map(device => ({ ...name(device), current: device === mine, chat: true, chat_waiting: !device.joined, created_at: '2026-01-02T03:04:05.000Z' })) });
       case 'POST /chat/devices/current/challenge': {
         const value = crypto.getRandomValues(new Uint8Array(40));
-        mine!.challenge = toBase64Url(value);
+        // The server keeps none and takes every one it made in the last five minutes: a sync and a passphrase may prove at once.
+        mine!.challenges.add(toBase64Url(value));
         const { history_public, key_backup } = accounts.get(me)!;
         const publicKey = fromBase64Url(history_public);
         return ok({ sealed: toBase64Url(key_backup.format === 2 ? await sealTo(pageKem, publicKey, 'proof', value) : await sealP256({ publicKey, auth: new Uint8Array(16) }, value)) });
       }
       case 'POST /chat/devices/current/proof':
-        if (!mine!.challenge || body.value !== mine!.challenge) return refuse(403, 'CHAT_PROOF_INVALID');
+        if (!mine!.challenges.has(body.value as string)) return refuse(403, 'CHAT_PROOF_INVALID');
         mine!.joined = true;
         return ok(current(mine!));
       case 'POST /chat/devices/current/approval':
@@ -477,7 +478,7 @@ function deliveryService() {
       case 'POST /chat/account/upgrade': {
         const before = accounts.get(me)!;
         if (before.key_backup.format === 2) return refuse(409, 'CHAT_ACCOUNT_UPGRADED');
-        if (!mine!.challenge || body.value !== mine!.challenge) return refuse(403, 'CHAT_PROOF_INVALID');
+        if (!mine!.challenges.has(body.value as string)) return refuse(403, 'CHAT_PROOF_INVALID');
         accounts.set(me, { history_public: body.history_public as string, key_backup: body.key_backup as ChatAccount['key_backup'],
           history_old_public: before.history_public, history_old_sealed: body.history_old_sealed as string, updated_at: '' });
         // Upgraded, but the answer never reaches the device.
@@ -487,7 +488,7 @@ function deliveryService() {
       case 'POST /chat/devices': {
         if (mine) mine.device = null;
         const device: Device = { id: crypto.randomUUID(), user_id: me, device: `${me}:${browser.device}`, packages: body.key_packages as string[],
-          last_resort: [body.last_resort as string | string[]].flat(), preview: body.preview as Device['preview'], joined: false, challenge: null, pair: null };
+          last_resort: [body.last_resort as string | string[]].flat(), preview: body.preview as Device['preview'], joined: false, challenges: new Set(), pair: null };
         devices.set(device.id, device);
         return ok(current(device));
       }
