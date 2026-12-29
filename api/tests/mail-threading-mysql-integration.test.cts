@@ -257,6 +257,22 @@ test('imported mail keeps In-Reply-To and References and joins its conversation,
   const offline = (await createOfflineSnapshot(owner)).emails.find((email: FixtureValue) => email.id === withFiles) as FixtureValue;
   assert.deepEqual(offline.attachments.sort((a: FixtureValue, b: FixtureValue) => a.filename.localeCompare(b.filename)),
     opened.attachments.map((file: FixtureValue) => ({ ...file, email_id: withFiles, offline_available: false })));
+
+  // The paper clip stands only where a file is listed; a message stored with one for its picture loses it when it is opened.
+  const clips = async () => Object.fromEntries((await messages['GET /api/mail/emails']({ url: '/api/mail/emails', headers: { host: 'localhost' } }, owner))
+    .emails.map((email: FixtureValue) => [email.subject, email.has_attachments])) as Record<string, unknown>;
+  peer.arrive('owner', ['Message-ID: <picture@example.test>', 'From: Alice <alice@example.test>', 'To: owner@example.test', 'Subject: Picture only', 'Content-Type: multipart/related; boundary=b', '',
+    '--b', 'Content-Type: text/html', '', '<p>See</p><img src="cid:shown@example.test">', ...part('image/png', 'shown.png', 'one', 'shown'), '--b--', ''].join('\r\n'));
+  await importNew('owner');
+  const { 'Picture only': arrived, Files: listed } = await clips();
+  assert.deepEqual([!!arrived, !!listed], [false, true]);
+  const { id: pictureOnly } = await byId('<picture@example.test>');
+  await pool.execute('UPDATE emails SET has_attachments = 1 WHERE id = ?', [pictureOnly]);
+  assert.equal((await createOfflineSnapshot(owner)).emails.find((email: FixtureValue) => email.id === pictureOnly)!.has_attachments, false);
+  assert.equal(!!(await clips())['Picture only'], true);
+  for (const id of [pictureOnly, withFiles]) await messages['GET /api/mail/emails/:id']({ params: { id }, headers: {} }, owner);
+  const after = await clips();
+  assert.deepEqual([!!after['Picture only'], !!after.Files], [false, true]);
   assert.deepEqual(peer.errors, []);
 });
 

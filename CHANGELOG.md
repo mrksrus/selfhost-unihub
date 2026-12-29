@@ -6,6 +6,40 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.2 Mail, fixes
+
+No database upgrade.
+
+- A message that arrives just while you open Mail, or after you starred, read or
+  moved another one, is in the list at once. Until now the folder could count it
+  as unread while the list did not show it for minutes.
+- When the connection breaks after you pressed Send, UniHub no longer says that
+  the email was not sent. It looks what became of it, tells you when it was sent
+  already and closes it; nothing is sent twice.
+- The same for Send later and the send delay: once the connection is back, the
+  email shows the time it is scheduled for.
+- A scheduled email that you send at once and that the mail server refuses keeps
+  its time.
+- A scheduled draft shows its time also when you open it from the search, a task
+  or a notification.
+- **Discard** leaves a draft alone that you changed in another window or on
+  another device since, and says so.
+- While **Discard** waits for a send to end or works on a draft with files, it
+  shows that. **Keep editing** is offered only as long as it still helps.
+- **Send again** in a notice works also after you pressed Discard and then Keep
+  editing.
+- **Reply** and **Forward** on an email whose text is still on its way from the
+  mail server wait for it, or go on without it when you say so. The new email is
+  no longer empty without a word. AI apps are told that the text is missing.
+- When a file stops a draft from being saved or sent, the message names the file.
+- A draft that another mail program put into **Drafts** can be changed, sent and
+  discarded. With the first change, or when you send it, UniHub makes it its own
+  draft, with its files and Bcc recipients, and moves the original to Trash. One
+  whose content UniHub does not have, or cannot decrypt, opens for reading only.
+- The paper clip in the list stands only on emails that list a file when you open
+  them, no longer on those that only show pictures in their text. Emails UniHub
+  has stored already lose a wrong paper clip when you open them.
+
 ## 0.50.1 AI access, fixes
 
 Fixes for AI apps connected to UniHub, most of them about files attached to

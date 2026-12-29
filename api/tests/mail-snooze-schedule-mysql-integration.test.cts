@@ -224,6 +224,8 @@ test('a scheduled draft sends once at its time, waits while Mail is off, recover
   assert.equal((await stranger.request('DELETE', `/api/mail/drafts/${draft}/schedule`)).status, 404);
   const listed = ((await owner.request('GET', '/api/mail/emails?folder=drafts')).body.emails as FixtureValue[]).find(row => row.id === draft);
   assert.equal(listed?.scheduled_send_status, 'scheduled', 'Drafts shows the schedule');
+  const opened = (await owner.request('GET', `/api/mail/emails/${draft}`)).body.email as FixtureValue;
+  assert.deepEqual([opened.scheduled_send_status, opened.scheduled_send_at], ['scheduled', listed.scheduled_send_at], 'and so does the draft opened by a link');
   // A new From account takes the schedule along: removing the former account
   // then leaves it in place.
   const other = crypto.randomUUID();
@@ -308,9 +310,14 @@ test('a scheduled draft sends once at its time, waits while Mail is off, recover
   await schedule(owner, refused, 5);
   assert.notEqual((await status(refused)).client_key, refusedKey, 'a new attempt has a new key');
   assert.equal((await status(refused)).status, 'scheduled');
-  // Sending it by hand replaces the schedule; refused again, the draft is free and unscheduled.
-  assert.deepEqual(await scheduled.sendDraftNow(ownerId, refused, 'send-now-refused', null, async () => ({ error: 'Account not found', status: 404 })),
-    { error: 'Account not found', status: 404 });
+  // Sent by hand and refused again, it waits for its schedule as before, under the schedule's own key; without one it is free.
+  const waiting = await pool.execute<RowDataPacket[]>('SELECT status, origin, client_key, send_at FROM mail_scheduled_sends WHERE email_id = ?', [refused]);
+  const refuseByHand = (key: string) => scheduled.sendDraftNow(ownerId, refused, key, null, async () => ({ error: 'Account not found', status: 404 }));
+  assert.deepEqual(await refuseByHand('send-now-refused'), { error: 'Account not found', status: 404 });
+  await assert.rejects(scheduled.sendDraftNow(ownerId, refused, 'send-now-smtp', null, smtpRefusal), /550/);
+  assert.deepEqual((await pool.execute<RowDataPacket[]>('SELECT status, origin, client_key, send_at FROM mail_scheduled_sends WHERE email_id = ?', [refused]))[0], waiting[0]);
+  assert.equal((await owner.request('DELETE', `/api/mail/drafts/${refused}/schedule`)).status, 200);
+  await refuseByHand('send-now-unscheduled');
   assert.equal(await status(refused), undefined);
 
   // A send by hand reserves the draft: while it runs, no schedule, edit,
@@ -427,4 +434,103 @@ test('a scheduled draft sends once at its time, waits while Mail is off, recover
   await pool.execute('UPDATE users SET is_active = FALSE WHERE id = ?', [ownerId]);
   assert.deepEqual(await scheduled.runDueScheduledSends(inMinutes(6), deliver), { sent: 0 });
   assert.equal((await status(inactive)).status, 'scheduled');
+});
+
+test('a draft another mail program wrote becomes the person\'s own on the first save: files and hidden recipients come along, the original goes to Trash, a repeat makes no second copy', {
+  skip: !process.env.MYSQL_TEST_HOST, timeout: 120000,
+}, async t => {
+  const fs = require('node:fs/promises') as typeof import('node:fs/promises'), path = require('node:path') as typeof import('node:path');
+  const root = await fs.mkdtemp(path.join((require('node:os') as typeof import('node:os')).tmpdir(), 'unihub-taken-draft-'));
+  process.env.MAIL_RAW_STORAGE_ROOT = path.join(root, 'raw');
+  process.env.MAIL_ATTACHMENT_UPLOAD_ROOT = path.join(root, 'attachments');
+  t.after(async () => { delete process.env.MAIL_RAW_STORAGE_ROOT; delete process.env.MAIL_ATTACHMENT_UPLOAD_ROOT; await fs.rm(root, { recursive: true, force: true }); });
+  const { pool, owner, stranger, ownerId, account } = await setup(t, 'taken');
+  const { persistImportedMessage } = require('../dist/src/services/mail-import') as typeof import('../src/services/mail-import');
+  const { parseMessage } = require('../dist/src/services/mail-engine/content') as typeof import('../src/services/mail-engine/content');
+  await owner.request('GET', '/api/mail/folders');
+  const [[trash]] = await pool.execute<RowDataPacket[]>("SELECT id FROM mail_folders WHERE user_id = ? AND slug = 'trash'", [ownerId]);
+  await pool.execute("INSERT INTO mail_folder_remote_boxes (folder_id, mail_account_id, remote_name) VALUES (?, ?, 'Trash')", [trash.id, account]);
+
+  const file = (type: string, name: string, content: string) => ['--b', `Content-Type: ${type}`, `Content-Disposition: attachment; filename="${name}"`, `Content-ID: <${name}@example.test>`,
+    'Content-Transfer-Encoding: base64', '', Buffer.from(content).toString('base64')];
+  let uid = 0;
+  const arrives = async (subject: string) => {
+    const raw = Buffer.from(['From: taken-owner@example.test', 'To: "Doe, Jane" <jane@example.test>', 'Bcc: Boss <boss@example.test>', `Subject: ${subject}`, `Message-ID: <${++uid}@other-program.example.test>`,
+      'Content-Type: multipart/related; boundary=b', '', '--b', 'Content-Type: text/html', '', '<p>First words</p><img src="cid:shown.png@example.test">',
+      ...file('image/png', 'shown.png', 'one'), ...file('application/pdf', 'plan.pdf', 'the plan'), ...file('text/plain', 'notes.txt', 'the notes'), '--b--', ''].join('\r\n'));
+    const parsed = await parseMessage(raw);
+    const { emailId } = await persistImportedMessage({ db: pool, account: { user_id: ownerId, sync_mode: 'sync' }, accountId: account, folderName: 'Drafts', uid, uidValidity: 5,
+      messageId: parsed.messageId!, fullEmail: raw, parsed, fromAddress: 'taken-owner@example.test', fromName: null, toAddresses: ['jane@example.test'], folder: 'drafts', isRead: true,
+      archiveRaw: async ({ emailId: id }) => {
+        const rawStoragePath = path.join(root, 'raw', ownerId, `${id}.eml`);
+        await fs.mkdir(path.dirname(rawStoragePath), { recursive: true });
+        await fs.writeFile(rawStoragePath, raw);
+        return { rawStoragePath, rawSha256: crypto.createHash('sha256').update(raw).digest('hex'), rawBytes: raw.length, rawFormat: 'exact_octets', rawVerified: true };
+      }, enqueueDeletion: async () => {} });
+    await pool.execute("UPDATE emails SET remote_folder = 'Drafts', remote_uid = ?, remote_uidvalidity = 5 WHERE id = ?", [uid, emailId]);
+    return emailId;
+  };
+  const detail = async (id: string) => (await owner.request('GET', `/api/mail/emails/${id}`)).body.email as FixtureValue;
+  const listed = async (folder: string) => ((await owner.request('GET', '/api/mail/emails')).body.emails as FixtureValue[]).filter(row => row.folder === folder).map(row => row.id).sort();
+  const content = async (id: string) => fs.readFile((await pool.execute<RowDataPacket[]>('SELECT storage_path FROM email_attachments WHERE id = ?', [id]))[0][0].storage_path, 'utf8');
+  const save = (who: FixtureValue, id: string, body: object) => who.request('PUT', `/api/mail/drafts/${id}`, body);
+  const recipients = { to_addresses: ['"Doe, Jane" <jane@example.test>'], bcc_addresses: ['Boss <boss@example.test>'] };
+
+  for (const mode of ['sync', 'download']) {
+    await pool.execute('UPDATE mail_accounts SET sync_mode = ? WHERE id = ?', [mode, account]);
+    const source = await arrives(`Offer ${mode}`);
+    const opened = await detail(source);
+    assert.deepEqual([opened.to_addresses, opened.bcc_addresses, opened.attachments.map((entry: FixtureValue) => entry.filename)],
+      [recipients.to_addresses, recipients.bcc_addresses, ['notes.txt', 'plan.pdf']], `${mode}: the composer opens with all of it`);
+    assert.equal((await save(stranger, source, { subject: 'Mine now' })).status, 404);
+    assert.equal((await stranger.request('DELETE', `/api/mail/drafts/${source}`)).status, 404);
+    assert.deepEqual(await listed('drafts'), [source]);
+
+    // As the composer saves it: one file taken out, the other named, which the answer pairs.
+    const plan = opened.attachments.find((entry: FixtureValue) => entry.filename === 'plan.pdf').id;
+    const edit = { subject: 'Changed here', existing_attachment_ids: [], attachments: [{ attachment_id: plan, filename: 'plan.pdf', client_id: 'plan' }] };
+    const saved = await save(owner, source, edit);
+    assert.equal(saved.status, 200, String(saved.body.error));
+    const draft = saved.body.draft as FixtureValue;
+    assert.notEqual(draft.id, source);
+    assert.deepEqual({ ...draft, uploaded: saved.body.uploaded }, { ...draft, is_draft: true, subject: 'Changed here', body_html: opened.body_html, mail_account_id: account, ...recipients, uploaded: [{ client_id: 'plan', id: draft.attachments[0].id }] });
+    assert.deepEqual([draft.attachments.length, await content(draft.attachments[0].id)], [1, 'the plan']);
+    assert.deepEqual([await listed('drafts'), (await listed('trash')).includes(source)], [[draft.id], true], `${mode}: one draft, the original in Trash`);
+    assert.equal((await detail(source)).folder, 'trash', `${mode}: opened there it is read, not written into the draft again`);
+
+    // The answer was lost: the same save again goes to the same draft.
+    const again = await save(owner, source, { ...edit, subject: 'Changed twice' });
+    assert.deepEqual([(again.body.draft as FixtureValue).id, (again.body.draft as FixtureValue).subject, (again.body.draft as FixtureValue).attachments.length], [draft.id, 'Changed twice', 1]);
+    assert.deepEqual(await listed('drafts'), [draft.id]);
+    assert.equal((await owner.request('DELETE', `/api/mail/drafts/${draft.id}`)).status, 200);
+    assert.deepEqual(await listed('drafts'), []);
+
+    // Two saves at once share one copy; a save that names no files keeps them all.
+    const second = await arrives(`Plan ${mode}`);
+    const both = await Promise.all([save(owner, second, { subject: 'One' }), save(owner, second, { subject: 'Two' })]);
+    const ids = both.map(answer => (answer.body.draft as FixtureValue)?.id);
+    assert.deepEqual([ids[0], ids[0]], [ids[1], (await listed('drafts'))[0]]);
+    assert.deepEqual((await detail(ids[0])).attachments.map((entry: FixtureValue) => entry.filename), ['notes.txt', 'plan.pdf']);
+    await owner.request('DELETE', `/api/mail/drafts/${ids[0]}`);
+
+    // Deleted unopened, it goes to Trash like any message.
+    const third = await arrives(`Gone ${mode}`);
+    assert.equal((await owner.request('DELETE', `/api/mail/drafts/${third}`)).status, 200);
+    assert.deepEqual([await listed('drafts'), (await listed('trash')).includes(third)], [[], true]);
+  }
+
+  // A refused save changes nothing: the original stays where it is.
+  const kept = await arrives('Not all here');
+  const files = (await fs.readdir(path.join(root, 'attachments', ownerId))).length;
+  assert.equal((await save(owner, kept, { attachments: Array.from({ length: 21 }, () => ({ filename: 'x.txt', dataBase64: 'eA==' })) })).status, 400);
+  await pool.execute('UPDATE emails SET import_complete = FALSE WHERE id = ?', [kept]);
+  assert.equal((await save(owner, kept, { subject: 'Changed' })).body.code, 'DRAFT_CONTENT_MISSING');
+  assert.deepEqual([await listed('drafts'), (await fs.readdir(path.join(root, 'attachments', ownerId))).length], [[kept], files]);
+
+  // A server without a Trash folder: the draft can be written all the same, and the original stays.
+  await pool.execute("UPDATE mail_accounts SET sync_mode = 'sync' WHERE id = ?", [account]);
+  await pool.execute('UPDATE emails SET import_complete = TRUE WHERE id = ?', [kept]);
+  await pool.execute('DELETE FROM mail_folder_remote_boxes WHERE mail_account_id = ?', [account]);
+  const beside = (await save(owner, kept, { subject: 'Changed' })).body.draft as FixtureValue;
+  assert.deepEqual(await listed('drafts'), [beside.id, kept].sort());
 });

@@ -50,6 +50,7 @@ Settings › Mail and rules › Optional compose features: **Send later** and **
 - A send-once key makes sure a message goes out at most once.
 - Send delay uses the same mechanism. **Send** schedules the draft for now plus the delay. **Undo** on the notice cancels the schedule and opens the draft again, unless another message is open; then the draft stays in Drafts. The notice lasts at most 60 seconds. While the message still waits, **Cancel schedule** in Drafts stops it. **Send now** skips the delay.
 - The arrow beside **Send** is named "Send later" while Send later is on, and "More send options" with only a Send delay. Its menu starts with **Send now** when a delay is set. The times under "Send later": In 1 minute, In 15 minutes, In 1 hour, Tomorrow morning, and Monday morning on a Friday or Saturday.
+- **Send now** on a scheduled email that the mail server refuses leaves the schedule as it was.
 - The picker refuses a time less than a minute ahead; the server refuses one less than 10 seconds or more than a year ahead.
 - A restore of the server's backup brings a scheduled draft back without its schedule.
 

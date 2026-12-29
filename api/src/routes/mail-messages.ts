@@ -1,16 +1,19 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import type { RouteRequest, ApiError } from '../types';
 import { presentMailFiling } from '../services/mail-filing';
-import { mailListColumns, mailListView, presentMailListRow } from '../services/mail-list';
+import { mailListColumns, mailListView, presentMailListRow, SCHEDULED_SEND_SQL } from '../services/mail-list';
+import { pendingMoveSql } from '../services/mail-folder-view';
 import { keepsSnoozedInLists } from '../services/mail-snooze';
-import { parseStoredRecipients, replyToRecipients } from '../services/mail-recipients';
+import { parseStoredRecipients, providerDraftRecipients, replyToRecipients } from '../services/mail-recipients';
 import { db } from '../state';
+import { trMaybe } from '../i18n';
 import { currentLanguage } from '../i18n/language';
 import { attachmentFileForUser, filesNotShown } from '../services/mail-attachments';
 import { tasksForEmail } from '../services/email-tasks';
 import { isModuleEnabled } from '../services/module-settings';
 import { appLockRefusal } from '../services/devices';
 import { toBooleanFlag } from '../services/mail';
+import { publishMailChanged } from '../services/realtime';
 import { checkOnOpening, smimeDetail } from '../services/smime-open';
 import { pendingFlagSql, EFFECTIVE_READ_SQL, EFFECTIVE_STAR_SQL, extractMailRouteId, routeError } from './mail-route-helpers';
 
@@ -84,6 +87,8 @@ export = {
           ${EFFECTIVE_STAR_SQL} AS effective_is_starred,
           ${pendingFlagSql('read')} AS read_sync_pending,
           ${pendingFlagSql('star')} AS star_sync_pending,
+          ${SCHEDULED_SEND_SQL},
+          COALESCE(${pendingMoveSql}, folder) AS folder,
           EXISTS (SELECT 1 FROM smime_peer_certificates p WHERE p.email = LOWER(emails.from_address)
             AND p.last_seen_at > UTC_TIMESTAMP() - INTERVAL 90 DAY) AS earlier_signed FROM emails WHERE id = ? AND user_id = ?`,
         [id, userId]
@@ -101,12 +106,14 @@ export = {
         to_addresses: parseStoredRecipients(email.to_addresses),
         cc_addresses: parseStoredRecipients(email.cc_addresses),
         bcc_addresses: parseStoredRecipients(email.bcc_addresses),
+        ...(email.folder === 'drafts' && !email.is_draft ? await providerDraftRecipients(email, userId) : {}),
         reply_to_addresses: await replyToRecipients(email.raw_storage_path, userId, email.from_address),
         is_read: toBooleanFlag(effective_is_read),
         is_starred: toBooleanFlag(effective_is_starred),
         read_sync_pending: !!email.read_sync_pending,
         star_sync_pending: !!email.star_sync_pending,
         is_draft: !!email.is_draft,
+        scheduled_send_error: trMaybe(await currentLanguage(), email.scheduled_send_error),
         smime_detail: smimeDetail(email.smime_detail),
         // A received message without S/MIME from an address whose signed mail was seen within 90 days.
         smime_earlier_signed: !!Number(earlier_signed) && !email.is_draft && email.folder !== 'sent' && !email.smime_signature && !email.smime_encryption,
@@ -124,6 +131,12 @@ export = {
         content_type: att.content_type,
         size_bytes: att.size_bytes,
       }));
+      // Stored while a picture in the text still counted as a file: the paper clip goes once the message was opened.
+      if (email.has_attachments && !email.is_draft && email.smime_encryption !== 'locked' && !(parsedEmail.attachments as unknown[]).length) {
+        parsedEmail.has_attachments = 0;
+        await db.execute('UPDATE emails SET has_attachments = 0 WHERE id = ? AND user_id = ?', [id, userId]);
+        publishMailChanged(userId, email.mail_account_id, 'local');
+      }
 
       // The tasks made from this email are Calendar data: none while that
       // module is off, or locked for this device (the app lock gate).

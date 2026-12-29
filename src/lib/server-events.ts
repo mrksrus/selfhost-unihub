@@ -170,6 +170,8 @@ export function startServerEvents({
     current.addEventListener('ready', live(() => {
       setConnected(true);
       if (everConnected) catchUp();
+      // Mail that came between the page's first requests and the stream was told to nobody.
+      else void invalidateChangedMail(client, new Set(['*']), false);
       everConnected = true;
       clearTimeout(stableTimer);
       stableTimer = setTimeout(() => { attempts = 0; }, STABLE_MS);

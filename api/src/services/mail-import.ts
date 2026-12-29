@@ -9,6 +9,7 @@ import {
   discardStagedAttachments,
   insertStagedAttachments,
   rewriteInlineAttachments,
+  filesNotShown,
 } from './mail-attachments';
 import { adoptReplies, resolveThreadKey, storedReferences, threadHeaders } from './mail-threading';
 import { fileRemovalGate } from './file-removal-gate';
@@ -100,6 +101,8 @@ async function persistImportedMessage({ db, account, accountId, folderName, uid,
     if (Buffer.isBuffer(fullEmail) && !exact) throw new Error('Raw archive integrity could not be verified');
     staged = await stageAttachments({ userId: account.user_id, emailId, attachments });
     const bodyHtml = rewriteInlineAttachments(parsed.html, staged);
+    // The list's paper clip: a file the open message lists, not a picture its text shows.
+    const listsFiles = filesNotShown(staged, bodyHtml).length > 0 ? 1 : 0;
     connection = await db.getConnection();
     await connection.beginTransaction();
     if (validateOccurrence) await validateOccurrence(connection, emailId);
@@ -118,7 +121,7 @@ async function persistImportedMessage({ db, account, accountId, folderName, uid,
          WHERE id = ? AND user_id = ? AND mail_account_id = ?`,
         [storedMessageId, subject, receivedAt,
           storedFromAddress, storedFromName, JSON.stringify(toAddresses), storedCc, parsed.text || null, bodyHtml,
-          staged.length > 0 ? 1 : 0, folderName, uid, uidValidity, archive.rawStoragePath, archive.rawSha256,
+          listsFiles, folderName, uid, uidValidity, archive.rawStoragePath, archive.rawSha256,
           archive.rawBytes ?? null, exact ? 'exact_octets' : 'legacy_normalized', exact ? 1 : 0,
           threading.inReplyTo, storedReferences(threading.references), threadKey,
           smime.smime_signature, smime.smime_encryption, smime.smime_detail,
@@ -136,7 +139,7 @@ async function persistImportedMessage({ db, account, accountId, folderName, uid,
            smime_signature, smime_encryption, smime_detail)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'complete', ?, TRUE, ?, ?, ?, ?, ?, ?)`,
         [emailId, account.user_id, accountId, storedMessageId, subject, storedFromAddress, storedFromName,
-          JSON.stringify(toAddresses), storedCc, parsed.text || null, bodyHtml, staged.length > 0 ? 1 : 0, receivedAt,
+          JSON.stringify(toAddresses), storedCc, parsed.text || null, bodyHtml, listsFiles, receivedAt,
           folder, folderName, uid, uidValidity, archive.rawStoragePath, archive.rawSha256, archive.rawBytes ?? null,
           exact ? 'exact_octets' : 'legacy_normalized', exact ? 1 : 0, isRead ? 1 : 0,
           threading.inReplyTo, storedReferences(threading.references), threadKey,
@@ -188,6 +191,7 @@ async function replaceMessageContent({ userId, emailId, content, columns }:
   { userId: string; emailId: string; content: Pick<ImportedMessage['parsed'], 'text' | 'html' | 'attachments'>; columns: SmimeColumns }) {
   const { attachments } = normalizeParsedHeaders({ messageId: null, fromAddress: '', fromName: null, attachments: content.attachments || [] });
   const staged = await stageAttachments({ userId, emailId, attachments });
+  const bodyHtml = rewriteInlineAttachments(content.html, staged);
   let replaced = false;
   let old: RowDataPacket[] = [];
   try {
@@ -198,7 +202,7 @@ async function replaceMessageContent({ userId, emailId, content, columns }:
       if (!rows.length) return;
       [old] = await connection.execute<RowDataPacket[]>('SELECT storage_path FROM email_attachments WHERE email_id = ? AND user_id = ?', [emailId, userId]);
       await connection.execute(`UPDATE emails SET body_text = ?, body_html = ?, has_attachments = ?, smime_signature = ?, smime_encryption = ?, smime_detail = ?
-        WHERE id = ? AND user_id = ?`, [content.text || null, rewriteInlineAttachments(content.html, staged), staged.length > 0 ? 1 : 0,
+        WHERE id = ? AND user_id = ?`, [content.text || null, bodyHtml, filesNotShown(staged, bodyHtml).length > 0 ? 1 : 0,
         columns.smime_signature, columns.smime_encryption, columns.smime_detail, emailId, userId]);
       await connection.execute('DELETE FROM email_attachments WHERE email_id = ? AND user_id = ?', [emailId, userId]);
       await insertStagedAttachments(connection, staged);

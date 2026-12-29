@@ -545,7 +545,9 @@ previous polling applies: sync status every 3 seconds while a job is active and
 30 seconds otherwise, writebacks every 3/15 seconds, lists every 60 seconds.
 Reconnects back off exponentially (2 seconds up to 5 minutes, with jitter); a
 reconnect refetches status, writebacks and lists once, because events sent
-while disconnected are not replayed. A hidden tab keeps its stream but defers
+while disconnected are not replayed. The first connection refetches the lists and
+counts the page asked for before it, and an event that finds a first request still
+on its way has it asked again once it is answered. A hidden tab keeps its stream but defers
 refetches until it is visible again.
 
 ## IMAP Folder Strategy
@@ -923,8 +925,8 @@ conflict response.
 | GET | `/api/mail/unread-counts` | Unread counts by folder and optionally account |
 | GET | `/api/mail/attachments/:id` | Authenticated attachment download |
 | POST | `/api/mail/drafts` | Create an app-local draft; answers the draft and `uploaded` (see below) |
-| PUT | `/api/mail/drafts/:id` | Update an app-local draft; answers the draft and `uploaded` |
-| DELETE | `/api/mail/drafts/:id` | Delete an app-local draft and its attachments |
+| PUT | `/api/mail/drafts/:id` | Update an app-local draft; answers the draft and `uploaded`. A provider's draft becomes an app-local one, with a new id (see [SMTP sending](#smtp-sending)) |
+| DELETE | `/api/mail/drafts/:id` | Delete an app-local draft and its attachments; a provider's draft moves to Trash |
 | POST | `/api/mail/drafts/:id/send` | Send an app-local draft and remove it after SMTP succeeds |
 | POST | `/api/mail/drafts/:id/schedule` | Schedule a saved draft (`{ send_at }`, or `{ delay_seconds }` counted from the server's now), or move its time (see [Scheduled send](#scheduled-send)) |
 | DELETE | `/api/mail/drafts/:id/schedule` | Cancel a draft's schedule; the draft stays |
@@ -1015,14 +1017,15 @@ minute per message) holds back only its own person's mail. The statuses are:
 
 | Status | Meaning |
 | --- | --- |
-| `scheduled` | Waiting; the draft can be edited, rescheduled, cancelled or sent by hand (which cancels the schedule) |
+| `scheduled` | Waiting; the draft can be edited, rescheduled, cancelled or sent by hand (a refused send by hand leaves the schedule as it was) |
 | `sending` | Claimed; editing, deleting or cancelling the draft answers `409 SCHEDULED_SEND_IN_PROGRESS`. A claim with no outcome after 10 minutes is settled from its receipt; a send by hand that is not running is settled after 2 minutes (as its receipt turns unknown), when the scheduler or the person next touches the draft |
 | `sent` | Sent, but the draft could not be removed (normally the sent draft takes its schedule with it) |
 | `failed` | Refused before the message left; `last_error` holds a text written for the person, never the SMTP reply; list rows return it as `scheduled_send_error`. Rescheduling uses a new key |
 | `unknown` | The connection ended after the message was handed over; never retried. The person checks Sent |
 
 Sending a draft by hand reserves it in the same row (`origin = 'send_now'`,
-status `sending`), replacing its schedule: while either kind of send runs, a
+status `sending`), in place of its schedule, which is put back with its own key
+when the send is refused before the message left: while either kind of send runs, a
 new schedule, an edit, a delete and the scheduler leave the draft alone, so it
 cannot go out twice. A send by hand whose process stopped is never resumed by
 the worker; its receipt only decides whether the draft is marked sent, unknown
@@ -1149,6 +1152,21 @@ it and, while `mail_mark_read` is `open`, marks it read (`src/components/mail/Ma
 the `sent` folder. Drafts are app-local rows in the `drafts` folder with
 `is_draft = true`; they are not synchronized to provider draft folders.
 
+A draft that another mail program left in the provider's Drafts folder is an
+imported message there (`is_draft = false`). It opens in the composer, with the
+names and Bcc from its raw source; without its content, or locked (S/MIME), it
+opens in the reader and can only be read. The first save, from the autosave, Send
+or an AI app, takes it over (`takeOverProviderDraft`): one transaction stores an
+app-local copy with its files and moves the original to Trash like any message,
+so in Sync mode the provider's copy goes there too, and in Download mode the
+server keeps it. The original's row stays linked to the provider's message, so a
+sync imports no second copy. The copy's `message_id` names the original: a
+repeated save after a lost answer finds it. A save that is refused (too many
+files) leaves the original where it is; where it cannot be moved, as on a server
+without a Trash folder, it stays in Drafts beside the copy, and changing the
+original again makes another copy. The copy keeps recipients, subject, text,
+files and the thread; it is From the account's address and has no Reply-To.
+
 Both send routes accept an `Idempotency-Key` header; the app sends one per
 composed message. The key is claimed in `mail_command_receipts` before SMTP and
 holds the response afterwards, so a repeated request (a lost response, a second
@@ -1166,6 +1184,14 @@ which is a new send under a new key, only while that message is still open
 in the composer. The same key with a different message is
 `409 IDEMPOTENCY_KEY_REUSED`, offered the same way. Receipts are deleted
 30 days after their last change.
+
+When an answer to Send, a send delay or Send later is lost or a refusal, the
+composer asks for the draft (`GET /api/mail/emails/:id`, which carries its
+schedule): it shows the schedule the server has, or none. A draft that is gone
+has the send's key asked again, which can only answer what that send came to:
+sent, and the composer closes (changes typed since stay open as a new message),
+or unknown. Without an answer it says so, never "not sent", and looks again
+when the connection returns or Send is pressed.
 
 A reply names the message it answers with `in_reply_to_email_id` (on
 `POST /api/mail/send`, or in the body of `POST /api/mail/drafts/:id/send`).
@@ -1269,7 +1295,8 @@ the rest ([Backups and data recovery](DATA_RECOVERY.md#after-an-instance-restore
   are, once the account's policy is confirmed (see [Download and Sync](MAIL_MODES.md)).
 - On generic IMAP a move by another client is followed as a deletion plus a new
   message; the body is downloaded again.
-- App-local draft edits/uploads are not propagated to the provider; provider draft folders can be imported for viewing.
+- App-local draft edits/uploads are not propagated to the provider. A draft from a
+  provider's Drafts folder becomes an app-local one when it is changed or sent.
 - App folder moves are local and are not propagated to provider folders.
 - First full imports can be slow for large mailboxes.
 - There is no malware scanning for downloaded or uploaded attachments.

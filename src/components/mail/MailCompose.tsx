@@ -988,6 +988,7 @@ export function MailInlineCompose({ compose, onAddTask, fill = false }: { compos
           <h2 className="text-lg font-semibold">
             {compose.composeMode === 'reply' ? t('Reply') : compose.composeMode === 'forward' ? t('Forward') : t('Compose')}
           </h2>
+          {compose.scheduledAt && <p className="min-w-0 flex-1 px-3 text-xs text-muted-foreground">{t('Scheduled for {when}. It can be edited until it is sent.', { when: formatWhen(compose.scheduledAt) })}</p>}
           <Button
             variant="ghost"
             size="sm"
@@ -1271,22 +1272,26 @@ export function MailComposeDialogs({ compose }: { compose: MailCompose }) {
         <AlertDialogHeader>
           <AlertDialogTitle>{t('Save this draft?')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {compose.isOpenedDraft ? t('You changed this draft since you opened it. Discard drops only these changes: the draft stays as you had saved it.')
+            {compose.discardPhase === 'waiting' && compose.isSending ? t('This message is being sent right now. Discard waits for the outcome: what is out cannot be discarded.')
+              : compose.isOpenedDraft ? t('You changed this draft since you opened it. Discard drops only these changes: the draft stays as you had saved it.')
               : t('This message has unsaved changes. Save it as a draft, discard it, or keep editing.')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{t('Keep editing')}</AlertDialogCancel>
+          {compose.discardPhase !== 'working' && <AlertDialogCancel>{t('Keep editing')}</AlertDialogCancel>}
           <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            disabled={!!compose.discardPhase}
             onClick={(event) => {
               event.preventDefault();
               void compose.discardCurrentCompose();
             }}
           >
-            {t('Discard')}
+            {compose.discardPhase && <Loader2 aria-hidden="true" className="h-4 w-4 mr-2 animate-spin" />}
+            {compose.discardPhase ? t('Discarding…') : t('Discard')}
           </AlertDialogAction>
           <AlertDialogAction
+            disabled={compose.discardPhase === 'working'}
             onClick={(event) => {
               event.preventDefault();
               compose.saveAndClose();
@@ -1299,12 +1304,28 @@ export function MailComposeDialogs({ compose }: { compose: MailCompose }) {
       </AlertDialogContent>
     </AlertDialog>
 
+    <AlertDialog open={compose.waitsForContent} onOpenChange={(open) => { if (!open) compose.stopWaiting(); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('The text of this message is not here yet')}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('UniHub does not have its text and files from the mail server yet. It goes on by itself once they are here. Without them your message quotes nothing and has no files.')}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
+          <AlertDialogAction onClick={compose.respondWithoutContent}>{t('Go on without them')}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+
     <AlertDialog open={!!compose.draftToDelete} onOpenChange={(open) => !open && compose.setDraftToDelete(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('Delete draft?')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t('This draft and its attachments will be removed from UniHub.')}
+            {compose.draftToDelete?.is_draft === false ? t('Another mail program wrote this draft. It goes to Trash with its attachments.')
+              : t('This draft and its attachments will be removed from UniHub.')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

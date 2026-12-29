@@ -3,7 +3,7 @@ import { isOfflineMode } from '@/lib/offline';
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { bodyPending, captureMailFlagReconciler, fetchMailDetail, mailQueryKeys, type Email } from '@/lib/mail-api';
+import { bodyPending, contentMissing, captureMailFlagReconciler, fetchMailDetail, mailQueryKeys, type Email } from '@/lib/mail-api';
 import { t } from '@/i18n';
 
 interface ReaderActions {
@@ -84,7 +84,8 @@ export function useMailReader(scope: string | null = null) {
       let email = response.data?.email;
       if (!email || email.id !== id) throw new Error(t('The server did not return the selected email.'));
       email = actions.reconcileEmail?.(email) ?? email;
-      if (email.is_draft || email.folder === 'drafts') {
+      // Another mail program's draft can only be read while UniHub does not have what is in it.
+      if (email.is_draft || (email.folder === 'drafts' && !contentMissing(email) && email.smime_encryption !== 'locked')) {
         setSelectedEmail(null);
         actions.onDraft(email);
       } else {

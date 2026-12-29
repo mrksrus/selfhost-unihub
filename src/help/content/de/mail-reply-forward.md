@@ -15,6 +15,7 @@ search: beantworten, zurückschreiben, weitergeben, weiterschicken, umleiten, An
 
 - **Antworten** geht nur an den Absender oder an die Adresse bei **Antwort an:**. **Allen antworten** geht auch an alle unter **An** und **Cc**, außer an dich.
 - Die frühere E-Mail steht unter **Ursprüngliche Nachricht** oder **Weitergeleitete Nachricht**, mit ihrer Formatierung und den Bildern, die sie enthält. In einer Antwort fallen diese Bilder weg, wenn sie zusammen größer als 1 MB sind. Bilder, die erst aus dem Internet geladen werden müssten, fallen immer weg. Schreibst du in Nur-Text, steht dort nur der Text.
+- **Der Text dieser Nachricht ist noch nicht da**: UniHub wartet noch auf ihn von deinem E-Mail-Dienst und macht von selbst weiter, sobald er da ist. **Ohne sie weitermachen** beginnt deine E-Mail ohne den zitierten Text und die Dateien.
 - Eine E-Mail fasst bis zu 25 MB an Dateien und Bildern. Eine Datei, die nicht passt, wird weggelassen, und ein Hinweis nennt sie.
 - Eine Antwort geht von dem Konto aus, das die E-Mail empfangen hat. Auf dem Telefon kannst du **Von** ändern.
 - Steht **Nachrichten als gelesen markieren** auf **Beim Antworten**, gilt die E-Mail als gelesen, sobald deine Antwort verschickt ist. Weiterleiten zählt nicht.

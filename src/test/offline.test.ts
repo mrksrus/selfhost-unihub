@@ -42,7 +42,7 @@ describe('offline endpoint parity', () => {
   it('reads complete message bodies without serving authentication from the snapshot', () => {
     expect(data('/mail/emails/one').email).toMatchObject({ body_html: '<p>Full <b>HTML</b> body</p>', body_text: 'Full body with searchable words' });
     expect(resolveOfflineEndpoint(snapshot(), '/auth/me')).toBeNull();
-    expect(resolveOfflineEndpoint(snapshot(), '/mail/emails/not-saved')).toMatchObject({ status: 404 });
+    expect(resolveOfflineEndpoint(snapshot(), '/mail/emails/not-saved'), 'not the server saying that it is gone').toMatchObject({ status: 503 });
     expect(resolveOfflineEndpoint(snapshot(), '/mail/attachments/attachment')).toMatchObject({ status: 503 });
   });
   it('previews a text part that holds HTML as its words, and opens the message as it was sent', () => {

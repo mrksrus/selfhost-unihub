@@ -46,6 +46,34 @@ test('[23-15 B-28] a draft sent on a slow connection shows Sending… and arrive
   expect((await deliveredWithSubject(outside.sam, subject)).length, 'delivered exactly once').toBe(1);
 });
 
+// The connection breaks after the message went out: the app asks what became of it, says that it was sent, and sends nothing more.
+test('a send whose answer is lost is said to be sent, and arrives once', { session: 'admin' }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop', 'phone');
+  const subject = `Lost answer ${runId()}`;
+  let sends = 0;
+  await browser.route(sendRequest, async (route) => {
+    if (sends++ > 0) return route.fallback();
+    // The same request reaches the server on its own; the app's gets no answer.
+    const { url, headers } = route.request;
+    await browser.evaluate(([to, sent]) => fetch(to as string, { method: 'POST', headers: sent as Record<string, string> }).then((response) => response.status), [url, { ...headers }] as const);
+    await route.abort();
+  });
+  await app.open('/mail');
+  await openCompose(screen, people.admin.mailbox);
+  await screen.getByLabel('To', { exact: true }).fill(outside.sam);
+  await screen.getByLabel('Subject', { exact: true }).fill(subject);
+  await typeAtStart(screen, 'Sent on a broken path.');
+  await screen.getByRole('button', 'Save draft', { visible: true }).tap();
+  await expect(screen.getByText(/^Draft saved/).first()).toBeVisible();
+  await screen.getByRole('button', 'Send', { exact: true, visible: true }).tap();
+  await expect(composeDialog(screen)).toBeHidden({ timeout: 30_000 });
+  await expect(screen.getByText('✓ Email sent successfully').first()).toBeVisible();
+  await expect(screen.getByText('Failed to send email')).toHaveCount(0);
+  await receive(outside.sam, subject);
+  await waitForDelivery(outside.sam, subject, { count: 2, timeout: 5000 });
+  expect((await deliveredWithSubject(outside.sam, subject)).length, 'delivered exactly once').toBe(1);
+});
+
 // Enter in a recipient field completes the address, in Subject it does nothing: with a
 // recipient and a text the message is ready, and still only Send sends it.
 test('Enter in To, Cc, Bcc or Subject never sends the message', { session: 'admin' }, async ({ app, screen, browser }) => {

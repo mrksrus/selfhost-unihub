@@ -307,5 +307,5 @@ async function mailThreadMessages(userId: string, emailId: string): Promise<Mail
   };
 }
 
-export { MAIL_LIST_PREVIEW_LENGTH, MAIL_THREAD_MAX_MESSAGES, mailListView, mailListColumns, presentMailListRow, listMailThreads, mailThreadMessages };
+export { SCHEDULED_SEND_SQL, MAIL_LIST_PREVIEW_LENGTH, MAIL_THREAD_MAX_MESSAGES, mailListView, mailListColumns, presentMailListRow, listMailThreads, mailThreadMessages };
 export type { MailListView };

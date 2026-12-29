@@ -175,7 +175,8 @@ messages, and a PDF that is only scanned, needs a password or is damaged as a
 whole; of one with a damaged page the text names that page and has the others. The
 person can open the file in UniHub. A picture shown inside a message's text is no
 attachment on screen; `mail_read_message` lists it after them with
-`shown_in_text`, and it is read by its id like them. A PDF page whose drawing
+`shown_in_text`, and it is read by its id like them. `content_missing` marks a message
+whose text and files the mail server has not handed over yet. A PDF page whose drawing
 unpacks to about 100 MB can lack text that follows the drawing. A locked S/MIME
 message lists no files; a file that does not exist, is another person's or is gone
 from the disk is `ATTACHMENT_NOT_FOUND`.
