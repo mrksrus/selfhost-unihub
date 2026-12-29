@@ -96,14 +96,16 @@ async function eventTarget(userId: string, eventId: string, executor: SqlExecuto
  * First in an event write's transaction: the guard on the calendar the
  * caller read the event in (no read before it, so the access check sees
  * what committed before the calendar's lock), then the event's row locked.
- * Null when the row is gone or left the owner; refused when it moved to
- * another calendar meanwhile.
+ * Null when the row is gone; refused when it moved to another calendar or
+ * its calendar was handed over meanwhile, so no caller takes it for deleted.
  */
 async function lockEventWrite(cx: SqlExecutor, userId: string, eventId: string, ownerId: string | null, permission: CalendarPermission, calendarId: string | null) {
   const level = calendarId ? (await calendarWrite(cx, userId, calendarId, permission)).level : 'manage';
-  const [[row]] = await cx.execute<(RowDataPacket & CalendarEvent)[]>('SELECT * FROM calendar_events WHERE id = ? AND user_id <=> ? FOR UPDATE', [eventId, ownerId]);
-  if (!row) return null;
-  if ((row.calendar_id ?? null) !== calendarId) throw conflict('CALENDAR_EVENT_CHANGED', 'This item moved to another calendar or changed in the meantime. It has been refreshed; please try again.');
+  const [[row]] = await cx.execute<(RowDataPacket & CalendarEvent)[]>('SELECT * FROM calendar_events WHERE id = ? FOR UPDATE', [eventId]);
+  const sameCalendar = (row?.calendar_id ?? null) === calendarId, sameOwner = (row?.user_id ?? null) === ownerId;
+  // Both changed: it may be out of the caller's reach, so it is gone to them.
+  if (!row || (!sameOwner && !sameCalendar)) return null;
+  if (!sameOwner || !sameCalendar) throw conflict('CALENDAR_EVENT_CHANGED', 'This item moved to another calendar or changed in the meantime. It has been refreshed; please try again.');
   return { event: row as CalendarEvent, level };
 }
 

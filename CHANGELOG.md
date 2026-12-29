@@ -32,6 +32,10 @@ database upgrade.
 - Before a backup, UniHub asks for the free space this backup needs: not for the
   size of an older one that still had synced mail in it, and for large kept
   emails by their size.
+- A change to a shared calendar's event at the moment the calendar gets another
+  owner, for example because its owner deletes their account, is saved or asks
+  you to try again. It could end in a server error, say that the event does not
+  exist, or be lost without a word.
 
 ## 0.50.1 AI access, fixes
 

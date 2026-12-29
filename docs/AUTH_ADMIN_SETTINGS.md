@@ -1156,6 +1156,8 @@ A step or a save that waits longer than the database allows (MariaDB's lock
 wait timeout) is rolled back and answers `503 CHANGE_IN_PROGRESS`, "Another
 change is in progress. Try again in a moment."; nothing is retried for it,
 least of all a provider command, which is never sent before its check holds.
+A deadlock is retried up to three times, where the transaction only touches
+the database, and then answers the same.
 
 **The bin's minimum.** While `bin.delete` is forbidden, the bin keeps items at
 least as long as the administrator's minimum (`30`, `90` days or `forever`,

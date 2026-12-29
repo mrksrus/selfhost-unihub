@@ -710,9 +710,7 @@ export = {
       // before its row is visible: a move or edit of it waits until the copy
       // is linked, or the row is gone again (calendar-move-state.ts).
       const create = async () => {
-        const connection = await db.getConnection();
-        try {
-          await connection.beginTransaction();
+        const refusal = await withTransaction(async connection => {
           // The calendar's guard first. The rows carry its owner's user_id; the event's reminders are the owner's, anyone else's their own.
           ownerId = (await calendarShares.calendarWrite(connection, userId, calendarId!, 'edit')).ownerId;
           if (is_todo_only && !ownerId) {
@@ -726,7 +724,7 @@ export = {
           // removed it already (mail-sync-policy.ts).
           if (sourceEmail) {
             const [still] = await connection.execute<RowDataPacket[]>('SELECT id FROM emails WHERE id = ? AND user_id = ? LOCK IN SHARE MODE', [String(source_email_id), userId]);
-            if (!still.length) { await connection.rollback(); return { error: 'Email not found', status: 404 }; }
+            if (!still.length) return { error: 'Email not found', status: 404 };
           }
           await connection.execute(
             `INSERT INTO calendar_events
@@ -758,13 +756,9 @@ export = {
           }
           const seriesId = body.repeat != null ? await calendarSeries.startSeries(connection, userId, ownerId, eventId, body.repeat, body.time_zone) : null;
           if (!own && (reminders || reminder_minutes != null)) await calendarShares.setOwnReminders(connection, userId, seriesId ? { seriesId } : eventId, remindersOf(body));
-          await connection.commit();
-        } catch (error) {
-          await connection.rollback();
-          throw error;
-        } finally {
-          connection.release();
-        }
+          return null;
+        });
+        if (refusal) return refusal;
         if (remoteTarget) {
           const [created] = await db.execute<EventRow[]>('SELECT * FROM calendar_events WHERE id = ? AND user_id = ?', [eventId, userId]);
           try {

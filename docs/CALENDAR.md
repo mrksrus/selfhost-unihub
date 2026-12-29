@@ -748,6 +748,9 @@ no owner change.
   shared calendars before Deactivate or Delete; who deletes their own account
   leaves every shared one to the organisation
   ([Auth and admin](AUTH_ADMIN_SETTINGS.md#deactivate-delete-and-devices)).
+- **A change at the moment of any hand-over** is refused with
+  `409 CALENDAR_EVENT_CHANGED` when the event's owner changed under it; the
+  page reloads and the person tries again. A new event goes to the new owner.
 
 ## Team tasks: assigning, projects and boards
 
