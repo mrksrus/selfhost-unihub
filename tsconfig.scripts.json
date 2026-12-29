@@ -2,12 +2,15 @@
   "extends": "./tsconfig.node.json",
   "compilerOptions": {
     "erasableSyntaxOnly": true,
+    "types": [
+      "node"
+    ],
     "paths": {
       "imapflow": [
         "./api/node_modules/imapflow"
       ],
       "mailparser": [
-        "./api/node_modules/@types/mailparser"
+        "./api/node_modules/mailparser"
       ]
     }
   },

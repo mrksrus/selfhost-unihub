@@ -16,7 +16,7 @@ const pool = require('../dist/src/services/mail-engine/connection-pool') as type
 const { isTlsTrustError } = require('../dist/src/services/mail-host-policy') as typeof import('../src/services/mail-host-policy');
 const { imapPeer } = require('./helpers/mail-peers.cts') as import('./helpers/mail-peers.cts').MailPeerHelpers;
 
-function session(socket: FixtureValue, commands: FixtureValue) {
+function session(socket: FixtureValue, commands: FixtureValue, capabilities = 'IMAP4rev1 IDLE COMPRESS=DEFLATE UIDPLUS') {
   socket.write('* OK synthetic peer\r\n');
   let buffer = '';
   socket.on('error', () => {});
@@ -30,7 +30,7 @@ function session(socket: FixtureValue, commands: FixtureValue) {
       const [, tag, cmd] = match;
       commands.push(cmd);
       // IDLE and COMPRESS are advertised so that sending them would be visible.
-      if (cmd === 'CAPABILITY') socket.write('* CAPABILITY IMAP4rev1 IDLE COMPRESS=DEFLATE UIDPLUS\r\n');
+      if (cmd === 'CAPABILITY') socket.write(`* CAPABILITY ${capabilities}\r\n`);
       else if (cmd.startsWith('LIST ')) socket.write('* LIST (\\Noselect) "/" ""\r\n');
       socket.write(`${tag} OK done\r\n`);
     }
@@ -78,6 +78,17 @@ test('the library sends nothing on its own after login: no COMPRESS, IDLE or NOO
   assert.equal(commands.length, settled);
   assert(!commands.some(cmd => /^(ID|COMPRESS|IDLE|NOOP|STARTTLS)\b/.test(cmd)), commands.join(', '));
   assert(commands.some(cmd => cmd.startsWith('LOGIN ')));
+});
+
+test('a mail server that asks who connects is not told the operating system or its version', async t => {
+  const commands: string[] = [];
+  const server = net.createServer(socket => session(socket, commands, 'IMAP4rev1 ID'));
+  const port = await listen(server);
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const client = await connectImap(config(port));
+  t.after(() => closeImapConnection(client));
+  const sent = commands.filter(cmd => cmd.startsWith('ID '));
+  assert(sent.length > 0 && sent.every(cmd => cmd.includes('"imapflow"') && !/"os/i.test(cmd)), sent.join(', '));
 });
 
 test('a stalled greeting is bounded by the connect deadline', async t => {
