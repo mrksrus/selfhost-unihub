@@ -5,6 +5,13 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.50.3 Calendar, contacts and backups, fixes
+
+No database upgrade and nothing to do. What changed is in the
+[changelog](../CHANGELOG.md#0503-calendar-contacts-and-backups-fixes). The Android app window is now
+0.50.3 back to 0.50.0; the 0.49.7 app leaves it. The minimum app stays 0.39.2
+([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.50.2 Mail, fixes
 
 No database upgrade and nothing to do. What changed is in the
