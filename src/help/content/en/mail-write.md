@@ -34,7 +34,7 @@ When you close an email with unsaved changes, UniHub asks **Save this draft?**.
 
 **The same draft in two places**
 
-**The draft was changed elsewhere** means that another window or device has saved it since you opened it here. UniHub overwrites nothing: that draft stays in **Drafts**, and what you wrote here goes on as a new message. Delete the one you do not need.
+**The draft was changed elsewhere** means that another window or device has saved it since you opened it here. UniHub overwrites nothing: that draft stays in **Drafts**, and what you wrote here goes on as a new message. When it was scheduled there, the notice says when it is sent. Delete the one you do not need.
 
 ### If it does not work
 

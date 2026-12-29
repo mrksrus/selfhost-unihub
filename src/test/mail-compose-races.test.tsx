@@ -407,6 +407,43 @@ describe('a draft that was changed or deleted elsewhere while it is open here', 
       .map(([subject, draft_version]) => expect.objectContaining({ subject, draft_version })));
   });
 
+  it('a draft that the other window changed and scheduled is not said to stay in Drafts', async () => {
+    serve(false);
+    vi.mocked(api.get).mockImplementation(async () => ({ data: { email: { ...mine, draft_version: 'v9', scheduled_send_status: 'scheduled', scheduled_send_at: '2099-01-01T12:00:00.000Z' } } }));
+    vi.mocked(api.put).mockResolvedValueOnce(changed);
+    const hook = opened();
+    await act(async () => { await hook.result.current.send(); });
+    expect(state.toast.mock.calls.map(([notice]) => notice.description)).toEqual([expect.stringContaining('that message is sent at 1 Jan 2099')]);
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('an autosave refused for want of a connection does not make the next one forget the save without an answer', async () => {
+    vi.mocked(api.put).mockResolvedValueOnce({ error: 'Could not reach the UniHub API.' }).mockResolvedValueOnce({ error: 'Offline', code: 'OFFLINE_WRITE' })
+      .mockResolvedValueOnce({ data: { draft: { ...mine, draft_version: 'v2' } } }).mockResolvedValueOnce({ data: { draft: { ...mine, draft_version: 'v3' } } });
+    const hook = opened();
+    for (const subject of ['One', 'Two', 'Three']) {
+      act(() => hook.result.current.updateComposeForm({ subject }));
+      await act(async () => { await hook.result.current.saveCurrentDraft({ quiet: true }).catch(() => {}); });
+    }
+    expect(vi.mocked(api.put).mock.calls.map(([, body]) => body)).toEqual([['One', 'v1'], ['One', 'v1'], ['One', 'v1'], ['Three', 'v2']]
+      .map(([subject, draft_version]) => expect.objectContaining({ subject, draft_version })));
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it('a new email whose first save was stored, then changed elsewhere, is saved again without another letter', async () => {
+    serve(false);
+    vi.mocked(api.post).mockResolvedValueOnce({ error: 'Could not reach the UniHub API.' }).mockResolvedValueOnce(changed);
+    const hook = mount();
+    act(() => hook.result.current.openCompose());
+    act(() => hook.result.current.updateComposeForm({ to: 'a@example.test', subject: 'New', body: '<p>Hi</p>' }));
+    await act(async () => { await hook.result.current.saveCurrentDraft({ quiet: true }).catch(() => {}); });
+    act(() => hook.result.current.updateComposeForm({ subject: 'New, more' }));
+    await waitFor(() => expect(posts('/mail/drafts')).toHaveLength(3), { timeout: 8000 });
+    const [first, second, third] = posts('/mail/drafts').map(key);
+    expect([second === first, third === first]).toEqual([true, false]);
+    await waitFor(() => expect(hook.result.current).toMatchObject({ activeDraftId: 'draft-new', isDirty: false }));
+  }, 15_000);
+
   it('a first save without an answer is repeated under its key, and Send then sends that draft', async () => {
     serve(false);
     vi.mocked(api.post).mockResolvedValueOnce({ error: 'Could not reach the UniHub API.' });

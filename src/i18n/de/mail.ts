@@ -61,6 +61,7 @@ export default {
   'Already installed': 'Bereits installiert',
   'An administrator sets it up under {settingsName}.': 'Die Administration richtet es unter {settingsName} ein.',
   'Another mail program wrote this draft. It goes to Trash with its attachments.': 'Diesen Entwurf hat ein anderes E-Mail-Programm geschrieben. Er kommt mit seinen Anhängen nach „Gelöscht“.',
+  'Another window or device changed it, and that message is sent at {when}.': 'Ein anderes Fenster oder Gerät hat ihn geändert; jene Nachricht ist für {when} geplant.',
   'Another window or device changed it, and that draft stays in Drafts.': 'Ein anderes Fenster oder Gerät hat ihn geändert; jener Entwurf bleibt in den Entwürfen.',
   'Archive [folder]': 'Archiv',
   'As at Microsoft, if left empty': 'Wie bei Microsoft, wenn leer',

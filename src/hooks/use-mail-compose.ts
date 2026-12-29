@@ -740,7 +740,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       owner.changed = true;
       owner.key ??= `draft-${crypto.randomUUID()}`;
       const { draft, uploaded } = await saveDraft(owner.id, { ...payload, ...(owner.id ? { draft_version: owner.last?.draft_version ?? '' } : {}) }, owner.key).catch(error => {
-        owner.unanswered = answered(error) ? undefined : payload;
+        // Refused on this device without a connection: an earlier save may still have reached the server.
+        if (!hasCode(error, 'OFFLINE_WRITE')) owner.unanswered = answered(error) ? undefined : payload;
         throw error;
       });
       owner.unanswered = undefined;
@@ -1085,6 +1086,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     setComposeAttachments(prev => [...stored.filter(({ id }) => kept.has(id)), ...prev.map(({ id, file }) => ({ id, file: added.has(id) ? added.get(id)! : file }))]
       .flatMap(({ id, file }) => file ? [{ id, file }] : []));
     markChanged({ attachments: true });
+    // Starts the autosave again, also when nothing else it waits for changed.
+    setComposeForm(prev => ({ ...prev }));
     return lost;
   };
 
@@ -1110,6 +1113,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         title: gone ? t('This message is no longer in Drafts') : t('The draft was changed elsewhere'),
         description: [
           gone ? t('It may have been sent or deleted meanwhile. Check Sent before you send it again.')
+            : is === 'scheduled' ? t('Another window or device changed it, and that message is sent at {when}.', { when: formatWhen(at ?? '') })
             : t('Another window or device changed it, and that draft stays in Drafts.'),
           changed && (asked || is === 'unknown' || is === 'sending') && t('Check Sent before you send it again.'),
           draftRef.current !== owner && openRef.current && t('What is open here goes on as a new message.'),

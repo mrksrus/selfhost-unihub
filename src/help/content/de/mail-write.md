@@ -34,7 +34,7 @@ Schließt du eine E-Mail mit ungespeicherten Änderungen, fragt UniHub **Diesen 
 
 **Derselbe Entwurf an zwei Stellen**
 
-**Der Entwurf wurde woanders geändert** heißt: Ein anderes Fenster oder Gerät hat ihn gespeichert, seit du ihn hier geöffnet hast. UniHub überschreibt nichts: Jener Entwurf bleibt in den **Entwürfen**, und was du hier geschrieben hast, geht als neue Nachricht weiter. Lösche den, den du nicht brauchst.
+**Der Entwurf wurde woanders geändert** heißt: Ein anderes Fenster oder Gerät hat ihn gespeichert, seit du ihn hier geöffnet hast. UniHub überschreibt nichts: Jener Entwurf bleibt in den **Entwürfen**, und was du hier geschrieben hast, geht als neue Nachricht weiter. Ist dort ein Versand geplant, nennt der Hinweis die Zeit. Lösche den, den du nicht brauchst.
 
 ### Wenn es nicht klappt
 
