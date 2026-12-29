@@ -320,6 +320,22 @@ test.describe('German texts keep their room', () => {
   });
 });
 
+test.describe('the search in German', () => {
+  test.use({ ...VIEWPORTS.wide, locale: 'de-DE' });
+
+  test('a message\'s second line names a system folder as Mail does and any other folder by its own name', async ({ page, open }) => {
+    const mail = (id: string, folder: string, folderName: string) => ({ id: `email:${id}`, type: 'mail', title: `Garden ${id}`, subtitle: `Sam Sender • ${folderName}`,
+      sender: 'Sam Sender', folder, folder_name: folderName, href: `/mail?email=${id}`, entity_id: id, date: '2026-06-15T09:00:00.000Z' });
+    await page.route(url => url.pathname === '/api/search', route => route.fulfill({ json: { query: 'garden', results: [mail('one', 'inbox', 'Inbox'), mail('two', 'clients_acme', 'Clients/Acme')] } }));
+    await open('/mail');
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox').fill('garden');
+    await expect(dialog.getByRole('option', { name: /Garden one/ })).toContainText('Sam Sender • Posteingang');
+    await expect(dialog.getByRole('option', { name: /Garden two/ })).toContainText('Sam Sender • Clients/Acme');
+  });
+});
+
 test.describe('P-02 theme is painted before the app runs and follows the choice', () => {
   test.use(VIEWPORTS.wide);
   // The Light Default page colour (src/index.css `--background` of `.light`).

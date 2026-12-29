@@ -17,6 +17,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - On a narrow phone the sync line of a calendar account and the title of an
   export wrap instead of being cut, and the line under an export breaks between
   its parts. The sync line wraps in the sidebar too.
+- Search (Ctrl K) names a message's folder as Mail does ("Inbox",
+  "Posteingang"), not by its stored name ("inbox").
 
 ## 0.50.3 Calendar, contacts and backups, fixes
 

@@ -25,6 +25,7 @@ import { t } from '@/i18n';
 import { formatPattern } from '@/i18n/format';
 import { parseISO } from 'date-fns';
 import { formatEventTime } from '@/lib/calendar-api';
+import { systemFolders } from '@/components/mail/mail-page-model';
 import { useAuth } from '@/contexts/useAuth';
 import { searchHelp } from '@/help/search';
 import { helpHref, storedHelpLanguage, storedReader, useHelpArticles } from '@/help/use-help';
@@ -35,6 +36,10 @@ type SearchResult = {
   title: string;
   subtitle?: string;
   href: string;
+  /** A message: who sent it and the folder it is in, by stored name and by the name its mail server or the person gave it. */
+  sender?: string;
+  folder?: string;
+  folder_name?: string;
   /** An event or a task: when it is, and whether it has a day at all. */
   date?: string | null;
   all_day?: boolean;
@@ -44,6 +49,7 @@ type SearchResult = {
 
 // The second line of an event, a task or a recording without a description: its day as elsewhere, in the person's zone; an all-day one without a time.
 function secondLine(result: SearchResult, timezone: string | null) {
+  if (result.type === 'mail' && result.folder) return `${result.sender} • ${systemFolders.find(folder => folder.id === result.folder)?.label ?? result.folder_name}`;
   if (result.type !== 'calendar' && result.type !== 'todo' && (result.type !== 'recording' || result.subtitle)) return result.subtitle;
   if (result.undated || !result.date) return t('No date');
   const day = new Date(result.date).getFullYear() === new Date().getFullYear() ? 'EEE d MMM' : 'EEE d MMM yyyy';
