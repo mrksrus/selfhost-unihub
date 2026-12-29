@@ -21,6 +21,8 @@ your email. No database upgrade.
   text names the page and has the others.
 - A text file with a few damaged characters keeps its umlauts and accents for an
   AI app; only the damaged ones are replaced.
+- An AI app can look at the pictures shown inside an email's text, not only at
+  attached ones.
 
 ## 0.50.0 AI access: files and recordings
 

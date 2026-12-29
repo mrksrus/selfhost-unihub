@@ -10,7 +10,7 @@ import { PIECE_BYTES_PER_SECOND, audioPiece } from './audio-transcode';
 import { CONTACT_PHOTO_MAX_PIXELS, loadSharp, sniffPhoto } from './contact-photos';
 import { textOf } from './html-text';
 import { attachmentFileForUser } from './mail-attachments';
-import { id, int, object } from './mcp-tools';
+import { filesOfMessage, id, int, object } from './mcp-tools';
 import { pdfText } from './pdf-text';
 import { inspectRecordingAudio } from './recording-audio';
 import { getRecordingForUser } from './recordings';
@@ -133,9 +133,9 @@ async function picture(bytes: Buffer) {
 
 async function readAttachment(args: Args, { caller, route }: Context): Promise<CallToolResult['content']> {
   const attachmentId = String(args.attachment_id);
-  // The files the open message lists, for the person it belongs to: none of a locked message.
-  const email = (await route('GET /api/mail/emails/:id', { params: { id: String(args.message_id) } })).email as { attachments: { id: string }[] };
-  const file = email.attachments.some(entry => entry.id === attachmentId) ? await attachmentFileForUser(caller.userId, attachmentId) : null;
+  // The files of the open message, for the person it belongs to: none of a locked one.
+  const email = (await route('GET /api/mail/emails/:id', { params: { id: String(args.message_id) } })).email as Record<string, unknown>;
+  const file = (await filesOfMessage(email, { caller })).some(entry => entry.id === attachmentId) ? await attachmentFileForUser(caller.userId, attachmentId) : null;
   if (!file) throw notFound('ATTACHMENT_NOT_FOUND', 'Attachment not found');
   countFile(caller);
   const about = { filename: file.filename, content_type: file.contentType, size_bytes: file.size };

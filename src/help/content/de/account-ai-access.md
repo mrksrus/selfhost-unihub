@@ -17,7 +17,7 @@ Dafür brauchst du die Zwei-Faktor-Authentifizierung für dein UniHub-Konto.
 
 **Was du erlaubst**
 
-Mit **Lesen** gibt die App das, was sie liest, an das Unternehmen hinter ihr weiter. Bei **E-Mail** gehören die Anhänge dazu. Mit **Lesen und schreiben** ändert sie außerdem Einträge in deinem Namen. Sie sendet auch E-Mails in deinem Namen, außer deine Administration erlaubt nur Entwürfe. Versteckte Anweisungen in einer E-Mail können sie dazu bringen, ohne dass du es willst. Erlaube so wenig, wie sie braucht, und nur für kurze Zeit. Chat bleibt für sie geschlossen.
+Mit **Lesen** gibt die App das, was sie liest, an das Unternehmen hinter ihr weiter. Bei **E-Mail** gehören die Anhänge und die Bilder im Text dazu. Mit **Lesen und schreiben** ändert sie außerdem Einträge in deinem Namen. Sie sendet auch E-Mails in deinem Namen, außer deine Administration erlaubt nur Entwürfe. Versteckte Anweisungen in einer E-Mail können sie dazu bringen, ohne dass du es willst. Erlaube so wenig, wie sie braucht, und nur für kurze Zeit. Chat bleibt für sie geschlossen.
 
 5. Wähle unter **Was sie darf** für jede Art von Daten **Aus**, **Lesen** oder **Lesen und schreiben**.
 
@@ -32,7 +32,6 @@ UniHub schickt dich zurück zur KI-App und führt sie jetzt unter **Verbindungen
 
 - Kein Eintrag **KI-Zugriff** in den **Einstellungen**: Deine Administration hat ihn dir nicht erlaubt.
 - Nach der Anmeldung zeigt UniHub seine Startseite: Das Anmelden hat länger als zehn Minuten gedauert, oder du hast dich in einem anderen Tab angemeldet. Beginne in der KI-App neu.
-- Die KI-App sieht ein Bild nicht, das im Text einer E-Mail steht: Sie bekommt nur die Dateien, die als Anhänge aufgeführt sind.
 
 Verwandt: [Ändern, was eine KI-App darf, oder ihre Verbindung beenden](help:account-ai-access-connections) · [Die Zwei-Faktor-Authentifizierung einrichten](help:account-two-factor)
 

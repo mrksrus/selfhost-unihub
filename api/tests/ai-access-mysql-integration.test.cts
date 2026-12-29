@@ -683,6 +683,19 @@ process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t'))
   const { format, width, height } = await sharp(Buffer.from(seen.data, 'base64')).metadata();
   assert.deepEqual([seen.type, seen.mimeType, format, width, height], ['image', 'image/jpeg', 'jpeg', 1568, 784]);
 
+  // A picture shown inside the text is no file the app lists; an AI app gets it, marked, by the same checks.
+  const shownMail = await message(ids.member, account, 'With a picture inside');
+  const dot = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#0f0' } }).png().toBuffer();
+  const [inside, beside] = [await attach(ids.member, shownMail, 'inside.png', 'image/png', dot), await attach(ids.member, shownMail, 'plan.txt', 'text/plain', 'The plan')];
+  await pool.execute("UPDATE email_attachments SET content_id = '<inside@example.test>' WHERE id = ?", [inside.attachment_id]);
+  await pool.execute('UPDATE emails SET folder = \'archive\', body_html = ? WHERE id = ?', [`<p>Look</p><img src="data:image/png;base64,${dot.toString('base64')}">`, shownMail]);
+  assert.deepEqual(((await blair.request('GET', `/api/mail/emails/${shownMail}`)).body.email as FixtureValue).attachments.map((file: FixtureValue) => file.id), [beside.attachment_id]);
+  const filesOf = async () => (await tool(mine, 'mail_read_message', { id: shownMail })).attachments.map((file: FixtureValue) => [file.id, file.filename, file.shown_in_text]);
+  assert.deepEqual(await filesOf(), [[beside.attachment_id, 'plan.txt', undefined], [inside.attachment_id, 'inside.png', true]]);
+  assert.equal((await open(inside)).type, 'image');
+  await pool.execute("UPDATE emails SET smime_encryption = 'locked' WHERE id = ?", [shownMail]);
+  assert.deepEqual([await filesOf(), (await open(inside)).refused], [[], 'ATTACHMENT_NOT_FOUND'], 'a locked message has none');
+
   // What cannot be handed over says why; a file made to use up the server ends the same way, and UniHub goes on.
   const hugePicture = await sharp({ create: { width: 10, height: 10, channels: 3, background: '#fff' } }).png().toBuffer();
   hugePicture.writeUInt32BE(100_000, 16);
