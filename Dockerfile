@@ -4,7 +4,7 @@ ARG UNIHUB_ANDROID=1
 # ── Stage 0: Build Chat's MLS module (crypto/chat-mls) ──────────────
 # WebAssembly is the same for every platform, so this runs on the build
 # machine's own processor.
-FROM --platform=$BUILDPLATFORM rust:1.100.0-alpine3.22@sha256:f8ddfd4b265d9a9e7fd7c36821af4a55771aee2ac3894294687a66c709319be9 AS crypto-builder
+FROM --platform=$BUILDPLATFORM rust:1.100.1-alpine3.22@sha256:f7a4adc938a20534620b9dc4f109444e28f0f2e23e2ceb913411eeeb94f3e732 AS crypto-builder
 WORKDIR /build
 RUN rustup target add wasm32-unknown-unknown
 COPY scripts/install-wasm-bindgen.sh scripts/build-crypto.sh ./scripts/
