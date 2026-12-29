@@ -13,7 +13,7 @@ const { chatPeople } = require('./helpers/chat.cts') as import('./helpers/chat.c
 // sent, nor are those an earlier version stored.
 test('chat notifications: levels, the floor, no previews, locked devices and the 2FA grace, cancelled when read or deleted', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const pool = await withTestDatabase(t);
-  const webPush = require('web-push');
+  const webPush = require('./helpers/web-push.cts');
   const pushed: { endpoint: string; payload: FixtureValue }[] = [];
   t.mock.method(webPush, 'sendNotification', async (subscription: FixtureValue, body: string) => { pushed.push({ endpoint: subscription.endpoint, payload: JSON.parse(body) }); return { statusCode: 201 }; });
   const { ids, clients, password, call, enrol, signIn, group, message, send, pushKeys } = await chatPeople(t, pool);

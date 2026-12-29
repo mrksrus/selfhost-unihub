@@ -8,7 +8,7 @@ const crypto = (require('node:crypto') as typeof import('node:crypto'));
 test('MySQL notification schema, atomic outbox, due reminders, stale cancellation and session expiry', { skip: !process.env.MYSQL_TEST_HOST }, async (t) => {
   process.env.ENCRYPTION_KEY ||= 'notification-mysql-test-key';
   const mysql = require('mysql2/promise') as typeof import('mysql2/promise');
-  const webPush = require('web-push');
+  const webPush = require('./helpers/web-push.cts');
   const originalSend = webPush.sendNotification;
   const sent: FixtureValue[] = [];
   webPush.sendNotification = async (_subscription: FixtureValue, payload: FixtureValue) => { sent.push(JSON.parse(payload)); return { statusCode: 201 }; };

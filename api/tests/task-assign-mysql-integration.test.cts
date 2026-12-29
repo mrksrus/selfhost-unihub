@@ -21,7 +21,7 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   type Client = typeof alex;
   const { encrypt } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
   const notifications = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
-  const webPush = require('web-push') as { sendNotification: unknown };
+  const webPush = require('./helpers/web-push.cts') as { sendNotification: unknown };
   const original = webPush.sendNotification;
   const pushed: { endpoint: string; payload: FixtureValue }[] = [];
   webPush.sendNotification = async (subscription: FixtureValue, body: string) => { pushed.push({ endpoint: subscription.endpoint, payload: JSON.parse(body) }); return { statusCode: 201 }; };

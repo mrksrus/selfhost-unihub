@@ -30,7 +30,7 @@ test('real MariaDB + IMAP wire peer: new mail is announced after its content arr
       user: process.env.MYSQL_TEST_USER, password: process.env.MYSQL_TEST_PASSWORD,
       database: process.env.MYSQL_TEST_DATABASE, timezone: '+00:00', connectionLimit: 8 });
     const state = require('../dist/src/state') as typeof import('../src/state'), priorDb = state.getDb();
-    const webPush = require('web-push');
+    const webPush = require('./helpers/web-push.cts');
     const originalSend = webPush.sendNotification;
     const sent: FixtureValue[] = [];
     webPush.sendNotification = async (_subscription: FixtureValue, payload: FixtureValue) => { sent.push(JSON.parse(payload)); return { statusCode: 201 }; };
