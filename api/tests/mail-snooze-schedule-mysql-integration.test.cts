@@ -436,7 +436,7 @@ test('a scheduled draft sends once at its time, waits while Mail is off, recover
   assert.equal((await status(inactive)).status, 'scheduled');
 });
 
-test('a save written on an older version of the draft changes nothing, its own repeat does, and a first save repeated makes one draft', {
+test('a save written on an older version of the draft changes nothing, and a first save that comes again goes to the same draft', {
   skip: !process.env.MYSQL_TEST_HOST, timeout: 120000,
 }, async t => {
   const fs = require('node:fs/promises') as typeof import('node:fs/promises'), path = require('node:path') as typeof import('node:path');
@@ -466,15 +466,15 @@ test('a save written on an older version of the draft changes nothing, its own r
   assert.deepEqual([theirs.status, holds(theirs.draft)], [200, ['Plan', 'One', ['one.txt', 'two.txt']]]);
   const older = await save(id, { subject: 'Plan B', existing_attachment_ids: [known.attachments[0].id], attachments: [], draft_version: known.draft_version });
   assert.deepEqual([older.status, older.code], [409, 'DRAFT_CHANGED']);
-  assert.equal((await create()).body.code, 'DRAFT_CHANGED', 'nor does a first save that comes late');
   assert.deepEqual(holds(await detail(id)), ['Plan', 'One', ['one.txt', 'two.txt']]);
   assert.equal((await fs.readdir(path.join(root, ownerId))).length, 2, 'the files on disk are the draft\'s two');
 
-  // The second window's own save, sent again after a lost answer, is no conflict; its next one names the new version.
-  const repeat = await save(id, { subject: 'Plan', existing_attachment_ids: [known.attachments[0].id], attachments: [file('two.txt')], draft_version: known.draft_version });
-  assert.deepEqual([repeat.status, holds(repeat.draft), repeat.uploaded.length], [200, ['Plan', 'One', ['one.txt', 'two.txt']], 1]);
-  assert.equal((await save(id, { subject: 'Plan C', draft_version: repeat.draft.draft_version })).status, 200);
+  // The second window goes on from the version its save answered. A save that names none is not checked: an app, or a window after a lost answer.
+  assert.equal((await save(id, { subject: 'Plan C', draft_version: theirs.draft.draft_version })).status, 200);
   assert.equal((await save(id, { subject: 'Plan D' })).status, 200, 'an app that names no version saves as before');
+  // The first save comes again with what was typed since its answer was lost: the same draft, the newer text.
+  const late = await create({ ...first, body: 'One, and more' });
+  assert.deepEqual([late.status, (late.body.draft as FixtureValue).id, holds(late.body.draft as FixtureValue), await drafts()], [200, id, ['Plan', 'One, and more', ['one.txt']], [id]]);
 
   // Deleted elsewhere, it is not made again by a late save.
   assert.equal((await owner.request('DELETE', `/api/mail/drafts/${id}`)).status, 200);
@@ -543,11 +543,8 @@ test('a draft another mail program wrote becomes the person\'s own on the first 
     assert.deepEqual([await listed('drafts'), (await listed('trash')).includes(source)], [[draft.id], true], `${mode}: one draft, the original in Trash`);
     assert.equal((await detail(source)).folder, 'trash', `${mode}: opened there it is read, not written into the draft again`);
 
-    // Another window still has the original open: its save does not replace what this one stored; the repeat of this one's own does.
-    const versioned = { ...edit, draft_version: opened.draft_version };
-    assert.equal((await save(owner, source, { ...versioned, subject: 'The other window' })).body.code, 'DRAFT_CHANGED');
-    const repeated = (await save(owner, source, versioned)).body.draft as FixtureValue;
-    assert.deepEqual([repeated.id, repeated.subject, repeated.attachments.length], [draft.id, 'Changed here', 1]);
+    // Another window still has the original open: its save does not replace what this one stored.
+    assert.equal((await save(owner, source, { ...edit, draft_version: opened.draft_version, subject: 'The other window' })).body.code, 'DRAFT_CHANGED');
 
     // The answer was lost: the same save again goes to the same draft.
     const again = await save(owner, source, { ...edit, subject: 'Changed twice' });

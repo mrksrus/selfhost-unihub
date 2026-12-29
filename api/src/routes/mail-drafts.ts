@@ -171,8 +171,8 @@ const routes = {
       (require('../services/realtime') as typeof import('../services/realtime')).publishMailChanged(userId, account.id, 'local');
       return { draft: await loadDraftEmail(userId, draftId), uploaded: uploadedAttachments(body?.attachments, ids) };
     } catch (error) {
-      // The answer to the first save was lost: the same draft again, unless it was changed or deleted since.
-      if (earlier.draft_id) return routes['PUT /api/mail/drafts/:id'](Object.create(req, { params: { value: { id: earlier.draft_id } } }), userId, { ...body, draft_version: '' });
+      // The answer to the first save was lost: this one goes to the same draft, as its window's next save. It knows no version to name.
+      if (earlier.draft_id) return routes['PUT /api/mail/drafts/:id'](Object.create(req, { params: { value: { id: earlier.draft_id } } }), userId, { ...body, draft_version: undefined });
       console.error('Create draft error:', error);
       return routeError(error, 'Failed to save draft');
     }

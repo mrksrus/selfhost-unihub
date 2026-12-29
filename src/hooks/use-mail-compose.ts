@@ -215,11 +215,11 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   // save may have changed it since, and the content of files taken out of it: a
   // save deletes them on the server, and Discard puts them back.
   // `scheduled`: sending it later was asked for here, whatever the answer; Discard takes that back.
-  // `last`: the stored draft as it was opened or last saved here. `unanswered`: a save since then without an answer, which the next one repeats first,
-  // so that it is not taken for another window's change. `key` names the draft of a first save, so its repeat makes no second one.
+  // `last`: the stored draft as it was opened or last saved here. `unanswered`: a save since then may have been stored without this window knowing, so the
+  // next one names no version and is not taken for another window's change. `key` names the draft of a first save, so the next one makes no second draft.
   // `unsettled`: a send or schedule of it, with the edits it held, whose outcome is not known yet; `again` repeats the send under its key.
   const draftRef = useRef<{ composition: number; id: string | null; uploaded: Map<string, string>; created?: boolean;
-    opened?: Email; changed?: boolean; removed: Map<string, { file: EmailAttachment; content: Promise<Blob | null> }>; scheduled?: boolean; last?: Email; unanswered?: DraftInput; key?: string;
+    opened?: Email; changed?: boolean; removed: Map<string, { file: EmailAttachment; content: Promise<Blob | null> }>; scheduled?: boolean; last?: Email; unanswered?: boolean; key?: string;
     unsettled?: { revision: number; again?: () => Promise<unknown> } }>(
     { composition: 0, id: null, uploaded: new Map(), removed: new Map() });
   // A message's saves run one at a time, each from the message as it is when
@@ -736,24 +736,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         return next;
       });
     };
-    const store = async (payload: DraftInput) => {
-      owner.changed = true;
-      owner.key ??= `draft-${crypto.randomUUID()}`;
-      const { draft, uploaded } = await saveDraft(owner.id, { ...payload, ...(owner.id ? { draft_version: owner.last?.draft_version ?? '' } : {}) }, owner.key).catch(error => {
-        // Refused on this device without a connection: an earlier save may still have reached the server.
-        if (!hasCode(error, 'OFFLINE_WRITE')) owner.unanswered = answered(error) ? undefined : payload;
-        throw error;
-      });
-      owner.unanswered = undefined;
-      owner.id = draft.id;
-      owner.last = draft;
-      for (const { client_id, id } of uploaded) owner.uploaded.set(client_id, id);
-      markUploads(uploaded.map(({ client_id }) => client_id), 'saved');
-      return draft;
-    };
     try {
-      if (owner.unanswered) await store(owner.unanswered);
-      if (composition !== compositionRef.current) return null;
       const includeAttachments = options.includeAttachments ?? (attachmentsDirty || composeAttachments.some(attachment => !owner.uploaded.has(attachment.id)));
       const payload: DraftInput = {
         account_id: fromAccountId,
@@ -786,8 +769,19 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         if (composition !== compositionRef.current) return null;
       }
 
-      const savedDraft = await store(payload);
+      owner.changed = true;
+      owner.key ??= `draft-${crypto.randomUUID()}`;
+      const { draft: savedDraft, uploaded } = await saveDraft(owner.id, { ...payload, draft_version: owner.unanswered ? undefined : owner.last?.draft_version }, owner.key).catch(error => {
+        // No answer, or a fault of the server: the save may be stored all the same. Only a save that is answered knows the stored draft again.
+        if (!answered(error) || error.status! >= 500) owner.unanswered = true;
+        throw error;
+      });
+      owner.unanswered = false;
+      owner.id = savedDraft.id;
+      owner.last = savedDraft;
+      for (const { client_id, id } of uploaded) owner.uploaded.set(client_id, id);
       if (composition !== compositionRef.current) return savedDraft;
+      markUploads(uploading.filter(id => owner.uploaded.has(id)), 'saved');
       markUploads(uploading.filter(id => !owner.uploaded.has(id)), null);
       // Edits made while it was saved stay unsaved, and are saved next; a file
       // removed meanwhile is dropped from the draft then.

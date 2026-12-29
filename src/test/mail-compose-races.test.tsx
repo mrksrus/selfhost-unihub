@@ -393,18 +393,24 @@ describe('a draft that was changed or deleted elsewhere while it is open here', 
     expect(vi.mocked(api.post).mock.calls.map(([path]) => path)).toEqual(['/mail/send']);
   });
 
-  it('a save without an answer is repeated before the next one, so it is not taken for another window\'s change', async () => {
-    vi.mocked(api.put).mockResolvedValueOnce({ error: 'Could not reach the UniHub API.' }).mockResolvedValueOnce({ data: { draft: { ...mine, draft_version: 'v2' } } })
+  it('after a save that may be stored unknown to this window, the next ones hold what is typed now and name no version until one is answered', async () => {
+    // No answer with a file on its way, refused without a connection, answered, a fault of the server, answered.
+    vi.mocked(api.put).mockResolvedValueOnce({ error: 'Could not reach the UniHub API.' }).mockResolvedValueOnce({ error: 'Offline', code: 'OFFLINE_WRITE' })
+      .mockResolvedValueOnce({ data: { draft: { ...mine, draft_version: 'v2' } } }).mockResolvedValueOnce({ error: 'Failed to update draft', status: 500 })
       .mockResolvedValueOnce({ data: { draft: { ...mine, draft_version: 'v3' } } });
     const hook = opened();
     const save = async (subject: string) => {
       act(() => hook.result.current.updateComposeForm({ subject }));
       await act(async () => { await hook.result.current.saveCurrentDraft({ quiet: true }).catch(() => {}); });
     };
+    act(() => hook.result.current.addComposeFiles([new File(['large'], 'photo.jpg', { type: 'image/jpeg' })]));
     await save('One');
-    await save('Two');
-    expect(vi.mocked(api.put).mock.calls.map(([, body]) => body)).toEqual([['One', 'v1'], ['One', 'v1'], ['Two', 'v2']]
-      .map(([subject, draft_version]) => expect.objectContaining({ subject, draft_version })));
+    // Taken out again, the file that did not get through holds back nothing.
+    act(() => hook.result.current.removeComposeAttachment(hook.result.current.composeAttachments[0].id));
+    for (const subject of ['Two', 'Three', 'Four', 'Five']) await save(subject);
+    expect(vi.mocked(api.put).mock.calls.map(([, body]) => { const { subject, draft_version, attachments } = body as { subject: string; draft_version?: string; attachments?: unknown[] }; return [subject, draft_version, attachments?.length ?? 0]; }))
+      .toEqual([['One', 'v1', 1], ['Two', undefined, 0], ['Three', undefined, 0], ['Four', 'v2', 0], ['Five', undefined, 0]]);
+    expect(state.toast).not.toHaveBeenCalled();
   });
 
   it('a draft that the other window changed and scheduled is not said to stay in Drafts', async () => {
@@ -417,22 +423,9 @@ describe('a draft that was changed or deleted elsewhere while it is open here', 
     expect(api.post).not.toHaveBeenCalled();
   });
 
-  it('an autosave refused for want of a connection does not make the next one forget the save without an answer', async () => {
-    vi.mocked(api.put).mockResolvedValueOnce({ error: 'Could not reach the UniHub API.' }).mockResolvedValueOnce({ error: 'Offline', code: 'OFFLINE_WRITE' })
-      .mockResolvedValueOnce({ data: { draft: { ...mine, draft_version: 'v2' } } }).mockResolvedValueOnce({ data: { draft: { ...mine, draft_version: 'v3' } } });
-    const hook = opened();
-    for (const subject of ['One', 'Two', 'Three']) {
-      act(() => hook.result.current.updateComposeForm({ subject }));
-      await act(async () => { await hook.result.current.saveCurrentDraft({ quiet: true }).catch(() => {}); });
-    }
-    expect(vi.mocked(api.put).mock.calls.map(([, body]) => body)).toEqual([['One', 'v1'], ['One', 'v1'], ['One', 'v1'], ['Three', 'v2']]
-      .map(([subject, draft_version]) => expect.objectContaining({ subject, draft_version })));
-    expect(state.toast).not.toHaveBeenCalled();
-  });
-
-  it('a new email whose first save was stored, then changed elsewhere, is saved again without another letter', async () => {
+  it('a new email whose first save was stored, then deleted elsewhere, is saved again without another letter', async () => {
     serve(false);
-    vi.mocked(api.post).mockResolvedValueOnce({ error: 'Could not reach the UniHub API.' }).mockResolvedValueOnce(changed);
+    vi.mocked(api.post).mockResolvedValueOnce({ error: 'Could not reach the UniHub API.' }).mockResolvedValueOnce(gone);
     const hook = mount();
     act(() => hook.result.current.openCompose());
     act(() => hook.result.current.updateComposeForm({ to: 'a@example.test', subject: 'New', body: '<p>Hi</p>' }));
@@ -444,10 +437,9 @@ describe('a draft that was changed or deleted elsewhere while it is open here', 
     await waitFor(() => expect(hook.result.current).toMatchObject({ activeDraftId: 'draft-new', isDirty: false }));
   }, 15_000);
 
-  it('a first save without an answer is repeated under its key, and Send then sends that draft', async () => {
+  it('after a first save without an answer the next one names the same draft by its key, and Send then sends that draft', async () => {
     serve(false);
     vi.mocked(api.post).mockResolvedValueOnce({ error: 'Could not reach the UniHub API.' });
-    vi.mocked(api.put).mockResolvedValue({ data: { draft: { ...draft, id: 'draft-new', draft_version: 'n2' } } });
     const hook = mount();
     act(() => hook.result.current.openCompose());
     act(() => hook.result.current.updateComposeForm({ to: 'a@example.test', subject: 'New', body: '<p>Hi</p>' }));

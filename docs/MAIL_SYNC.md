@@ -1171,16 +1171,16 @@ files and the thread; it is From the account's address and has no Reply-To.
 `draft_version`, a hash of what is stored (account, recipients, subject, text,
 S/MIME choice, the ids of its files). The app names the one it knows with each
 `PUT /api/mail/drafts/:id`. When another is stored, the save changes nothing and
-answers `409 DRAFT_CHANGED`, unless it repeats exactly what is stored: that is the
-person's own save, sent again after its answer was lost. A save without
-`draft_version` (an AI app) is not checked. The first save, `POST
-/api/mail/drafts`, takes an `Idempotency-Key`: repeated with it, it answers the
-same draft under the same rule. A draft that is gone answers `404
+answers `409 DRAFT_CHANGED`. A save without `draft_version` is not checked: an AI
+app, and the composer after a save that got no answer or a server error, which
+may be the stored one. It names a version again once a save is answered, so in
+that moment another window's save is not noticed. The first save, `POST
+/api/mail/drafts`, takes an `Idempotency-Key`: a later one with the same key is
+saved into the same draft, whatever it holds. A draft that is gone answers `404
 DRAFT_NOT_FOUND`. After either refusal the composer says so, sends nothing and
 goes on as a new message with a new send key, its text and those of its files
 that UniHub still has. Such a message no longer carries the link to the one it
-answered when the draft was opened from Drafts. After a save without an answer
-the composer repeats that save before the next one.
+answered when the draft was opened from Drafts.
 
 Both send routes accept an `Idempotency-Key` header; the app sends one per
 composed message. The key is claimed in `mail_command_receipts` before SMTP and
