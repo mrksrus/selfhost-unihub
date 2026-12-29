@@ -4,6 +4,14 @@ const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const mysql = require('mysql2/promise') as typeof import('mysql2/promise');
 
+/** Looks again until it holds, at most ten seconds: a slow server ends a session late. Each look may start another check, as the timer does. */
+async function until(what: string, look: () => boolean | Promise<boolean>, check?: () => void) {
+  for (const end = Date.now() + 10_000; !await look(); await new Promise(resolve => setTimeout(resolve, 50))) {
+    if (Date.now() > end) assert.fail(`${what} did not happen within 10 s`);
+    check?.();
+  }
+}
+
 test('one API process runs the background work; another takes over only when the lock is free', {
   skip: !process.env.MYSQL_TEST_HOST, timeout: 60000,
 }, async t => {
@@ -35,7 +43,7 @@ test('one API process runs the background work; another takes over only when the
 
   await ownerA.stop();
   assert.equal(a.isWorkerOwner(), false);
-  await tick(1);
+  await until('B taking over', () => events.length === 2, ticks[1]);
   assert.deepEqual([a.isWorkerOwner(), b.isWorkerOwner()], [false, true]);
   assert.deepEqual(events, ['a gained', 'b gained']);
   await ownerB.stop();
@@ -73,11 +81,13 @@ test('when the owner\'s session ends, the next owner starts only after the old o
   const [[{ holder }]] = await admin.query<FixtureRow[]>('SELECT IS_USED_LOCK(?) AS holder', [a.LOCK_NAME]);
   await admin.query(`KILL ${Number(holder)}`);
   unreachable = true;
-  const bChecks = new Promise(resolve => { ticks[1](); setTimeout(resolve, 300); });
-  await bChecks;
+  await until('B holding the lock', async () => {
+    const [[now]] = await admin.query<FixtureRow[]>('SELECT IS_USED_LOCK(?) AS holder', [a.LOCK_NAME]);
+    return !!now.holder && Number(now.holder) !== Number(holder);
+  }, ticks[1]);
   assert.equal(b.isWorkerOwner(), false, 'B holds the lock but waits for the handover');
   ticks[0]();
-  await new Promise(resolve => setTimeout(resolve, 2000));
+  await until('B starting', () => events.includes('b gained'));
   assert.deepEqual(events, ['a gained', 'a lost', 'b gained'], 'A stopped before B started, although it could not take the lock again');
   assert.deepEqual([a.isWorkerOwner(), b.isWorkerOwner()], [false, true]);
   // A's database is back: it stays a follower while B holds the lock.
@@ -109,8 +119,7 @@ test('a background start-up that never finishes does not stop the lock checks (B
   assert.equal(a.isWorkerOwner(), true);
   const [[{ holder }]] = await admin.query<FixtureRow[]>('SELECT IS_USED_LOCK(?) AS holder', [a.LOCK_NAME]);
   await admin.query(`KILL ${Number(holder)}`);
-  ticks[0]();
-  await new Promise(resolve => setTimeout(resolve, 300));
+  await until('the role ending', () => events.length > 1, ticks[0]);
   assert.deepEqual(events.slice(0, 2), ['a gained', 'a lost'], 'the check still ran and ended the role');
 });
 
@@ -134,8 +143,7 @@ test('a background start-up that fails frees the lock and starts again (B-06)', 
     onLost: () => events.push('a lost') });
   t.after(() => ownerA.stop());
   await new Promise(resolve => setTimeout(resolve, 50));
-  ticks[0]();
-  await new Promise(resolve => setTimeout(resolve, 400));
+  await until('the second start', () => events.length === 3, ticks[0]);
   assert.deepEqual(events, ['a gained', 'a lost', 'a gained'], 'the failed start was stopped, the lock let go and taken again');
   assert.equal(a.isWorkerOwner(), true);
   ticks[0]();
@@ -173,14 +181,12 @@ test('a start-up of a lost role that fails later does not hide the current start
   // The lock's session ends; the process loses the role and gains it again.
   const [[{ holder }]] = await admin.query<FixtureRow[]>('SELECT IS_USED_LOCK(?) AS holder', [a.LOCK_NAME]);
   await admin.query(`KILL ${Number(holder)}`);
-  ticks[0]();
-  await new Promise(resolve => setTimeout(resolve, 400));
+  await until('the second start', () => events.length === 3, ticks[0]);
   assert.deepEqual(events, ['gained', 'lost', 'gained'], 'the second start-up ran (and failed)');
   // Only now does the first, long-stopped start-up fail.
   failFirst(new Error('late failure'));
   await new Promise(resolve => setTimeout(resolve, 20));
-  ticks[0]();
-  await new Promise(resolve => setTimeout(resolve, 400));
+  await until('the third start', () => events.length === 5, ticks[0]);
   assert.deepEqual(events, ['gained', 'lost', 'gained', 'lost', 'gained'], 'the failed current start-up is still retried');
   assert.equal(a.isWorkerOwner(), true);
 });
