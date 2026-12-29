@@ -46,7 +46,7 @@ Settings › Bin holds a person's deleted items of every module; Contacts, Calen
 - Each person chooses 7, 30 (default) or 90 days, or forever. A shorter time also shortens the wait of items already in the bin.
 - A purge runs every hour. It deletes what is past its time, never while the module is off, and never what your minimum still keeps.
 - The bin of a shared book, a group calendar or an organisation calendar keeps items 30 days, or your minimum. Everyone who can edit it sees that bin. An item deleted from a person's calendar is also in the owner's bin, under the owner's time.
-- A restored event comes back with its subtasks, attendees and the owner's order; other people's own reminders on it start afresh. Restoring a synced calendar item creates it on the calendar server again. If its calendar is gone or read-only, a dialog asks for another calendar or list.
+- A restored event comes back with its subtasks, attendees and the owner's order, and for everyone who can still see the event with their own reminders. Restoring a synced calendar item creates it on the calendar server again. If its calendar is gone or read-only, a dialog asks for another calendar or list.
 - ToDo has no bin entry of its own: deleted tasks are in Calendar's bin and in Settings › Bin.
 - The bin is in the server's backup and not in **Export my data**.
 

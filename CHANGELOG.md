@@ -13,6 +13,9 @@ database upgrade.
 
 - In a week with hours, the row above the hours shows the start time of an event
   over several days on its first day only, as Month does.
+- An event restored from the bin, also with **Undo**, brings back each person's own
+  reminders, whoever deleted or restored it. In a group calendar every reminder
+  is such a personal one.
 - **Empty bin** beside a search says that it empties the whole bin, not only what
   the search found.
 - A daily backup that failed and succeeded only after midnight UTC no longer

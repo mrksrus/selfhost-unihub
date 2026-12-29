@@ -649,9 +649,12 @@ and emptying need the owner's `bin.delete` rule as well: the stricter of the
 two holds (`403 POLICY_FORBIDS`). A calendar nobody owns keeps its items as a book's bin does (above).
 
 A restored event comes back with its row, subtasks, attendees and the
-owner's ToDo order. What other people kept for themselves is not kept:
-their own reminders on it and their place for it in their own task order
-start afresh.
+owner's ToDo order. The bin also keeps [each person's own
+reminders](#each-persons-reminders), of a series those for all dates and for
+single ones, and gives them back, whoever deletes or restores, to those who
+may still read the calendar it comes back to; no answer and no list tells
+anyone of another's. Other people's place for it in their own task order
+starts afresh.
 
 ### Each person's reminders
 
