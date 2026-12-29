@@ -108,7 +108,10 @@ The files the HTML does not show are listed below the email body: every one
 without a Content-ID, and one with a Content-ID unless the HTML shows it as a
 picture (`filesNotShown` in `api/src/services/mail-attachments.ts`). The server
 decides this when a message is read, so it holds for older mail; a forward, the
-offline copy and a task made from the email get the same files. An AI app also gets
+offline copy and a task made from the email get the same files. The paper clip of
+the lists (`emails.has_attachments`) stands only where such a file exists; it is
+written at import, so a message an older version stored with nothing but pictures in
+its text keeps its clip until it is opened once. An AI app also gets
 the pictures the HTML shows; what it reads of a file is in [AI access](AI_ACCESS.md#files-and-recordings).
 Clicking one opens the
 attachment viewer (`src/components/mail/AttachmentViewer.tsx`), which fetches

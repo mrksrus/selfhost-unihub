@@ -32,6 +32,9 @@ No database upgrade.
   mail server wait for it, or go on without it when you say so. The new email is
   no longer empty without a word. AI apps are told that the text is missing.
 - When a file stops a draft from being saved or sent, the message names the file.
+- The paper clip in the list stands only on emails that list a file when you open
+  them, no longer on those that only show pictures in their text. Emails UniHub
+  has stored already lose a wrong paper clip when you open them.
 
 ## 0.50.1 AI access, fixes
 

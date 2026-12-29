@@ -131,7 +131,7 @@ const OWN_PICTURE = /<img\b[^<>]*?\ssrc\s*=\s*(["'])data:(image\/(?:png|jpeg|gif
  * programs give every file a Content-ID, so only a picture found in the HTML is left out.
  * shortcut: a picture is found by its type and size, compare the content if two different ones ever share both.
  */
-function filesNotShown<T extends Record<string, unknown>>(files: readonly T[], html: unknown): T[] {
+function filesNotShown<T extends Record<string, unknown> | StagedAttachment>(files: readonly T[], html: unknown): T[] {
   const shown = new Set<string>();
   if (typeof html === 'string' && files.some(file => file.content_id)) {
     for (const match of html.matchAll(OWN_PICTURE)) {

@@ -24,7 +24,7 @@ An email takes up to 20 files, each up to 15 MB and all together up to 25 MB. A 
 2. Press a file to look at it.
 3. Press **Download** to keep it. In the Android app, press **Save**, or **Open with…** to use another app.
 
-On a phone these buttons show only icons. A file UniHub cannot show is downloaded when you press it. In the list, a paperclip marks an email with files.
+On a phone these buttons show only icons. A file UniHub cannot show is downloaded when you press it. In the list, a paperclip marks an email with files. Pictures inside the text do not count. An older email that has only such pictures loses its paperclip when you open it.
 
 ### If it does not work
 

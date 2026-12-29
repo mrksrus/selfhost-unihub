@@ -12,6 +12,7 @@ import { tasksForEmail } from '../services/email-tasks';
 import { isModuleEnabled } from '../services/module-settings';
 import { appLockRefusal } from '../services/devices';
 import { toBooleanFlag } from '../services/mail';
+import { publishMailChanged } from '../services/realtime';
 import { checkOnOpening, smimeDetail } from '../services/smime-open';
 import { pendingFlagSql, EFFECTIVE_READ_SQL, EFFECTIVE_STAR_SQL, extractMailRouteId, routeError } from './mail-route-helpers';
 
@@ -127,6 +128,12 @@ export = {
         content_type: att.content_type,
         size_bytes: att.size_bytes,
       }));
+      // Stored while a picture in the text still counted as a file: the paper clip goes once the message was opened.
+      if (email.has_attachments && !email.is_draft && email.smime_encryption !== 'locked' && !(parsedEmail.attachments as unknown[]).length) {
+        parsedEmail.has_attachments = 0;
+        await db.execute('UPDATE emails SET has_attachments = 0 WHERE id = ? AND user_id = ?', [id, userId]);
+        publishMailChanged(userId, email.mail_account_id, 'local');
+      }
 
       // The tasks made from this email are Calendar data: none while that
       // module is off, or locked for this device (the app lock gate).
