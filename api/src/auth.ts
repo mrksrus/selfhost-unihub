@@ -26,11 +26,12 @@ async function hashPassword(password: string) {
   return bcrypt.hash(password, 12);
 }
 
-// An empty hash is a person who has no password yet (added by an
-// administrator, setup link not used): nothing matches it.
+// Of a random password nobody has, made like hashPassword's.
+const NO_PASSWORD = '$2b$12$kTovpS2jpLWfs6msoEOVb.YqQCeaTbmsdDH/na6JaYuUU0Xg4h/qW';
+// An empty hash is no such person, or one who has no password yet (added by an
+// administrator, setup link not used): nothing matches it, after the same work.
 async function verifyPassword(password: string, hash: string) {
-  if (!hash) return false;
-  return bcrypt.compare(password, hash);
+  return await bcrypt.compare(password, hash || NO_PASSWORD) && !!hash;
 }
 
 // Generate CSRF token

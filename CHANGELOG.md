@@ -43,6 +43,8 @@ your email. No database upgrade.
   without connecting anew.
 - An AI app that opens an email of many megabytes gets the text of its first
   part and is told that more was left out.
+- A sign-in with an address that UniHub does not know takes as long as one with a
+  wrong password.
 
 ## 0.50.0 AI access: files and recordings
 

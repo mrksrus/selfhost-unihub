@@ -254,13 +254,13 @@ export = defineRoutes({
       const accountIdentity = users[0]?.id || `unknown:${email.trim().toLowerCase()}`;
       const accountLimited = await checkLoginBudget(res, 'password', accountIdentity);
       if (accountLimited) return accountLimited;
+      const isValid = await verifyPassword(password, users[0]?.password_hash ?? '');
       if (users.length === 0) {
         await recordUnknownSignIn(email);
         return { error: 'Invalid credentials', code: 'INVALID_CREDENTIALS', status: 401 };
       }
 
       const user = users[0];
-      const isValid = await verifyPassword(password, user.password_hash);
 
       if (!isValid) {
         await recordAuditAfter({ action: 'auth.signin_failed', actorId: null, targetUserId: user.id, req });

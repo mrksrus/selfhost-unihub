@@ -18,7 +18,7 @@ function otp(step = Math.floor(Date.now() / 30000)) {
 }
 
 test('MySQL login isolation, valid 2FA sessions, code and recovery reuse, replay and transaction rollback', {
-  skip: !process.env.MYSQL_TEST_HOST, timeout: 30000,
+  skip: !process.env.MYSQL_TEST_HOST, timeout: 120000,
 }, async t => {
   const bcrypt = require('bcryptjs');
   const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
@@ -46,6 +46,16 @@ test('MySQL login isolation, valid 2FA sessions, code and recovery reuse, replay
   }
   assert.equal(((await signin('one@example.test'))! as FixtureValue).status, 429);
   assert.equal(((await signin('two@example.test'))! as FixtureValue).user.id, two, 'Same proxy/IP must not lock another account');
+
+  // An address nobody has and a person without a password yet get the check a wrong password gets, and none once the limit is reached.
+  await pool.execute("INSERT INTO users (id, email, password_hash, role, is_active) VALUES (?, 'six@example.test', '', 'user', TRUE)", [crypto.randomUUID()]);
+  const compared = t.mock.method(bcrypt, 'compare');
+  for (const email of ['nobody@example.test', 'six@example.test']) {
+    compared.mock.resetCalls();
+    for (let index = 0; index < 11; index++) assert.equal(((await signin(email, 'incorrect'))! as FixtureValue).status, index < 10 ? 401 : 429);
+    assert.deepEqual(compared.mock.calls.map((call: FixtureValue) => bcrypt.getRounds(call.arguments[1])), Array(10).fill(12), email);
+  }
+  compared.mock.restore();
 
   async function challenge(email = 'three@example.test') {
     const result = await signin(email);
