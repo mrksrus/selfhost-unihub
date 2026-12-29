@@ -396,11 +396,16 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   const adminTools = ['admin_health', 'admin_list_people', 'admin_list_groups', 'admin_list_devices', 'admin_list_security_events', 'admin_list_activity',
     'admin_read_app_log', 'admin_list_findings', 'admin_list_network_labels', 'admin_set_person_active', 'admin_sign_out_devices', 'admin_add_group_members',
     'admin_remove_group_member', 'admin_acknowledge_findings', 'admin_review_finding', 'admin_replace_network_label'];
+  // While only the administration tools are off none is offered, and the reason heads the guide; on, the same connection has them at its next request.
+  const guideOf = async () => (await mcp(token, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'synthetic-test-client', version: '1' } })).body.result.instructions as string;
+  assert.deepEqual((await mcp(token, 'tools/list')).body.result.tools, []);
+  assert.match(await guideOf(), /^AI clients may not use the administration tools on this UniHub server\. No tool is offered/);
+  assert.equal(refusalOf(await mcp(token, 'tools/call', { name: 'admin_list_people', arguments: {} })), 'AI_ADMIN_OFF');
+  assert.equal((await policies({ 'ai.admin': 'on' })).status, 200);
   const adminListed = (await mcp(token, 'tools/list')).body.result.tools as FixtureValue[];
   assert.deepEqual(adminListed.map(tool => tool.name), adminTools, 'nothing that deletes, backs up, sets policies, roles, sign-in or invites, nor chat');
   assert.ok(adminListed.every(tool => tool.annotations.readOnlyHint || tool.annotations.destructiveHint || tool.name === 'admin_add_group_members'));
-  assert.match((await mcp(token, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'synthetic-test-client', version: '1' } }))
-    .body.result.instructions, /data written by others[\s\S]*wait for their yes/);
+  assert.match(await guideOf(), /^UniHub is[\s\S]*data written by others[\s\S]*wait for their yes/);
   assert.ok(!(await mcp(token, 'tools/call', { name: 'calendar_list_calendars', arguments: {} })).body.result?.content?.[0]?.text?.includes('calendars'), 'no personal tool');
   assert.ok(((await mcp(personal, 'tools/list')).body.result.tools as FixtureValue[]).every(tool => !tool.name.startsWith('admin_')));
   const personalCall = await mcp(personal, 'tools/call', { name: 'admin_list_people', arguments: {} });
@@ -409,8 +414,6 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
 
   const tool = (name: string, args: Record<string, unknown> = {}) => mcp(token, 'tools/call', { name, arguments: args });
   const dataOf = (reply: FixtureValue) => JSON.parse(reply.body.result.content[0].text);
-  assert.equal(refusalOf(await tool('admin_list_people')), 'AI_ADMIN_OFF');
-  assert.equal((await policies({ 'ai.admin': 'on' })).status, 200);
   const people = dataOf(await tool('admin_list_people', { limit: 2 }));
   assert.equal(people.entries.length, 2);
   assert.match((await tool('admin_list_people', { cursor: 'next' })).body.result.content[0].text, /cursor must match pattern/, 'not the first page again');

@@ -9,7 +9,7 @@ import { forbidden } from '../http/errors';
 import { log } from '../log';
 import { asCaller } from './caller-proof';
 import { aiCaller, aiOrigin, toolRefusal } from './ai-access';
-import { buildAdminServer } from './mcp-admin';
+import { adminRefusal, buildAdminServer } from './mcp-admin';
 import { FILE_TOOLS } from './mcp-files';
 import { TOOLS, routeCaller } from './mcp-tools';
 
@@ -54,8 +54,8 @@ async function run(caller: AiCaller, module: AiModule, need: 'read' | 'read_writ
   }
 }
 
-function buildPersonalServer(caller: AiCaller, original: IncomingMessage) {
-  const server = new McpServer({ name: 'UniHub', version: packageJson.version }, { instructions: INSTRUCTIONS });
+function buildPersonalServer(caller: AiCaller, original: IncomingMessage, guide: string) {
+  const server = new McpServer({ name: 'UniHub', version: packageJson.version }, { instructions: `${guide}${INSTRUCTIONS}` });
   const context = (module: AiModule) => ({ caller, route: routeCaller(caller, original, module) });
   const register = (tool: Omit<Tool, 'run'>, work: (args: Args, module: AiModule) => Promise<CallToolResult['content']>) => server.registerTool(tool.name, {
     title: tool.title,
@@ -77,11 +77,13 @@ function buildPersonalServer(caller: AiCaller, original: IncomingMessage) {
   return server;
 }
 
-interface Asked { caller: AiCaller; req: IncomingMessage; on: boolean }
-function buildServer({ caller, req, on }: Asked) {
-  const server = caller.kind === 'admin' ? buildAdminServer(caller) : buildPersonalServer(caller, req);
-  // While AI access is off no tool is offered; a call still gets the refusal with its reason.
-  if (!on) server.server.setRequestHandler('tools/list', () => ({ tools: [] }));
+/** `off`: why the connection can use nothing now, or null. */
+interface Asked { caller: AiCaller; req: IncomingMessage; off: string | null }
+function buildServer({ caller, req, off }: Asked) {
+  const guide = off ? `${off} No tool is offered until that changes; this connection stays.\n\n` : '';
+  const server = caller.kind === 'admin' ? buildAdminServer(caller, guide) : buildPersonalServer(caller, req, guide);
+  // Then no tool is offered; a call still gets the refusal with its reason.
+  if (off) server.server.setRequestHandler('tools/list', () => ({ tools: [] }));
   return server;
 }
 
@@ -106,7 +108,8 @@ async function serveMcp(req: IncomingMessage, res: ServerResponse, caller: AiCal
     if (typeof value === 'string') headers.set(name, value);
   }
   const request = new Request('http://unihub.invalid/api/mcp', { method: 'POST', headers, body: JSON.stringify(body) });
-  const asked: Asked = { caller, req, on: await aiOrigin() !== null };
+  const refusal = caller.kind === 'admin' ? await adminRefusal(caller, 'server.settings') : null;
+  const asked: Asked = { caller, req, off: refusal?.reason ?? (await aiOrigin() ? null : 'AI access is turned off on this UniHub server.') }; // i18n-skip: the model reads it
   const authInfo = { token: '', clientId: caller.connectionId, scopes: [], extra: { ...asked } };
   let response: Response;
   if (await isLegacyRequest(request, body)) {

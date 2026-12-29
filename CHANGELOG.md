@@ -38,6 +38,9 @@ your email. No database upgrade.
 - An invitation whose event you deleted at Google after an unclear answer is no
   longer reported as sent when it is tried again: UniHub says that nothing went
   out.
+- While **Administrator AI access** is off, an AI app connected for administration
+  is offered no tools and is told why. Once it is on again, they are back
+  without connecting anew.
 
 ## 0.50.0 AI access: files and recordings
 

@@ -290,8 +290,9 @@ A connection ends:
 - at an instance restore, which brings back no connection.
 
 Turning AI access off revokes nothing: every call is refused while it is
-off and the list of tools is empty, and the connections work again when it is turned back on, unless they
-ended meanwhile. Revoked and expired connections are deleted after 30 days,
+off, the list of tools is empty and the guide for agents begins with the reason. The
+connections work again when it is turned back on, unless they ended meanwhile.
+Administrator AI access does the same to administration connections. Revoked and expired connections are deleted after 30 days,
 and so are registered apps that never connected.
 
 The app lock does not apply to AI connections: they are not devices. The

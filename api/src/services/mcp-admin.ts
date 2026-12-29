@@ -131,8 +131,8 @@ function page<T>(items: T[], cursor: string | undefined, limit: number | undefin
 }
 
 /** The administration server of an admin connection: its own guide and only these tools. */
-function buildAdminServer(caller: AiCaller) {
-  const server = new McpServer({ name: 'UniHub administration', version: packageJson.version }, { instructions: ADMIN_INSTRUCTIONS });
+function buildAdminServer(caller: AiCaller, guide: string) {
+  const server = new McpServer({ name: 'UniHub administration', version: packageJson.version }, { instructions: `${guide}${ADMIN_INSTRUCTIONS}` });
 
   server.registerTool('admin_health', {
     title: 'Server health', description: 'Whether the UniHub server and its database answer, with the database pool\'s counts and the version.', annotations: READ,
@@ -270,4 +270,4 @@ function buildAdminServer(caller: AiCaller) {
   return server;
 }
 
-export { ADMIN_INSTRUCTIONS, buildAdminServer };
+export { ADMIN_INSTRUCTIONS, adminRefusal, buildAdminServer };
