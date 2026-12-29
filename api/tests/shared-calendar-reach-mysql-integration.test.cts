@@ -20,7 +20,7 @@ test('shared calendars beyond the page: reminders, change notifications, revocat
   const { manager: alex, member: blair, stranger: casey } = clients;
   type Client = typeof alex;
   const notifications = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
-  const webPush = require('web-push') as { sendNotification: unknown };
+  const webPush = require('./helpers/web-push.cts') as { sendNotification: unknown };
   const original = webPush.sendNotification;
   const pushed: { endpoint: string; payload: FixtureValue }[] = [];
   webPush.sendNotification = async (subscription: FixtureValue, body: string) => { pushed.push({ endpoint: subscription.endpoint, payload: JSON.parse(body) }); return { statusCode: 201 }; };

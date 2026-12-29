@@ -18,7 +18,7 @@ const { createBackupRuntime } = require('./helpers/isolated-backup-runtime.cts')
 test('Notification privacy per device: app lock, open window, policies, other people and removed devices', { skip: !process.env.MYSQL_TEST_HOST, timeout: 240000 }, async () => {
   const mysql = require('mysql2/promise') as typeof import('mysql2/promise');
   const ece = require('http_ece');
-  const webPush = require('web-push');
+  const webPush = require('./helpers/web-push.cts');
   assert.match((process.env.MYSQL_TEST_DATABASE as string), /_test$/);
   const pool = mysql.createPool({ host: process.env.MYSQL_TEST_HOST, port: Number(process.env.MYSQL_TEST_PORT || 3306), database: process.env.MYSQL_TEST_DATABASE, user: process.env.MYSQL_TEST_USER, password: process.env.MYSQL_TEST_PASSWORD, connectionLimit: 8, timezone: 'Z' });
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'unihub-notification-lock-'));

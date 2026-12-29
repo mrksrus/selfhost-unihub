@@ -22,7 +22,7 @@ test('notification filters and privacy levels: mail folders by role and id, acco
       user: process.env.MYSQL_TEST_USER, password: process.env.MYSQL_TEST_PASSWORD,
       database: process.env.MYSQL_TEST_DATABASE, timezone: '+00:00', connectionLimit: 8 });
     const state = require('../dist/src/state') as typeof import('../src/state'), priorDb = state.getDb();
-    const webPush = require('web-push');
+    const webPush = require('./helpers/web-push.cts');
     const originalSend = webPush.sendNotification;
     const sent: string[] = [];
     webPush.sendNotification = async (_subscription: FixtureValue, payload: string) => { sent.push(payload); return { statusCode: 201 }; };

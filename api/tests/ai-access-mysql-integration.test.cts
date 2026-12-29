@@ -204,7 +204,7 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
 
   // A new connection is told to the person's other devices, not to the one that approved it.
   const pushed: FixtureValue[] = [];
-  t.mock.method(require('web-push') as typeof import('web-push'), 'sendNotification', async (subscription: FixtureValue, body: string) => { pushed.push([subscription.endpoint, JSON.parse(body)]); return { statusCode: 201 }; });
+  t.mock.method(require('./helpers/web-push.cts') as typeof import('web-push'), 'sendNotification', async (subscription: FixtureValue, body: string) => { pushed.push([subscription.endpoint, JSON.parse(body)]); return { statusCode: 201 }; });
   const { processNotificationJobs } = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
   const phone = crypto.randomUUID();
   await pool.execute("INSERT INTO devices (id, user_id, kind) VALUES (?, ?, 'web')", [phone, ids.member]);
