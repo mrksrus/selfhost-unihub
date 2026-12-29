@@ -155,7 +155,7 @@ function dateInput(value: unknown, field: string): string | null {
   } else throw invalid(msg`${named(field)} must be a date (YYYY-MM-DD or --MM-DD)`);
   const valid = month >= 1 && month <= 12 && day >= 1 && day <= DAYS_IN_MONTH[month - 1]
     && (year === null || (year >= 1 && year <= 9999 && (month !== 2 || day !== 29 || isLeapYear(year))));
-  if (!valid) throw invalid(msg`${field} is not a real date`);
+  if (!valid) throw invalid(msg`${named(field)} is not a real date`);
   const mmdd = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   return year === null ? `--${mmdd}` : `${String(year).padStart(4, '0')}-${mmdd}`;
 }
@@ -167,7 +167,7 @@ function labelInput(kind: ContactValueKind, item: Record<string, unknown>, field
   if (!LABELS[kind].has(label)) throw invalid(msg`${field} label "${raw.slice(0, 32)}" is not one of its labels`);
   if (label !== 'custom') return { label, custom_label: null };
   const custom = textInput(item.custom_label, `${field} custom label`, CUSTOM_LABEL_MAX);
-  if (!custom) throw invalid(msg`${field} needs a custom label`);
+  if (!custom) throw invalid(msg`${named(field)} needs a custom label`);
   return { label, custom_label: custom };
 }
 
@@ -204,7 +204,7 @@ function valuesInput(kind: ContactValueKind, list: unknown): ValueDraft[] {
     }
     drafts.push(draft);
   }
-  if (drafts.length > VALUES_PER_KIND) throw invalid(msg`At most ${VALUES_PER_KIND} values per field (${field})`);
+  if (drafts.length > VALUES_PER_KIND) throw invalid(msg`At most ${VALUES_PER_KIND} values per field (${named(field)})`);
   return drafts;
 }
 

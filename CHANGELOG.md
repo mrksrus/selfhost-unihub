@@ -23,6 +23,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   reasons gives both in German. Earlier runs keep their half-English message.
 - Admin › Security › Events names what a changed **App lock required** rule
   locks ("Whole app", "Mail, Contacts") instead of its stored value.
+- Contacts in German: a refused date ("Geburtstag ist kein echtes Datum"), a
+  missing custom label and too many values name the field in German.
 
 ## 0.50.3 Calendar, contacts and backups, fixes
 

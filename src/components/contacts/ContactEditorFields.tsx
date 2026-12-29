@@ -84,7 +84,7 @@ export function ValueRows({ kind, values, onChange, keepOne, onAdded, onAllRemov
               removable={!keepOne || values.length > 1 || !!entry.value} />
           </div>
           {entry.label === 'custom' && (
-            <Input value={entry.custom_label} placeholder={t('Custom label')} aria-label={t('Custom label of {what}', { what: what(index) })} className="ml-0 sm:ml-[9.5rem] sm:w-[calc(100%-9.5rem)]"
+            <Input value={entry.custom_label} placeholder={t('Custom label')} maxLength={100} aria-label={t('Custom label of {what}', { what: what(index) })} className="ml-0 sm:ml-[9.5rem] sm:w-[calc(100%-9.5rem)]"
               onChange={event => update(entry.key, { custom_label: event.target.value })} />
           )}
         </div>
@@ -131,7 +131,7 @@ export function AddressRows({ addresses, onChange, onAdded, onAllRemoved }: {
             <div className="flex items-center gap-2">
               <LabelPicker kind="addresses" value={address.label} ariaLabel={t('Label of {what}', { what })} onChange={label => update(address.key, { label })} />
               {address.label === 'custom' && (
-                <Input value={address.custom_label} placeholder={t('Custom label')} aria-label={t('Custom label of {what}', { what })} onChange={event => update(address.key, { custom_label: event.target.value })} />
+                <Input value={address.custom_label} placeholder={t('Custom label')} maxLength={100} aria-label={t('Custom label of {what}', { what })} onChange={event => update(address.key, { custom_label: event.target.value })} />
               )}
               <span className="ml-auto">
                 <RowControls what={what} preferred={address.preferred} removable
