@@ -47,11 +47,15 @@ const SYMBOL = /^[^A-Za-zÄÖÜäöü]{1,3}$|^[A-Z]$/;
 // shorter one its beginning up to a dash or colon ("Download" of "Download — keep a local copy").
 // "…" and <name> in it stand for what the app fills in.
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// One text a line: a plain look for the words over all of them first, as a pattern on every text took many seconds.
+const lines = (list: Iterable<string>) => [...list].map(text => text.replace(/\n/g, ' ')).join('\n');
+const all = { en: lines(known.en), de: lines(known.de) };
 const partOf = (language: 'en' | 'de', name: string) => {
-  const pieces = name.split(/…|<[^>]+>/).map(piece => escaped(piece.trim())).join('.*');
+  const words = name.split(/…|<[^>]+>/).map(piece => piece.trim());
+  if (!words.every(piece => all[language].includes(piece.replace(/[:.\s]+$/, '')))) return false;
+  const pieces = words.map(escaped).join('.*');
   const long = name.replace(/…|<[^>]+>/g, '').replace(/[^\p{L}\p{N}]/gu, '').length >= 10;
-  const part = new RegExp(long ? `(^|[^\\p{L}])${pieces}($|[^\\p{L}])` : `^${pieces.replace(/(\\?[:.*\s])+$/, '')}\\s*[–—:]`, 'u');
-  return [...known[language]].some(text => part.test(text));
+  return new RegExp(long ? `(^|[^\\p{L}])${pieces}($|[^\\p{L}])` : `^${pieces.replace(/(\\?[:.*\s])+$/, '')}[^\\S\\n]*[–—:]`, 'mu').test(all[language]);
 };
 // German may give a name its case ending: "in den Entwürfen" for the folder "Entwürfe".
 const bare = (name: string) => name.replace(/n$/, '');
@@ -73,9 +77,10 @@ describe('control names in Help', () => {
     const misses = Object.entries(english).flatMap(([file, raw]) => {
       const twin = controls(german[file.replace('/en/', '/de/')] ?? '');
       // The German of the name, or of a longer text that begins with it ("Download" of "Download — keep a local copy").
-      const germanOf = (name: string) => [...texts].filter(([key]) => key === name || (key.startsWith(name) && /^[^\p{L}]/u.test(key.slice(name.length)))).flatMap(([, set]) => [...set]);
+      const longer = (name: string) => [...texts].filter(([key]) => key.startsWith(name) && /^[^\p{L}]/u.test(key.slice(name.length))).flatMap(([, set]) => [...set]);
+      const inTwin = (text: string) => twin.some(bold => text === bold || text === bare(bold) || (text.startsWith(bold) && /^[^\p{L}]/u.test(text.slice(bold.length))));
       // A name the app does not translate (names-elsewhere.json) stands in the German article as it is.
-      return controls(raw).filter(name => texts.get(name)?.size && !(twin.includes(name) && elsewhere.some(entry => entry.name === name)) && !germanOf(name).some(text => twin.some(bold => text === bold || text === bare(bold) || (text.startsWith(bold) && /^[^\p{L}]/u.test(text.slice(bold.length))))))
+      return controls(raw).filter(name => texts.get(name)?.size && !(twin.includes(name) && elsewhere.some(entry => entry.name === name)) && ![...texts.get(name)!].some(inTwin) && !longer(name).some(inTwin))
         .map(name => `${file.replace(/^.*\//, 'de/')}: **${name}** is "${[...texts.get(name)!].join('" or "')}" in the German app`);
     });
     expect(misses).toEqual([]);

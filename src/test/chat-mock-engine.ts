@@ -21,6 +21,8 @@ export interface MockChatOptions {
   members?: Record<string, ChatMember[]>;
   /** The people within reach for a new group chat, and the groups that can be followed. */
   candidates?: ChatCandidatesResponse;
+  /** Pictures' previews never arrive. */
+  holdPreviews?: boolean;
   /** delete() is refused with this sentence, as the server refuses under the rule against deleting for good. */
   deleteRefusal?: string;
   /** What openFile() answers per file id: the Blob, or a call that answers later or refuses. Any other file is an empty Blob. */
@@ -168,7 +170,10 @@ export function createMockChatEngine(options: MockChatOptions = {}): MockChatEng
       return typeof answer === 'function' ? answer() : answer ?? drawn(fileId) ?? new Blob();
     }),
     // Not recorded: a picture asks for it as it is drawn.
-    picturePreview: async (_messageId: string, fileId: string) => drawn(fileId),
+    picturePreview: async (_messageId: string, fileId: string) => {
+      if (options.holdPreviews) await new Promise(() => {});
+      return drawn(fileId);
+    },
     sync: record('sync', async () => {}),
     restart: record('restart', () => {}),
     choosePassphrase: record('choosePassphrase', async (_passphrase: string) => { readiness = { state: 'ready' }; publish(); }),

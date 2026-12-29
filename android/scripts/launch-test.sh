@@ -18,6 +18,8 @@ port=8099
 server="http://10.0.2.2:$port"
 link_host=unihub-launch.example
 
+. "$(dirname "${BASH_SOURCE[0]}")/type-address.sh"
+
 work="$(mktemp -d)"
 stub_pid=
 font_scale=
@@ -146,7 +148,7 @@ expect_running 'link declined'
 
 echo 'Connect by the typed address'
 tap_id "$package:id/server_input"
-adb shell input text "$server"
+type_address "$server"
 tap_id "$package:id/connect_button"
 wait_for_page
 expect_running 'connected'

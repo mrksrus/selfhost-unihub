@@ -387,6 +387,8 @@ interface Pairing {
   app: string; apk: string; server: string; origin: string; base: string; admin: { email: string; password: string };
   /** Runs a CommonJS script as the server's API user, with its database and upload settings; returns its output. */
   exec: (script: string, env: Record<string, string>) => string;
+  /** The server's latest log lines, nginx's requests included; missing for a server this script did not start. */
+  serverLog?: () => string;
 }
 
 // ---------------------------------------------------------------- files for other apps
@@ -507,8 +509,22 @@ async function runPairing(pairing: Pairing, run: string): Promise<Step[]> {
         steps.push({ name, ok: false, detail: message });
         log(`  FAIL ${name}: ${(error as Error).message}`);
       }
-      const shot = path.join(evidence, `${pairing.app}-app-${pairing.server}-server-${name.replace(/\W+/g, '-')}.png`);
+      const kept = path.join(evidence, `${pairing.app}-app-${pairing.server}-server-${name.replace(/\W+/g, '-')}`);
+      const shot = `${kept}.png`;
       try { shell('screencap -p /data/local/tmp/unihub-screen.png'); adb('pull', '/data/local/tmp/unihub-screen.png', shot); log(`       screen: ${shot}`); } catch { /* best effort */ }
+      // A page that cannot be shown says why in logcat, and its Reload names the damaged file it replaces.
+      const reload = find(/^Reload$/, /Button/)(screen());
+      if (reload) {
+        tap(reload);
+        const back = await waitFor('the page after Reload', nodes => nodes.length > 0 && !find(/^Reload$/)(nodes) && signedIn(nodes), 60_000).catch(() => false);
+        log(`       Reload ${back ? 'brought the page back' : 'did not bring the page back'}`);
+      }
+      // Reading the screen fills the log: the page's own lines of the whole buffer first, then the latest of all.
+      const logs: [string, () => string][] = [['logcat', () => `${adb('logcat', '-d', '-s', 'chromium')}\n--- all ---\n${adb('logcat', '-d', '-t', '3000')}`]];
+      if (pairing.serverLog) logs.push(['server', pairing.serverLog]);
+      for (const [what, read] of logs) {
+        try { fs.writeFileSync(`${kept}-${what}.txt`, read()); log(`       ${what}: ${kept}-${what}.txt`); } catch (failure) { log(`       ${what} not saved: ${(failure as Error).message.split('\n')[0]}`); }
+      }
       if (fatal) throw error;
       // A fresh start for the next step, still signed in.
       stopApp();
@@ -754,6 +770,12 @@ async function freshDatabase() {
   } finally { await connection.end(); }
 }
 
+/** The container's latest lines, errors included. */
+function serverLog(name: string, lines: number) {
+  const { stdout, stderr } = spawnSync('docker', ['logs', '--tail', String(lines), name], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  return `${stdout}\n--- stderr ---\n${stderr}`;
+}
+
 async function startServer(image: string, name: string) {
   await freshDatabase();
   docker('volume', 'create', `${name}-uploads`);
@@ -775,7 +797,7 @@ async function startServer(image: string, name: string) {
     if (healthy) return (await (await fetch('http://127.0.0.1/api/version')).json() as { server: string }).server;
     await sleep(2000);
   }
-  console.log(spawnSync('docker', ['logs', '--tail', '80', name], { encoding: 'utf8' }).stdout);
+  console.log(serverLog(name, 80));
   throw new Error(`${image} did not become healthy`);
 }
 function stopServer(name: string) {
@@ -857,7 +879,7 @@ if (localServer) {
       // As the image's API user, with the container's database settings and /app/uploads.
       const exec = (script: string, env: Record<string, string>) => execFileSync('docker', ['exec', '-i', '-u', '10001:10001', '-e', 'UNIHUB_API_ROOT=/app/api',
         ...Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]), name, 'node', '--input-type=commonjs'], { input: script, encoding: 'utf8', timeout: 120_000 });
-      rows.push({ app: pairing.app, server: pairing.server, steps: await runPairing({ ...pairing, origin: `http://127.0.0.1:${DEVICE_PORT}`, base: 'http://127.0.0.1', admin: ADMIN, exec }, run) });
+      rows.push({ app: pairing.app, server: pairing.server, steps: await runPairing({ ...pairing, origin: `http://127.0.0.1:${DEVICE_PORT}`, base: 'http://127.0.0.1', admin: ADMIN, exec, serverLog: () => serverLog(name, 3000) }, run) });
     } catch (error) {
       rows.push({ app: pairing.app, server: pairing.server, steps: [], error: (error as Error).message.split('\n')[0] });
       log(`  FAIL ${(error as Error).message}`);

@@ -1293,7 +1293,7 @@ jobs:
             for f in $files; do [ -f "tools/e2e/$f" ] || { echo "No $f in tools/e2e (part $PART)" >&2; exit 1; }; done
           fi
           [ -n "$files" ] || { echo "No files in part $PART" >&2; exit 1; }
-          tools/e2e/android.sh up --no-build
+          tools/e2e/android.sh up --no-build || { echo "::error::The app could not be installed on the emulator"; exit 1; }
           summary "### Android e2e (candidate debug app, Android 16, part $PART of 4)"
           run "$SUITE_LOGS/suite.1.log" $files; suite=$?
           summary "- suite: exit $suite ($(counts "$SUITE_LOGS/suite.1.log"))"
