@@ -19,6 +19,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   its parts. The sync line wraps in the sidebar too.
 - Search (Ctrl K) names a message's folder as Mail does ("Inbox",
   "Posteingang"), not by its stored name ("inbox").
+- Admin › Backups in German: a backup that did not run, or is off, for two
+  reasons gives both in German. Earlier runs keep their half-English message.
 
 ## 0.50.3 Calendar, contacts and backups, fixes
 
