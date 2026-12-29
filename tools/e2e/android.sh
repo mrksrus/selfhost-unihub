@@ -36,7 +36,12 @@ booted() { [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" 
 # Only the disposable test AVD is ever installed on, wiped or stopped: another
 # emulator on this port (someone else's work) is refused.
 ours() { [ "$(adb emu avd name 2>/dev/null | head -1 | tr -d '\r')" = "$AVD" ]; }
-require_ours() { ours || die "$SERIAL is not the test AVD $AVD; refusing to touch it"; }
+# A fresh emulator can drop its adb connection for a moment after it booted, or have no package service yet: at most two minutes each.
+online() {
+  timeout 120 "$SDK/platform-tools/adb" -s "$SERIAL" wait-for-device || true
+  for _ in $(seq 1 60); do adb shell pm path android >/dev/null 2>&1 && return 0; sleep 2; done
+}
+require_ours() { online; ours || die "$SERIAL is not the test AVD $AVD; refusing to touch it"; }
 
 build() {
   echo "e2e-android: building the debug app"
@@ -46,20 +51,25 @@ build() {
 install() {
   require_ours
   if [ "${1:-}" != --no-build ] || [ ! -f "$APK" ]; then build; fi
-  # A release build or another signer is replaced: this emulator only holds test data.
-  adb install -r "$APK" >/dev/null 2>&1 || { adb uninstall "$PACKAGE" >/dev/null 2>&1 || true; adb install "$APK" >/dev/null; }
-  connect
+  for _ in 1 2 3; do
+    # A release build or another signer is replaced: this emulator only holds test data.
+    if { adb install -r "$APK" >/dev/null 2>&1 || { adb uninstall "$PACKAGE" >/dev/null 2>&1; adb install "$APK" >/dev/null; }; } && connect; then return 0; fi
+    echo "e2e-android: installing and connecting the app failed; trying again" >&2
+    sleep 5; online
+  done
+  die "the app is not on the emulator"
 }
 
 connect() {
   require_ours
   # The app allows plain HTTP only for localhost; adb reverse maps the stack's port into the emulator.
-  adb reverse "tcp:$WEB_PORT" "tcp:$WEB_PORT" >/dev/null
-  adb shell am force-stop "$PACKAGE"
+  # Each step ends it when it fails (set -e does not hold inside install's condition).
+  adb reverse "tcp:$WEB_PORT" "tcp:$WEB_PORT" >/dev/null || return 1
+  adb shell am force-stop "$PACKAGE" || return 1
   local prefs="<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"origin\">http://127.0.0.1:$WEB_PORT</string></map>"
-  printf '%s' "$prefs" | adb shell "cat > /data/local/tmp/unihub-server.xml"
-  adb shell "run-as $PACKAGE mkdir -p shared_prefs && run-as $PACKAGE cp /data/local/tmp/unihub-server.xml shared_prefs/server.xml"
-  adb shell am start -n "$PACKAGE/.MainActivity" >/dev/null
+  printf '%s' "$prefs" | adb shell "cat > /data/local/tmp/unihub-server.xml" || return 1
+  adb shell "run-as $PACKAGE mkdir -p shared_prefs && run-as $PACKAGE cp /data/local/tmp/unihub-server.xml shared_prefs/server.xml" || return 1
+  adb shell am start -n "$PACKAGE/.MainActivity" >/dev/null || return 1
   echo "e2e-android: $SERIAL runs the app against http://127.0.0.1:$WEB_PORT"
 }
 
