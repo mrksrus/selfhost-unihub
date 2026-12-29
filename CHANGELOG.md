@@ -18,6 +18,10 @@ database upgrade.
   is such a personal one.
 - An event restored after its reminder was due sends that reminder only before
   the event starts, and it says how long that is from now.
+- When all dates of a repeating event from a calendar server move over a clock
+  change, every date keeps its hour, also the removed and the changed ones. A
+  weekly event moved to another weekday no longer loses its first date or brings
+  a removed one back.
 - An all-day event or task keeps its number of days when its dates or those of
   the whole series move around a clock change, also in time zones whose clocks
   change at midnight.

@@ -136,6 +136,43 @@ test('moving one occurrence of a series moves the series and its overrides', () 
   assert.equal(override!.startMs, Date.UTC(2026, 2, 16, 10));
 });
 
+test('a synced series moved for all dates over a clock change keeps every date at its time by the clock, each once, whatever the server writes', () => {
+  // Weekends at 09:00 from 13 March to 11 April 2027 (the clocks go forward on 28 March), two dates removed and two changed to 15:00.
+  const dates = [13, 14, 20, 21, 27, 28, 34, 35, 41, 42], removed = [21, 35], changed = [20, 34];
+  const text = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15);
+  const local = (day: number, hour: number, minute = 0) => text(Date.UTC(2027, 2, day, hour, minute));
+  const inZone = (zone: string, day: number, hour: number, minute = 0) => { const date = new Date(Date.UTC(2027, 2, day)); return zonedWallTimeToUtc({ year: 2027, month: date.getUTCMonth() + 1, day: date.getUTCDate(), hour, minute }, zone); };
+  const utc = (zone: string, day: number, hour: number) => `:${text(inZone(zone, day, hour))}Z`;
+  const named = (tzid: string) => (day: number, hour: number) => `;TZID=${tzid}:${local(day, hour)}`;
+  const windows = 'W. Europe Standard Time';
+  type Form = (day: number, hour: number) => string;
+  const shapes: [string, string, string[], Form, Form][] = [
+    ['CalDAV and Google', 'Europe/Berlin', BERLIN_TZ, named('Europe/Berlin'), named('Europe/Berlin')],
+    ['an Exchange zone name, single dates in UTC', 'Europe/Berlin', BERLIN_TZ.map(line => line.replace('Europe/Berlin', windows)), named(windows), (day, hour) => utc('Europe/Berlin', day, hour)],
+    ['a zone named but not described', 'Europe/Berlin', [], named('Europe/Berlin'), named('Europe/Berlin')],
+    ['no zone', 'Europe/Berlin', [], (day, hour) => `:${local(day, hour)}`, (day, hour) => `:${local(day, hour)}`],
+    ['UTC', 'UTC', [], (day, hour) => utc('UTC', day, hour), (day, hour) => utc('UTC', day, hour)],
+  ];
+  for (const [shape, zone, head, written, single] of shapes) {
+    // The end is the last date itself; where the times name no known zone, the evening of that day.
+    const series = calendar(...head, 'BEGIN:VEVENT', 'UID:w', 'SUMMARY:Duty', `DTSTART${written(13, 9)}`, `DTEND${written(13, 10)}`, `RRULE:FREQ=WEEKLY;BYDAY=SA,SU;UNTIL${utc(zone, 42, head.length || zone === 'UTC' ? 9 : 20).replace(':', '=')}`,
+      ...removed.map(day => `EXDATE${single(day, 9)}`), 'END:VEVENT',
+      ...changed.flatMap(day => ['BEGIN:VEVENT', 'UID:w', `RECURRENCE-ID${single(day, 9)}`, 'SUMMARY:Changed', `DTSTART${written(day, 15)}`, `DTEND${written(day, 16)}`, 'END:VEVENT']));
+    const range = { ...window, windowStartMs: Date.UTC(2027, 0, 1), windowEndMs: Date.UTC(2027, 11, 31) };
+    assert.equal(expandCalendarObject(series, range).occurrences.length, 8, shape);
+    // Saturday to Sunday onto the change and back, two weeks earlier and later at another time, and the time alone.
+    for (const [from, to, hour, minute] of [[27, 28, 9, 0], [28, 27, 9, 0], [34, 20, 10, 30], [14, 35, 8, 0], [28, 28, 11, 0]] as const) {
+      const [previousStartMs, startMs] = [inZone(zone, from, 9), inZone(zone, to, hour, minute)];
+      const moved = expandCalendarObject(updateEventIcs(series, { startMs, endMs: startMs + 3600000, allDay: false },
+        { recurrenceId: `${text(previousStartMs)}Z`, scope: 'series', previousStartMs, userTimeZone: 'Europe/Berlin' }), range).occurrences;
+      const at = (day: number) => inZone(zone, day + to - from, hour, minute);
+      assert.deepEqual(moved.map(date => [date.recurrenceId, date.title, new Date(date.startMs).toISOString(), date.endMs - date.startMs]).sort(),
+        dates.filter(day => !removed.includes(day)).map(day => [`${text(at(day))}Z`, changed.includes(day) ? 'Changed' : 'Duty', new Date(changed.includes(day) ? inZone(zone, day, 15) : at(day)).toISOString(), 3600000]).sort(),
+        `${shape}: ${from} to ${to}`);
+    }
+  }
+});
+
 test('created events round-trip through expansion', () => {
   const startMs = Date.UTC(2026, 4, 12, 10);
   const { uid, ics } = createEventIcs({ title: 'Review', description: 'Notes', location: null, startMs, endMs: startMs + 3600000, allDay: false, reminders: [10] },

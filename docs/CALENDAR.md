@@ -1238,7 +1238,11 @@ are then rebuilt from the server's answer, so the server stays the authority.
   This event writes an overridden occurrence or an `EXDATE`; all events edits
   the series. Changing a series' time creates new occurrences: the edited row
   (and its attendees) is gone, nothing more is written for its id, and the
-  response says `replaced: true` with `event: null`.
+  response says `replaced: true` with `event: null`. The series moves by the
+  clock of the zone its start is written in (its `VTIMEZONE`, a zone name, or
+  the account's zone where it names none), so over a clock change every date
+  keeps its hour. Removed, changed and extra dates, the rule's end and a daily
+  or weekly rule's weekdays move with it; a changed date keeps its own time.
 - **No calendar.** A synced event cannot be detached from its calendar
   (`calendar_id: null` is refused): without the calendar its later edits would
   stay local and be overwritten by the next sync. Move it or delete it instead.
@@ -1428,6 +1432,9 @@ a mail account wait until that account is reconnected.
   the next sync.
 - Changing the time of a whole synced series creates new occurrences; their
   ToDo status and subtasks start empty. A UniHub series keeps them.
+- The rule of a synced monthly or yearly series by weekday or day number stays
+  as it is when all its dates are moved to another day, and no longer fits
+  them. Change such a series in the calendar it comes from.
 - Events outside the window (365 days back, 730 days ahead) are not shown.
 - UniHub series offer no hourly rules, extra dates or "this and following";
   a deleted date restored from the bin comes back as a single event, not into

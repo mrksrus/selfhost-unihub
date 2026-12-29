@@ -274,6 +274,50 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
       }
     });
 
+    await t.test('a series moved for all dates over a clock change: the server and UniHub have every date at its hour, once', async () => {
+      const userId = crypto.randomUUID();
+      await connection.execute<ResultSetHeader>("INSERT INTO users (id, email, password_hash, timezone) VALUES (?, 'clock@example.test', 'synthetic-hash', 'Europe/Berlin')", [userId]);
+      const accountId = await insertCalDav(userId, 'clock@example.test', current);
+      const href = `${CALENDAR_HREF}duty.ics`;
+      // Saturdays from eight days before next year's change to summer time in Berlin, the first after it removed and the next changed.
+      const year = new Date().getUTCFullYear() + 1, sunday = 31 - new Date(Date.UTC(year, 2, 31)).getUTCDay();
+      const day = (offset: number, hour: number) => new Date(Date.UTC(year, 2, sunday + offset, hour));
+      const local = (offset: number, hour: number) => `;TZID=Europe/Berlin:${day(offset, hour).toISOString().replace(/[-:]/g, '').slice(0, 15)}`;
+      const vevent = (...lines: string[]) => ['BEGIN:VEVENT', 'UID:duty@example.test', 'DTSTAMP:20260101T000000Z', ...lines, 'END:VEVENT'];
+      remote.ctag = 'clock-1';
+      remote.objects.set(href, { etag: '"c1"', ics: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Example//Test//EN',
+        ...vevent('SUMMARY:Duty', `DTSTART${local(-8, 9)}`, `DTEND${local(-8, 10)}`, 'RRULE:FREQ=WEEKLY;BYDAY=SA;COUNT=5', `EXDATE${local(6, 9)}`),
+        ...vevent('SUMMARY:Duty swapped', `RECURRENCE-ID${local(13, 9)}`, `DTSTART${local(13, 15)}`, `DTEND${local(13, 16)}`), 'END:VCALENDAR'].join('\r\n') });
+      const put = caldav.putCalendarObject;
+      caldav.putCalendarObject = async ({ ics }) => { remote.objects.set(href, { etag: '"c2"', ics }); remote.ctag = 'clock-2'; return { etag: '"c2"' }; };
+      try {
+        await calendarSync.syncCalendarAccount(accountId, { userId });
+        const shown = async () => (await connection.execute<RowDataPacket[]>('SELECT id, title, start_time FROM calendar_events WHERE user_id = ? AND title LIKE \'Duty%\' ORDER BY start_time', [userId]))[0];
+        const at = (offset: number, hour: number) => day(offset, hour).toISOString();
+        const before = await shown();
+        assert.deepEqual(before.map(row => new Date(row.start_time).toISOString()), [at(-8, 8), at(-1, 8), at(13, 13), at(20, 7)]);
+        // The Saturday before the change, to the Sunday of the change.
+        const routes = require('../dist/src/routes/calendar') as typeof import('../src/routes/calendar');
+        const answer: FixtureValue = await routes['PUT /api/calendar/events/:id']({ url: `/api/calendar/events/${before[1].id}`, headers: { host: 'localhost' } } as FixtureValue, userId,
+          { start_time: at(0, 7), end_time: at(0, 8), scope: 'series' });
+        assert.equal(answer.error, undefined, String(answer.error));
+        const moved = [['Duty', at(-7, 8)], ['Duty', at(0, 7)], ['Duty swapped', at(13, 13)], ['Duty', at(21, 7)]];
+        assert.deepEqual((await shown()).map(row => [row.title, new Date(row.start_time).toISOString()]), moved);
+        // The server's copy read anew says the same.
+        const { ics } = remote.objects.get(href);
+        assert.match(ics, new RegExp(`EXDATE${local(7, 9)}`));
+        assert.match(ics, new RegExp(`RECURRENCE-ID${local(14, 9)}`));
+        remote.objects.set(href, { etag: '"c3"', ics });
+        remote.ctag = 'clock-3';
+        await calendarSync.syncCalendarAccount(accountId, { userId });
+        assert.deepEqual((await shown()).map(row => [row.title, new Date(row.start_time).toISOString()]), moved);
+      } finally {
+        caldav.putCalendarObject = put;
+        remote.objects.delete(href);
+        remote.ctag = 'clock-4';
+      }
+    });
+
     await t.test('an event with attendees on the server is not changed from UniHub; one with only an organiser or an email reminder\'s attendee is', async () => {
       const userId = crypto.randomUUID();
       await connection.execute<ResultSetHeader>('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)', [userId, 'meeting@example.test', 'synthetic-hash']);

@@ -25,6 +25,7 @@ const MAX_OCCURRENCES_PER_SERIES = 1000;
 const MAX_RECURRENCE_STEPS = 20000;
 const MAX_REMINDERS = 5;
 const PRODID = '-//UniHub//Calendar//EN';
+const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 function zoneFormatter(timeZone: string) {
@@ -63,11 +64,22 @@ function zonedWallTimeToUtc({ year, month, day, hour = 0, minute = 0, second = 0
   return guess;
 }
 
-// A time moved as its clock in the zone shows it: by the edited date's move, measured on that date (the anchor), so a date on the other side of a clock change keeps its hour.
-function shiftInZone(ms: number, deltaMs: number, anchorMs: number, timeZone: string) {
-  const wall = new Date(ms + zoneOffsetMs(ms, timeZone) + deltaMs + zoneOffsetMs(anchorMs + deltaMs, timeZone) - zoneOffsetMs(anchorMs, timeZone));
-  return zonedWallTimeToUtc({ year: wall.getUTCFullYear(), month: wall.getUTCMonth() + 1, day: wall.getUTCDate(), hour: wall.getUTCHours(), minute: wall.getUTCMinutes(), second: wall.getUTCSeconds() }, timeZone);
+// A zone by its IANA name, or one an object brings with it (VTIMEZONE).
+type Zone = string | InstanceType<typeof ICAL.Timezone>;
+/** A moment as the zone's clock shows it, counted as UTC counts it. */
+function wallClock(ms: number, zone: Zone) {
+  if (typeof zone === 'string') return ms + zoneOffsetMs(ms, zone);
+  const { year, month, day, hour, minute, second } = utcTime(ms).convertToZone(zone);
+  return Date.UTC(year, month - 1, day, hour, minute, second);
 }
+function fromWallClock(wall: number, zone: Zone) {
+  const date = new Date(wall);
+  const fields = { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate(), hour: date.getUTCHours(), minute: date.getUTCMinutes(), second: date.getUTCSeconds() };
+  return typeof zone === 'string' ? zonedWallTimeToUtc(fields, zone) : ICAL.Time.fromData({ ...fields, isDate: false }, zone).toUnixTime() * 1000;
+}
+// A time moved as its clock in the zone shows it: by the edited date's move, measured on that date (the anchor), so a date on the other side of a clock change keeps its hour.
+const shiftInZone = (ms: number, deltaMs: number, anchorMs: number, zone: Zone) => deltaMs === 0 ? ms
+  : fromWallClock(wallClock(ms, zone) + wallClock(anchorMs + deltaMs, zone) - wallClock(anchorMs, zone), zone);
 
 // A date's first moment in a zone: midnight, or an hour later where that night's clock change skips it.
 function dayStart(date: WallTime, timeZone: string) {
@@ -114,14 +126,17 @@ function parseIcs(ics: unknown) {
   return root;
 }
 
-// Times with a known zone convert directly. A TZID without a VTIMEZONE is used
-// when it is an IANA name; otherwise floating times use the user's zone.
+// The zone a time is written in: UTC or the object's own VTIMEZONE; a TZID
+// without one when it is an IANA name; otherwise (floating, a date) the user's.
+function zoneOf(time: Time, userTimeZone: string): Zone {
+  if (!time.isDate && time.zone?.tzid && time.zone.tzid !== 'floating') return time.zone;
+  return !time.isDate && isValidTimeZone(time.timezone) ? time.timezone : userTimeZone;
+}
+
 function icalTimeToMillis(time: Time, userTimeZone: string) {
   if (time.isDate) return dayStart(time, userTimeZone);
-  const tzid = time.zone?.tzid;
-  if (tzid && tzid !== 'floating') return time.toUnixTime() * 1000;
-  const named = isValidTimeZone(time.timezone) ? time.timezone : userTimeZone;
-  return zonedWallTimeToUtc(time, named);
+  const zone = zoneOf(time, userTimeZone);
+  return typeof zone === 'string' ? zonedWallTimeToUtc(time, zone) : time.toUnixTime() * 1000;
 }
 
 function recurrenceKey(time: Time | null, userTimeZone: string) {
@@ -323,8 +338,9 @@ function allDayIn(startMs: number, endMs: number, from: string, to: string) {
   return { startMs: icalTimeToMillis(start, to), endMs: icalTimeToMillis(end, to) };
 }
 
-// Write a time in the zone the server copy used, so a recurring series keeps
-// following its own DST rules; otherwise write UTC.
+// Write a time in the zone the server copy used, or without one as it had it
+// (read as the user's), so a recurring series keeps following its own DST
+// rules; otherwise write UTC.
 function setTimeProperty(vevent: Component, name: string, ms: number, { allDayValue, template, userTimeZone, tzid: zone }: TimeOptions) {
   vevent.removeAllProperties(name);
   if (allDayValue) {
@@ -340,11 +356,12 @@ function setTimeProperty(vevent: Component, name: string, ms: number, { allDayVa
     const f = utcToZonedFields(ms, tzid);
     property.setValue(ICAL.Time.fromData({ ...f, isDate: false }));
     property.setParameter('tzid', tzid);
+  } else if (userTimeZone && !tzid && template && !template.isDate && template.zone?.tzid === 'floating') {
+    property.setValue(ICAL.Time.fromData({ ...utcToZonedFields(ms, userTimeZone), isDate: false }));
   } else {
     property.setValue(utcTime(ms));
   }
   vevent.addProperty(property);
-  void userTimeZone;
 }
 
 function setText(vevent: Component, name: string, value: unknown) {
@@ -447,19 +464,25 @@ function addTimeProperty(vevent: Component, name: string, time: Time | { value: 
 
 // Excluded and modified occurrences are identified by their original time, so
 // they move with the series; otherwise they would no longer match anything.
-function shiftSeriesExceptions(root: Component, master: Component, deltaMs: number, userTimeZone: string, move: (ms: number) => number) {
+// Of a synced series its extra dates and what its rule names move too: the end,
+// and the weekdays with the day its week starts on. (The page sends a UniHub
+// series its new rule itself.) `days`: how many days later the first date is.
+// shortcut: a monthly or yearly rule by weekday or day number stays as it is and no longer fits a start moved by days, until the server refuses such a move or asks for the rule.
+function shiftSeriesDates(root: Component, master: Component, days: number, userTimeZone: string, move: (ms: number) => number, synced: boolean) {
+  const moved = (time: Time) => {
+    if (!(time instanceof ICAL.Time)) return time;
+    if (time.isDate) {
+      const copy = time.clone();
+      copy.adjust(days, 0, 0, 0);
+      return copy;
+    }
+    const scratch = new ICAL.Component('vevent');
+    setTimeProperty(scratch, 'x-time', move(icalTimeToMillis(time, userTimeZone)), { template: time, userTimeZone });
+    return (scratch.getFirstPropertyValue('x-time') as Time);
+  };
   const shift = (component: Component, name: string) => {
     for (const property of component.getAllProperties(name)) {
-      const values = property.getValues().map((time: Time) => {
-        if (time.isDate) {
-          const copy = time.clone();
-          copy.adjust(Math.round(deltaMs / 86400000), 0, 0, 0);
-          return copy;
-        }
-        const scratch = new ICAL.Component('vevent');
-        setTimeProperty(scratch, 'x-time', move(icalTimeToMillis(time, userTimeZone)), { template: time, userTimeZone });
-        return (scratch.getFirstPropertyValue('x-time') as Time);
-      });
+      const values = property.getValues().map(moved);
       if (property.isMultiValue) property.setValues(values);
       else property.setValue(values[0]);
     }
@@ -468,6 +491,18 @@ function shiftSeriesExceptions(root: Component, master: Component, deltaMs: numb
   for (const vevent of root.getAllSubcomponents('vevent')) {
     if (vevent !== master && vevent.hasProperty('recurrence-id')) shift(vevent, 'recurrence-id');
   }
+  if (!synced) return;
+  shift(master, 'rdate');
+  const rule = master.getFirstPropertyValue('rrule') as InstanceType<typeof ICAL.Recur> | null;
+  if (!rule) return;
+  const turned = (weekday: number) => ((weekday + days) % 7 + 7) % 7;
+  const byDay = (rule.parts.BYDAY ?? []) as string[];
+  if (['DAILY', 'WEEKLY'].includes(rule.freq) && byDay.length && byDay.every(day => WEEKDAYS.includes(day))) {
+    rule.parts.BYDAY = byDay.map(day => WEEKDAYS[turned(WEEKDAYS.indexOf(day))]);
+    rule.wkst = turned(rule.wkst - 1) + 1;
+  }
+  if (rule.until) rule.until = moved(rule.until as Time);
+  master.updatePropertyWithValue('rrule', rule);
 }
 
 // Edit an existing server copy in place so properties UniHub does not show
@@ -500,18 +535,23 @@ function updateEventIcs(ics: unknown, fields: Fields, { recurrenceId = '', scope
     let next = fields;
     if (recurring && fields.startMs !== undefined && Number.isFinite(previousStartMs)) {
       // Moving one occurrence of a series by N minutes moves the whole series.
-      let delta = fields.startMs - previousStartMs!;
-      // UniHub's own series (tzid) moves by the clock of its zone; a synced one by the same instant, as before.
-      const move = (ms: number) => tzid ? shiftInZone(ms, delta, previousStartMs!, tzid) : ms + delta;
+      const delta = fields.startMs - previousStartMs!;
+      // Every date moves by the clock its rule repeats in: UniHub's own series (tzid) by its zone's, a synced one by its DTSTART's.
+      const zone = tzid ?? zoneOf(start, userTimeZone);
+      const move = (ms: number) => shiftInZone(ms, delta, previousStartMs!, zone);
       const first = icalTimeToMillis(start, userTimeZone);
+      let days: number;
       if (fields.allDay) {
         // Dates, not hours: a day around a clock change has 23 or 25 of them, and may begin at 01:00.
         const range = allDayRange(fields.startMs, fields.endMs!, userTimeZone);
-        const days = daysBetween(dateInZone(previousStartMs!, userTimeZone), range.start);
-        delta = days * 86400000;
+        days = daysBetween(dateInZone(previousStartMs!, userTimeZone), range.start);
         next = { ...fields, startMs: daysAfter(first, days, userTimeZone), endMs: daysAfter(first, days + daysBetween(range.start, range.end), userTimeZone) };
-      } else next = { ...fields, startMs: move(first), endMs: move(first) + fields.endMs! - fields.startMs };
-      if (delta && !!fields.allDay === !!start.isDate) shiftSeriesExceptions(root, master, delta, userTimeZone, move);
+      } else {
+        const dayOf = (ms: number) => Math.floor(wallClock(ms, zone) / 86400000);
+        days = dayOf(move(first)) - dayOf(first);
+        next = { ...fields, startMs: move(first), endMs: move(first) + fields.endMs! - fields.startMs };
+      }
+      if (delta && !!fields.allDay === !!start.isDate) shiftSeriesDates(root, master, days, userTimeZone, move, !tzid);
     }
     applyFields(target, next, { template: { start, end }, userTimeZone, tzid });
     return root.toString();
