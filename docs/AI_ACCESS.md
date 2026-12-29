@@ -147,7 +147,8 @@ the state of what the person can tick in ToDo (`todo` opens it again) and give i
 to someone; an event of a calendar that ToDo does not show is refused
 (`AI_NOT_A_TASK`), and so is a new task with a date in such a calendar. Without a
 calendar a new task goes to the person's default task list and a new event to their
-default calendar, or where the page would start one when that takes nothing. A task without a date
+default calendar, or where the page would start one when that takes nothing. A new task with a date reminds at its start, as one made in
+ToDo; no tool sets other reminders. A task without a date
 gets one with a start and an end sent together.
 
 ### Files and recordings

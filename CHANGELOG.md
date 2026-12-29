@@ -29,6 +29,8 @@ your email. No database upgrade.
   draft or a message that answers nothing.
 - An event that an AI app adds without naming a calendar goes to your default
   calendar, no longer to your default task list.
+- A task with a date that an AI app adds reminds you at its start, like one you
+  make in ToDo.
 
 ## 0.50.0 AI access: files and recordings
 

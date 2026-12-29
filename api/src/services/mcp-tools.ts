@@ -381,8 +381,8 @@ const TOOLS: Tool[] = [
       const chosen = (await listCalendars(caller.userId)).find(entry => (args.calendar_id !== undefined ? entry.id === args.calendar_id : args.is_task ? entry.default_for_tasks : entry.default_for_events));
       if (!chosen) throw notFound('CALENDAR_NOT_FOUND', 'Calendar not found');
       if (args.is_task && dated) assertDatedTask(chosen);
-      // As ToDo stores a task: is_todo_only says that it has no date.
-      const body: Json = { calendar_id: chosen.id, ...pick(args, ['title', 'start_time', 'end_time', 'all_day', 'description', 'location']), ...(args.is_task && !dated ? { is_todo_only: true } : {}) };
+      // As ToDo stores a task: is_todo_only says that it has no date, and one with a date reminds at its start.
+      const body: Json = { calendar_id: chosen.id, ...pick(args, ['title', 'start_time', 'end_time', 'all_day', 'description', 'location']), ...(!args.is_task ? {} : dated ? { reminders: [0] } : { is_todo_only: true }) };
       if (guests) {
         await assertCanSend();
         const key = JSON.stringify([caller.userId, body, args.guests, !!args.online_meeting]);

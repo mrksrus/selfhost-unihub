@@ -817,7 +817,7 @@ process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t'))
   const dated = (args: Record<string, unknown> = {}) => tool(mine, 'calendar_create_item', { title: 'Water', is_task: true, start_time: at(1), end_time: at(1.1), ...args });
   for (const [args, list] of [[{ calendar_id: garden }, garden], [{ calendar_id: groupList.id }, groupList.id], [{}, blairEvent.calendar_id]] as const) {
     const { event: created } = await dated(args);
-    assert.deepEqual([created?.is_todo_only, created?.calendar_id, created?.start_time.slice(0, 19)], [false, list, at(1).slice(0, 19)], JSON.stringify(args));
+    assert.deepEqual([created?.is_todo_only, created?.calendar_id, created?.start_time.slice(0, 19), created?.reminders], [false, list, at(1).slice(0, 19), [0]], JSON.stringify(args));
   }
   assert.equal((await dated({ calendar_id: appointments })).refused, 'AI_NOT_A_TASK');
   // An event without a calendar goes where a new one starts on the page: the default calendar, or UniHub's choice once that takes nothing.
