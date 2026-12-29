@@ -6,6 +6,14 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.2 Mail, fixes
+
+No database upgrade.
+
+- A message that arrives just while you open Mail, or after you starred, read or
+  moved another one, is in the list at once. Until now the folder could count it
+  as unread while the list did not show it for minutes.
+
 ## 0.50.1 AI access, fixes
 
 Fixes for AI apps connected to UniHub, most of them about files attached to

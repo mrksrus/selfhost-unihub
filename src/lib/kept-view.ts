@@ -186,9 +186,9 @@ export function useKeptView() {
           if (!entry) { kept.set(id, { module: record.module, at: 0, size: 0 }); continue; }
           // A list that answered meanwhile is newer.
           if (client.getQueryData(entry.key) !== undefined) continue;
-          client.setQueryData(entry.key, entry.data, { updatedAt: entry.at });
-          // Stale, so every shown list refreshes at once.
-          void client.invalidateQueries({ queryKey: entry.key, exact: true, refetchType: 'none' });
+          // Stale, so every shown list refreshes at once. Not setQueryData: a request on its way that is given up would go back to the kept list as a fresh one.
+          client.getQueryCache().build(client, client.defaultQueryOptions({ queryKey: entry.key }))
+            .setState({ data: entry.data, dataUpdatedAt: entry.at, dataUpdateCount: 1, status: 'success', isInvalidated: true });
         }
       };
       // The open page's lists within the start screen's wait; the rest once the start is over.

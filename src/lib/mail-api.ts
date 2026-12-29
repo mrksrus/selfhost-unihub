@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import type { Query, QueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api-error';
 import { api } from '@/lib/api';
 import { signInProvider } from '@/lib/sign-in-api';
@@ -289,15 +289,24 @@ const MAIL_COUNT_ROOTS = new Set(['mail-unread-counts', 'dashboard-unread-mail',
  * folders changed, the folder list.
  */
 export function invalidateChangedMail(client: QueryClient, accounts: ReadonlySet<string>, folders: boolean) {
-  return client.invalidateQueries({ predicate: query => {
+  const predicate = (query: Query) => {
     const [root, account] = query.queryKey;
     if (MAIL_COUNT_ROOTS.has(String(root))) return true;
     if (folders && root === mailQueryKeys.folders[0]) return true;
     // The peek's key and the open conversation's carry no account, so they follow every change.
     if (root === 'mail-email' || root === 'mail-thread') return true;
     return root === mailQueryKeys.all[0] && (accounts.has('*') || account === 'all' || accounts.has(String(account)));
-  } });
+  };
+  // A first request on its way is not sent again, and its answer can be from before the change: asked again once it is there.
+  for (const query of client.getQueryCache().findAll({ predicate, fetchStatus: 'fetching' })) {
+    if (query.state.data !== undefined || askedAgain.has(query)) continue;
+    askedAgain.add(query);
+    const again = () => { askedAgain.delete(query); void client.invalidateQueries({ queryKey: query.queryKey, exact: true }); };
+    void query.fetch().then(again, again);
+  }
+  return client.invalidateQueries({ predicate });
 }
+const askedAgain = new WeakSet<Query>();
 
 export interface MailListFilters {
   account: string | null;
@@ -349,7 +358,7 @@ export function showRequestedFlagInMailLists(client: QueryClient, ids: string[],
   // Only list-shaped entries are patched (message lists and conversation
   // lists, whose rows are their latest messages); anything else under the
   // prefix is left alone.
-  client.setQueriesData<MailListResponse | MailThreadListResponse>({ queryKey: mailQueryKeys.all }, current => {
+  const patched = (current: unknown) => {
     if (isMessageList(current)) return { ...current, emails: current.emails.map(email => selectedIds.has(email.id) ? { ...email, ...patch } : email) };
     if (isThreadList(current)) return { ...current, threads: current.threads.map(thread => {
       const { is_read } = patch;
@@ -361,8 +370,18 @@ export function showRequestedFlagInMailLists(client: QueryClient, ids: string[],
         ...(latest ? { latest: { ...thread.latest, ...patch }, ...(patch.is_starred === undefined ? {} : { is_starred: patch.is_starred }) } : {}),
         ...(messages ? { messages, unread_count: messages.filter(message => !message.is_read).length } : {}) };
     }) };
-    return current;
-  });
+    return null;
+  };
+  for (const query of client.getQueryCache().findAll({ queryKey: mailQueryKeys.all })) {
+    const data = patched(query.state.data);
+    if (data) writeList(client, query.queryKey, data);
+  }
+}
+/** Writes a requested change into a cached list. Such a write counts as an answer, so a list that is due to be asked again is marked again. */
+function writeList(client: QueryClient, key: readonly unknown[], data: object) {
+  const due = client.getQueryState(key)?.isInvalidated;
+  client.setQueryData(key, data);
+  if (due) void client.invalidateQueries({ queryKey: key, exact: true, refetchType: 'none' });
 }
 const isMessageList = (data: unknown): data is MailListResponse => Array.isArray((data as MailListResponse | undefined)?.emails);
 const isThreadList = (data: unknown): data is MailThreadListResponse => Array.isArray((data as MailThreadListResponse | undefined)?.threads);
@@ -413,7 +432,7 @@ export function showRequestedMoveInMailCaches(client: QueryClient, moved: MovedE
       previous.push([query.queryKey, current]);
       const threads = keepRows ? current.threads.map(thread => ids.has(thread.latest.id) ? { ...thread, latest: { ...thread.latest, folder: target } } : thread)
         : current.threads.filter(thread => !ids.has(thread.latest.id));
-      client.setQueryData<MailThreadListResponse>(query.queryKey, { ...current, threads });
+      writeList(client, query.queryKey, { ...current, threads });
       continue;
     }
     if (!isMessageList(current) || !current.emails.some(email => ids.has(email.id))) continue;
@@ -421,7 +440,7 @@ export function showRequestedMoveInMailCaches(client: QueryClient, moved: MovedE
     const emails = keepRows ? current.emails.map(email => ids.has(email.id) ? { ...email, folder: target } : email)
       : current.emails.filter(email => !ids.has(email.id));
     const removed = current.emails.length - emails.length;
-    client.setQueryData<MailListResponse>(query.queryKey, {
+    writeList(client, query.queryKey, {
       ...current, emails,
       ...(current.pagination?.total != null && removed ? { pagination: { ...current.pagination, total: Math.max(0, current.pagination.total - removed) } } : {}),
     });
@@ -432,7 +451,7 @@ export function showRequestedMoveInMailCaches(client: QueryClient, moved: MovedE
   ]);
   adjustMailUnreadCounts(client, counts);
   return () => {
-    for (const [key, data] of previous) client.setQueryData(key, restoreList(data, reconcile));
+    for (const [key, data] of previous) writeList(client, key, restoreList(data, reconcile));
     adjustMailUnreadCounts(client, counts.map(change => ({ ...change, delta: -change.delta })));
   };
 }
@@ -461,7 +480,7 @@ export function showRequestedSnoozeInMailCaches(client: QueryClient, ids: Readon
       const rows = current.threads.flatMap((item, index) => ids.has(item.latest.id) ? [{ index, item }] : []);
       if (!rows.length) continue;
       removed.push({ key: query.queryKey, threads: true, rows });
-      client.setQueryData<MailThreadListResponse>(query.queryKey, { ...current, threads: current.threads.filter(thread => !ids.has(thread.latest.id)) });
+      writeList(client, query.queryKey, { ...current, threads: current.threads.filter(thread => !ids.has(thread.latest.id)) });
       continue;
     }
     if (!isMessageList(current)) continue;
@@ -469,7 +488,7 @@ export function showRequestedSnoozeInMailCaches(client: QueryClient, ids: Readon
     if (!rows.length) continue;
     removed.push({ key: query.queryKey, threads: false, rows });
     const emails = current.emails.filter(email => !ids.has(email.id));
-    client.setQueryData<MailListResponse>(query.queryKey, { ...current, emails,
+    writeList(client, query.queryKey, { ...current, emails,
       ...(current.pagination?.total != null ? { pagination: { ...current.pagination, total: Math.max(0, current.pagination.total - rows.length) } } : {}) });
   }
   return () => {
@@ -488,8 +507,8 @@ export function showRequestedSnoozeInMailCaches(client: QueryClient, ids: Readon
         added++;
       }
       if (!added) continue;
-      if (threads && isThreadList(data)) client.setQueryData<MailThreadListResponse>(key, { ...data, threads: list as MailThreadSummary[] });
-      else if (isMessageList(data)) client.setQueryData<MailListResponse>(key, { ...data, emails: list as Email[],
+      if (threads && isThreadList(data)) writeList(client, key, { ...data, threads: list as MailThreadSummary[] });
+      else if (isMessageList(data)) writeList(client, key, { ...data, emails: list as Email[],
         ...(data.pagination?.total != null ? { pagination: { ...data.pagination, total: data.pagination.total + added } } : {}) });
     }
   };
@@ -509,9 +528,9 @@ export function markRequestedSnoozeInMailCaches(client: QueryClient, ids: Readon
     return { ...email, snoozed_until: until };
   };
   const apply = (key: readonly unknown[], data: MailListResponse | MailThreadListResponse | undefined, change: (email: Email) => Email) => {
-    if (isThreadList(data)) client.setQueryData<MailThreadListResponse>(key, { ...data,
+    if (isThreadList(data)) writeList(client, key, { ...data,
       threads: data.threads.map(thread => ({ ...thread, latest: change(thread.latest as unknown as Email) as unknown as MailListRow })) });
-    else if (isMessageList(data)) client.setQueryData<MailListResponse>(key, { ...data, emails: data.emails.map(change) });
+    else if (isMessageList(data)) writeList(client, key, { ...data, emails: data.emails.map(change) });
   };
   for (const query of client.getQueryCache().findAll({ queryKey: mailQueryKeys.all })) {
     const data = query.state.data as MailListResponse | MailThreadListResponse | undefined;

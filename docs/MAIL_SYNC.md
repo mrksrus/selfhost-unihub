@@ -545,7 +545,9 @@ previous polling applies: sync status every 3 seconds while a job is active and
 30 seconds otherwise, writebacks every 3/15 seconds, lists every 60 seconds.
 Reconnects back off exponentially (2 seconds up to 5 minutes, with jitter); a
 reconnect refetches status, writebacks and lists once, because events sent
-while disconnected are not replayed. A hidden tab keeps its stream but defers
+while disconnected are not replayed. The first connection refetches the lists and
+counts the page asked for before it, and an event that finds a first request still
+on its way has it asked again once it is answered. A hidden tab keeps its stream but defers
 refetches until it is visible again.
 
 ## IMAP Folder Strategy

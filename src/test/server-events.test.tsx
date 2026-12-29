@@ -9,7 +9,7 @@ import { useServerEventsConnected } from '@/hooks/use-server-events';
 import { useMailSyncJobs, type MailSyncJob } from '@/hooks/use-mail-sync-jobs';
 import { useMailList } from '@/hooks/use-mail-queries';
 import { setOfflineMode } from '@/lib/offline';
-import { mailQueryKeys, type MailAccount } from '@/lib/mail-api';
+import { mailQueryKeys, showRequestedFlagInMailLists, type MailAccount } from '@/lib/mail-api';
 
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
@@ -102,9 +102,9 @@ describe('live status stream', () => {
   it('refreshes only the lists of the changed account plus counts', async () => {
     const queries = [['emails', 'a', 'inbox', 1, '', false], ['emails', 'b', 'inbox', 1, '', false], ['emails', 'all', 'inbox', 1, '', false],
       ['mail-unread-counts', 'a'], ['mail-folders'], ['contacts']];
-    for (const key of queries) client.setQueryData(key, { emails: [] });
     renderHook(() => useQueryClient(), { wrapper });
     await emit('ready');
+    for (const key of queries) client.setQueryData(key, { emails: [] });
     await emit('mail.changed', { accountId: 'a', reason: 'import' });
     const stale = queries.filter(key => client.getQueryState(key)?.isInvalidated).map(key => key.slice(0, 2).join(':'));
     expect(stale).toEqual(['emails:a', 'emails:all', 'mail-unread-counts:a']);
@@ -113,9 +113,9 @@ describe('live status stream', () => {
   it('refreshes calendar queries and the mail account calendar section after a calendar change', async () => {
     const queries = [['calendar-events', 'x'], ['calendar-accounts'], ['calendar-calendars'], ['upcoming-events'], ['mail-calendar', 'm1'],
       ['calendar-provider-calendars', 'c1'], ['emails', 'a', 'inbox', 1, '', false]];
-    for (const key of queries) client.setQueryData(key, []);
     renderHook(() => useQueryClient(), { wrapper });
     await emit('ready');
+    for (const key of queries) client.setQueryData(key, []);
     const stale = () => queries.filter(key => client.getQueryState(key)?.isInvalidated).map(key => String(key[0]));
     // A sync that changed no event refreshes only the account status.
     await emit('calendar.changed', { accountId: 'c1', reason: 'status' });
@@ -127,9 +127,9 @@ describe('live status stream', () => {
 
   it('refreshes the shared books, their bins and personal contact details after a books hint, nothing else', async () => {
     const queries = [['address-books', 'list'], ['address-books', 'book', 'b1', 'contacts'], ['bin', 'book', 'b1'], ['contacts', 'detail', 'c1'], ['contacts'], ['emails', 'a']];
-    for (const key of queries) client.setQueryData(key, []);
     renderHook(() => useQueryClient(), { wrapper });
     await emit('ready');
+    for (const key of queries) client.setQueryData(key, []);
     await emit('contacts.books', {});
     const stale = queries.filter(key => client.getQueryState(key)?.isInvalidated).map(key => key.join(':'));
     expect(stale).toEqual(['address-books:list', 'address-books:book:b1:contacts', 'bin:book:b1', 'contacts:detail:c1']);
@@ -259,11 +259,11 @@ describe('polling fallback', () => {
       : { data: { emails: [], pagination: { total: 0, limit: 50, offset: 0, page: 1, totalPages: 1 } } });
     const listRequests = () => vi.mocked(api.get).mock.calls.filter(([path]) => String(path).startsWith('/mail/emails?')).length;
     // Opening Mail is the list's query starting to be used again.
-    const view = renderHook(({ shown }) => useMailList(filters, shown), { wrapper, initialProps: { shown: true } });
+    const view = renderHook(({ shown }) => useMailList(filters, shown), { wrapper, initialProps: { shown: false } });
     const show = async (shown: boolean) => { view.rerender({ shown }); await tick(); };
-    await tick();
-    await show(false);
     await emit('ready');
+    await show(true);
+    await show(false);
     await tick(61_000);
     await show(true);
     expect(listRequests()).toBe(1);
@@ -276,5 +276,49 @@ describe('polling fallback', () => {
     await tick(61_000);
     await show(true);
     expect(listRequests()).toBe(3);
+  });
+
+  describe('a message that arrives while Mail opens', () => {
+    const filters = { account: 'all', folder: 'inbox', page: 1, search: '', unreadOnly: false };
+    const page = (...ids: string[]) => ({ data: { emails: ids.map(id => ({ id, is_read: false })), pagination: { total: null, limit: 50, offset: 0, page: 1, totalPages: null } } });
+    const open = () => renderHook(({ shown }) => useMailList(filters, shown), { wrapper, initialProps: { shown: true } });
+    const shows = (view: ReturnType<typeof open>) => view.result.current.data?.emails.map(email => email.id);
+
+    it('is listed when the first answer was read before it, however the change was told', async () => {
+      let answer = (_value: unknown) => {};
+      vi.mocked(api.get).mockImplementationOnce(() => new Promise(resolve => { answer = resolve as typeof answer; })).mockResolvedValue(page('new'));
+      const view = open();
+      await emit('ready');
+      await emit('mail.changed', { accountId: 'account', reason: 'import' });
+      await tick(2000);
+      await act(async () => answer(page()));
+      await tick();
+      expect(shows(view)).toEqual(['new']);
+      expect(api.get).toHaveBeenCalledTimes(2);
+    });
+
+    it('is listed when it came between the answer and the stream', async () => {
+      vi.mocked(api.get).mockResolvedValueOnce(page()).mockResolvedValue(page('new'));
+      const view = open();
+      await tick();
+      expect(shows(view)).toEqual([]);
+      await emit('ready');
+      await tick();
+      expect(shows(view)).toEqual(['new']);
+    });
+
+    it('is listed when another list was changed by hand before this one is opened', async () => {
+      vi.mocked(api.get).mockResolvedValueOnce(page('old')).mockResolvedValue(page('new', 'old'));
+      const view = renderHook(({ shown }) => useMailList(filters, shown), { wrapper, initialProps: { shown: false } });
+      await emit('ready');
+      view.rerender({ shown: true });
+      await tick();
+      view.rerender({ shown: false });
+      await emit('mail.changed', { accountId: 'account', reason: 'import' });
+      showRequestedFlagInMailLists(client, ['elsewhere'], { is_read: true });
+      view.rerender({ shown: true });
+      await tick();
+      expect(shows(view)).toEqual(['new', 'old']);
+    });
   });
 });
