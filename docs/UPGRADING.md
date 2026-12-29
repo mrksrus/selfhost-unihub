@@ -5,6 +5,14 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.50.4 Screens and apps, fixes
+
+No database upgrade. On an iPhone, install the new app from the release's files
+([iPhone app](IOS.md)); the app of 0.49.6 goes on working. What changed is in the
+[changelog](../CHANGELOG.md#0504-screens-and-apps-fixes). The Android app window is now
+0.50.4 back to 0.50.1; the 0.50.0 app leaves it. The minimum app stays 0.39.2
+([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.50.3 Calendar, contacts and backups, fixes
 
 No database upgrade and nothing to do. What changed is in the
