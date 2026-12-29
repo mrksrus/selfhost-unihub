@@ -10,6 +10,7 @@ import { db } from '../state';
 import { ApiError, conflict, notFound } from '../http/errors';
 import { withTransaction } from './transactions';
 import { alreadyBack, putInBin, parsePayload, lockBinOwner } from './bin';
+import { keptCalendarMark } from './built-in-names';
 import { UID_EXACT, overlayStateOf, insertOverlays, applyOverlaysToLiveRows, overlayKeyProblem } from './calendar-overlays';
 import { fencedWrite, fenceTaskLocks, calendarAdmission } from './calendar-move-state';
 import { itemKey } from './task-order';
@@ -76,7 +77,7 @@ const EVENT_COLUMNS = ['id', 'user_id', 'calendar_id', 'title', 'description', '
   'reminders', 'todo_status', 'is_todo_only', 'done_at', 'created_at', 'source_email_id', 'source_email_json', 'order_key', 'uid', 'assignee_id', 'assigned_by'] as const;
 const SUBTASK_COLUMNS = ['id', 'event_id', 'user_id', 'title', 'is_done', 'position', 'created_at', 'updated_at', 'created_by', 'assignee_id', 'assigned_by', 'in_progress', 'due_date'] as const;
 const ATTENDEE_COLUMNS = ['id', 'user_id', 'event_id', 'email', 'display_name', 'response_status', 'is_organizer', 'optional_attendee', 'comment', 'created_at', 'updated_at'] as const;
-const CALENDAR_COLUMNS = ['id', 'user_id', 'account_id', 'name', 'color', 'is_visible', 'auto_todo_enabled', 'read_only', 'is_primary', 'created_at', 'uid'] as const;
+const CALENDAR_COLUMNS = ['id', 'user_id', 'account_id', 'name', 'external_id', 'color', 'is_visible', 'auto_todo_enabled', 'read_only', 'is_primary', 'created_at', 'uid'] as const;
 const TIME_COLUMNS = new Set(['start_time', 'end_time', 'done_at', 'created_at', 'updated_at']);
 const JSON_COLUMNS = new Set(['reminders', 'source_email_json']);
 const ID_PATTERN = /^[0-9a-f-]{36}$/i;
@@ -402,6 +403,7 @@ async function restoreCalendar(cx: SqlExecutor, userId: string, payload: Calenda
   const [[uidTaken]] = await cx.execute<RowDataPacket[]>('SELECT id FROM calendar_calendars WHERE user_id = ? AND uid = ? LIMIT 1', [userId, own]);
   await insertRows(cx, 'calendar_calendars', CALENDAR_COLUMNS, [{
     ...calendar, id, user_id: userId, account_id: accountId, uid: uidTaken ? id : own, is_primary: 0, read_only: 0, name: String(calendar.name ?? '').slice(0, 255) || 'Restored list',
+    external_id: keptCalendarMark(calendar.external_id, id),
   }]);
   // Its own settings back, each as the registry checks it; one the
   // registry or a policy no longer takes stays at its default.

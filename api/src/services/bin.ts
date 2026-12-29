@@ -14,7 +14,7 @@ import type { Activity } from './activity';
 import { msg, s, trMaybe } from '../i18n';
 import type { Msg } from '../i18n';
 import { currentLanguage } from '../i18n/language';
-import { calendarName } from './built-in-names';
+import { calendarName, BUILT_IN_CALENDAR_LIKE } from './built-in-names';
 
 // The bin (0.28, D13, P-31): what a person deletes in UniHub that has no
 // trash of its own at a provider. Contacts, events and tasks (also those of a
@@ -382,7 +382,7 @@ async function listBin(userId: string, moduleInput?: unknown, beforeInput?: unkn
   // The calendar UniHub named reads in the reader's language (built-in-names.ts), as the entry's title and as where an entry came from.
   const lang = await currentLanguage();
   const from = rows.filter(row => row.origin === 'Default' && row.calendar_id).map(row => String(row.calendar_id));
-  const [named] = from.length ? await db.execute<RowDataPacket[]>(`SELECT id FROM calendar_calendars WHERE external_id = 'local-default' AND id IN (${placeholders(from)})`, from) : [[]];
+  const [named] = from.length ? await db.execute<RowDataPacket[]>(`SELECT id FROM calendar_calendars WHERE external_id LIKE ${BUILT_IN_CALENDAR_LIKE} AND id IN (${placeholders(from)})`, from) : [[]];
   const builtIn = new Set(named.map(row => String(row.id)));
   const items: BinItem[] = rows.map(row => ({
     id: row.id, module: row.module, item_type: row.item_type, title: row.item_type === 'calendar' ? calendarName(lang, { name: row.title, external_id: row.mark }) : row.title, reason: row.reason, group_id: row.group_id,

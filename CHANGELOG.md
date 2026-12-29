@@ -25,6 +25,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   locks ("Whole app", "Mail, Contacts") instead of its stored value.
 - Contacts in German: a refused date ("Geburtstag ist kein echtes Datum"), a
   missing custom label and too many values name the field in German.
+- The calendar UniHub made, **Default** ("Standard"), still reads in each
+  reader's language after it comes back from the bin or is handed over, until
+  somebody renames it. One that came back or changed hands before this version
+  stays "Default".
 
 ## 0.50.3 Calendar, contacts and backups, fixes
 

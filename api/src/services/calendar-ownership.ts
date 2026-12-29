@@ -19,7 +19,7 @@ import { moveCalendarSettings } from './settings';
 import { hintCalendarReach, peopleReaching, summary } from './calendar-shares';
 import { msg, s } from '../i18n';
 import { currentLanguage } from '../i18n/language';
-import { calendarName } from './built-in-names';
+import { calendarName, KEPT_CALENDAR_MARK_SQL } from './built-in-names';
 
 // A calendar's change of owner (F4): an offer the recipient accepts or
 // declines, a group manager's hand-over at once, and an administrator's
@@ -88,7 +88,7 @@ async function handOver(cx: SqlExecutor, row: Row, to: string | null, actorId: s
   const [moving] = await cx.execute<RowDataPacket[]>('SELECT 1 FROM calendar_event_moves WHERE source_calendar_id = ? OR target_calendar_id = ? LIMIT 1', [row.id, row.id]);
   if (moving.length) throw movePending();
   const from = row.userId;
-  await cx.execute(`UPDATE calendar_calendars SET user_id = ?, account_id = ?, external_id = NULL, group_id = NULL, is_primary = FALSE, offer_to = NULL, offer_by = NULL
+  await cx.execute(`UPDATE calendar_calendars SET user_id = ?, account_id = ?, external_id = ${KEPT_CALENDAR_MARK_SQL}, group_id = NULL, is_primary = FALSE, offer_to = NULL, offer_by = NULL
     WHERE id = ?`, [to, accountId, row.id]);
   if (from) {
     // A person's own row wins over the event's, so their own reminders are kept.

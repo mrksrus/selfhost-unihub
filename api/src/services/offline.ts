@@ -24,6 +24,7 @@ import { attachMoveState } from './calendar-move-state';
 import { atLeast, calendarsWithAccess, presentReached, viewsOfCalendars } from './calendar-shares';
 import { attachAssignees } from './task-assign';
 import { inCalendarColours, seriesKeySql } from './calendar';
+import { BUILT_IN_CALENDAR_LIKE } from './built-in-names';
 import { smimeDetail } from './smime-open';
 import { currentLanguage } from '../i18n/language';
 import type { Lang } from '../i18n';
@@ -181,7 +182,7 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string, l
   // An own calendar in the person's own colour where they have one (calendar-providers.ts).
   const ownViews = await viewsOfCalendars(userId, data.calendars.map(row => String(row.id)), connection);
   // The calendar UniHub named reads in the reader's language; its external id (a provider's address on other calendars) stays out of the copy.
-  const [marked] = data.calendars.length ? await connection.execute<RowDataPacket[]>("SELECT id FROM calendar_calendars WHERE user_id = ? AND external_id = 'local-default'", [userId]) : [[]];
+  const [marked] = data.calendars.length ? await connection.execute<RowDataPacket[]>(`SELECT id FROM calendar_calendars WHERE user_id = ? AND external_id LIKE ${BUILT_IN_CALENDAR_LIKE}`, [userId]) : [[]];
   const builtIn = new Set(marked.map(row => String(row.id)));
   const snapshot = { version: 1, userId, savedAt: new Date().toISOString(), modules: moduleStates,
     pages: await getUserPages(userId, connection),
