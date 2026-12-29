@@ -21,6 +21,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   "Posteingang"), not by its stored name ("inbox").
 - Admin › Backups in German: a backup that did not run, or is off, for two
   reasons gives both in German. Earlier runs keep their half-English message.
+- Admin › Security › Events names what a changed **App lock required** rule
+  locks ("Whole app", "Mail, Contacts") instead of its stored value.
 
 ## 0.50.3 Calendar, contacts and backups, fixes
 

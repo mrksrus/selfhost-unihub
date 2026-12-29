@@ -203,7 +203,11 @@ const valueLabel = (value: unknown, key?: RowKey): string => Array.isArray(value
   : (key && VALUE_LABELS_BY_KEY[key]?.[String(value)]) ?? (value === null ? t('No minimum') : typeof value === 'number' ? days(value) : VALUE_LABELS[String(value)] ?? String(value));
 const requiredLabel = (areas: readonly AppLockArea[]) => areas.includes('app') ? t('Whole app') : areas.length ? areas.map(area => AREA_LABELS[area as keyof typeof AREA_LABELS]).join(', ') : t('Not required');
 /** A rule and a value of it as this page names them, for the security log; what the page does not know stays as stored. */
-export const policyWords = (key: string, value: unknown) => ({ key: labelOf(key as RowKey), value: valueLabel(value, key as RowKey) });
+export const policyWords = (key: string, value: unknown) => ({
+  key: labelOf(key as RowKey),
+  // The log keeps the app lock's areas, a list, as its items joined by commas.
+  value: valueLabel(key === 'app_lock.required' && typeof value === 'string' ? value.split(',') : value, key as RowKey),
+});
 /** Equal values, lists included (the app lock's required areas are a list). */
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 

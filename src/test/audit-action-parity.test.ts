@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { auditActionLabel } from '@/lib/admin-api';
+import { policyWords } from '@/components/organisation/PolicyEditor';
 
 describe('the security log\'s words', () => {
   it('every action the server records has a sentence on the page', async () => {
@@ -13,5 +14,11 @@ describe('the security log\'s words', () => {
     const cleared = { key: 'modules.calendar', from: 'forbidden', to: null };
     expect(auditActionLabel({ action: 'admin.policy_changed', details: { ...cleared, target: 'group-1' } })).toBe('Removed a policy for a group: modules.calendar');
     expect(auditActionLabel({ action: 'admin.policy_changed', details: { ...cleared, to: 'allowed' } })).toBe('Changed a policy: modules.calendar to allowed');
+  });
+
+  it('a changed app lock rule names what must be locked, not the stored list', () => {
+    const changed = (to: string) => auditActionLabel({ action: 'admin.policy_changed', details: { key: 'app_lock.required', from: null, to } }, policyWords);
+    expect(changed('app')).toBe('Changed a policy: App lock required to Whole app');
+    expect(changed('mail,contacts')).toBe('Changed a policy: App lock required to Mail, Contacts');
   });
 });
