@@ -438,6 +438,19 @@ test('a quoted recipient name with a comma stays one address from draft to SMTP'
   assert.equal(multiline.status, 400);
 });
 
+test('a draft whose file cannot be read is not sent, and the answer names the file', async (t) => {
+  const { routes, state } = await createDraftRouteHarness(t, { sendEmail: async () => assert.fail('nothing is sent') });
+  const headers = { host: 'localhost' };
+  const { draft } = await routes['POST /api/mail/drafts']({ url: '/api/mail/drafts', headers } as FixtureValue, 'user-1',
+    { account_id: 'account-1', to: 'reader@example.test', subject: 'Ready', body: 'Hello', isHtml: false, attachments: [{ filename: 'plan.pdf', contentType: 'application/pdf', dataBase64: 'QQ==' }] });
+  const { id } = draft as FixtureValue;
+  for (const attachment of state.attachments.values()) await fs.rm(attachment.storage_path);
+  const answer = await routes['POST /api/mail/drafts/:id/send']({ url: `/api/mail/drafts/${id}/send`, headers } as FixtureValue, 'user-1', {});
+  assert.equal(answer.status, 400);
+  assert.deepEqual((answer.error as FixtureValue).values, ['plan.pdf']);
+  assert.ok(state.emails.has(id), 'the draft stays');
+});
+
 test('a plain-text draft with an attachment is sent as text', async (t) => {
   let real: ReturnType<typeof loadRealSendEmail>;
   const { routes } = await createDraftRouteHarness(t, {

@@ -167,11 +167,14 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string, l
   // The lists offline show snoozed messages as the user's lists do online.
   const keepSnoozed = modules.get('mail') ? await keepsSnoozedInLists(userId, connection) : false;
   // A locked message's only file is its own ciphertext, as in the reader online.
-  const emails = data.emails.map(row => ({ ...presentMailFiling(row), to_addresses: parseRecipients(row.to_addresses),
-    cc_addresses: parseRecipients(row.cc_addresses), bcc_addresses: parseRecipients(row.bcc_addresses),
-    is_read: !!row.is_read, is_starred: !!row.is_starred, is_draft: false, has_attachments: !!row.has_attachments && row.smime_encryption !== 'locked',
-    smime_detail: smimeDetail(row.smime_detail), attachments: row.smime_encryption === 'locked' ? []
-      : filesNotShown(attachmentsByEmail.get(row.id) || [], row.body_html).map(({ content_id: _shown, ...file }) => file) }));
+  const emails = data.emails.map(row => {
+    const attachments = row.smime_encryption === 'locked' ? []
+      : filesNotShown(attachmentsByEmail.get(row.id) || [], row.body_html).map(({ content_id: _shown, ...file }) => file);
+    return { ...presentMailFiling(row), to_addresses: parseRecipients(row.to_addresses),
+      cc_addresses: parseRecipients(row.cc_addresses), bcc_addresses: parseRecipients(row.bcc_addresses),
+      is_read: !!row.is_read, is_starred: !!row.is_starred, is_draft: false, has_attachments: attachments.length > 0,
+      smime_detail: smimeDetail(row.smime_detail), attachments };
+  });
   // Company and the shared books the person sees now: a revoked book is gone from the next copy.
   const shared = modules.get('contacts') ? await offlineBooks(connection, userId) : { books: [], directory: [] };
   const local = new Set<unknown>(data.calendarAccounts.filter(row => row.provider === 'local').map(row => row.id));

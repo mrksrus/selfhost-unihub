@@ -24,7 +24,7 @@ Eine E-Mail fasst bis zu 20 Dateien, jede bis 15 MB und alle zusammen bis 25 MB.
 2. Tippe auf eine Datei, um sie anzusehen.
 3. Tippe auf **Herunterladen**, um sie zu behalten. In der Android-App tippst du auf **Speichern**, oder auf **Öffnen mit…** für eine andere App.
 
-Auf dem Telefon zeigen diese Schaltflächen nur Symbole. Eine Datei, die UniHub nicht anzeigen kann, wird beim Antippen heruntergeladen. In der Liste zeigt eine Büroklammer, dass eine E-Mail Dateien hat.
+Auf dem Telefon zeigen diese Schaltflächen nur Symbole. Eine Datei, die UniHub nicht anzeigen kann, wird beim Antippen heruntergeladen. In der Liste zeigt eine Büroklammer, dass eine E-Mail Dateien hat. Bilder im Text zählen nicht. Eine ältere E-Mail, die nur solche Bilder hat, verliert ihre Büroklammer, sobald du sie öffnest.
 
 ### Wenn es nicht klappt
 

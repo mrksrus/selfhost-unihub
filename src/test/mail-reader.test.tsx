@@ -48,6 +48,19 @@ describe('mail reader requests', () => {
     expect(callbacks.onMarkRead).not.toHaveBeenCalled();
     expect(callbacks.onError).not.toHaveBeenCalled();
   });
+  it('opens another mail program\'s draft in the composer only once its content is here and readable', async () => {
+    const opened = async (fields: Partial<Email>) => {
+      vi.spyOn(api, 'get').mockResolvedValue({ data: { email: { ...email('d'), folder: 'drafts', is_read: true, ...fields } } });
+      const { result } = renderHook(() => useMailReader());
+      const callbacks = actions();
+      await act(async () => { await result.current.loadEmail('d', callbacks); });
+      return [callbacks.onDraft.mock.calls.length, result.current.selectedEmail?.id];
+    };
+    expect(await opened({ import_complete: true })).toEqual([1, undefined]);
+    expect(await opened({ import_complete: false, content_state: 'queued' })).toEqual([0, 'd']);
+    expect(await opened({ import_complete: true, smime_encryption: 'locked' })).toEqual([0, 'd']);
+  });
+
   it('opens unread offline content without attempting a mark-read write', async () => {
     setOfflineMode(true);
     vi.spyOn(api, 'get').mockResolvedValue({ data: { email: email('offline') } });

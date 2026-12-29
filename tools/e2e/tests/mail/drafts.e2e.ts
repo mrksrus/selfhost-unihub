@@ -1,8 +1,9 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { fixtures, outside, people, runId } from '../support/env.ts';
-import { storedDrafts } from '../support/api.ts';
-import { attachedFile, attachFiles, composeDialog, messageBody, onlyOn, openCompose, openFolder, removeAttachment, typeAtStart } from '../support/ui.ts';
+import { addMailAccount, emailsWithSubject, ok, pageApi, storedDrafts } from '../support/api.ts';
+import { createProviderFolder, createProviderMailbox, deliveredWithSubject, imapMessages, moveProviderMessage, receive, sendMail, waitForImap } from '../support/mail.ts';
+import { attachedFile, attachFiles, composeDialog, messageBody, onlyOn, openCompose, openFolder, removeAttachment, syncNow, typeAtStart, waitForRow } from '../support/ui.ts';
 
 const PDF = `${fixtures.pdf.name}:${fixtures.pdf.size}`;
 const JPG = `${fixtures.jpg.name}:${fixtures.jpg.size}`;
@@ -111,4 +112,58 @@ test('Discard on a reopened draft keeps the draft as it was saved', { session: '
   await expect(messageBody(screen)).toContainText('Words that were saved.');
   await expect(messageBody(screen)).not.toContainText('Changed');
   await expect(attachedFile(screen, fixtures.pdf.name)).toBeVisible();
+});
+
+// A draft another mail program left on the mail server: changed or sent here it becomes UniHub's own, with its file, and
+// the original goes to the server's Trash. Discard puts back what it held, and a sync brings no second copy of either.
+test('a draft another mail program wrote can be finished and sent, or discarded', { session: 'admin', timeout: 300_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop', 'phone');
+  const id = runId();
+  const mailbox = `drafts-${id}@mail.test`;
+  const [finished, discarded] = [`Begun elsewhere ${id}`, `Left elsewhere ${id}`];
+  await createProviderMailbox(mailbox);
+  for (const folder of ['Trash', 'Drafts']) await createProviderFolder(mailbox, folder);
+  for (const subject of [finished, discarded]) {
+    await sendMail({ from: mailbox, to: [mailbox], subject, text: 'Written elsewhere.', attachments: [{ filename: 'plan.txt', content: 'Synthetic plan' }] });
+    await waitForImap(mailbox, subject);
+    await moveProviderMessage(mailbox, subject, 'Drafts');
+  }
+  await app.open('/mail');
+  const account = await addMailAccount(browser, mailbox);
+  try {
+    const open = async (subject: string) => {
+      await openFolder(app, screen, browser, 'Drafts');
+      await (await waitForRow(screen, subject, mailbox)).tap();
+      await expect(composeDialog(screen)).toBeVisible();
+      await expect(attachedFile(screen, 'plan.txt')).toBeVisible();
+    };
+    await open(finished);
+    await screen.getByLabel('To', { exact: true }).fill(outside.sam);
+    await typeAtStart(screen, 'Finished here. ');
+    await screen.getByRole('button', 'Send', { exact: true, visible: true }).tap();
+    await expect(composeDialog(screen)).toBeHidden({ timeout: 30_000 });
+    const arrived = await receive(outside.sam, finished);
+    expect(arrived.text).toMatch(/Finished here\.\s+Written elsewhere\./);
+    expect(arrived.attachments.map((part) => part.filename)).toEqual(['plan.txt']);
+
+    await open(discarded);
+    await typeAtStart(screen, 'Not wanted. ');
+    await expect.poll(async () => (await storedDrafts(browser, discarded)).map((draft) => /Not wanted/.test(draft.body_text ?? '')), { timeout: 30_000 }).toEqual([true]);
+    await typeAtStart(screen, 'Nor this. ');
+    await screen.getByRole('button', 'Close', { visible: true }).first().tap();
+    await screen.getByRole('alertdialog').getByRole('button', 'Discard').tap();
+    await expect(composeDialog(screen)).toBeHidden({ timeout: 30_000 });
+
+    for (const subject of [finished, discarded]) {
+      expect(await waitForImap(mailbox, subject, () => true, { folder: 'Trash', timeout: 90_000 }), `${subject} in Trash at the mail server`).not.toBeNull();
+      expect(await imapMessages(mailbox, subject, 'Drafts')).toHaveLength(0);
+    }
+    await syncNow(screen, mailbox);
+    expect(await emailsWithSubject(browser, 'drafts', finished)).toHaveLength(0);
+    const left = await storedDrafts(browser, discarded);
+    expect(left.map((draft) => [draft.body_text?.trim(), draft.attachments])).toEqual([['Written elsewhere.', ['plan.txt:14']]]);
+    expect(await deliveredWithSubject(outside.sam, finished), 'sent once').toHaveLength(1);
+  } finally {
+    ok(await pageApi(browser, 'DELETE', `/api/mail/accounts/${account.id}?purge=true&disconnect=true&confirm_purge=${encodeURIComponent(mailbox)}`), 'remove the added account');
+  }
 });

@@ -124,8 +124,9 @@ async function assertDraftEditable(userId: string, draftId: string) {
 
 /**
  * Sends one of the user's drafts by hand. It reserves the draft first (its
- * schedule, if any, is replaced; refused while another send of it runs), so
- * no schedule, edit or delete can overlap the send. A repeat of the same
+ * schedule, if any, stands back, and is there again when the send is refused;
+ * refused while another send of it runs), so no schedule, edit or delete can
+ * overlap the send. A repeat of the same
  * request (same key) is answered by sendOnce. `send` is the draft sender (tests replace it).
  */
 async function sendDraftNow(userId: string, draftId: string, clientKey: string | undefined, replyTo: unknown,
@@ -134,7 +135,9 @@ async function sendDraftNow(userId: string, draftId: string, clientKey: string |
   await releaseStoppedSend(userId, draftId);
   return trackDraftSend(async () => {
     const reservationKey = clientKey ?? `send-now-${crypto.randomUUID()}`;
+    let schedule: { client_key: string; send_at: Date } | null = null;
     const reserved = await withTransaction(async connection => {
+      schedule = null;
       const locked = await lockDraftForSend(connection, userId, draftId);
       // Gone: a repeat after it was sent gets the first result from its key.
       if (!locked) return false;
@@ -142,6 +145,7 @@ async function sendDraftNow(userId: string, draftId: string, clientKey: string |
         if (locked.send.origin === 'send_now' && clientKey && locked.send.client_key === clientKey) return false;
         throw inProgress();
       }
+      if (locked.send?.status === 'scheduled') schedule = locked.send;
       await connection.execute(`INSERT INTO mail_scheduled_sends (id, user_id, email_id, mail_account_id, send_at, status, origin, client_key, attempts)
         SELECT ?, user_id, id, mail_account_id, UTC_TIMESTAMP(), 'sending', 'send_now', ?, 1 FROM emails WHERE id = ? AND user_id = ? AND is_draft = TRUE
         ON DUPLICATE KEY UPDATE send_at = VALUES(send_at), status = 'sending', origin = 'send_now', client_key = VALUES(client_key),
@@ -149,20 +153,23 @@ async function sendDraftNow(userId: string, draftId: string, clientKey: string |
       return true;
     });
     const mine = "WHERE email_id = ? AND user_id = ? AND origin = 'send_now' AND client_key = ?";
-    const settleMine = (sql: string, values: string[] = []) => reserved ? db.execute(`${sql} ${mine}`, [...values, draftId, userId, reservationKey])
+    const settleMine = (sql: string, values: (string | Date)[] = []) => reserved ? db.execute(`${sql} ${mine}`, [...values, draftId, userId, reservationKey])
       .catch((error: unknown) => log.warn('mail', 'could not settle the reservation of a draft sent by hand', { user_id: userId }, error)) : undefined;
+    // Refused before it left: the draft is free again, or waits for its schedule as before (whose own key sent nothing yet).
+    const release = () => schedule
+      ? settleMine("UPDATE mail_scheduled_sends SET status = 'scheduled', origin = 'schedule', attempts = 0, client_key = ?, send_at = ?", [schedule.client_key, schedule.send_at])
+      : settleMine('DELETE FROM mail_scheduled_sends');
     let result: Record<string, unknown>;
     try {
       result = await sendOnce({ userId, clientKey, request: { draftId, replyTo } }, () => send(userId, draftId, replyTo));
     } catch (error) {
       const code = (error as ApiError)?.code;
       if (code === 'SEND_OUTCOME_UNKNOWN') await settleMine("UPDATE mail_scheduled_sends SET status = 'unknown', last_error = ?", [UNKNOWN_TEXT]);
-      else if (code !== 'SEND_IN_PROGRESS') await settleMine('DELETE FROM mail_scheduled_sends');
+      else if (code !== 'SEND_IN_PROGRESS') await release();
       throw error;
     }
-    // Refused before it left: the draft is free again. Sent: the draft took
-    // its reservation with it; one that could not be removed keeps a 'sent' mark.
-    if (result.error) await settleMine('DELETE FROM mail_scheduled_sends');
+    // Sent: the draft took its reservation with it; one that could not be removed keeps a 'sent' mark.
+    if (result.error) await release();
     else {
       await settleMine("UPDATE mail_scheduled_sends SET status = 'sent', last_error = NULL");
       // Another device's Drafts list drops the sent draft only when told.

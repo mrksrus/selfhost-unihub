@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { invalidateMailQueries, type Email } from '@/lib/mail-api';
 import { cancelMailSchedule, scheduleMailDraft } from '@/lib/mail-essentials-api';
+import { answered } from '@/lib/api-error';
 import { sendDraft } from '@/lib/mail-compose-api';
 import { formatWhen } from '@/lib/mail-times';
 import { t } from '@/i18n';
@@ -24,7 +25,8 @@ export function useMailSchedule() {
       await work();
       void invalidateMailQueries(queryClient);
     } catch (error) {
-      toast({ title: failure, description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast({ title: answered(error) ? failure : t('No answer from UniHub yet'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      void invalidateMailQueries(queryClient);
     } finally {
       setBusy(current => { const next = new Set(current); next.delete(email.id); return next; });
     }

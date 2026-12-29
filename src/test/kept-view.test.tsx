@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryObserver, type QueryKey } from '@tanstack/react-query';
 import { IDBFactory } from 'fake-indexeddb';
 import { SessionScopeContext, type SessionScope } from '@/lib/session-scope';
 import { clearOfflineData, keptLease, readKept, setOfflineAccount } from '@/lib/offline';
@@ -101,6 +101,20 @@ describe('the kept view', () => {
     expect(next.client.getQueryData(SEARCH)).toBeUndefined();
     expect(next.client.getQueryData(CONTACTS)).toEqual(contacts);
     expect(next.hook.result.current).toBe(true);
+  });
+
+  it('brings a list its page is asking for, and one given up before the answer is asked for again', async () => {
+    await keepLists();
+    const next = startSession();
+    const ask = vi.fn(() => new Promise<never>(() => {}));
+    const inbox = new QueryObserver(next.client, { queryKey: INBOX, staleTime: Infinity, queryFn: ({ signal }) => { void signal; return ask(); } });
+    // The page leaves the view before its answer and comes back: the accounts were not known yet.
+    const leave = inbox.subscribe(() => {});
+    await waitFor(() => expect(inbox.getCurrentResult().data).toEqual({ emails: [{ id: 'one', subject: 'Kept' }] }));
+    leave();
+    inbox.subscribe(() => {});
+    expect(ask).toHaveBeenCalledTimes(2);
+    inbox.destroy();
   });
 
   it('opens nothing for another person, without this person\'s start answer, or with another key', async () => {

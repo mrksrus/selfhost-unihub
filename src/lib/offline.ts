@@ -499,7 +499,7 @@ export function resolveOfflineEndpoint(snapshot: OfflineSnapshot, endpoint: stri
   }
   if(/^\/mail\/emails\/[^/]+$/.test(path)) {
     const email=snapshot.emails.find(row=>row.id===decodeURIComponent(path.split('/').pop()!));
-    return email ? {data:{email:presentMail(email)}} : {error:t('This message is not in your offline snapshot.'),status:404};
+    return email ? {data:{email:presentMail(email)}} : {error:t('This message is not in your offline snapshot.'),status:503};
   }
   if(path === '/mail/folders') {
     const rows=mailRows(snapshot,params);

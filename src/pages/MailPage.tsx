@@ -120,8 +120,7 @@ const MailPage = () => {
     supersedeRefresh();
     const row = rows.current.find(email => email.id === emailId);
     return loadEmail(emailId, {
-      // The detail does not carry a draft's schedule; the list row does.
-      onDraft: draft => openDraft({ ...draft, scheduled_send_at: row?.scheduled_send_at ?? null, scheduled_send_status: row?.scheduled_send_status ?? null }),
+      onDraft: openDraft,
       reconcileEmail: captureMailFlagReconciler(queryClient),
       ...(readOnOpen ? {
         onMarkRead: (email: Email) => requestFlag(email, 'read', true),
