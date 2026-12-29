@@ -220,7 +220,10 @@ for it. A run that a stopped process left running is recorded as failed, and
 its partial file removed, when the next worker owner starts. A run is stopped
 after 12 hours. A failed or interrupted scheduled run is tried again an hour
 after it ended, up to three times before the next day's time, and the page
-names that moment as the next run. Back up now runs one at once and changes
+names that moment as the next run. Each UTC day whose time has come has one
+daily backup: a retry, or a run made up for after a start, counts for the day
+whose time it belongs to, also after midnight UTC and when the time is changed
+in between (`system_settings` `instance_backup_day`). Back up now runs one at once and changes
 nothing about the retries.
 
 **The bell** tells every administrator "No backup for more than two days" while

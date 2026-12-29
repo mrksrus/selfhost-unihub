@@ -15,6 +15,8 @@ database upgrade.
   over several days on its first day only, as Month does.
 - **Empty bin** beside a search says that it empties the whole bin, not only what
   the search found.
+- A daily backup that failed and succeeded only after midnight UTC no longer
+  takes the place of the next day's backup.
 
 ## 0.50.1 AI access, fixes
 

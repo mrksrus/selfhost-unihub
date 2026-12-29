@@ -37,7 +37,7 @@ A key that comes from the server's environment is not shown here; keep a copy of
 - Not in a backup: Sync-mode mail that the provider still holds, unless **Include synced mail** is on; `JWT_SECRET`; the backup key itself; people's exports; old personal backups; the app log.
 - After the first run of the installation, UniHub makes a key of 32 random bytes and stores it encrypted with `ENCRYPTION_KEY`. With `INSTANCE_BACKUP_KEY` or `INSTANCE_BACKUP_KEY_FILE` set, **Show the key…** and **Replace the key…** are not offered.
 - After **Replace the key…**, earlier files are marked "Needs the earlier key".
-- A daily run that fails or is interrupted is tried again an hour later, up to three times before the next day's run.
+- A daily run that fails or is interrupted is tried again an hour later, up to three times before the next day's run. Such a run after midnight still counts for the day before.
 - **Download…** asks for your password and is recorded in the security log. An interrupted download can be resumed for an hour.
 - **Change schedule…** switches the daily run on or off and sets its time (UTC) and how many are kept (1 to 1000). `INSTANCE_BACKUP_TIME` and `INSTANCE_BACKUP_KEEP` replace the defaults only until values are saved on the page.
 
