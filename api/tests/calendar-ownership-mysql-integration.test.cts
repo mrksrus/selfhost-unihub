@@ -138,7 +138,18 @@ test('calendar ownership: offers, a manager\'s hand-over, the administrator\'s h
   assert.deepEqual(await refused(alex, 'POST', hand(blairDefault), { to: ids.manager, now: true }),
     [404, 'CALENDAR_NOT_FOUND'], 'a calendar not shared with him');
   assert.deepEqual(await refused(alex, 'POST', hand(rota.id), { to: ids.stranger, now: true }), [403, 'CALENDAR_FORBIDDEN'], 'only to a member of Support');
+  // Two events of Blair's lie in the bin meanwhile, one of them repeating.
+  const toBin = async (title: string, body: object, scope = '') => (await call(blair, 'DELETE', ev((await call(blair, 'POST', '/api/calendar/events', { title, start_time: tomorrow.toISOString(),
+    end_time: new Date(tomorrow.getTime() + 1800000).toISOString(), calendar_id: rota.id, ...body })).event.id, scope))).bin_item_ids[0];
+  const [oneInBin, seriesInBin] = [await toBin('Binned once', { reminders: [20] }), await toBin('Binned daily', { reminders: [30], repeat: { freq: 'DAILY', count: 2 }, time_zone: 'UTC' }, '?scope=series')];
   assert.deepEqual(await call(alex, 'POST', hand(rota.id), { to: ids.manager, now: true }), { offer: null });
+  // Back from the bin, their reminders are still Blair's, also on dates made later, and Alex, the owner now, has none of them.
+  const [once, first] = [await call(alex, 'POST', `/api/bin/${oneInBin}/restore`, {}), await call(blair, 'POST', `/api/bin/${seriesInBin}/restore`, {})].map(answer => answer.restored[0].item_id);
+  await call(alex, 'PUT', ev(first), { repeat: { freq: 'DAILY', count: 3 }, time_zone: 'UTC' });
+  const remindersFor = async (client: Client, id: string) => (await call(client, 'GET', ev(id))).event.reminders ?? [];
+  const daysOf = (await rows("SELECT id FROM calendar_events WHERE title = 'Binned daily' ORDER BY start_time")).map(found => String(found.id));
+  for (const [id, minutes] of [[once, 20], ...daysOf.map(id => [id, 30])] as [string, number][]) assert.deepEqual([await remindersFor(blair, id), await remindersFor(alex, id)], [[minutes], []]);
+  assert.equal(daysOf.length, 3);
   assert.deepEqual([await owners(rota.id), await grants(rota.id)], [[ids.manager], [[ids.member, 'edit'], [groups.support, 'read']]]);
   assert.ok(await row("SELECT 1 FROM audit_log WHERE action = 'calendar.handed_over' AND actor_id = ? AND target_user_id = ?", [ids.manager, ids.member]));
   assert.ok((await notices(ids.member)).includes('Calendar handed over: Rota now belongs to Alex Manager'));

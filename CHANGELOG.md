@@ -52,6 +52,11 @@ get lost in rare cases, and two gaps in the phone apps. No database upgrade.
   instead of refusing every save and **Send**. Nothing is sent before that notice.
 - When the answer to the first save of a new email is lost on the way, the next
   save goes to the same draft instead of making a second one.
+- Taking the repeat off an event no longer loses the reminders other people had
+  set for all its dates: the date that stays keeps them.
+- An event that was in the bin while its calendar got another owner comes back
+  with the former owner's reminders for the former owner. The new owner no longer
+  gets them.
 
 ## 0.50.3 Calendar, contacts and backups, fixes
 

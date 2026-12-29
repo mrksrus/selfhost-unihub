@@ -366,6 +366,30 @@ async function restoreLocalEvent(cx: SqlExecutor, userId: string | null, payload
   return id;
 }
 
+/**
+ * An item whose calendar got another owner while it was in the bin: the reminders on it are the former owner's, so they
+ * come back as that person's own, and nobody else has them. What the person had set as their own still wins.
+ */
+function withFormerOwnersReminders(payload: LocalPayload, userId: string | null): LocalPayload {
+  const former = payload.event?.user_id;
+  if (former === undefined || former === userId) return payload;
+  const minutesOn = ({ reminders, reminder_minutes: minutes }: Stored): unknown[] => {
+    const set: unknown = typeof reminders === 'string' ? JSON.parse(reminders) : reminders;
+    return Array.isArray(set) && set.length ? set : minutes == null ? [] : [minutes];
+  };
+  const own = (reminders: unknown[]) => former ? [{ user_id: former, reminders }] : [];
+  const forAllDates = !!payload.series_reminders?.some(row => row.user_id === former);
+  const handed = (date: LocalDate): LocalDate => ({ ...date, event: { ...date.event, reminders: null, reminder_minutes: null },
+    own_reminders: [...forAllDates ? [] : own(minutesOn(date.event)), ...date.own_reminders ?? []] });
+  const dates = payload.dates ?? [];
+  return { ...payload, ...handed(payload), ...(payload.series ? {
+    dates: dates.map(handed),
+    // Also for the dates the series makes later; its text would give them to the new owner.
+    series: { ...payload.series, ics: String(payload.series.ics ?? '').replace(/^BEGIN:VALARM\r?\n[\s\S]*?^END:VALARM\r?\n/gm, '') },
+    series_reminders: [...own([payload, ...dates].map(date => minutesOn(date.event)).find(minutes => minutes.length) ?? []), ...payload.series_reminders ?? []],
+  } : {}) };
+}
+
 /** People's own reminders on a restored event or series, for those who may read the calendar it came back to. */
 async function restoreOwnReminders(cx: SqlExecutor, calendarId: string, target: string | { seriesId: string }, rows: readonly Stored[] = []) {
   const { levelOn, atLeast, setOwnReminders } = require('./calendar-shares') as typeof import('./calendar-shares');
@@ -376,8 +400,8 @@ async function restoreOwnReminders(cx: SqlExecutor, calendarId: string, target: 
 }
 
 /** An event, or a whole repeating one (its series under its own id unless taken, then each date), back into a UniHub calendar. */
-async function restoreBinned(cx: SqlExecutor, userId: string | null, payload: LocalPayload, calendarId: string) {
-  const series = payload.series;
+async function restoreBinned(cx: SqlExecutor, userId: string | null, binned: LocalPayload, calendarId: string) {
+  const payload = withFormerOwnersReminders(binned, userId), series = payload.series;
   if (!series) return restoreLocalEvent(cx, userId, payload, calendarId);
   const [[taken]] = ID_PATTERN.test(String(series.id)) ? await cx.execute<RowDataPacket[]>('SELECT id FROM calendar_series WHERE id = ?', [String(series.id)]) : [[{ id: '' }]];
   const seriesId = taken ? crypto.randomUUID() : String(series.id);
