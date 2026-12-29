@@ -77,7 +77,7 @@ fields; V1 uses `metadata.chords` for Music recordings.
 | Max Music chords length | 10,000 characters; a longer sheet is refused, not cut |
 | Concurrent MP3 conversions | 1 per app container |
 | Waiting MP3 conversions | 4 total; 2 active/waiting requests per user |
-| MP3 queue wait | 60 seconds, then retry response |
+| MP3 queue wait | 60 seconds, then retry response; the next one is of the person whose last turn is longest ago |
 | MP3 conversion deadline | 15 minutes |
 | MP3 output ceiling | 500 MiB |
 
