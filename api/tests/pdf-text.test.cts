@@ -41,6 +41,14 @@ test('text typed onto a page and notes stuck to it are read as comments, with an
   assert.deepEqual(await read(form), { text: 'Comment: Paid in May\nComment: Ask Robin\nName: Casey Example', truncated: false });
 });
 
+test('a damaged page is named and the others are read; a file of damaged pages alone is refused', async () => {
+  // The object with these pages' own number is not there.
+  const without = (...objects: number[]) => Buffer.from(objects.reduce((file, object) => file.replace(`\n${object} 0 obj`, '\nx 0 obj'), syntheticPdf([['One'], ['Two'], ['Three']]).toString('latin1')), 'latin1');
+  assert.deepEqual(await read(without(7)), { text: 'One\n\n[Page 2 could not be read.]\n\nThree', truncated: false }, 'its content');
+  assert.deepEqual(await read(without(6)), { text: 'One\n\n[Page 2 could not be read, nor any page after it.]', truncated: false }, 'the page itself');
+  assert.deepEqual(await read(without(5, 7, 9)), { problem: 'broken' });
+});
+
 test('a PDF that is locked, broken, too long or made to use up time or memory is refused, and the next one is read', async () => {
   assert.deepEqual(await read(syntheticPdf([['x']], { locked: true })), { problem: 'locked' });
   assert.deepEqual(await read('%PDF-1.4 cut off'), { problem: 'broken' });

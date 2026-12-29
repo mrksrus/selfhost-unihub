@@ -17,6 +17,8 @@ your email. No database upgrade.
   holds no text, instead of getting "Agree: Off".
 - An AI app also reads text that someone typed onto a page of a PDF, and its
   sticky notes. They are marked as comments.
+- One damaged page no longer makes a whole PDF unreadable for an AI app: the
+  text names the page and has the others.
 
 ## 0.50.0 AI access: files and recordings
 

@@ -14,7 +14,7 @@ const HEAP_MB = 256;
 const DATA_KB = 850_000;
 const MAX_ANSWER_BYTES = 16 * 1024 * 1024;
 
-async function pdfText(file: string, { maxPages, maxChars, timeoutMs = TIMEOUT_MS }: { maxPages: number; maxChars: number; timeoutMs?: number }): Promise<PdfText | { problem: 'limits' }> {
+async function pdfText(file: string, { maxPages, maxChars, timeoutMs = TIMEOUT_MS }: { maxPages: number; maxChars: number; timeoutMs?: number }): Promise<PdfText> {
   const child = path.join(__dirname, 'pdf-text-child.js');
   const pdfjs = path.dirname(require.resolve('pdfjs-dist/package.json'));
   const input = await fs.promises.open(file, 'r');
