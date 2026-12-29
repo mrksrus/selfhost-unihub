@@ -53,7 +53,7 @@ function countFile({ connectionId }: AiCaller, now = Date.now()) {
   hours.set(connectionId, hour);
 }
 
-// The heavy work, one at a time as for the MP3 export, in a queue of its own: an AI app and a person's export do not wait for each other.
+// The heavy work, one at a time and in turn by person as for the MP3 export, in a queue of its own: an AI app and a person's export do not wait for each other.
 const queue = createAudioConversionQueue({ maxWaiting: 8, maxPerUser: 4 });
 const inTurn = <T>(userId: string, work: () => Promise<T>) => queue.enqueue(userId, work).catch(error => {
   throw (error as ApiError).status === 429 ? refuse(429, 'AI_BUSY', 'UniHub is still preparing other files. Ask for this one again in a minute.') : error; // i18n-skip: the model reads it

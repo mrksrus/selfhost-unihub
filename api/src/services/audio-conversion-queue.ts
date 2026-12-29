@@ -8,15 +8,20 @@ interface ConversionJob {
   timer?: NodeJS.Timeout;
 }
 
+/** One job at a time. The next is of the person whose last turn is longest ago, so one person's many files keep nobody waiting behind them all. */
 function createAudioConversionQueue({ maxWaiting = 4, maxPerUser = 2, maxWaitMs = 60000 } = {}) {
   const pending: ConversionJob[] = [];
   const perUser = new Map<string, number>();
-  let active = false;
+  const lastTurn = new Map<string, number>();
+  let active = false, turns = 0;
 
   function drain() {
     if (active || pending.length === 0) return;
     active = true;
-    const job = pending.shift()!;
+    const turnOf = ({ userId }: ConversionJob) => lastTurn.get(userId) ?? 0;
+    const job = pending.reduce((first, other) => (turnOf(other) < turnOf(first) ? other : first));
+    pending.splice(pending.indexOf(job), 1);
+    lastTurn.set(job.userId, ++turns);
     clearTimeout(job.timer);
     Promise.resolve().then(job.run).then(job.resolve, job.reject).finally(() => {
       const count = perUser.get(job.userId)! - 1;

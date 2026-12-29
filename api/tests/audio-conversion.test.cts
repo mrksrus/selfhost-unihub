@@ -45,6 +45,14 @@ test('one user cannot fill every queue position', async () => {
   assert.deepEqual(await Promise.all([a, a2, b]), [1, 2, 'another user']);
 });
 
+test('a person waits for the job that runs, not for all of another person\'s', async () => {
+  const queue = createAudioConversionQueue({ maxWaiting: 8, maxPerUser: 4 });
+  const started: string[] = [];
+  const job = (userId: string, name: string) => queue.enqueue(userId, () => { started.push(name); return tick(); });
+  await Promise.all([job('a', 'a1'), job('a', 'a2'), job('a', 'a3'), job('b', 'b1'), job('b', 'b2'), job('c', 'c1')]);
+  assert.deepEqual(started, ['a1', 'b1', 'c1', 'a2', 'b2', 'a3']);
+});
+
 test('FFmpeg options constrain threads, formats, nested references and output size', () => {
   const args = buildAudioConversionArgs('/input.wav', '/output.mp3', 'wav');
   const value = (name: FixtureValue) => args[args.indexOf(name) + 1];

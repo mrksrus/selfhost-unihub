@@ -23,6 +23,8 @@ your email. No database upgrade.
   AI app; only the damaged ones are replaced.
 - An AI app can look at the pictures shown inside an email's text, not only at
   attached ones.
+- One person's large files no longer hold up another person's AI app: UniHub
+  prepares files in turn by person. The same goes for MP3 exports of recordings.
 
 ## 0.50.0 AI access: files and recordings
 
