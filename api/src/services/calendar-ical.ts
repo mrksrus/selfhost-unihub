@@ -3,6 +3,7 @@
 // calendar's own VTIMEZONE definitions are registered and removed again
 // without yielding, so concurrent syncs never see each other's zones.
 import crypto from 'crypto';
+import { forbidden } from '../http/errors';
 
 type Component = InstanceType<typeof ICAL.Component>;
 type Time = InstanceType<typeof ICAL.Time> & { timezone?: string };
@@ -467,7 +468,7 @@ function addTimeProperty(vevent: Component, name: string, time: Time | { value: 
 // Of a synced series its extra dates and what its rule names move too: the end,
 // and the weekdays with the day its week starts on. (The page sends a UniHub
 // series its new rule itself.) `days`: how many days later the first date is.
-// shortcut: a monthly or yearly rule by weekday or day number stays as it is and no longer fits a start moved by days, until the server refuses such a move or asks for the rule.
+// A rule that names other days (the 15th, the second Monday) would no longer fit a first date on another day, and dates could vanish at the provider: refused.
 function shiftSeriesDates(root: Component, master: Component, days: number, userTimeZone: string, move: (ms: number) => number, synced: boolean) {
   const moved = (time: Time) => {
     if (!(time instanceof ICAL.Time)) return time;
@@ -497,7 +498,11 @@ function shiftSeriesDates(root: Component, master: Component, days: number, user
   if (!rule) return;
   const turned = (weekday: number) => ((weekday + days) % 7 + 7) % 7;
   const byDay = (rule.parts.BYDAY ?? []) as string[];
-  if (['DAILY', 'WEEKLY'].includes(rule.freq) && byDay.length && byDay.every(day => WEEKDAYS.includes(day))) {
+  const weekdays = ['DAILY', 'WEEKLY'].includes(rule.freq) && byDay.every(day => WEEKDAYS.includes(day));
+  if (days && Object.keys(rule.parts).some(part => /^BY.*(DAY|MONTH|WEEKNO|SETPOS)$/.test(part) && !(part === 'BYDAY' && weekdays))) {
+    throw forbidden('CALENDAR_READ_ONLY', 'This event repeats on fixed days of the month or year, so UniHub cannot move all its dates to another day. Do that where the calendar comes from, or move one date. Nothing was changed.');
+  }
+  if (weekdays && byDay.length) {
     rule.parts.BYDAY = byDay.map(day => WEEKDAYS[turned(WEEKDAYS.indexOf(day))]);
     rule.wkst = turned(rule.wkst - 1) + 1;
   }

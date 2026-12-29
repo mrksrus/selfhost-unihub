@@ -1435,9 +1435,9 @@ a mail account wait until that account is reconnected.
   the next sync.
 - Changing the time of a whole synced series creates new occurrences; their
   ToDo status and subtasks start empty. A UniHub series keeps them.
-- The rule of a synced monthly or yearly series by weekday or day number stays
-  as it is when all its dates are moved to another day, and no longer fits
-  them. Change such a series in the calendar it comes from.
+- All dates of a synced series whose rule names days of the month or year (the
+  15th, the second Monday) are not moved to another day: UniHub refuses it. Its
+  time of day changes as for others; the day is changed in the calendar it comes from.
 - Events outside the window (365 days back, 730 days ahead) are not shown.
 - UniHub series offer no hourly rules, extra dates or "this and following";
   a deleted date restored from the bin comes back as a single event, not into

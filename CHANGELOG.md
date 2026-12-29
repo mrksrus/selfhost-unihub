@@ -22,6 +22,9 @@ database upgrade.
   change, every date keeps its hour, also the removed and the changed ones. A
   weekly event moved to another weekday no longer loses its first date or brings
   a removed one back.
+- UniHub no longer moves all dates of an event that a calendar server repeats on
+  fixed days of the month or year ("the second Monday") to another day: dates
+  could vanish there. It says where to change them; one date can still be moved.
 - An all-day event or task keeps its number of days when its dates or those of
   the whole series move around a clock change, also in time zones whose clocks
   change at midnight.

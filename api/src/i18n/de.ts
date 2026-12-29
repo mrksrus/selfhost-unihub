@@ -1163,6 +1163,7 @@ export default {
   'This entry has no date to create in Outlook.': 'Dieser Eintrag hat kein Datum, mit dem er in Outlook erstellt werden könnte.',
   'This event is still being synced. Try again in a moment.': 'Dieser Termin wird noch abgeglichen. Versuche es gleich noch einmal.',
   'This event is synced with a calendar server. Move it to another calendar or delete it instead.': 'Dieser Termin wird mit einem Kalenderserver abgeglichen. Verschiebe ihn stattdessen in einen anderen Kalender oder lösche ihn.',
+  'This event repeats on fixed days of the month or year, so UniHub cannot move all its dates to another day. Do that where the calendar comes from, or move one date. Nothing was changed.': 'Dieser Termin wiederholt sich an festen Tagen im Monat oder Jahr. Deshalb kann UniHub nicht alle seine Termine auf einen anderen Tag verschieben. Mach das dort, wo der Kalender herkommt, oder verschiebe einen einzelnen Termin. Es wurde nichts geändert.',
   'This file id is taken': 'Diese Datei-ID ist vergeben',
   'This finding names no device to sign out': 'Diese Auffälligkeit nennt kein Gerät, das abgemeldet werden könnte',
   'This finding was reviewed already': 'Diese Auffälligkeit wurde bereits geprüft',

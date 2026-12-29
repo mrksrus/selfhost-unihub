@@ -173,6 +173,18 @@ test('a synced series moved for all dates over a clock change keeps every date a
   }
 });
 
+test('a synced series on fixed days of the month or year keeps its day: a move of all dates to another day is refused, another time of day is not', () => {
+  const [startMs, day] = [Date.UTC(2027, 0, 11, 9), 86400000];
+  const save = (rule: string, by: number) => updateEventIcs(calendar('BEGIN:VEVENT', 'UID:m', 'DTSTART:20270111T090000Z', 'DTEND:20270111T100000Z', `RRULE:${rule}`, 'END:VEVENT'),
+    { startMs: startMs + by, endMs: startMs + by + 3600000, allDay: false }, { recurrenceId: '20270111T090000Z', scope: 'series', previousStartMs: startMs, userTimeZone: 'Europe/Berlin' });
+  for (const rule of ['FREQ=MONTHLY;BYDAY=2MO', 'FREQ=MONTHLY;BYMONTHDAY=11', 'FREQ=MONTHLY;BYDAY=MO;BYSETPOS=2', 'FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=11']) {
+    assert.throws(() => save(rule, day), { code: 'CALENDAR_READ_ONLY', status: 403 }, rule);
+    assert.match(save(rule, 3600000), /DTSTART:20270111T100000Z/, rule);
+  }
+  // Without named days the rule follows its first date.
+  for (const rule of ['FREQ=MONTHLY', 'FREQ=YEARLY', 'FREQ=WEEKLY;BYDAY=MO', 'FREQ=DAILY;INTERVAL=3']) assert.match(save(rule, day), /DTSTART:20270112T090000Z/, rule);
+});
+
 test('created events round-trip through expansion', () => {
   const startMs = Date.UTC(2026, 4, 12, 10);
   const { uid, ics } = createEventIcs({ title: 'Review', description: 'Notes', location: null, startMs, endMs: startMs + 3600000, allDay: false, reminders: [10] },
