@@ -631,20 +631,20 @@
       "bytes": 169982
     },
     "chat-recorder-phone-dark.png": {
-      "sha256": "122aae35c679a53b671c077cd0e37f7591b4c1b6d27af62a35ed53df510260d6",
-      "bytes": 48313
+      "sha256": "7b67d972d336ffe2aca54d8bc1a329b97369099b46e048fe110f050c3de2a2bc",
+      "bytes": 47745
     },
     "chat-recorder-phone-light.png": {
-      "sha256": "c5ef49c97d03eb87c62c32fafa089b22e6ed761ae4e1d14deac36f48cf6c0375",
-      "bytes": 48200
+      "sha256": "77925756cdecad380bb04ffd056c809ca94a880fb813964ffd55f9a5e51930c0",
+      "bytes": 47570
     },
     "chat-recorder-wide-dark.png": {
-      "sha256": "171f1df8c5ea0caafc8823488a9cf7dfea2059285b92327fa245356a1f16ac43",
-      "bytes": 141634
+      "sha256": "b8a7ce0b6bb167ac6c8127a6a6de50becca922a6128710af50ab23d48a7ed1cd",
+      "bytes": 140817
     },
     "chat-recorder-wide-light.png": {
-      "sha256": "0e0d9697396717add40cc7c3133713247f3845e2217fe878326b3267c45d98fc",
-      "bytes": 143712
+      "sha256": "e98ccde69d3665f82e68e2fea552e6c64a50626027537b7749a3ba55f305992f",
+      "bytes": 142822
     },
     "chat-retention-dialog-phone-dark.png": {
       "sha256": "92d5e78a15fb9cdcc195c1522100f1ae36717652f816af91ff08d6eee55959b8",
@@ -7474,6 +7474,48 @@
         "todo-drag-phone-light.png",
         "todo-phone-dark.png",
         "todo-phone-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-29T20:56:42.691Z",
+      "reason": "The chat recorder pictures leave out the chat's photo, whose rounded corners the browser draws in one of two ways by chance",
+      "source": {
+        "commit": "ebbee038baa7ac2439a1d381326feab354afc4d4",
+        "branch": "HEAD",
+        "dirty": false,
+        "digest": "2590cf88f5db294775d2a291bd678eea849080fdb65df9eeb2ec14e164ae7734"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "chat-recorder-phone-dark.png",
+        "chat-recorder-phone-light.png",
+        "chat-recorder-wide-dark.png",
+        "chat-recorder-wide-light.png"
       ],
       "removed": []
     }
