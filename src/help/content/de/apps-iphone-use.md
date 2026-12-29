@@ -57,6 +57,7 @@ Was die iPhone-App auf dem Telefon selbst tut. Zur Installation und zu dem, was 
 - Kontakte: Einstellungen › Offline lesen › **Kontakte auf diesem iPhone** › **Einschalten…**; iOS fragt dann nach vollem Zugriff. Der Abgleich läuft in beide Richtungen, in eine Gruppe „UniHub“ im Standardaccount des iPhone. Ist das iCloud, bekommen auch die anderen Apple-Geräte der Person die Kontakte.
 - Nichts, was auf dem iPhone geschieht, löscht einen Kontakt oder ein Foto in UniHub.
 - Das Abmelden entfernt UniHubs Kontakte vom iPhone. Eine Karte, die die Person in der App Kontakte mit einer eigenen zusammengeführt hat, bleibt außerhalb der Gruppe erhalten, solange sie etwas enthält, das UniHub nicht übernommen hat.
+- Eine Karte aus einem Adressbuch, das die Person nur lesen darf, oder aus Firma steht nach dem nächsten Abgleich wieder so da, wie UniHub sie hat. Hatte die Person etwas ergänzt, etwa durch Zusammenführen mit einer eigenen Karte, bleibt diese Karte ihre eigene, und die von UniHub kommt daneben. Spätere Änderungen im Adressbuch erreichen nur die Karte von UniHub.
 - Die Regel **Kontakte auf dem Telefon** gilt auch für die iPhone-App: Ist sie aus, fehlt **Einschalten…**, und der Abgleich der App im Hintergrund wird abgelehnt.
 - Die Seite folgt Einstellungen › Profil › Sprache. Mit **Wie dieses Gerät** nimmt sie die Sprache des iPhone.
 

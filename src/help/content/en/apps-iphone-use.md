@@ -57,6 +57,7 @@ What the iPhone app does on the phone itself. Installing it and what the server 
 - Contacts: Settings › Offline reading › **Contacts on this iPhone** › **Turn on…**; iOS then asks for full access. They sync both ways into a group "UniHub" in the iPhone's default account. If that is iCloud, the person's other Apple devices get them too.
 - Nothing done on the iPhone deletes a contact or a photo in UniHub.
 - Signing out takes UniHub's contacts off the iPhone. A card the person merged with one of their own in the Contacts app stays, outside the group, as long as it holds something UniHub has not taken over.
+- A card from a book the person may only read, or from Company, goes back to what UniHub has at the next sync. If the person had added something to it, for example by merging it with a card of their own, that card stays as theirs and UniHub's comes beside it. Later changes in the book reach UniHub's card only.
 - The rule **Contacts on the phone** covers the iPhone app too: with it off, **Turn on…** is hidden and the app's background sync is refused.
 - The page follows Settings › Profile › Language. With **Same as this device** it takes the iPhone's language.
 

@@ -57,6 +57,9 @@ get lost in rare cases, and two gaps in the phone apps. No database upgrade.
 - An event that was in the bin while its calendar got another owner comes back
   with the former owner's reminders for the former owner. The new owner no longer
   gets them.
+- iPhone app: a contact of a book you may only read, merged with a card of your own
+  in the Contacts app, keeps your numbers and addresses. The next sync leaves that
+  card to you and puts UniHub's beside it; before, it removed what was yours.
 
 ## 0.50.3 Calendar, contacts and backups, fixes
 
