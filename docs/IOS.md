@@ -659,8 +659,10 @@ file.
 - **`publish-ipa`** (a tag `ios-v*` only) builds nothing: it refuses a tag
   that does not name `MARKETING_VERSION`, takes the
   `ipa-<tree>` artifact of the tagged commit's tree from a green pull request
-  run whose head has that tree and in which all three suites passed, checks the checksums and the files again and
-  publishes them, as a
+  run whose head has that tree and in which all three suites passed, checks
+  the checksums, and for a release the server's version and that Device check
+  is gone, and publishes them (on Linux: the `ios` job checked these very
+  files on a Mac), as a
   pre-release "UniHub for iPhone …" or, for `ios-v<version>`, onto the
   release `v<version>`.
 

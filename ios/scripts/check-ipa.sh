@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 # Checks the shape of UniHub.ipa and UniHub-full.ipa that build-ipa.sh made,
 # then rehearses a re-sign of the full file with a certificate made here.
-# Usage: check-ipa.sh <dir with both files and SHA256SUMS> [--release]
-# --release adds the checks of a release tag: the version equals package.json.
+# Usage: check-ipa.sh <dir with both files and SHA256SUMS>
 set -euo pipefail
 
 dir=$(cd "${1:?directory with the .ipa files}" && pwd)
-release=${2:-}
 root=$(cd "$(dirname "$0")/.." && pwd)
 app_id=io.github.mrksrus.unihub.sideload
 groups='{"com.apple.security.application-groups":["group.io.github.mrksrus.unihub.sideload"]}'
@@ -43,7 +41,6 @@ unsigned_or_linker() { local f; f=$(signature_flags "$1"); [[ -z "$f" || "$f" ==
 adhoc_with_group() { local f; f=$(signature_flags "$1"); [[ "$f" == *adhoc* && "$f" != *linker-signed* ]] && is "$(entitlements "$1")" "$groups"; }
 # The Device check's origin (App/DeviceCheck), long enough to be stored as a plain string in the binary.
 device_check() { grep -qa 'unihub-check://device' "$1"; }
-no_device_check() { ! device_check "$1"; }
 signed_by_rehearsal() { codesign -dvv "$1" 2>&1 | grep -q '^Authority=UniHub CI rehearsal$' && is "$(entitlements "$1")" "$groups"; }
 
 # check_bundle <app> <channel>: what both files share
@@ -64,10 +61,7 @@ check_bundle() {
   check "channel $2" is "$(raw "$info" UniHubChannel)" "$2"
   check "arm64 for iOS, minimum 26.0" ios_arm64 "$app/UniHub"
   check "a privacy manifest" plutil -lint "$app/PrivacyInfo.xcprivacy"
-  if [[ "$release" == --release ]]; then
-    check "version equals package.json" is "$version" "$(raw "$root/../package.json" version)"
-    check "no Device check" no_device_check "$app/UniHub"
-  elif [[ "$pre_release" == YES ]]; then
+  if [[ "$pre_release" == YES ]]; then
     check "the Device check of a pre-release" device_check "$app/UniHub"
   fi
 }

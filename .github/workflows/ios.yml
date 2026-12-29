@@ -131,8 +131,7 @@ jobs:
   # Publishes what a pull request already tested; builds nothing.
   publish-ipa:
     if: ${{ startsWith(github.ref, 'refs/tags/ios-v') }}
-    # The re-sign rehearsal in check-ipa.sh finds no imported identity on macos-26.
-    runs-on: xcode-27
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
@@ -163,10 +162,17 @@ jobs:
             break
           done < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ipa-$tree&per_page=100" --jq '.artifacts[] | select(.expired | not) | "\(.id) \(.workflow_run.id)"')
           [[ -f dist/SHA256SUMS ]] || { echo "::error::No green iOS run with all three suites tested this tree"; exit 1; }
-          (cd dist && shasum -a 256 -c SHA256SUMS)
-      - name: Check the files again
+          (cd dist && sha256sum -c SHA256SUMS)
+      # The ios job checked these very files on a Mac (ios/scripts/check-ipa.sh); a release's tag asks for two things more.
+      - name: A release has the server's version and no Device check
         run: |
-          if [[ "$TAG" =~ ^ios-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then ios/scripts/check-ipa.sh dist --release; else ios/scripts/check-ipa.sh dist; fi
+          [[ "$TAG" =~ ^ios-v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || exit 0
+          [[ "${BASH_REMATCH[1]}" == "$(jq -r .version package.json)" ]] || { echo "::error::package.json has another version than $TAG"; exit 1; }
+          for file in dist/UniHub.ipa dist/UniHub-full.ipa; do
+            unzip -p "$file" Payload/UniHub.app/UniHub > app
+            [[ -s app ]] || { echo "::error::$file has no app"; exit 1; }
+            if grep -qa 'unihub-check://device' app; then echo "::error::$file still has the Device check"; exit 1; fi
+          done
       - name: Publish
         run: |
           files=(dist/UniHub.ipa dist/UniHub-full.ipa dist/SHA256SUMS)

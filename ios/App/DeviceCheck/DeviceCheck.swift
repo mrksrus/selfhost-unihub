@@ -3,7 +3,7 @@ import WebKit
 
 /// Pre-release builds only: a bundled page that drives the bridge with synthetic data, so the
 /// native parts can be tried on an iPhone before any server speaks to them. Treated as a server
-/// of its own origin in app mode; check-ipa.sh fails a release whose binary still has it.
+/// of its own origin in app mode; publish-ipa in ios.yml refuses a release whose binary still has it.
 enum DeviceCheck {
     static let scheme = "unihub-check"
     static let origin = "unihub-check://device"
