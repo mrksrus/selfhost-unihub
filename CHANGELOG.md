@@ -33,6 +33,8 @@ your email. No database upgrade.
   make in ToDo.
 - ToDo, Calendar and an AI app's task list no longer take minutes right after a
   calendar with thousands of events was connected.
+- After Google or Microsoft refused an invitation from an AI app, the next try is
+  a new invitation. After a lost connection it still goes out only once.
 
 ## 0.50.0 AI access: files and recordings
 

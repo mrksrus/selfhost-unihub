@@ -96,6 +96,7 @@ function graphFake() {
     requests: [] as { method: string; path: string; body?: Record<string, unknown>; ifMatch: string | null }[],
     /** The next create is stored but its answer never arrives. */
     loseNextCreate: false,
+    refuseNextCreate: false,
     /** Events the listing leaves out while they can still be read. */
     unlisted: new Set<string>(),
     utc,
@@ -156,6 +157,7 @@ function graphFake() {
     if (!segment) return reply(200, { id: calendar.id, owner: calendar.owner, allowedOnlineMeetingProviders: ['teamsForBusiness'] });
     if (!eventId && method === 'POST') {
       if (!calendar.canEdit) return reply(403, {});
+      if (state.refuseNextCreate) { state.refuseNextCreate = false; return reply(403, {}); }
       let event = [...calendar.events.values()].find(item => item.transactionId === body.transactionId);
       if (!event) calendar.events.set((event = { id: `ev-${++n}`, changeKey: `ck-${++n}`, type: 'singleInstance', iCalUId: `ical-${n}`, attendees: [], isOrganizer: true, ...body } as FakeEvent).id, event);
       if (state.loseNextCreate) { state.loseNextCreate = false; throw new TypeError('fetch failed'); }

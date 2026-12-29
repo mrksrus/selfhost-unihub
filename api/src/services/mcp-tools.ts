@@ -189,10 +189,12 @@ function draftBody(args: Args): Json {
 const unconfirmed = new Map<string, { id: string; at: number }>();
 function invitationId(key: string, now = Date.now()) {
   for (const [other, { at }] of unconfirmed) if (at < now - 86_400_000) unconfirmed.delete(other);
-  const id = unconfirmed.get(key)?.id ?? crypto.randomBytes(16).toString('hex');
+  const earlier = unconfirmed.get(key)?.id, id = earlier ?? crypto.randomBytes(16).toString('hex');
   unconfirmed.set(key, { id, at: now });
-  return id;
+  return { id, again: !!earlier };
 }
+/** Refused in clear words: nothing went out. A time-out, a server error or a lost connection leaves that open. */
+const clearRefusal = (error: unknown) => { const { status } = error as { status?: number }; return !!status && status >= 400 && status < 500 && status !== 408 && status !== 429; };
 const bookPath = (args: Args) => (typeof args.book_id === 'string' && args.book_id ? args.book_id : null);
 
 const TOOLS: Tool[] = [
@@ -385,9 +387,13 @@ const TOOLS: Tool[] = [
       const body: Json = { calendar_id: chosen.id, ...pick(args, ['title', 'start_time', 'end_time', 'all_day', 'description', 'location']), ...(!args.is_task ? {} : dated ? { reminders: [0] } : { is_todo_only: true }) };
       if (guests) {
         await assertCanSend();
-        const key = JSON.stringify([caller.userId, body, args.guests, !!args.online_meeting]);
-        const invitation = { guests: args.guests, conference: !!args.online_meeting, requestId: invitationId(key), mailbox: String((chosen as Json).account_email ?? '').toLowerCase() };
-        const answer = await route('POST /api/calendar/events', { body: { ...body, invitation } });
+        const key = JSON.stringify([caller.userId, body, args.guests, !!args.online_meeting]), { id: requestId, again } = invitationId(key);
+        const invitation = { guests: args.guests, conference: !!args.online_meeting, requestId, mailbox: String((chosen as Json).account_email ?? '').toLowerCase() };
+        const answer = await route('POST /api/calendar/events', { body: { ...body, invitation } }).catch(error => {
+          // A try before this one may have gone out, whatever this one was told.
+          if (!again && clearRefusal(error)) unconfirmed.delete(key);
+          throw error;
+        });
         unconfirmed.delete(key);
         return answer;
       }

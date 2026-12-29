@@ -237,7 +237,8 @@ on the EU AI Act; the time zone is read in the browser and sent nowhere.
 An invitation whose sending the calendar's server did not confirm keeps its id:
 the assistant is told to make the same call again, and the server knows the
 invitation by the id, so it goes out once. The id is kept in memory for a day,
-so a restart of UniHub in between forgets it.
+so a restart of UniHub in between forgets it. A first try that the calendar's server refused in
+clear words keeps none.
 
 Inside UniHub, a task given or a shared calendar changed through an assistant
 says so in its notification.
