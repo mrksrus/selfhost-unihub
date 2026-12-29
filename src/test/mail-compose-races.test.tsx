@@ -252,6 +252,79 @@ describe('Discard after the opened draft was scheduled here', () => {
   });
 });
 
+describe('a send or schedule whose answer was lost or a refusal', () => {
+  const lost = { error: 'Could not reach the UniHub API.' }, gone = { error: 'Email not found', status: 404 };
+  const at = new Date('2027-01-05T09:00:00.000Z');
+  /** What the server says of the draft when it is asked. */
+  const server = (...answers: Awaited<ReturnType<typeof api.get>>[]) => {
+    const others = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (path, options) => path === '/mail/emails/draft-a' ? answers.length > 1 ? answers.shift()! : answers[0] : others(path, options));
+  };
+  const stored = (status: Email['scheduled_send_status'] = null) => ({ data: { email: { ...draft, scheduled_send_status: status, scheduled_send_at: status && at.toISOString() } } });
+  const opened = (email = draft) => { const hook = mount(); act(() => hook.result.current.openDraftForCompose(email)); return hook; };
+  const titles = () => state.toast.mock.calls.map(([notice]) => notice.title);
+  const sends = () => vi.mocked(api.post).mock.calls.filter(([path]) => path === '/mail/drafts/draft-a/send').map(([, , options]) => (options as { headers: Record<string, string> }).headers['Idempotency-Key']);
+
+  it('does not say "failed"; pressed again after the message went out, Send says so, closes and repeats nothing under a new key', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce(lost);
+    server(lost, gone);
+    const hook = opened();
+    await act(async () => { await hook.result.current.send(); });
+    expect(titles()).toEqual(['No answer from UniHub yet']);
+    expect(hook.result.current.isComposeOpen).toBe(true);
+    vi.mocked(api.put).mockResolvedValueOnce({ error: 'Draft not found', status: 404 });
+    await act(async () => { await hook.result.current.send(); });
+    expect(titles().slice(1)).toEqual(['✓ Email sent successfully']);
+    expect(hook.result.current.isComposeOpen).toBe(false);
+    expect(sends()).toEqual([sends()[0], sends()[0]]);
+  });
+
+  it('is looked up when the connection returns; what was typed since stays open as a new message', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce(lost);
+    server(lost, gone);
+    const hook = opened();
+    await act(async () => { await hook.result.current.send(); });
+    act(() => hook.result.current.updateComposeForm({ subject: 'Typed since' }));
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(titles()).toContain('✓ Email sent successfully'));
+    expect(hook.result.current).toMatchObject({ isComposeOpen: true, activeDraftId: null, isDirty: true, composeForm: { subject: 'Typed since' } });
+  });
+
+  it('a draft that is gone without a send of this composer is not said to be sent', async () => {
+    vi.mocked(api.put).mockResolvedValueOnce({ error: 'Draft not found', status: 404 });
+    server(gone);
+    const hook = opened();
+    await act(async () => { await hook.result.current.send(); });
+    expect(titles()).toEqual(['This message is no longer in Drafts']);
+    expect(hook.result.current.isComposeOpen).toBe(true);
+    expect(sends()).toEqual([]);
+  });
+
+  it('a schedule is not said to have failed, and the composer shows it once the connection is back', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce(lost);
+    server(lost, stored('scheduled'));
+    const hook = opened();
+    await act(async () => { await hook.result.current.scheduleSend(at); });
+    expect(titles()).toEqual(['No answer from UniHub yet']);
+    expect(hook.result.current.scheduledAt).toBeNull();
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(hook.result.current.scheduledAt).toBe(at.toISOString()));
+    expect(hook.result.current.isComposeOpen).toBe(true);
+    // Asked once: the next connection changes nothing.
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    expect(titles()).toHaveLength(2);
+  });
+
+  it.each([['scheduled', at.toISOString()], [null, null]] as const)('after a refused Send now the composer shows the schedule the server has: %s', async (status, shown) => {
+    vi.mocked(api.post).mockResolvedValueOnce({ error: 'Failed to send draft', status: 500 });
+    server(stored(status));
+    const hook = opened({ ...draft, scheduled_send_status: 'scheduled', scheduled_send_at: at.toISOString() });
+    await act(async () => { await hook.result.current.send(); });
+    expect(titles()).toEqual(['Failed to send email']);
+    expect(hook.result.current.scheduledAt).toBe(shown);
+  });
+});
+
 describe('sending a saved draft (B-28)', () => {
   it('is pending until the draft is sent, and a second Send waits for the first', async () => {
     const sent = deferred<Awaited<ReturnType<typeof api.post>>>();

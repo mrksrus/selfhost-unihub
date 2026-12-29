@@ -50,6 +50,7 @@ Einstellungen › E-Mail und Regeln › Optionale Funktionen beim Schreiben: **S
 - Ein Einmalschlüssel sorgt dafür, dass eine Nachricht höchstens einmal gesendet wird.
 - Die Sendeverzögerung nutzt denselben Mechanismus: **Senden** plant den Versand für das Ende der Wartezeit. Der Hinweis bleibt höchstens 60 Sekunden. **Rückgängig** stoppt den Versand und öffnet den Entwurf wieder. Ist schon eine andere Nachricht offen, bleibt er in den Entwürfen. Dort lässt sich der Versand bis zum Sendebeginn mit **Planung abbrechen** stoppen. **Jetzt senden** überspringt die Wartezeit.
 - Der Pfeil neben **Senden** heißt „Später senden“, solange Später senden eingeschaltet ist, und „Weitere Sendeoptionen“, wenn nur eine Sendeverzögerung gewählt ist. Mit einer Verzögerung beginnt sein Menü mit **Jetzt senden**. Die Zeiten unter „Später senden“: In 1 Minute, In 15 Minuten, In 1 Stunde, Morgen früh, freitags und samstags auch Montagmorgen.
+- Lehnt der E-Mail-Server eine geplante E-Mail bei **Jetzt senden** ab, bleibt ihre Planung, wie sie war.
 - Die Zeitauswahl verlangt mindestens eine Minute Vorlauf. Der Server verlangt mindestens 10 Sekunden und erlaubt höchstens ein Jahr.
 - Nach dem Wiederherstellen eines Server-Backups ist ein geplanter Entwurf wieder da, aber ohne Sendezeitpunkt.
 

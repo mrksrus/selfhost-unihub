@@ -617,7 +617,8 @@ export const bodyPending = (email: Email) => !email.import_complete && email.con
 /** One message in full (body, attachments, tasks), as the reader and the peek show it. */
 export async function fetchMailDetail(emailId: string, signal?: AbortSignal): Promise<Email> {
   const response = await api.get<{ email: Email }>(`/mail/emails/${encodeURIComponent(emailId)}`, { signal });
-  if (response.error || !response.data?.email) throw new Error(response.error || t('Could not load the message'));
+  if (response.error) throw new ApiError(response);
+  if (!response.data?.email) throw new Error(t('Could not load the message'));
   return response.data.email;
 }
 

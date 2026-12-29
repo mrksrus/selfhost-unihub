@@ -103,6 +103,10 @@ export function unwrap<T>(response: FailedResponse & { data?: T }): T | undefine
   return response.data;
 }
 
+/** Whether the server answered a failed request, or it was never sent. Without that, a lost answer or a proxy's, the request may have been carried out. */
+export const answered = (error: unknown): error is ApiError => error instanceof ApiError
+  && (!!error.code || (error.status! >= 400 && ![408, 502, 503, 504].includes(error.status!)));
+
 /** Whether `error` is the server's refusal with this code (an ApiError). */
 export const hasCode = (error: unknown, code: string): error is ApiError => error instanceof ApiError && error.code === code;
 

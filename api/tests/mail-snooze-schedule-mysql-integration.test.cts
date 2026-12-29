@@ -310,9 +310,14 @@ test('a scheduled draft sends once at its time, waits while Mail is off, recover
   await schedule(owner, refused, 5);
   assert.notEqual((await status(refused)).client_key, refusedKey, 'a new attempt has a new key');
   assert.equal((await status(refused)).status, 'scheduled');
-  // Sending it by hand replaces the schedule; refused again, the draft is free and unscheduled.
-  assert.deepEqual(await scheduled.sendDraftNow(ownerId, refused, 'send-now-refused', null, async () => ({ error: 'Account not found', status: 404 })),
-    { error: 'Account not found', status: 404 });
+  // Sent by hand and refused again, it waits for its schedule as before, under the schedule's own key; without one it is free.
+  const waiting = await pool.execute<RowDataPacket[]>('SELECT status, origin, client_key, send_at FROM mail_scheduled_sends WHERE email_id = ?', [refused]);
+  const refuseByHand = (key: string) => scheduled.sendDraftNow(ownerId, refused, key, null, async () => ({ error: 'Account not found', status: 404 }));
+  assert.deepEqual(await refuseByHand('send-now-refused'), { error: 'Account not found', status: 404 });
+  await assert.rejects(scheduled.sendDraftNow(ownerId, refused, 'send-now-smtp', null, smtpRefusal), /550/);
+  assert.deepEqual((await pool.execute<RowDataPacket[]>('SELECT status, origin, client_key, send_at FROM mail_scheduled_sends WHERE email_id = ?', [refused]))[0], waiting[0]);
+  assert.equal((await owner.request('DELETE', `/api/mail/drafts/${refused}/schedule`)).status, 200);
+  await refuseByHand('send-now-unscheduled');
   assert.equal(await status(refused), undefined);
 
   // A send by hand reserves the draft: while it runs, no schedule, edit,

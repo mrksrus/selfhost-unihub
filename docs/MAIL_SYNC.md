@@ -1017,14 +1017,15 @@ minute per message) holds back only its own person's mail. The statuses are:
 
 | Status | Meaning |
 | --- | --- |
-| `scheduled` | Waiting; the draft can be edited, rescheduled, cancelled or sent by hand (which cancels the schedule) |
+| `scheduled` | Waiting; the draft can be edited, rescheduled, cancelled or sent by hand (a refused send by hand leaves the schedule as it was) |
 | `sending` | Claimed; editing, deleting or cancelling the draft answers `409 SCHEDULED_SEND_IN_PROGRESS`. A claim with no outcome after 10 minutes is settled from its receipt; a send by hand that is not running is settled after 2 minutes (as its receipt turns unknown), when the scheduler or the person next touches the draft |
 | `sent` | Sent, but the draft could not be removed (normally the sent draft takes its schedule with it) |
 | `failed` | Refused before the message left; `last_error` holds a text written for the person, never the SMTP reply; list rows return it as `scheduled_send_error`. Rescheduling uses a new key |
 | `unknown` | The connection ended after the message was handed over; never retried. The person checks Sent |
 
 Sending a draft by hand reserves it in the same row (`origin = 'send_now'`,
-status `sending`), replacing its schedule: while either kind of send runs, a
+status `sending`), in place of its schedule, which is put back with its own key
+when the send is refused before the message left: while either kind of send runs, a
 new schedule, an edit, a delete and the scheduler leave the draft alone, so it
 cannot go out twice. A send by hand whose process stopped is never resumed by
 the worker; its receipt only decides whether the draft is marked sent, unknown
@@ -1168,6 +1169,14 @@ which is a new send under a new key, only while that message is still open
 in the composer. The same key with a different message is
 `409 IDEMPOTENCY_KEY_REUSED`, offered the same way. Receipts are deleted
 30 days after their last change.
+
+When an answer to Send, a send delay or Send later is lost or a refusal, the
+composer asks for the draft (`GET /api/mail/emails/:id`, which carries its
+schedule): it shows the schedule the server has, or none. A draft that is gone
+has the send's key asked again, which can only answer what that send came to:
+sent, and the composer closes (changes typed since stay open as a new message),
+or unknown. Without an answer it says so, never "not sent", and looks again
+when the connection returns or Send is pressed.
 
 A reply names the message it answers with `in_reply_to_email_id` (on
 `POST /api/mail/send`, or in the body of `POST /api/mail/drafts/:id/send`).

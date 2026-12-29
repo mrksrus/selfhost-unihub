@@ -151,7 +151,7 @@ async function loadDraftEmail(userId: string, draftId: string) {
 }
 
 
-interface ScheduleLockRow extends RowDataPacket { id: string; status: string; origin: string; client_key: string }
+interface ScheduleLockRow extends RowDataPacket { id: string; status: string; origin: string; client_key: string; send_at: Date }
 /**
  * Locks one of the user's drafts and then its send row (mail_scheduled_sends:
  * a schedule, or a send by hand in progress), in the order every writer of a
@@ -160,7 +160,7 @@ interface ScheduleLockRow extends RowDataPacket { id: string; status: string; or
 async function lockDraftForSend(connection: SqlExecutor, userId: string, draftId: string) {
   const [drafts] = await connection.execute<RowDataPacket[]>('SELECT id, mail_account_id FROM emails WHERE id = ? AND user_id = ? AND is_draft = TRUE FOR UPDATE', [draftId, userId]);
   if (!drafts.length) return null;
-  const [rows] = await connection.execute<ScheduleLockRow[]>('SELECT id, status, origin, client_key FROM mail_scheduled_sends WHERE email_id = ? AND user_id = ? FOR UPDATE', [draftId, userId]);
+  const [rows] = await connection.execute<ScheduleLockRow[]>('SELECT id, status, origin, client_key, send_at FROM mail_scheduled_sends WHERE email_id = ? AND user_id = ? FOR UPDATE', [draftId, userId]);
   // The account as the lock holds it: a From change saved meanwhile is already in it.
   return { accountId: String(drafts[0].mail_account_id), send: rows[0] ?? null };
 }

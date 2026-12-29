@@ -988,6 +988,7 @@ export function MailInlineCompose({ compose, onAddTask, fill = false }: { compos
           <h2 className="text-lg font-semibold">
             {compose.composeMode === 'reply' ? t('Reply') : compose.composeMode === 'forward' ? t('Forward') : t('Compose')}
           </h2>
+          {compose.scheduledAt && <p className="min-w-0 flex-1 px-3 text-xs text-muted-foreground">{t('Scheduled for {when}. It can be edited until it is sent.', { when: formatWhen(compose.scheduledAt) })}</p>}
           <Button
             variant="ghost"
             size="sm"

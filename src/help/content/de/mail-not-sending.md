@@ -13,6 +13,8 @@ UniHub hat keinen Postausgang. Eine E-Mail geht hinaus, wenn du auf **Senden** t
 - **E-Mail konnte nicht gesendet werden**: Die E-Mail ist nicht hinausgegangen und bleibt geöffnet.
 - **Die E-Mail wurde vielleicht gesendet**: Sieh unter **Gesendet** nach oder frage einen Empfänger. Sende sie nur erneut, wenn sie nicht angekommen ist. Sonst kann sie zweimal hinausgehen.
 - **Wird noch gesendet**: Warte einen Moment und sieh dann unter **Gesendet** nach.
+- **Noch keine Antwort von UniHub**: Die Verbindung ist abgebrochen. Tippe noch einmal auf **Senden**, wenn sie wieder da ist. Die E-Mail geht nur einmal hinaus.
+- **Diese Nachricht ist nicht mehr in den Entwürfen**: Sie wurde inzwischen gesendet oder gelöscht, zum Beispiel auf einem anderen Gerät. Sieh unter **Gesendet** nach.
 
 **Die Zeile unter „E-Mail konnte nicht gesendet werden“**
 
@@ -52,6 +54,8 @@ Jedes Senden ist eine einzige Anfrage an den Server. Einen Postausgang gibt es n
 - Derselbe Hinweis mit „Diese Nachricht wurde bereits mit anderem Inhalt gesendet, oder vielleicht gesendet. Sieh unter Gesendet nach, bevor du sie erneut sendest.“
 - „Wird noch gesendet“ mit „Diese Nachricht wird noch gesendet. Warte einen Moment und sieh dann unter Gesendet nach.“
 - „Nicht gesendet“ mit „Die Nachricht wurde geschlossen, bevor sie gesendet war.“
+- „Noch keine Antwort von UniHub“ (20 s): Die Antwort auf **Senden** oder **Später senden** ging unterwegs verloren. Die App fragt den Server erneut, wenn die Verbindung zurückkommt oder die Person auf **Senden** tippt, und sagt dann, was aus der Nachricht wurde: gesendet, geplant oder noch ein Entwurf.
+- „Diese Nachricht ist nicht mehr in den Entwürfen“: Sie wurde inzwischen anderswo gesendet oder gelöscht. Der Text bleibt offen.
 - Vor dem Senden: „Wähle ein Konto“, „Füge mindestens einen Empfänger hinzu“, „Gib eine Nachricht ein oder füge einen Anhang hinzu“.
 - Die Zustellung hat geklappt, aber die Kopie unter Gesendet nicht: Der Server antwortet „Nachricht gesendet, aber die lokale Kopie unter Gesendet ist fehlgeschlagen. Sende die Nachricht nicht erneut.“ Die App zeigt nur „✓ E-Mail gesendet“.
 - Signierte oder verschlüsselte E-Mails: Siehe [S/MIME: Signieren und Verschlüsseln](help:mail-smime).

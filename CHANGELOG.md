@@ -13,6 +13,15 @@ No database upgrade.
 - A message that arrives just while you open Mail, or after you starred, read or
   moved another one, is in the list at once. Until now the folder could count it
   as unread while the list did not show it for minutes.
+- When the connection breaks after you pressed Send, UniHub no longer says that
+  the email was not sent. It looks what became of it, tells you when it was sent
+  already and closes it; nothing is sent twice.
+- The same for Send later and the send delay: once the connection is back, the
+  email shows the time it is scheduled for.
+- A scheduled email that you send at once and that the mail server refuses keeps
+  its time.
+- A scheduled draft shows its time also when you open it from the search, a task
+  or a notification.
 
 ## 0.50.1 AI access, fixes
 
