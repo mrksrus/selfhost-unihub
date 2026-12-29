@@ -22,6 +22,8 @@ No database upgrade.
   its time.
 - A scheduled draft shows its time also when you open it from the search, a task
   or a notification.
+- **Discard** leaves a draft alone that you changed in another window or on
+  another device since, and says so.
 
 ## 0.50.1 AI access, fixes
 

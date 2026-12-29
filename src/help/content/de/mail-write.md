@@ -26,6 +26,7 @@ Schließt du eine E-Mail mit ungespeicherten Änderungen, fragt UniHub **Diesen 
 
 - Bei einer neuen E-Mail löscht **Verwerfen** den ganzen Entwurf samt Anhängen. Tippe auf **Entwurf speichern** oder **Weiter bearbeiten**, um ihn zu behalten.
 - Bei einem Entwurf, den du aus **Entwürfe** geöffnet hast, verwirft **Verwerfen** nur, was du seitdem geändert hast. Der Entwurf bleibt mit seinen Dateien, wie du ihn gespeichert hattest.
+- Ein Entwurf, den du inzwischen in einem anderen Fenster oder auf einem anderen Gerät geändert hast, bleibt, wie er dort ist.
 
 ![Die Frage „Diesen Entwurf speichern?“ mit „Weiter bearbeiten“, „Verwerfen“ und „Entwurf speichern“.](img:mail-write-save-draft)
 

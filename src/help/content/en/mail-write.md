@@ -26,6 +26,7 @@ When you close an email with unsaved changes, UniHub asks **Save this draft?**.
 
 - For a new email, **Discard** deletes the whole draft with its attachments. To keep it, press **Save draft** or **Keep editing**.
 - For a draft you opened from **Drafts**, **Discard** drops only what you changed since you opened it. The draft stays as you had saved it, with its files.
+- A draft you changed in another window or on another device meanwhile stays as it is there.
 
 ![The question Save this draft? with Keep editing, Discard and Save draft.](img:mail-write-save-draft)
 

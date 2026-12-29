@@ -41,6 +41,9 @@ const storedContent = (attachmentId: string) => fetchAttachment(attachmentId).ca
 });
 
 const EMPTY_COMPOSE_FORM: ComposeForm = { to: '', cc: '', bcc: '', subject: '', body: '' };
+const fileIds = (draft: Email) => (draft.attachments ?? []).map(({ id }) => id).sort().join();
+/** What another window or device changes in a stored draft. */
+const contentOf = (draft: Email) => JSON.stringify([draft.received_at, draft.subject, draft.body_html, draft.body_text, draft.to_addresses, draft.cc_addresses, draft.bcc_addresses, fileIds(draft)]);
 /** A recipients field as it is sent: without empty entries and names typed without an address. */
 const sendable = (value: string) => addressedRecipients(value).join(', ');
 /** A link's recipients as bare addresses: a name the link brings could pass itself off as the address. */
@@ -205,9 +208,10 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   // save may have changed it since, and the content of files taken out of it: a
   // save deletes them on the server, and Discard puts them back.
   // `scheduled`: sending it later was asked for here, whatever the answer; Discard takes that back.
+  // `last`: the stored draft as it was opened or last saved here, unknown after a save without an answer; `elsewhere`: it was changed by another window since.
   // `unsettled`: a send or schedule of it, with the edits it held, whose outcome is not known yet; `again` repeats the send under its key.
   const draftRef = useRef<{ composition: number; id: string | null; uploaded: Map<string, string>; created?: boolean;
-    opened?: Email; changed?: boolean; removed: Map<string, Promise<Blob | null>>; scheduled?: boolean;
+    opened?: Email; changed?: boolean; removed: Map<string, Promise<Blob | null>>; scheduled?: boolean; last?: Email; elsewhere?: boolean;
     unsettled?: { revision: number; again?: () => Promise<unknown> } }>(
     { composition: 0, id: null, uploaded: new Map(), removed: new Map() });
   // A message's saves run one at a time, each from the message as it is when
@@ -320,7 +324,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   const openDraftForCompose = useCallback((draft: Email) => {
     newComposition();
     draftRef.current.id = draft.id;
-    draftRef.current.opened = draft;
+    draftRef.current.opened = draftRef.current.last = draft;
     setComposeMode('new');
     setReplyToEmailId(null);
     setActiveDraftId(draft.id);
@@ -738,8 +742,13 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       }
 
       owner.changed = true;
-      const { draft: savedDraft, uploaded } = await saveDraft(owner.id, payload);
+      const { draft: savedDraft, uploaded } = await saveDraft(owner.id, payload).catch(error => {
+        if (!answered(error)) owner.last = undefined;
+        throw error;
+      });
       owner.id = savedDraft.id;
+      if (!includeAttachments && owner.last && fileIds(savedDraft) !== fileIds(owner.last)) owner.elsewhere = true;
+      owner.last = savedDraft;
       for (const { client_id, id } of uploaded) owner.uploaded.set(client_id, id);
       if (composition !== compositionRef.current) return savedDraft;
       const stored = new Set(uploaded.map(({ client_id }) => client_id));
@@ -822,21 +831,33 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     void invalidateMailQueries(queryClient);
   };
 
+  /** Takes back a schedule set here, also when its answer was lost: what is discarded is not sent. */
+  const takeBackSchedule = async (owner: typeof draftRef.current) => {
+    if (!owner.scheduled) return;
+    await cancelMailSchedule(owner.id!).catch((error: Error) => {
+      if (hasCode(error, 'SCHEDULE_NOT_FOUND')) return;
+      throw hasCode(error, 'SCHEDULED_SEND_IN_PROGRESS') ? error : new Error(t('The message may still be sent. {reason}', { reason: error.message }));
+    });
+    if (draftRef.current === owner) setScheduledAt(null);
+  };
+
+  /** Whether another window or device changed the stored draft since; Discard then leaves it alone and says so. */
+  const changedElsewhere = async (owner: typeof draftRef.current) => {
+    if (!owner.last || (!owner.elsewhere && contentOf(await fetchMailDetail(owner.id!)) === contentOf(owner.last))) return false;
+    toast({ title: t('The draft stays in Drafts'), description: t('It was changed in another window or on another device since, so nothing of it was discarded.'), duration: 10000 });
+    return true;
+  };
+
   /**
    * Puts a draft opened from Drafts back as it was then: the autosave has written the changes into it, and Send or
-   * Send later may have scheduled it, also when their answer was lost. The schedule goes first, so that nothing is
-   * sent while the text changes; one the draft had when it was opened is set again at the end.
+   * Send later may have scheduled it. The schedule goes first, so that nothing is sent while the text changes; one
+   * the draft had when it was opened is set again at the end.
    */
   const restoreOpenedDraft = async (owner: typeof draftRef.current, opened: Email) => {
     const { changed, removed, scheduled } = owner;
     if (!changed) return;
-    if (scheduled) {
-      await cancelMailSchedule(opened.id).catch((error: Error) => {
-        if (hasCode(error, 'SCHEDULE_NOT_FOUND')) return;
-        throw hasCode(error, 'SCHEDULED_SEND_IN_PROGRESS') ? error : new Error(t('The message may still be sent. {reason}', { reason: error.message }));
-      });
-      if (draftRef.current === owner) setScheduledAt(null);
-    }
+    await takeBackSchedule(owner);
+    if (await changedElsewhere(owner)) return void invalidateMailQueries(queryClient);
     const files = opened.attachments ?? [];
     // A file taken out is stored again. Saves wait for its content, so without that it is still there, or was gone before.
     const again = (await Promise.all(files.map(async file => {
@@ -891,7 +912,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       }
       // Gone already (Discard pressed twice) is discarded too.
       else if (owner.id) {
-        await deleteDraftById(owner.id).catch(error => {
+        await changedElsewhere(owner).then(elsewhere => elsewhere ? takeBackSchedule(owner) : deleteDraftById(owner.id!)).catch(error => {
           if (!(error instanceof ApiError) || error.status !== 404) throw error;
           if (owner.unsettled) toast({ title: t('This message is no longer in Drafts'), description: t('It may have been sent before you discarded it. Check Sent.') });
         });
