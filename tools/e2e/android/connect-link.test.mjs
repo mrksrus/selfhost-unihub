@@ -14,6 +14,7 @@
 // switching, and a link never names a plain-HTTP development host.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:net';
 import { PACKAGE, adb, answerSlowDialogs, screenNodes, sleep } from '../support/android.mjs';
 
 // Another server than the stack's, never reached: neither asking nor a failed check switches to it.
@@ -134,6 +135,40 @@ test('the first server from a link is checked before it is used, and a name with
   } finally {
     adb('shell', 'am', 'force-stop', PACKAGE);
     if (saved.includes('origin')) restoreServer(saved);
+  }
+});
+
+test('a server check goes on when Android recreates the app', { timeout: 300_000 }, async t => {
+  // Takes connections and never answers: each one is a check that began.
+  let checks = 0;
+  const silent = createServer(socket => { checks++; socket.on('error', () => {}); });
+  await new Promise(resolve => silent.listen(0, '127.0.0.1', resolve));
+  const { port } = silent.address();
+  const link = `unihub://connect?server=${encodeURIComponent(`https://localhost:${port}`)}`;
+  try {
+    adb('reverse', `tcp:${port}`, `tcp:${port}`);
+    await eachState(t, async asked => {
+      adb('logcat', '-c', '-b', 'events');
+      checks = 0;
+      adb('shell', 'am', 'force-stop', PACKAGE);
+      adb('shell', `am start -a android.intent.action.VIEW -d '${link}' ${PACKAGE}`);
+      await screenUntil(asked.what, nodes => nodes.some(n => /^(Connect to localhost\?|Stay on .*)$/i.test(n.text) && n.pkg === PACKAGE));
+      // The keyboard coming up can move the button away from under the tap.
+      for (let tap = 0; tap < 5 && checks === 0; tap++) {
+        const connect = screenNodes().find(n => /^connect$/i.test(n.text) && n.pkg === PACKAGE);
+        if (connect) adb('shell', 'input', 'tap', `${connect.x}`, `${connect.y}`);
+        for (let i = 0; i < 30 && checks === 0; i++) await sleep(100);
+      }
+      assert.ok(checks > 0, 'Connect checks the server');
+      const before = checks;
+      await recreate();
+      for (let i = 0; i < 100 && checks === before; i++) await sleep(100);
+      assert.ok(checks > before, 'the recreated app checks it again');
+      await screenUntil('the check\'s answer', nodes => nodes.some(n => /^Could not reach this address/.test(n.text)), 60_000);
+    });
+  } finally {
+    adb('reverse', '--remove', `tcp:${port}`);
+    silent.close();
   }
 });
 

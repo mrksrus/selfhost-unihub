@@ -43,7 +43,7 @@ class WebBridge(
     private val onAppLock: (data: JSONObject, answer: (JSONObject) -> Unit) -> Unit,
     // Calls (`call`: a ring the page heard, a call to place; `callSetup`): the message's JSON; the answer is the reply's JSON.
     private val onCall: (data: JSONObject, answer: (JSONObject) -> Unit) -> Unit,
-    // What another app shared (`shared`: list, read; Share.Reader): the message's JSON; the answer is the reply's JSON.
+    // What another app shared (`shared`: list, read, done; Share.Reader): the message's JSON; the answer is the reply's JSON.
     private val onShared: (data: JSONObject, answer: (JSONObject) -> Unit) -> Unit,
 ) {
     fun attach(webView: WebView): Boolean {

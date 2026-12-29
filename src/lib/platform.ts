@@ -469,6 +469,11 @@ export async function discardShared() {
   if (typeof caches !== 'undefined') await caches.delete(SHARE_CACHE).catch(() => false);
 }
 
+/** The new email a share went into is sent or closed: the app adds no later share to it. */
+export function sharedDone() {
+  if (appBridgeLevel() >= SHARE_BRIDGE_LEVEL) window.UniHubAndroid?.postMessage(JSON.stringify({ type: 'shared', id: crypto.randomUUID(), action: 'done' }));
+}
+
 async function receiveFromApp(bridge: AndroidBridge): Promise<SharedItems | null> {
   const failure = t('The app could not hand over what was shared. Share it again.');
   const ask = (fields: Record<string, unknown>) => askApp(bridge, { type: 'shared', id: crypto.randomUUID(), ...fields }, { failure });

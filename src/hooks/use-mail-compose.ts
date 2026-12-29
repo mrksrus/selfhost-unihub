@@ -23,6 +23,7 @@ import { scheduledSendToast, sendDelayToast } from '@/components/mail/scheduled-
 import { useSessionScope } from '@/lib/session-scope';
 import { useUserTimezone } from '@/contexts/useAuth';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
+import { sharedDone } from '@/lib/platform';
 import { takeShared } from '@/lib/share';
 import { mailAccountSettingsQueryOptions, selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
 import type { ModulePreference } from '@/lib/modules';
@@ -532,6 +533,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     setComposeClosePromptOpen(false);
     setIsComposeOpen(false);
     resetComposeState();
+    sharedDone();
     setComposeReturnTo(null);
     if (target) navigate(target);
   };

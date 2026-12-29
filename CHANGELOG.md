@@ -60,6 +60,11 @@ get lost in rare cases, and two gaps in the phone apps. No database upgrade.
 - iPhone app: a contact of a book you may only read, merged with a card of your own
   in the Contacts app, keeps your numbers and addresses. The next sync leaves that
   card to you and puts UniHub's beside it; before, it removed what was yours.
+- Android app: what you shared to UniHub and then discarded, saved or sent no
+  longer comes back in the next email when you share again within ten seconds.
+- Android app: when Android restarts the app's screen while **Connect** checks a
+  server, for example after a change of the font size, the check starts again by
+  itself instead of being dropped.
 
 ## 0.50.3 Calendar, contacts and backups, fixes
 

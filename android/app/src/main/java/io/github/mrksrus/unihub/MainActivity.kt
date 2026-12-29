@@ -86,6 +86,8 @@ class MainActivity : Activity() {
     // The server a connect link asks about, until the question is answered.
     private var connectQuestion: AlertDialog? = null
     private var connectAsked: String? = null
+    // The address being checked: an activity Android makes anew checks it again.
+    private var connectChecking: String? = null
     // The app lock (AppLock): the phone's own unlock, and the opaque cover over
     // the page while it is locked (LOCK, lifted by the page or an unlock) or
     // while the app is paused with the lock on (PAUSE, for the recent-apps
@@ -126,7 +128,9 @@ class MainActivity : Activity() {
         compose = if (savedInstanceState != null) savedInstanceState.getString(STATE_COMPOSE) else if (shared != null) Share.PATH else mailtoPath(intent)
         val opened = notificationPath(intent, saved)?.takeIf { savedInstanceState == null }
         if (saved != null) showWeb(saved, savedInstanceState, opened) else showConnect()
-        ConnectLink.toAsk(connectRequest(intent), savedInstanceState != null, savedInstanceState?.getString(STATE_CONNECT_ASKED), saved)
+        val checking = savedInstanceState?.getString(STATE_CONNECT_CHECKING)?.takeIf { it != saved }
+        if (checking != null) showConnect(prefill = checking, current = saved, check = true)
+        else ConnectLink.toAsk(connectRequest(intent), savedInstanceState != null, savedInstanceState?.getString(STATE_CONNECT_ASKED), saved)
             ?.let(::askConnect)
         if (savedInstanceState == null && intent?.action == ACTION_SHOW_CONTACTS) contactsFromSettings(intent)
     }
@@ -268,10 +272,12 @@ class MainActivity : Activity() {
             button.isEnabled = false
             button.setText(R.string.connect_checking)
             val attempt = ++screenGeneration
+            connectChecking = candidate
             Thread {
                 val result = ServerAddress.check(candidate)
                 runOnUiThread {
                     if (isFinishing || isDestroyed || attempt != screenGeneration) return@runOnUiThread
+                    connectChecking = null
                     button.isEnabled = true
                     button.setText(R.string.connect_button)
                     when (result) {
@@ -382,8 +388,14 @@ class MainActivity : Activity() {
             onAppLock = { data, answer -> appLock(server, data, answer) },
             onCall = { data, answer -> call(server, data, answer) },
             onShared = { data, answer ->
-                if (shared != null) sharedTakenAt = SystemClock.elapsedRealtime()
-                shareReader.answer(shared, data, answer)
+                if (data.optString("action") == "done") {
+                    // Sent or closed: the next share starts afresh. One that still waits for the page stays.
+                    if (shared == null) joinable = null
+                    answer(JSONObject().put("ok", true))
+                } else {
+                    if (shared != null) sharedTakenAt = SystemClock.elapsedRealtime()
+                    shareReader.answer(shared, data, answer)
+                }
             })
         pageBridge.attach(web)
         bridge = pageBridge
@@ -524,6 +536,7 @@ class MainActivity : Activity() {
 
     private fun destroyWeb() {
         screenGeneration++
+        connectChecking = null
         contactsRecheck.removeCallbacksAndMessages(null)
         contactsOfferPending = false
         filePick.cancel()
@@ -1230,6 +1243,7 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
         webView?.saveState(outState)
         connectAsked?.let { outState.putString(STATE_CONNECT_ASKED, it) }
+        connectChecking?.let { outState.putString(STATE_CONNECT_CHECKING, it) }
         compose?.let { outState.putString(STATE_COMPOSE, it) }
         shared?.save(outState)
     }
@@ -1309,6 +1323,7 @@ class MainActivity : Activity() {
         private const val CONTACTS_CHECK_INTERVAL_MS = 15_000L
         private const val SHARE_JOIN_MS = 10_000L
         private const val STATE_CONNECT_ASKED = "connectAsked"
+        private const val STATE_CONNECT_CHECKING = "connectChecking"
         private const val STATE_COMPOSE = "compose"
         // What the page may ask of WebBridge, announced in the user agent:
         // 1 up to 0.24 (files from the page, downloads, theme, notifications),
