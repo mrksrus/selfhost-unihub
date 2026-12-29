@@ -674,6 +674,7 @@ process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t'))
   fs.writeFileSync(web.file, 'changed');
   assert.equal((await open(web, 14)).text, 'Second', 'a later page is of the text that was read');
   assert.equal((await open(await mailed('prices.csv', 'application/octet-stream', Buffer.from('Gr\u00f6\u00dfe;5', 'latin1')))).text, 'Gr\u00f6\u00dfe;5', 'the older encoding of an office program');
+  assert.equal((await open(await mailed('cut.csv', 'text/csv', Buffer.concat([Buffer.from('Gr\u00f6\u00dfe;5'), Buffer.from([0xc3])])))).text, 'Gr\u00f6\u00dfe;5\ufffd', 'UTF-8 with one wrong byte');
   const invoice = await mailed('invoice.pdf', 'application/octet-stream', syntheticPdf([['Invoice 4711', 'Total 12 euros'], ['Page two']]));
   assert.equal((await open(invoice)).text, 'Invoice 4711\nTotal 12 euros\n\nPage two');
   const sharp = require('sharp') as typeof import('sharp');

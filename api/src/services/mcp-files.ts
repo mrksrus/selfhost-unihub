@@ -68,7 +68,16 @@ const TEXT_NAMES = /\.(txt|md|log|csv|tsv|json|xml|html?|ics|vcf|svg|ya?ml)$/i;
 function decode(bytes: Buffer) {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { /* bytes that are not UTF-8 */ }
+  // A few of them in a UTF-8 file, or a file in the older encoding of office programs? There a letter outside
+  // ASCII is one byte, which is wrong as UTF-8, so the wrong ones are more than the characters that read well.
+  const text = new TextDecoder().decode(bytes);
+  let wrong = 0, well = 0;
+  for (let at = 0; at < text.length; at++) {
+    const code = text.charCodeAt(at);
+    if (code === 0xfffd) wrong++; else if (code > 0x7f) well++;
+  }
+  return well > wrong ? text : new TextDecoder('windows-1252').decode(bytes);
 }
 
 // A file's text is made in turn and kept for ten minutes, so its next page does not read the file again. Answered only after the caller's own access was checked.

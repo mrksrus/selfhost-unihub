@@ -19,6 +19,8 @@ your email. No database upgrade.
   sticky notes. They are marked as comments.
 - One damaged page no longer makes a whole PDF unreadable for an AI app: the
   text names the page and has the others.
+- A text file with a few damaged characters keeps its umlauts and accents for an
+  AI app; only the damaged ones are replaced.
 
 ## 0.50.0 AI access: files and recordings
 
