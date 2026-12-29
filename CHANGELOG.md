@@ -29,6 +29,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   reader's language after it comes back from the bin or is handed over, until
   somebody renames it. One that came back or changed hands before this version
   stays "Default".
+- In a week with hours, "from 05:30" on an event cut at the top is German in
+  German ("ab 05:30"). An event that began the day before no longer shows that
+  evening's time as if it were this day's: at the day's upper edge it is named
+  by its title, and a block reads "from Wed 22:00".
 
 ## 0.50.3 Calendar, contacts and backups, fixes
 

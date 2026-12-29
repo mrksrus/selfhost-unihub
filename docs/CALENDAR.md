@@ -284,7 +284,10 @@ times, lower.
   rest of such a group is "n more".
 - **Outside the shown hours.** An event wholly before or after them is named
   at the day's upper or lower edge ("05:00 Morning run", "2 later"); one that
-  crosses an edge is cut there and reads "from 05:30".
+  crosses an edge is cut there and reads "from 05:30". The time of an event
+  that began on an earlier day is not this day's: the edge names it by its
+  title alone, as Month does, and a block reads "from Wed 22:00", as the
+  day's list names a start on another day.
 - **Now.** Today's column is tinted and a line stands at the time now, while
   it lies in the shown hours.
 - **Clicks.** A day's name picks the day. An event opens. "more" picks the day
