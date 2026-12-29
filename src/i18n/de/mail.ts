@@ -60,6 +60,7 @@ export default {
   'All your changes are confirmed by the server.': 'Alle deine Änderungen sind vom Server bestätigt.',
   'Already installed': 'Bereits installiert',
   'An administrator sets it up under {settingsName}.': 'Die Administration richtet es unter {settingsName} ein.',
+  'Another mail program wrote this draft. It goes to Trash with its attachments.': 'Diesen Entwurf hat ein anderes E-Mail-Programm geschrieben. Er kommt mit seinen Anhängen nach „Gelöscht“.',
   'Archive [folder]': 'Archiv',
   'As at Microsoft, if left empty': 'Wie bei Microsoft, wenn leer',
   'Asking {at} for the calendars…': '{at} wird nach den Kalendern gefragt…',

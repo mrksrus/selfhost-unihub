@@ -3,7 +3,7 @@ import type { RouteRequest, ApiError } from '../types';
 import { presentMailFiling } from '../services/mail-filing';
 import { mailListColumns, mailListView, presentMailListRow, SCHEDULED_SEND_SQL } from '../services/mail-list';
 import { keepsSnoozedInLists } from '../services/mail-snooze';
-import { parseStoredRecipients, replyToRecipients } from '../services/mail-recipients';
+import { parseStoredRecipients, providerDraftRecipients, replyToRecipients } from '../services/mail-recipients';
 import { db } from '../state';
 import { trMaybe } from '../i18n';
 import { currentLanguage } from '../i18n/language';
@@ -104,6 +104,7 @@ export = {
         to_addresses: parseStoredRecipients(email.to_addresses),
         cc_addresses: parseStoredRecipients(email.cc_addresses),
         bcc_addresses: parseStoredRecipients(email.bcc_addresses),
+        ...(email.folder === 'drafts' && !email.is_draft ? await providerDraftRecipients(email, userId) : {}),
         reply_to_addresses: await replyToRecipients(email.raw_storage_path, userId, email.from_address),
         is_read: toBooleanFlag(effective_is_read),
         is_starred: toBooleanFlag(effective_is_starred),

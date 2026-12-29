@@ -925,8 +925,8 @@ conflict response.
 | GET | `/api/mail/unread-counts` | Unread counts by folder and optionally account |
 | GET | `/api/mail/attachments/:id` | Authenticated attachment download |
 | POST | `/api/mail/drafts` | Create an app-local draft; answers the draft and `uploaded` (see below) |
-| PUT | `/api/mail/drafts/:id` | Update an app-local draft; answers the draft and `uploaded` |
-| DELETE | `/api/mail/drafts/:id` | Delete an app-local draft and its attachments |
+| PUT | `/api/mail/drafts/:id` | Update an app-local draft; answers the draft and `uploaded`. A provider's draft becomes an app-local one, with a new id (see [SMTP sending](#smtp-sending)) |
+| DELETE | `/api/mail/drafts/:id` | Delete an app-local draft and its attachments; a provider's draft moves to Trash |
 | POST | `/api/mail/drafts/:id/send` | Send an app-local draft and remove it after SMTP succeeds |
 | POST | `/api/mail/drafts/:id/schedule` | Schedule a saved draft (`{ send_at }`, or `{ delay_seconds }` counted from the server's now), or move its time (see [Scheduled send](#scheduled-send)) |
 | DELETE | `/api/mail/drafts/:id/schedule` | Cancel a draft's schedule; the draft stays |
@@ -1152,6 +1152,19 @@ it and, while `mail_mark_read` is `open`, marks it read (`src/components/mail/Ma
 the `sent` folder. Drafts are app-local rows in the `drafts` folder with
 `is_draft = true`; they are not synchronized to provider draft folders.
 
+A draft that another mail program left in the provider's Drafts folder is an
+imported message there (`is_draft = false`). It opens in the composer, with the
+names and Bcc from its raw source; without its content, or locked (S/MIME), it
+opens in the reader and can only be read. The first save, from the autosave, Send
+or an AI app, takes it over (`takeOverProviderDraft`): one transaction stores an
+app-local copy with its files and moves the original to Trash like any message,
+so in Sync mode the provider's copy goes there too, and in Download mode the
+server keeps it. The original's row stays linked to the provider's message, so a
+sync imports no second copy. The copy's `message_id` names the original: a
+repeated save after a lost answer finds it. A save that is refused (too many
+files) leaves the original where it is; where it cannot be moved, as on a server
+without a Trash folder, it stays in Drafts beside the copy.
+
 Both send routes accept an `Idempotency-Key` header; the app sends one per
 composed message. The key is claimed in `mail_command_receipts` before SMTP and
 holds the response afterwards, so a repeated request (a lost response, a second
@@ -1280,7 +1293,8 @@ the rest ([Backups and data recovery](DATA_RECOVERY.md#after-an-instance-restore
   are, once the account's policy is confirmed (see [Download and Sync](MAIL_MODES.md)).
 - On generic IMAP a move by another client is followed as a deletion plus a new
   message; the body is downloaded again.
-- App-local draft edits/uploads are not propagated to the provider; provider draft folders can be imported for viewing.
+- App-local draft edits/uploads are not propagated to the provider. A draft from a
+  provider's Drafts folder becomes an app-local one when it is changed or sent.
 - App folder moves are local and are not propagated to provider folders.
 - First full imports can be slow for large mailboxes.
 - There is no malware scanning for downloaded or uploaded attachments.

@@ -531,6 +531,32 @@ describe('attachments and saves of one draft (B-12)', () => {
     expect(hook.result.current.isComposeOpen).toBe(false);
   });
 
+  it('another mail program\'s draft becomes an own one with the first save, and Discard puts back what it held', async () => {
+    const theirs = { ...draft, id: 'theirs', is_draft: false, bcc_addresses: ['boss@example.test'], attachments: [stored] } as Email;
+    const hook = mount();
+    act(() => hook.result.current.openDraftForCompose(theirs));
+    const [file] = hook.result.current.composeAttachments;
+    expect(file.file.name).toBe('kept.txt');
+    act(() => hook.result.current.updateComposeForm({ subject: 'edited' }));
+    vi.mocked(api.put).mockResolvedValue({ data: { draft: { ...draft, id: 'own' }, uploaded: [{ client_id: file.id, id: 'own-file' }] } });
+    await act(async () => { await hook.result.current.saveCurrentDraft({ quiet: true }); });
+    await act(async () => { await hook.result.current.discardCurrentCompose(); });
+    const files = { existing_attachment_ids: [], attachments: [expect.objectContaining({ attachment_id: 'att-stored', filename: 'kept.txt' })] };
+    expect(vi.mocked(api.put).mock.calls).toEqual([['/mail/drafts/theirs', expect.objectContaining({ subject: 'edited', ...files })],
+      ['/mail/drafts/own', expect.objectContaining({ subject: 'A', bcc: 'boss@example.test', ...files })]]);
+    expect(hook.result.current.isComposeOpen).toBe(false);
+
+    // One UniHub refuses to take over is as it was: Discard closes it.
+    vi.mocked(api.get).mockResolvedValue({ data: { email: theirs } });
+    vi.mocked(api.put).mockResolvedValue({ error: 'Too many attachments (max 20)', status: 400 });
+    act(() => hook.result.current.openDraftForCompose(theirs));
+    act(() => hook.result.current.updateComposeForm({ subject: 'edited' }));
+    await act(async () => { await hook.result.current.saveCurrentDraft({ quiet: true }).catch(() => {}); });
+    state.toast.mockClear();
+    await act(async () => { await hook.result.current.discardCurrentCompose(); });
+    expect([hook.result.current.isComposeOpen, state.toast.mock.calls]).toEqual([false, []]);
+  });
+
   it('a file removed while it is being uploaded stays removed, and the draft drops it', async () => {
     const save = deferred<Awaited<ReturnType<typeof api.put>>>();
     vi.mocked(api.put).mockReturnValueOnce(save.promise).mockResolvedValue(answer());

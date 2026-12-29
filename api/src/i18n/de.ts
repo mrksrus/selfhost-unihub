@@ -1276,6 +1276,7 @@ export default {
   'UniHub cannot check your sign-in right now. Try again in a moment.': 'UniHub kann deine Anmeldung gerade nicht prüfen. Versuche es gleich noch einmal.',
   'UniHub cannot tell whether the backup folder is on a mounted volume; make sure it is not only inside the container.': 'UniHub kann nicht erkennen, ob der Backup-Ordner auf einem eingehängten Volume liegt; stelle sicher, dass er nicht nur im Container liegt.',
   'UniHub could not confirm the move on the mail server. The folders are read again at the next sync.': 'UniHub konnte das Verschieben auf dem E-Mail-Server nicht bestätigen. Die Ordner werden beim nächsten Abgleich neu gelesen.',
+  'UniHub does not have the content of this draft, so it can only be changed in the mail program that wrote it.': 'UniHub hat den Inhalt dieses Entwurfs nicht. Ändern lässt er sich nur in dem E-Mail-Programm, das ihn geschrieben hat.',
   'UniHub does not add its own notice when an AI assistant sends mail or outside invitations for you.': 'UniHub fügt keinen eigenen Hinweis hinzu, wenn ein KI-Assistent für dich E-Mails oder Einladungen nach außen sendet.',
   'UniHub has not read this folder on the mail server ({0}) yet. Sync the account, then try again.': 'UniHub hat diesen Ordner auf dem E-Mail-Server ({0}) noch nicht gelesen. Gleiche das Konto ab und versuche es dann erneut.',
   'UniHub has not read this folder on the mail server yet. Sync the account, then try again.': 'UniHub hat diesen Ordner auf dem E-Mail-Server noch nicht gelesen. Gleiche das Konto ab und versuche es dann erneut.',

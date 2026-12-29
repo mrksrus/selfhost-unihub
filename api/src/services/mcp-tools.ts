@@ -233,7 +233,7 @@ const TOOLS: Tool[] = [
     } },
   { name: 'mail_save_draft', title: 'Save a draft', module: 'mail', need: 'read_write', destructive: true,
     input: object({ id: id('draft to change (leave out for a new one)'), account_id: id('mail account to send from'), ...RECIPIENTS }),
-    description: 'Creates a draft, or changes one when id is given, in the Drafts folder. A person can open and send it in UniHub; then it goes out without any AI notice. To change one, always send its whole text in body, and in body_html too when it is to stay formatted: they replace the old text. Other fields you leave out stay as they are.',
+    description: 'Creates a draft, or changes one when id is given, in the Drafts folder. A person can open and send it in UniHub; then it goes out without any AI notice. To change one, always send its whole text in body, and in body_html too when it is to stay formatted: they replace the old text. Other fields you leave out stay as they are. A draft that another mail program wrote (is_draft false, in drafts) gets a new id when it is first changed, which it needs before it can be sent: go on with the id in the answer.',
     run: async (args, context) => {
       const { route } = context;
       await assertAnswered(args, context);

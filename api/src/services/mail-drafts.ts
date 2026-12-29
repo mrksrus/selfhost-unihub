@@ -1,14 +1,17 @@
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 
+import crypto from 'crypto';
 import { db } from '../state';
 import { log, requestOrigin } from '../log';
-import { ApiError } from '../http/errors';
+import { ApiError, conflict, notFound } from '../http/errors';
 // Through the facade, as the draft routes did, so their tests can stub sending.
 import { toBooleanFlag, deleteStoredAttachmentFiles, replyThreading, sendEmail } from './mail';
 import { draftThreading } from './mail-send';
 import { withTransaction } from './transactions';
-import { parseStoredRecipients } from './mail-recipients';
+import { parseStoredRecipients, providerDraftRecipients } from './mail-recipients';
+import { pendingMoveSql } from './mail-folder-view';
+import { mutateMessages } from './mail-writebacks';
 
 import {
   normalizeComposerAttachments,
@@ -17,6 +20,8 @@ import {
   discardStagedAttachments,
   insertStagedAttachments,
   readStored,
+  filesFromStorage,
+  filesNotShown,
 } from './mail-attachments';
 
 interface DraftRow extends RowDataPacket {
@@ -149,6 +154,71 @@ async function loadDraftEmail(userId: string, draftId: string) {
   };
 }
 
+/** The draft another mail program left in Drafts; null when it is elsewhere by now, or one of UniHub's own. */
+async function loadProviderDraft(userId: string, id: string, executor: SqlExecutor = db) {
+  const [rows] = await executor.execute<DraftRow[]>(`SELECT * FROM emails WHERE id = ? AND user_id = ? AND is_draft = FALSE
+    AND COALESCE(${pendingMoveSql}, folder) = 'drafts'`, [id, userId]);
+  return rows[0] ?? null;
+}
+
+interface TakenDraft {
+  id: string;
+  /** The attachments that body.attachments became, in its order; null when the draft was taken over earlier and has yet to get this save's files. */
+  uploaded: string[] | null;
+}
+/**
+ * Makes a draft of another mail program one of UniHub's own: a copy with the files this save names (all of them when it
+ * names none), stored in the transaction that moves the original to Trash. A repeat after a lost answer finds that copy.
+ */
+async function takeOverProviderDraft(userId: string, sourceId: string, body: DraftMutation['body'] & { account_id?: unknown }): Promise<TakenDraft | null> {
+  const messageId = `<draft-of-${sourceId}@unihub.local>`;
+  const source = await loadProviderDraft(userId, sourceId);
+  if (!source) {
+    const [own] = await db.execute<RowDataPacket[]>('SELECT id FROM emails WHERE user_id = ? AND message_id = ? AND is_draft = TRUE ORDER BY created_at DESC LIMIT 1', [userId, messageId]);
+    return own.length ? { id: own[0].id, uploaded: null } : null;
+  }
+  if (!source.import_complete || source.smime_encryption === 'locked') {
+    throw conflict('DRAFT_CONTENT_MISSING', 'UniHub does not have the content of this draft, so it can only be changed in the mail program that wrote it.');
+  }
+  const account = await loadMailAccountForDraft(userId, body.account_id ?? source.mail_account_id);
+  if (!account) throw notFound('ACCOUNT_NOT_FOUND', 'Account not found');
+  const [stored] = await db.execute<RowDataPacket[]>('SELECT id, filename, content_type, size_bytes, content_id FROM email_attachments WHERE email_id = ? AND user_id = ? ORDER BY filename', [sourceId, userId]);
+  const keep = body.existing_attachment_ids;
+  const names = Array.isArray(keep) || body.attachments !== undefined;
+  const kept = (names ? stored.filter(file => keep?.includes(file.id)) : filesNotShown(stored, source.body_html)).map(({ id, filename }) => ({ attachment_id: id, filename }));
+  const added = normalizeComposerAttachments(await filesFromStorage(userId, [...kept, ...(Array.isArray(body.attachments) ? body.attachments : [])]));
+  const { to_addresses: to, cc_addresses: cc, bcc_addresses: bcc } = await providerDraftRecipients(source, userId);
+  const encrypted = source.smime_encryption === 'decrypted' ? 'requested' : null;
+  const draftId = crypto.randomUUID();
+  const staged = await stageAttachments({ userId, emailId: draftId, attachments: added });
+  const uploaded = staged.slice(kept.length).map(row => row.id);
+  let gone = false;
+  const store = async (cx: SqlExecutor) => {
+    gone = !await loadProviderDraft(userId, sourceId, cx);
+    if (gone) throw notFound('DRAFT_NOT_FOUND', 'Draft not found');
+    await cx.execute(`INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses,
+        body_text, body_html, has_attachments, received_at, folder, is_read, is_draft, in_reply_to, references_header, thread_key, smime_signature, smime_encryption)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), 'drafts', TRUE, TRUE, ?, ?, ?, ?, ?)`,
+    [draftId, userId, account.id, messageId, source.subject, account.email_address, account.display_name || null, JSON.stringify(to), JSON.stringify(cc), JSON.stringify(bcc),
+      source.body_text, source.body_html, staged.length > 0 ? 1 : 0, source.in_reply_to, source.references_header, source.thread_key, encrypted, encrypted]);
+    await insertStagedAttachments(cx, staged);
+  };
+  try {
+    await mutateMessages(userId, [sourceId], { move: 'trash' }, store).catch((error: ApiError) => {
+      // It cannot be moved, as on a server without a Trash folder: the original stays in Drafts beside the copy.
+      if (error.status !== 409) throw error;
+      return withTransaction(store);
+    });
+  } catch (error) {
+    // The copy exists when only the answer to COMMIT was lost: then its files stay.
+    if (await loadDraftEmail(userId, draftId)) return { id: draftId, uploaded };
+    await discardStagedAttachments(staged);
+    // Another window took it over while this one waited.
+    if (gone) return takeOverProviderDraft(userId, sourceId, body);
+    throw error;
+  }
+  return { id: draftId, uploaded };
+}
 
 interface ScheduleLockRow extends RowDataPacket { id: string; status: string; origin: string; client_key: string; send_at: Date }
 /**
@@ -193,7 +263,12 @@ async function deleteDraftUnlessSending(userId: string, draftId: string) {
     await connection.execute('DELETE FROM emails WHERE id = ? AND user_id = ? AND is_draft = TRUE', [draftId, userId]);
     return attachments.map(row => row.storage_path as string);
   });
-  if (!paths) return { error: 'Draft not found', status: 404 };
+  if (!paths) {
+    // Another mail program's draft goes the way of any message, to Trash.
+    if (!await loadProviderDraft(userId, draftId)) return { error: 'Draft not found', status: 404 };
+    await mutateMessages(userId, [draftId], { move: 'trash' });
+    return { deleted: true, deletedAttachmentFiles: 0, failedAttachmentFiles: 0 };
+  }
   const fileResult = await deleteStoredAttachmentFiles(paths);
   return { deleted: true, deletedAttachmentFiles: fileResult.deletedFiles, failedAttachmentFiles: fileResult.failedFiles };
 }
@@ -278,5 +353,5 @@ async function sendStoredDraft(userId: string, draftId: string, replyTo?: unknow
   };
 }
 
-export { saveDraftMutation, loadMailAccountForDraft, loadDraftEmail, deleteDraftWithFiles, deleteDraftUnlessSending, lockDraftForSend, sendStoredDraft, trackDraftSend, isDraftSendRunning };
+export { saveDraftMutation, takeOverProviderDraft, loadMailAccountForDraft, loadDraftEmail, deleteDraftWithFiles, deleteDraftUnlessSending, lockDraftForSend, sendStoredDraft, trackDraftSend, isDraftSendRunning };
 export type { DraftRow };

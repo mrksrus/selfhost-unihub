@@ -1324,7 +1324,8 @@ export function MailComposeDialogs({ compose }: { compose: MailCompose }) {
         <AlertDialogHeader>
           <AlertDialogTitle>{t('Delete draft?')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t('This draft and its attachments will be removed from UniHub.')}
+            {compose.draftToDelete?.is_draft === false ? t('Another mail program wrote this draft. It goes to Trash with its attachments.')
+              : t('This draft and its attachments will be removed from UniHub.')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

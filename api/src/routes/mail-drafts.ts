@@ -12,7 +12,7 @@ import {
 import { adoptReplies, resolveThreadKey, storedReferences } from '../services/mail-threading';
 import type { ReplyThreading } from '../services/mail-send';
 import type { PoolConnection } from 'mysql2/promise';
-import { deleteDraftUnlessSending, loadDraftEmail, loadMailAccountForDraft, saveDraftMutation } from '../services/mail-drafts';
+import { deleteDraftUnlessSending, loadDraftEmail, loadMailAccountForDraft, saveDraftMutation, takeOverProviderDraft } from '../services/mail-drafts';
 import { assertDraftEditable, releaseStoppedSend, sendDraftNow } from '../services/mail-scheduled-send';
 import { withoutStyles, withoutTags } from '../services/html-text';
 import { normalizeRecipients } from '../services/mail-recipients';
@@ -168,8 +168,11 @@ export = {
     try {
       const invalidRecipients = recipientFieldError(body);
       if (invalidRecipients) return { error: invalidRecipients, status: 400 };
-      const draftId = extractMailRouteId(req)!;
-      const current = await loadDraftEmail(userId, draftId);
+      const asked = extractMailRouteId(req)!;
+      const own = await loadDraftEmail(userId, asked);
+      const taken = own ? null : await takeOverProviderDraft(userId, asked, body ?? {});
+      const draftId = taken?.id ?? asked;
+      const current = own ?? (taken && await loadDraftEmail(userId, draftId));
       if (!current) return { error: 'Draft not found', status: 404 };
       // A scheduled draft stays editable until it goes out.
       await assertDraftEditable(userId, draftId);
@@ -218,8 +221,9 @@ export = {
       const relink = replyLinkGiven(body?.in_reply_to_email_id);
       const threading = relink && !replyLinkRemoved(body?.in_reply_to_email_id) ? await replyThreading(userId, body?.in_reply_to_email_id) : null;
 
-      const attachments = await filesFromStorage(userId, body?.attachments);
-      const ids = await saveDraftMutation({ db, userId, emailId: draftId, body: { ...body, attachments },
+      // Taken over by this save, the draft has its files already.
+      const files = taken?.uploaded ? {} : { attachments: await filesFromStorage(userId, body?.attachments), existing_attachment_ids: body?.existing_attachment_ids };
+      const ids = await saveDraftMutation({ db, userId, emailId: draftId, body: files,
         deleteFiles: deleteStoredAttachmentFiles,
         mutate: async (connection) => {
           const thread = relink ? await draftThreadColumns(connection, { userId, draftId, threading,
@@ -235,7 +239,7 @@ export = {
         },
       });
 
-      return { draft: await loadDraftEmail(userId, draftId), uploaded: uploadedAttachments(body?.attachments, ids) };
+      return { draft: await loadDraftEmail(userId, draftId), uploaded: uploadedAttachments(body?.attachments, taken?.uploaded ?? ids) };
     } catch (error) {
       console.error('Update draft error:', error);
       return routeError(error, 'Failed to update draft');

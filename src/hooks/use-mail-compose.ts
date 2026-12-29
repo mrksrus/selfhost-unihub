@@ -41,6 +41,12 @@ const storedContent = ({ id, filename }: EmailAttachment) => fetchAttachment(id)
 });
 
 const EMPTY_COMPOSE_FORM: ComposeForm = { to: '', cc: '', bcc: '', subject: '', body: '' };
+/** A stored message's files as the composer adds them: the server copies them when it saves the draft or sends the message. */
+const storedFiles = (email: Email) => (email.attachments ?? []).map(({ id, filename, size_bytes, content_type }): StoredFile =>
+  ({ attachmentId: id, name: filename, size: size_bytes, type: content_type, lastModified: 0 }));
+const asAttachments = (files: ComposeAttachment['file'][]): ComposeAttachment[] => files.map(file => ({ id: crypto.randomUUID(), file }));
+/** What encryption a stored draft asks for; one that another mail program encrypted stays so. */
+const encrypts = ({ smime_encryption: state }: Email) => state === 'requested' || state === 'decrypted';
 const fileIds = (draft: Email) => (draft.attachments ?? []).map(({ id }) => id).sort().join();
 /** What another window or device changes in a stored draft. */
 const contentOf = (draft: Email) => JSON.stringify([draft.received_at, draft.subject, draft.body_html, draft.body_text, draft.to_addresses, draft.cc_addresses, draft.bcc_addresses, fileIds(draft)]);
@@ -334,8 +340,9 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     setComposeMode('new');
     setReplyToEmailId(null);
     setActiveDraftId(draft.id);
-    setExistingDraftAttachments(draft.attachments || []);
-    setComposeAttachments([]);
+    // Another mail program's draft becomes one of UniHub's own with the first save, which copies its files.
+    setExistingDraftAttachments(draft.is_draft ? draft.attachments || [] : []);
+    setComposeAttachments(draft.is_draft ? [] : asAttachments(storedFiles(draft)));
     setAttachmentsDirty(false);
     setIsComposeDirty(false);
     setDraftSavedAt(draft.received_at || new Date().toISOString());
@@ -351,7 +358,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     setBodyFormat(draft.body_html || !draft.body_text ? 'rich' : 'plain');
     partsRef.current = {};
     setSignChoice(draft.smime_signature === 'requested');
-    setEncryptChoice(draft.smime_encryption === 'requested');
+    setEncryptChoice(encrypts(draft));
     setChosenAccountId(draft.mail_account_id);
     setIsReplying(false);
     setIsComposeOpen(true);
@@ -397,7 +404,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     const added = filesThatFit(uniqueIncomingFiles, composeForm.body,
       [...existingDraftAttachments.map(attachment => attachment.size_bytes), ...composeAttachments.map(attachment => attachment.file.size)]);
     if (added.length === 0) return;
-    setComposeAttachments(prev => [...prev, ...added.map(file => ({ id: crypto.randomUUID(), file }))]);
+    setComposeAttachments(prev => [...prev, ...asAttachments(added)]);
     markChanged({ attachments: true });
   };
 
@@ -549,10 +556,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     setComposeMode(mode === 'forward' ? 'forward' : 'reply');
     setReplyToEmailId(mode === 'forward' ? null : email.id);
     const quote = quoteOf(email, mode, timezone);
-    // A forward takes the message's files along; the server copies them when the draft is saved or the message sent.
-    const files = mode === 'forward' ? (email.attachments ?? []).map(({ id, filename, size_bytes, content_type }): StoredFile =>
-      ({ attachmentId: id, name: filename, size: size_bytes, type: content_type, lastModified: 0 })) : [];
-    setComposeAttachments(filesThatFit(files, defaultFormat === 'rich' ? quote.html : '', []).map(file => ({ id: crypto.randomUUID(), file })));
+    // A forward takes the message's files along.
+    setComposeAttachments(asAttachments(filesThatFit(mode === 'forward' ? storedFiles(email) : [], defaultFormat === 'rich' ? quote.html : '', [])));
     setExistingDraftAttachments([]);
     setActiveDraftId(null);
     setScheduledAt(null);
@@ -876,15 +881,16 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     if (!changed) return;
     await takeBackSchedule(owner);
     if (await changedElsewhere(owner)) return void invalidateMailQueries(queryClient);
-    const files = opened.attachments ?? [];
+    // Another mail program's draft has all its files in the original.
+    const files = opened.is_draft ? opened.attachments ?? [] : [];
     // A file taken out is stored again. Saves wait for its content, so without that it is still there, or was gone before.
     const again = (await Promise.all(files.map(async file => {
       const content = await removed.get(file.id)?.content.catch(() => null);
       return content ? [{ id: file.id, file: new File([content], file.filename, { type: file.content_type }) }] : [];
     }))).flat();
     const kept = files.filter(file => !again.some(({ id }) => id === file.id));
-    const attachments = await buildAttachmentPayload(again);
-    const { draft } = await saveDraft(opened.id, {
+    const attachments = await buildAttachmentPayload(opened.is_draft ? again : asAttachments(storedFiles(opened)));
+    const { draft } = await saveDraft(owner.id!, {
       account_id: opened.mail_account_id,
       to: opened.to_addresses?.join(', ') ?? '',
       cc: opened.cc_addresses?.join(', ') ?? '',
@@ -893,7 +899,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       body: opened.body_html ?? opened.body_text ?? '',
       isHtml: !!opened.body_html,
       text: opened.body_text ?? '',
-      smime: { sign: opened.smime_signature === 'requested', encrypt: opened.smime_encryption === 'requested' },
+      smime: { sign: opened.smime_signature === 'requested', encrypt: encrypts(opened) },
       existing_attachment_ids: kept.map(file => file.id),
       attachments,
     });
@@ -926,6 +932,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       discardIs('working');
       if (owner.opened) {
         await restoreOpenedDraft(owner, owner.opened).catch(error => {
+          // Another mail program's draft that UniHub refused to take over is as it was.
+          if (!owner.opened!.is_draft && owner.id === owner.opened!.id && answered(error)) return;
           if (!(error instanceof ApiError) || error.status !== 404) throw error;
           toast({ title: t('There was no draft to restore'), description: t('UniHub did not find it any more. It may have been sent or deleted meanwhile.') });
           void invalidateMailQueries(queryClient);

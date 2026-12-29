@@ -20,6 +20,8 @@ The notice **✓ Email sent successfully** appears and the email is in **Sent**.
 
 Press **Save draft**. The email waits in **Drafts**; press it there to go on writing. UniHub also saves by itself a moment after you stop typing.
 
+A draft you began in another mail app is in **Drafts** too. When you change or send it here, UniHub makes it its own draft and puts the original into **Trash**. The other app then no longer has it in its drafts, unless the account uses [Download](help:mail-download-or-sync).
+
 **What Discard does**
 
 When you close an email with unsaved changes, UniHub asks **Save this draft?**.
