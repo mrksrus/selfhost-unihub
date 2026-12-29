@@ -367,27 +367,26 @@ const TOOLS: Tool[] = [
     description: 'One event or task with its points (subtasks), its series and its assignee.',
     run: async (args, { route }) => ({ item: (await route('GET /api/calendar/events/:id', { params: { id: String(args.id) } })).event }) },
   { name: 'calendar_create_item', title: 'Create an event or task', module: 'calendar', need: 'read_write',
-    input: object({ calendar_id: id('calendar or task list (leave out for the person\'s default)'), title: str('The title.', { minLength: 1, maxLength: 255 }),
+    input: object({ calendar_id: id('calendar or task list (leave out for the person\'s default calendar, or default task list with is_task)'), title: str('The title.', { minLength: 1, maxLength: 255 }),
       start_time: str('Start (ISO 8601); leave out for a task without a date.'), end_time: str('End (ISO 8601).'), all_day: bool('An all-day item: start is the midnight its first day begins, end the midnight its last day ends, both with the person\'s own UTC offset, not Z.'),
       description: str('Notes.', NOTES), location: str('Where.', { maxLength: 500 }), is_task: bool('A task (shown in ToDo) rather than an event. With a date it needs a calendar whose in_todo is true.'),
       guests: { type: 'array', items: str('An email address.'), maxItems: 200, description: 'People outside UniHub to invite: only on the person\'s own Microsoft 365 or primary Google calendar, which sends the invitations.' },
       online_meeting: bool('With guests: add a Teams or Meet link.') }, ['title']),
     description: 'Creates an event or a task. With guests, the calendar\'s provider sends invitations outside UniHub: show the person the invitation first. UniHub marks such an invitation as sent by an AI assistant, unless the administrator decided otherwise; under "drafts only" it is refused. If UniHub could not confirm that an invitation went out, make the same call again unchanged: it does not go out twice.',
-    run: async (args, context) => {
-      const { route, caller } = context;
+    run: async (args, { route, caller }) => {
       assertTimes(args, 'start_time', 'end_time');
       if ((args.start_time === undefined) !== (args.end_time === undefined)) throw invalidInput('Give start_time and end_time together, or neither for a task without a date.');
       const dated = args.start_time !== undefined, guests = Array.isArray(args.guests) && args.guests.length > 0;
       if (args.is_task && guests) throw invalidInput('Guests are invited to an event: leave is_task out.');
-      await assertCalendars(args.calendar_id === undefined ? [] : [args.calendar_id], context);
-      if (args.is_task && dated) assertDatedTask((await listCalendars(caller.userId)).find(entry => (args.calendar_id === undefined ? entry.default_for_tasks : entry.id === args.calendar_id)));
+      const chosen = (await listCalendars(caller.userId)).find(entry => (args.calendar_id !== undefined ? entry.id === args.calendar_id : args.is_task ? entry.default_for_tasks : entry.default_for_events));
+      if (!chosen) throw notFound('CALENDAR_NOT_FOUND', 'Calendar not found');
+      if (args.is_task && dated) assertDatedTask(chosen);
       // As ToDo stores a task: is_todo_only says that it has no date.
-      const body: Json = { ...pick(args, ['calendar_id', 'title', 'start_time', 'end_time', 'all_day', 'description', 'location']), ...(args.is_task && !dated ? { is_todo_only: true } : {}) };
+      const body: Json = { calendar_id: chosen.id, ...pick(args, ['title', 'start_time', 'end_time', 'all_day', 'description', 'location']), ...(args.is_task && !dated ? { is_todo_only: true } : {}) };
       if (guests) {
         await assertCanSend();
-        const calendar = (await listCalendars(caller.userId, { create: false })).find(entry => entry.id === args.calendar_id) as Json | undefined;
         const key = JSON.stringify([caller.userId, body, args.guests, !!args.online_meeting]);
-        const invitation = { guests: args.guests, conference: !!args.online_meeting, requestId: invitationId(key), mailbox: String(calendar?.account_email ?? '').toLowerCase() };
+        const invitation = { guests: args.guests, conference: !!args.online_meeting, requestId: invitationId(key), mailbox: String((chosen as Json).account_email ?? '').toLowerCase() };
         const answer = await route('POST /api/calendar/events', { body: { ...body, invitation } });
         unconfirmed.delete(key);
         return answer;

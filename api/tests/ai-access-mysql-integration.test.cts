@@ -820,6 +820,16 @@ process.stdout.write(Buffer.alloc(Math.max(0, Math.min(left, Number(value('-t'))
     assert.deepEqual([created?.is_todo_only, created?.calendar_id, created?.start_time.slice(0, 19)], [false, list, at(1).slice(0, 19)], JSON.stringify(args));
   }
   assert.equal((await dated({ calendar_id: appointments })).refused, 'AI_NOT_A_TASK');
+  // An event without a calendar goes where a new one starts on the page: the default calendar, or UniHub's choice once that takes nothing.
+  assert.equal((await blair.request('PUT', '/api/settings/values', { values: { default_calendar_id: appointments, default_task_list_id: garden } })).status, 200);
+  const placed = async (args: Record<string, unknown> = {}) => (await tool(mine, 'calendar_create_item', { title: 'Placed', start_time: at(1), end_time: at(1.1), ...args })).event?.calendar_id;
+  assert.deepEqual([await placed(), await placed({ is_task: true })], [appointments, garden]);
+  await pool.execute('UPDATE calendar_calendars SET read_only = TRUE WHERE id = ?', [appointments]);
+  const start = ((await blair.request('GET', '/api/calendar/calendars')).body.calendars as FixtureValue[]).find(entry => entry.default_for_events).id;
+  assert.deepEqual([start !== appointments, await placed()], [true, start]);
+  await pool.execute('UPDATE calendar_calendars SET read_only = FALSE WHERE id = ?', [appointments]);
+  await pool.execute("DELETE FROM calendar_events WHERE title = 'Placed'");
+  assert.equal((await blair.request('PUT', '/api/settings/values', { values: { default_calendar_id: '', default_task_list_id: '' } })).status, 200);
   assert.equal((await dated({ guests: ['guest@example.test'] })).refused, 'AI_INPUT_INVALID', 'an invitation is no task');
   await inTodo(false);
   await tool(mine, 'calendar_update_calendar', { id: garden, in_todo: false });

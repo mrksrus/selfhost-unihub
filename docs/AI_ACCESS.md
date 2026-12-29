@@ -146,7 +146,8 @@ surely a task: it has no date, has a state or is given to someone. An app can se
 the state of what the person can tick in ToDo (`todo` opens it again) and give it
 to someone; an event of a calendar that ToDo does not show is refused
 (`AI_NOT_A_TASK`), and so is a new task with a date in such a calendar. Without a
-calendar a new task goes to the person's default task list. A task without a date
+calendar a new task goes to the person's default task list and a new event to their
+default calendar, or where the page would start one when that takes nothing. A task without a date
 gets one with a start and an end sent together.
 
 ### Files and recordings

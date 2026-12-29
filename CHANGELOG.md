@@ -27,6 +27,8 @@ your email. No database upgrade.
   prepares files in turn by person. The same goes for MP3 exports of recordings.
 - An AI app that answers an email which does not exist is told so, instead of a
   draft or a message that answers nothing.
+- An event that an AI app adds without naming a calendar goes to your default
+  calendar, no longer to your default task list.
 
 ## 0.50.0 AI access: files and recordings
 
