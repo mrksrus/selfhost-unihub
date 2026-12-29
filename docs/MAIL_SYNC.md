@@ -1163,7 +1163,9 @@ server keeps it. The original's row stays linked to the provider's message, so a
 sync imports no second copy. The copy's `message_id` names the original: a
 repeated save after a lost answer finds it. A save that is refused (too many
 files) leaves the original where it is; where it cannot be moved, as on a server
-without a Trash folder, it stays in Drafts beside the copy.
+without a Trash folder, it stays in Drafts beside the copy, and changing the
+original again makes another copy. The copy keeps recipients, subject, text,
+files and the thread; it is From the account's address and has no Reply-To.
 
 Both send routes accept an `Idempotency-Key` header; the app sends one per
 composed message. The key is claimed in `mail_command_receipts` before SMTP and

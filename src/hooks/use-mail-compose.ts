@@ -925,8 +925,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     try {
       // A send or schedule on its way ends first: what is out cannot be discarded.
       if (owner.id && submittingRef.current) await submittingRef.current;
-      // A save still running may be creating the draft, or changing the one opened.
-      if ((!owner.id || owner.opened) && pendingSavesRef.current) await savesRef.current.catch(() => {});
+      // A save still running may be creating the draft, or changing it: what it stores is this window's, not another's.
+      if (pendingSavesRef.current) await savesRef.current.catch(() => {});
       // Sent meanwhile, kept after all (Keep editing, Save draft), or Discard was pressed again and that one goes on.
       if (composition !== compositionRef.current) return;
       discardIs('working');
@@ -943,7 +943,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       else if (owner.id) {
         await changedElsewhere(owner).then(elsewhere => elsewhere ? takeBackSchedule(owner) : deleteDraftById(owner.id!)).catch(error => {
           if (!(error instanceof ApiError) || error.status !== 404) throw error;
-          if (owner.unsettled) toast({ title: t('This message is no longer in Drafts'), description: t('It may have been sent before you discarded it. Check Sent.') });
+          if (owner.unsettled || owner.scheduled) toast({ title: t('This message is no longer in Drafts'), description: t('It may have been sent before you discarded it. Check Sent.') });
         });
       }
       if (draftRef.current !== owner) return;

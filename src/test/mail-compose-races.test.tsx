@@ -512,6 +512,28 @@ describe('attachments and saves of one draft (B-12)', () => {
     expect(state.toast.mock.calls.map(([notice]) => notice.title)).toEqual(['The draft stays in Drafts', 'The draft stays in Drafts']);
   });
 
+  it('Discard of a new message waits for its own autosave, and does not take that for another window\'s change', async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: { draft, uploaded: [] } });
+    const hook = mount();
+    act(() => hook.result.current.openCompose());
+    act(() => hook.result.current.updateComposeForm({ to: 'a@example.test', subject: 'first' }));
+    await act(async () => { await hook.result.current.saveCurrentDraft({ quiet: true }); });
+    // The server has the second autosave already; its answer is still on its way.
+    const newer = { ...draft, subject: 'second' }, answer = deferred<Awaited<ReturnType<typeof api.put>>>();
+    const others = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (path, options) => path === '/mail/emails/draft-a' ? { data: { email: newer } } : others(path, options));
+    vi.mocked(api.put).mockReturnValueOnce(answer.promise);
+    act(() => hook.result.current.updateComposeForm({ subject: 'second' }));
+    act(() => { void hook.result.current.saveCurrentDraft({ quiet: true }); });
+    await waitFor(() => expect(api.put).toHaveBeenCalled());
+    let discarded!: Promise<void>;
+    act(() => { discarded = hook.result.current.discardCurrentCompose(); });
+    await act(async () => { answer.resolve({ data: { draft: newer } }); await discarded; });
+    expect(api.delete).toHaveBeenCalledWith('/mail/drafts/draft-a');
+    expect(state.toast).not.toHaveBeenCalled();
+    expect(hook.result.current.isComposeOpen).toBe(false);
+  });
+
   it('Discard says what it cannot bring back, a file or the whole draft, and closes', async () => {
     vi.mocked(api.getBlob).mockRejectedValueOnce(Object.assign(new Error('Attachment not found'), { status: 404 }));
     const hook = mount();
