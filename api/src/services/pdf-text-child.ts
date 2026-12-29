@@ -18,20 +18,25 @@ async function read(root: string, maxPages: number, maxChars: number): Promise<P
     if (document.numPages > maxPages) return { problem: 'pages' };
     // Reading the annotations of a long document full of links takes seconds: only where there is a form.
     const form = await document.getFieldObjects();
-    let text = '';
+    // `written`: printed or filled in somewhere. An unticked box alone is no text.
+    let text = '', written = false;
     for (let number = 1; number <= document.numPages && text.length <= maxChars; number++) {
       const page = await document.getPage(number);
-      for (const item of (await page.getTextContent()).items) if ('str' in item) text += item.str + (item.hasEOL ? '\n' : '');
+      const printed = (await page.getTextContent()).items.map(item => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : '')).join('');
+      text += printed;
       // What a person filled into a form is not part of the page's text; buttons of one choice repeat its value.
-      const filled = (form ? await page.getAnnotations() : []).flatMap(({ alternativeText, fieldName, fieldValue, options }) =>
-        [fieldValue].flat().filter(value => typeof value === 'string' && value.trim())
+      const filled = (form ? await page.getAnnotations() : []).flatMap(({ alternativeText, checkBox, fieldName, fieldValue, options, radioButton }) =>
+        [fieldValue].flat().filter(value => typeof value === 'string' && value.trim()).map(value => {
+          written ||= !((checkBox || radioButton) && value === 'Off');
           // A choice list stores a code; the person sees the words beside it.
-          .map(value => `${alternativeText || fieldName}: ${options?.find((option: { exportValue: unknown }) => option.exportValue === value)?.displayValue ?? value}`));
+          return `${alternativeText || fieldName}: ${options?.find((option: { exportValue: unknown }) => option.exportValue === value)?.displayValue ?? value}`;
+        }));
+      written ||= !!printed.trim();
       if (filled.length) text += `\n${[...new Set(filled)].join('\n')}`;
       text += '\n\n';
       page.cleanup();
     }
-    text = text.trim();
+    text = written ? text.trim() : '';
     return { text: text.slice(0, maxChars).replace(/[\uD800-\uDBFF]$/, ''), truncated: text.length > maxChars };
   } catch (error) {
     return { problem: (error as Error).name === 'PasswordException' ? 'locked' : 'broken' };

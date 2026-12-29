@@ -27,6 +27,10 @@ test('what a person filled into a form is read as they see it', async () => {
   const filled = syntheticPdf([['Name:'], ['Page two']], { annotations: ['/Subtype /Widget /FT /Tx /T (Name) /V (Casey Example)',
     `${countries} /T (Country) /Ff 131072 /V (1)`, `${countries} /T (Visited) /Ff 2097152 /V [(1) (3)]`] });
   assert.deepEqual(await read(filled), { text: 'Name:\nName: Casey Example\nCountry: Germany\nVisited: Germany\nVisited: Spain\n\nPage two', truncated: false });
+  // A scan whose boxes nobody ticked and whose fields nobody filled in holds no text; ticked, or beside printed text, it does.
+  const box = (state: string) => `/Subtype /Widget /FT /Btn /T (Agree) /V /${state} /AS /${state} /AP << /N << /Yes 3 0 R /Off 3 0 R >> >>`;
+  const form = (line: string[], state: string) => read(syntheticPdf([line, []], { annotations: ['/Subtype /Widget /FT /Tx /T (Name) /V ()', '/Subtype /Widget /FT /Tx /T (City)', box(state)] }));
+  assert.deepEqual([await form([], 'Off'), await form([], 'Yes'), await form(['Terms'], 'Off')].map(answer => 'text' in answer && answer.text), ['', 'Agree: Yes', 'Terms\nAgree: Off']);
 });
 
 test('a PDF that is locked, broken, too long or made to use up time or memory is refused, and the next one is read', async () => {

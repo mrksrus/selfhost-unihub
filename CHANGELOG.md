@@ -13,6 +13,8 @@ your email. No database upgrade.
 
 - An AI app that reads a filled-in PDF form gets the words you see in its choice
   lists, "Germany" and not the code "1".
+- For a scanned PDF form with nothing filled in, an AI app is told that the file
+  holds no text, instead of getting "Agree: Off".
 
 ## 0.50.0 AI access: files and recordings
 
