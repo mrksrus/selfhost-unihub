@@ -166,9 +166,10 @@ export function CalendarPanel({ data, shownIds, onShow, layout, onStrips, onNewE
               <div className="flex items-start gap-1 px-2 pb-1 touch:pb-2.5">
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-xs font-medium text-muted-foreground" title={name}>{name}</h2>
-                  <p className={cn('truncate text-xs', status?.error ? 'text-destructive' : 'text-muted-foreground/80')}>
+                  <p className={cn('text-xs', status?.error ? 'text-destructive' : 'text-muted-foreground/80')}>
                     {status ? status.text : calendarServerLabel(account)}
-                    {account?.mail_account_id ? t(' · from a mail account') : ''}
+                    {/* The line breaks before this part, not inside it. */}
+                    {account?.mail_account_id && <>{' '}<span className="whitespace-nowrap">{t(' · from a mail account').trim()}</span></>}
                   </p>
                 </div>
                 {account && (

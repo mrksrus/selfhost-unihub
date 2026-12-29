@@ -10,6 +10,13 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 - A red menu entry such as **Delete** can be read while it is highlighted: it
   takes the highlight's text colour, as the other entries do, in every look.
+- On a tablet (768 px) Calendar shows its title and **All calendars** whole: the
+  view switch and the period buttons go under the title where they do not fit
+  beside it. The folded sidebar's **Aufmerksamkeit** takes two lines instead of
+  being cut.
+- On a narrow phone the sync line of a calendar account and the title of an
+  export wrap instead of being cut, and the line under an export breaks between
+  its parts. The sync line wraps in the sidebar too.
 
 ## 0.50.3 Calendar, contacts and backups, fixes
 

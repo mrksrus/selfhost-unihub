@@ -86,6 +86,8 @@ interface PageHeaderProps {
   scope?: ReactNode;
   /** Buttons on the right. Keep to the page's own actions. */
   actions?: ReactNode;
+  /** From 768 px the actions go under the title where both do not fit in one row, instead of cutting the title and the scope. */
+  wrapActions?: boolean;
   /** A second row: filters, search, tabs. */
   children?: ReactNode;
   /** A link back (e.g. from a reader), shown before the title; the header is then one compact row. */
@@ -111,12 +113,12 @@ function useLasting(on: boolean, ms: number) {
 }
 
 /** The page's large title with its scope under it; on phones it is the top bar. */
-export function PageHeader({ title, scope, actions, children, back, hideSearch = false, updating = false, className }: PageHeaderProps) {
+export function PageHeader({ title, scope, actions, wrapActions = false, children, back, hideSearch = false, updating = false, className }: PageHeaderProps) {
   const panel = usePagePanel();
   const showUpdating = useLasting(updating, UPDATING_AFTER_MS);
   return (
     <header className={cn('relative shrink-0 bg-background', className)}>
-      <div className={cn('flex min-w-0 gap-2 px-4 md:px-6', back ? 'h-14 items-center' : 'items-start pb-1 pt-3 md:pt-5')}>
+      <div className={cn('flex min-w-0 gap-2 px-4 md:px-6', wrapActions && 'md:flex-wrap', back ? 'h-14 items-center' : 'items-start pb-1 pt-3 md:pt-5')}>
         {back}
         <div className={cn('flex min-w-0', back ? 'items-center gap-2' : 'flex-col items-start gap-1')}>
           {/* Beside Back the pill gives way first: the title is a short area name there. */}

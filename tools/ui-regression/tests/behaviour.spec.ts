@@ -299,6 +299,27 @@ test.describe('a highlighted row keeps its quieter text readable', () => {
   });
 });
 
+test.describe('German texts keep their room', () => {
+  test.use({ viewport: { width: 768, height: 1000 }, hasTouch: true, isMobile: true, locale: 'de-DE' });
+
+  test('the folded sidebar and Calendar\'s header at 768 px, an export and a calendar account at 360 px show their texts whole', async ({ page, open, settle }) => {
+    const cut = (selector: string) => page.locator(selector).evaluateAll(elements => elements.filter(element => element.scrollWidth > element.clientWidth + 1).map(element => element.textContent));
+    await open('/calendar');
+    await page.getByRole('radio', { name: 'Woche', exact: true }).click();
+    await settle();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('15. Juni bis 21. Juni 2026');
+    expect(await cut('nav span, header h1, header h1 ~ button span')).toEqual([]);
+
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.locator('header button[aria-haspopup="dialog"]').click();
+    await expect(page.getByRole('dialog').getByText(/aus einem E-Mail-Konto/)).toBeVisible();
+    expect(await cut('[role="dialog"] section p')).toEqual([]);
+    await open('/settings?section=export');
+    await expect(page.getByText('E-Mail, Kontakte, Kalender und Aufgaben, Aufnahmen und Musik')).toBeVisible();
+    expect(await cut('p')).toEqual([]);
+  });
+});
+
 test.describe('P-02 theme is painted before the app runs and follows the choice', () => {
   test.use(VIEWPORTS.wide);
   // The Light Default page colour (src/index.css `--background` of `.light`).
