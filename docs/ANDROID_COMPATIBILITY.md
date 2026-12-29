@@ -90,15 +90,15 @@ needs a current WebView; phones update theirs through the Play Store.
 
 ## Current window
 
-As recorded in `android/support-window.json` for 0.50.0. The CI table is the
+As recorded in `android/support-window.json` for 0.50.1. The CI table is the
 evidence; this table is what it is checked against.
 
 | App | Android 10 | Android 16 | Android 17 |
 | --- | --- | --- | --- |
+| 0.50.1 | starts and connects | starts and connects | starts and connects |
 | 0.50.0 | starts and connects | starts and connects | starts and connects |
 | 0.49.7 | starts and connects | starts and connects | starts and connects |
 | 0.49.6 | starts and connects | starts and connects | starts and connects |
-| 0.49.5 | starts and connects | starts and connects | starts and connects |
 
 All four apps put contacts on the phone and sync them both ways, put the
 shared books on the phone (read-only, one way) when the server lists
