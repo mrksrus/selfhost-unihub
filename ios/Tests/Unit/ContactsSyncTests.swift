@@ -590,7 +590,7 @@ final class FakeUniHub: ContactsServer {
             guard let saved = write(sent, over: contacts[id]) else { return answer(["code": "VERSION_CONFLICT"], status: 409) }
             contacts[id] = saved
             return answer(["contact": saved])
-        case ("GET", "api/contacts/:id/photo"):
+        case ("GET", "api/contacts/:id/photo"), ("GET", "api/address-books/:book/contacts/:id/photo"):
             return photos[id].map { AppSession.Answer(status: 200, body: $0) } ?? answer([:], status: 404)
         case ("PUT", "api/contacts/:id/photo"):
             guard var contact = contacts[id], let body else { return answer([:], status: 404) }
