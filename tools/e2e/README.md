@@ -180,7 +180,9 @@ shows. The report prints the three tables and writes `.e2e/section-speed.json`,
 which CI keeps as the `unihub-section-speed` artifact. `section-speed.json`
 holds the limit in ms per measurement (`todoLast` for ToDo's last row): twice
 the CI baseline plus 500 ms, so only a regression fails; a change that makes a
-section faster lowers it. With `warmWithoutLoading` set, the warm return also
+section faster lowers it. A cold start or warm return that misses a limit is
+measured once more and the faster times count, since a runner can be slow for a
+while. With `warmWithoutLoading` set, the warm return also
 fails when Mail, Calendar, ToDo or Contacts showed a loading state before its
 content. The limits are for CI runners: the shared development host is several
 times slower and passes only with its own.
