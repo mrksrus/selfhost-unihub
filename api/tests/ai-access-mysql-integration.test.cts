@@ -593,6 +593,11 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
 
   // The person's own data; another person's is not found, read or written.
   assert.equal((await tool(mine, 'mail_read_message', { id: blairMail })).text, 'Synthetic body text');
+  // One whose content the mail server has not handed over yet is not taken for an empty one.
+  const pendingMail = await message(ids.member, account, 'On its way');
+  await pool.execute("UPDATE emails SET body_text = NULL, folder = 'archive', content_state = 'queued', import_complete = FALSE WHERE id = ?", [pendingMail]);
+  assert.equal((await tool(mine, 'mail_read_message', { id: pendingMail })).content_missing, true);
+  assert.equal((await tool(mine, 'mail_read_message', { id: blairMail })).content_missing, undefined);
   // A large message without a text part is turned into text without holding up the server.
   const largeMail = await message(ids.member, account, 'Large');
   await pool.execute("UPDATE emails SET body_text = NULL, folder = 'archive', body_html = CONCAT('<style>p{}</style><p>Large text</p>', REPEAT(?, 200000)) WHERE id = ?", ['\u00a0<style', largeMail]);

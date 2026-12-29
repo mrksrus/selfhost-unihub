@@ -614,6 +614,9 @@ export async function fetchMailThreads(filters: MailListFilters, signal?: AbortS
 /** The message's content is still on its way from the provider; it is not an empty message. */
 export const bodyPending = (email: Email) => !email.import_complete && email.content_state === 'queued';
 
+/** UniHub holds no content of the message: on its way, or too large or too slow to fetch. Its text and files are missing, not empty. */
+export const contentMissing = (email: Email) => !email.import_complete && ['queued', 'deferred', 'slow'].includes(email.content_state ?? '');
+
 /** One message in full (body, attachments, tasks), as the reader and the peek show it. */
 export async function fetchMailDetail(emailId: string, signal?: AbortSignal): Promise<Email> {
   const response = await api.get<{ email: Email }>(`/mail/emails/${encodeURIComponent(emailId)}`, { signal });

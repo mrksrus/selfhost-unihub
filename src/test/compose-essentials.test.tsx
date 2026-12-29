@@ -48,8 +48,9 @@ function Host() {
     </div>
   );
 }
+let client: QueryClient;
 function wrap(scope = { ended: false }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   client.setQueryData(['modules'], [{ id: 'mail', label: 'Mail', visible: true, enabled: true, background: state.mailBackground }]);
   return render(<SessionScopeContext.Provider value={scope}><QueryClientProvider client={client}><MemoryRouter><Host /></MemoryRouter></QueryClientProvider></SessionScopeContext.Provider>);
 }
@@ -141,6 +142,28 @@ describe('a forward and its quote', () => {
   it('in the plain-text version every paragraph and every quote keeps its own line', () => {
     expect(htmlToPlainText('<p>Fine.</p><hr><blockquote>\n  <p>One\n  line</p>\n  <p>Two</p>\n  <blockquote><div>Older</div></blockquote>\n <table>\n<tr>\n<td>Net</td>\n<td>100</td></tr></table></blockquote>'))
       .toBe('Fine.\n\n--------\n\n> One line\n> Two\n> \n> > Older\n> Net  100');
+  });
+
+  it('waits for the content of a message that is still on its way, or goes on without it when told to', async () => {
+    let here = false;
+    const others = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (path, options) => path === `/mail/emails/${received.id}` ? { data: { email: here ? formatted : state.message } } : others(path, options));
+    state.message = { ...received, body_text: null, body_html: null, attachments: [], content_state: 'queued', import_complete: false } as Email;
+    wrap();
+    await screen.findByText('2 accounts, settings');
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('The text of this message is not here yet');
+    expect(screen.queryByLabelText('To')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Go on without them' }));
+    expect(await screen.findByLabelText('Subject')).toHaveValue('Fwd: Quote');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    await screen.findByRole('alertdialog');
+    here = true;
+    await act(async () => { await client.invalidateQueries({ queryKey: ['mail-email'] }); });
+    expect(await screen.findByText('invoice.pdf')).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('takes the files along, shown and removable, names one that does not fit, and leaves the copying to the server', async () => {

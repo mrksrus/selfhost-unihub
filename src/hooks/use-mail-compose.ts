@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { deleteDraft, fetchAttachment, saveDraft, sendDraft, sendMessage, type AttachmentPayload, type DraftInput, type OutgoingMessage, type ReplyThreading } from '@/lib/mail-compose-api';
-import { fetchMailDetail, invalidateMailQueries, type Email, type EmailAttachment } from '@/lib/mail-api';
+import { contentMissing, fetchMailDetail, invalidateMailQueries, mailQueryKeys, type Email, type EmailAttachment } from '@/lib/mail-api';
 import { answered, ApiError, hasCode } from '@/lib/api-error';
 import { cancelMailSchedule, createMailTemplate, mailTemplatesKey, scheduleMailDraft, type MailTemplate } from '@/lib/mail-essentials-api';
 import { contactsQueryOptions } from '@/lib/contacts-api';
@@ -528,12 +528,23 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     if (target) navigate(target);
   };
 
+  // A response to a message whose content UniHub does not hold yet: it starts once that is here, or without it when the person says so.
+  const [awaited, setAwaited] = useState<{ email: Email; mode: ResponseMode } | null>(null);
+  const arrived = useQuery({ queryKey: mailQueryKeys.detail(awaited?.email.id ?? ''), queryFn: ({ signal }) => fetchMailDetail(awaited!.email.id, signal), enabled: !!awaited }).data;
+  useEffect(() => {
+    if (awaited && arrived?.id === awaited.email.id && !contentMissing(arrived)) startResponse(arrived, awaited.mode);
+    // Only the content's arrival starts it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [awaited, arrived]);
+
   /** Starts a reply, reply to all or forward of the open message; asks first when a dirty compose would be replaced. */
-  const startResponse = (email: Email, mode: ResponseMode) => {
+  const startResponse = (email: Email, mode: ResponseMode, withoutContent = false) => {
     if ((isReplying || isComposeOpen) && (isComposeDirty || attachmentsDirty) && hasMeaningfulContent()) {
       setComposeClosePromptOpen(true);
       return;
     }
+    setAwaited(!withoutContent && contentMissing(email) ? { email, mode } : null);
+    if (!withoutContent && contentMissing(email)) return;
     newComposition();
     setComposeMode(mode === 'forward' ? 'forward' : 'reply');
     setReplyToEmailId(mode === 'forward' ? null : email.id);
@@ -1268,6 +1279,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     inlineComposeEditorRef, dialogComposeEditorRef, updateComposeBodyFromEditor, applyComposeCommand,
     activeDraftId, isDirty: isComposeDirty || attachmentsDirty, isDraftSaving, draftSavedAt,
     isSending: sending,
+    /** Set while a reply or forward waits for the message's content. */
+    waitsForContent: !!awaited, stopWaiting: () => setAwaited(null), respondWithoutContent: () => { if (awaited) startResponse(awaited.email, awaited.mode, true); },
     openDraftForCompose, startResponse, resetComposeState, closeComposeFlow, saveCurrentDraft,
     composeClosePromptOpen, setComposeClosePromptOpen: (open: boolean) => { if (open || keepMessage()) setComposeClosePromptOpen(open); },
     discardCurrentCompose, saveAndClose, discardPhase,

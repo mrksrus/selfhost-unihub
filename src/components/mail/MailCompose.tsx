@@ -1304,6 +1304,21 @@ export function MailComposeDialogs({ compose }: { compose: MailCompose }) {
       </AlertDialogContent>
     </AlertDialog>
 
+    <AlertDialog open={compose.waitsForContent} onOpenChange={(open) => { if (!open) compose.stopWaiting(); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('The text of this message is not here yet')}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('UniHub does not have its text and files from the mail server yet. It goes on by itself once they are here. Without them your message quotes nothing and has no files.')}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
+          <AlertDialogAction onClick={compose.respondWithoutContent}>{t('Go on without them')}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+
     <AlertDialog open={!!compose.draftToDelete} onOpenChange={(open) => !open && compose.setDraftToDelete(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>

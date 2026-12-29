@@ -28,6 +28,9 @@ No database upgrade.
   shows that. **Keep editing** is offered only as long as it still helps.
 - **Send again** in a notice works also after you pressed Discard and then Keep
   editing.
+- **Reply** and **Forward** on an email whose text is still on its way from the
+  mail server wait for it, or go on without it when you say so. The new email is
+  no longer empty without a word. AI apps are told that the text is missing.
 - When a file stops a draft from being saved or sent, the message names the file.
 
 ## 0.50.1 AI access, fixes
