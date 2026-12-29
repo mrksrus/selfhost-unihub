@@ -262,7 +262,7 @@ never taken from the screen or the zoom:
 | Look | When | Shows |
 | --- | --- | --- |
 | Hours | An hour is at least 8 px high | Events at their time. 06:00 to 22:00 while an hour has 28 px, otherwise 08:00 to 20:00. An hour line every 1, 2, 3, 4 or 6 hours, never closer than 40 px. |
-| Compact | Below that, while two lines per day fit | Each day's events as lines of time and title, all-day ones first, then "n more". |
+| Compact | Below that, while two lines per day fit | Each day's events as lines of time (on the day it starts) and title, all-day ones first, then "n more". |
 | Ribbon | Below that | One bar per day from 06:00 to 22:00 with the events as blocks. |
 
 The shown hours do not depend on the week's events, so the scale does not jump
@@ -273,8 +273,8 @@ times, lower.
 
 - **Days and times** are those of the account's time zone. An event is on each
   day it touches; one that lasts 24 hours or longer counts as all-day and
-  stands in the row at the top. That row shows at most three lines per day,
-  fewer in a low window, then "n more".
+  stands in the row at the top, with its start time on its first day only. That
+  row shows at most three lines per day, fewer in a low window, then "n more".
 - **Blocks.** A block is as high as the event lasts, at least 18 px (16 px
   below 20 px an hour), and stays inside the grid. Blocks that overlap as
   drawn stand side by side, each in the first free column, three at most; the

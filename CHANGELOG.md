@@ -6,6 +6,14 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.3 Calendar, contacts and backups, fixes
+
+Fixes in Calendar, its reminders and the bin, and in the daily backup. No
+database upgrade.
+
+- In a week with hours, the row above the hours shows the start time of an event
+  over several days on its first day only, as Month does.
+
 ## 0.50.1 AI access, fixes
 
 Fixes for AI apps connected to UniHub, most of them about files attached to

@@ -108,7 +108,13 @@ test('an event over several days stands on each of them in Month, the picked day
     await screen.getByRole('radio', 'Week', { exact: true }).tap();
     // A phone lists the week's days; a wide window has a line per day over the hours, and the picked day beside it.
     if (await isNarrow(browser)) await expect(row(1, 'Trip')).toBeVisible();
-    else await expect(screen.getByRole('button', new RegExp(`^Trip ${id}, ${name(0).slice(0, 3)} `))).toHaveCount(3);
+    else {
+      const lines = screen.getByRole('button', new RegExp(`^Trip ${id}, ${name(0).slice(0, 3)} `));
+      await expect(lines).toHaveCount(3);
+      // Its start time stands on its first day only, as in Month.
+      await expect(lines.filter({ hasText: '14:00' })).toHaveCount(1);
+      await expect(lines.first()).toContainText('14:00');
+    }
   } finally {
     for (const eventId of made) await blair('DELETE', `/api/calendar/events/${eventId}`);
   }
