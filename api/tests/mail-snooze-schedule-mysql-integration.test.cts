@@ -224,6 +224,8 @@ test('a scheduled draft sends once at its time, waits while Mail is off, recover
   assert.equal((await stranger.request('DELETE', `/api/mail/drafts/${draft}/schedule`)).status, 404);
   const listed = ((await owner.request('GET', '/api/mail/emails?folder=drafts')).body.emails as FixtureValue[]).find(row => row.id === draft);
   assert.equal(listed?.scheduled_send_status, 'scheduled', 'Drafts shows the schedule');
+  const opened = (await owner.request('GET', `/api/mail/emails/${draft}`)).body.email as FixtureValue;
+  assert.deepEqual([opened.scheduled_send_status, opened.scheduled_send_at], ['scheduled', listed.scheduled_send_at], 'and so does the draft opened by a link');
   // A new From account takes the schedule along: removing the former account
   // then leaves it in place.
   const other = crypto.randomUUID();

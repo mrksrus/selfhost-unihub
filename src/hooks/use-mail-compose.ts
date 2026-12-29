@@ -1089,7 +1089,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
           if (delay !== null && !openRef.current) {
             const draft = await fetchMailDetail(id).catch(() => null);
             if (scope.ended) return;
-            if (draft && !openRef.current) { openDraftForCompose({ ...draft, scheduled_send_at: null, scheduled_send_status: null }); return; }
+            if (draft && !openRef.current) { openDraftForCompose(draft); return; }
           }
           toast({ title: delay === null ? t('Scheduled send cancelled') : t('Not sent'), description: t('The message stays in Drafts.') });
         } catch (error) {

@@ -180,7 +180,7 @@ export interface Email {
   task_count?: number;
   /** The conversation (list rows and the detail); null for mail not threaded yet. */
   thread_key?: string | null;
-  /** List rows: snooze state and a draft's scheduled send (MailListRow in contracts/mail-threads.ts). */
+  /** Snooze state and a draft's scheduled send (MailListRow in contracts/mail-threads.ts). */
   snoozed_until?: string | null;
   snooze_returned_at?: string | null;
   scheduled_send_at?: string | null;
