@@ -787,6 +787,7 @@ export default {
   'Notes': 'Notizen',
   'Nothing to change': 'Nichts zu ändern',
   'Nothing to update': 'Nichts zu aktualisieren',
+  'Nothing was sent: this invitation had reached Google, and its event was deleted there. To invite the guests after all, create the event again.': 'Nichts wurde gesendet: Diese Einladung war schon bei Google, und ihr Termin wurde dort gelöscht. Um die Gäste doch einzuladen, erstelle den Termin noch einmal.',
   'Notifications show at most who a message is from, as your administrator set.': 'Benachrichtigungen zeigen höchstens, von wem eine Nachricht ist, wie von der Administration festgelegt.',
   'Notifications show no content, as your administrator set.': 'Benachrichtigungen zeigen keinen Inhalt, wie von der Administration festgelegt.',
   'Notifications will stop soon': 'Benachrichtigungen hören bald auf',

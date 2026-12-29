@@ -391,7 +391,7 @@ const TOOLS: Tool[] = [
         const invitation = { guests: args.guests, conference: !!args.online_meeting, requestId, mailbox: String((chosen as Json).account_email ?? '').toLowerCase() };
         const answer = await route('POST /api/calendar/events', { body: { ...body, invitation } }).catch(error => {
           // A try before this one may have gone out, whatever this one was told.
-          if (!again && clearRefusal(error)) unconfirmed.delete(key);
+          if (error.code === 'INVITATION_DELETED' || (!again && clearRefusal(error))) unconfirmed.delete(key);
           throw error;
         });
         unconfirmed.delete(key);

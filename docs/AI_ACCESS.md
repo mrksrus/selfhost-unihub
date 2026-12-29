@@ -238,7 +238,9 @@ An invitation whose sending the calendar's server did not confirm keeps its id:
 the assistant is told to make the same call again, and the server knows the
 invitation by the id, so it goes out once. The id is kept in memory for a day,
 so a restart of UniHub in between forgets it. A first try that the calendar's server refused in
-clear words keeps none.
+clear words keeps none. If the invitation had reached Google and its event was
+deleted there meanwhile, nothing is sent and the call is refused with
+`INVITATION_DELETED`; the same call after that sends a new invitation.
 
 Inside UniHub, a task given or a shared calendar changed through an assistant
 says so in its notification.
