@@ -498,7 +498,8 @@ numbers or addresses, does reach UniHub.
   it loses the mark and the group and keeps every value, and UniHub's card is
   made anew beside it. The iPhone then shows two cards. Later changes in the
   book reach UniHub's card only. A picture the person put in place of UniHub's
-  on such a card is still put back.
+  on such a card is still put back, and so is one they put on a card without a
+  picture when the book gives that contact its first picture before the next sync.
 - **iPhone → UniHub.** An edit of a marked card, and a new card the person
   puts into the "UniHub" group (it becomes their own UniHub contact). Photos
   set on the iPhone upload with `source=ios`.
