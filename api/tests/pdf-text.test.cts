@@ -33,6 +33,14 @@ test('what a person filled into a form is read as they see it', async () => {
   assert.deepEqual([await form([], 'Off'), await form([], 'Yes'), await form(['Terms'], 'Off')].map(answer => 'text' in answer && answer.text), ['', 'Agree: Yes', 'Terms\nAgree: Off']);
 });
 
+test('text typed onto a page and notes stuck to it are read as comments, with and without a form', async () => {
+  const notes = ['/Subtype /FreeText /DA (/Helv 12 Tf) /Contents (Paid in May)', '/Subtype /Text /Contents (Ask Robin)', '/Subtype /Link /Contents (Elsewhere)'];
+  const plain = syntheticPdf([['Invoice'], ['Page two']], { annotations: notes });
+  assert.deepEqual(await read(plain), { text: 'Invoice\nComment: Paid in May\nComment: Ask Robin\n\nPage two', truncated: false });
+  const form = syntheticPdf([[]], { annotations: [...notes, '/Subtype /Widget /FT /Tx /T (Name) /V (Casey Example)'] });
+  assert.deepEqual(await read(form), { text: 'Comment: Paid in May\nComment: Ask Robin\nName: Casey Example', truncated: false });
+});
+
 test('a PDF that is locked, broken, too long or made to use up time or memory is refused, and the next one is read', async () => {
   assert.deepEqual(await read(syntheticPdf([['x']], { locked: true })), { problem: 'locked' });
   assert.deepEqual(await read('%PDF-1.4 cut off'), { problem: 'broken' });

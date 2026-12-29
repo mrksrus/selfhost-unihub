@@ -161,7 +161,8 @@ reads messages; there is no rule or choice of its own, and a connection made
 before 0.50.0 reads attachments too. The app gets:
 
 - the text of text files, HTML, CSV, JSON, XML, calendar and contact files, and
-  the text of a PDF with what is filled into its form fields, 50,000 characters
+  the text of a PDF with what is filled into its form fields and, marked
+  "Comment:", text typed onto a page and sticky notes, 50,000 characters
   at a time (`offset`, `next_offset`, `has_more`, `total_chars`);
 - a PNG, JPEG, GIF or WebP picture as a JPEG of at most 1568 pixels on its
   longest side, without the place and camera data of a photo.

@@ -15,6 +15,8 @@ your email. No database upgrade.
   lists, "Germany" and not the code "1".
 - For a scanned PDF form with nothing filled in, an AI app is told that the file
   holds no text, instead of getting "Agree: Off".
+- An AI app also reads text that someone typed onto a page of a PDF, and its
+  sticky notes. They are marked as comments.
 
 ## 0.50.0 AI access: files and recordings
 
