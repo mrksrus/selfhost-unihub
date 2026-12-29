@@ -45,3 +45,27 @@ test('a page without a service worker starts and opens the mail', { session: 'ad
   await app.open('/');
   await expect(browser.locator('ul[aria-label^="Inbox"] li').first()).toBeVisible({ timeout: 60_000 });
 });
+
+// The app's code is kept on the device and never asked for twice, so a damaged copy breaks its page at every start.
+test('Reload on a page whose code is damaged on the device brings the page back', { session: 'admin', timeout: 180_000 }, async ({ app, browser, screen }) => {
+  await onlyOn(browser, 'phone');
+  await app.open('/more');
+  // The service worker has stored the code once it is ready; it runs the next page.
+  await browser.evaluate(async () => { await navigator.serviceWorker.ready; });
+  const damaged = await browser.evaluate(async () => {
+    let files = 0;
+    for (const name of await caches.keys()) {
+      const store = await caches.open(name);
+      for (const file of await store.keys()) {
+        if (!file.url.includes('/assets/Recordings-')) continue;
+        await store.put(file, new Response('const half = (', { headers: { 'Content-Type': 'application/javascript' } }));
+        files++;
+      }
+    }
+    return files;
+  });
+  expect(damaged).toBe(1);
+  await app.open('/recordings');
+  await screen.getByRole('button', 'Reload', { visible: true }).tap();
+  await expect(screen.getByRole('heading', 'Recordings')).toBeVisible({ timeout: 60_000 });
+});

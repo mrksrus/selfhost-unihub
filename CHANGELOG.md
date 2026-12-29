@@ -33,6 +33,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   German ("ab 05:30"). An event that began the day before no longer shows that
   evening's time as if it were this day's: at the day's upper edge it is named
   by its title, and a block reads "from Wed 22:00".
+- **Reload** under "Something went wrong on this page" fetches the page's code
+  from the server again and replaces a damaged copy on the device. Before, such a
+  copy was taken again at every start, and the page stayed broken.
 
 ## 0.50.3 Calendar, contacts and backups, fixes
 

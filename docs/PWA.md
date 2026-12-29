@@ -109,6 +109,8 @@ Temporary sender/network failures retry with exponential delay, bounded to eight
 
 Legacy periodic notification checks are retired. They were browser-scheduled refresh opportunities, not reliable five-minute alarm timers. Existing private API caches are removed when the new worker activates. Authentication responses and private API GETs use the network; deliberate offline snapshots are a separate feature.
 
+The service worker keeps a copy of the app's code, and the browser keeps its own: a code file never changes under its name, so neither is asked for again. When a page cannot be shown, its **Reload** fetches the code from the server and replaces both copies (`src/lib/code-copies.ts`), since a damaged one would break the page at every start.
+
 ## Offline limits
 
 Optional offline snapshots make selected content readable when the API is unavailable. Reading cached event data does not give a PWA a continuously running alarm scheduler. UniHub can attempt local reminders while an offline page remains alive (a device with notifications on loads the coming 8 days for this), and the server can deliver pending push notifications when connectivity returns within their lifetime. Closed-app reminders that must fire while completely offline require native device scheduling; an Android browser wrapper alone does not supply it.
