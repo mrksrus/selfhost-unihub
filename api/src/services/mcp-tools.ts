@@ -193,8 +193,10 @@ function invitationId(key: string, now = Date.now()) {
   unconfirmed.set(key, { id, at: now });
   return { id, again: !!earlier };
 }
-/** Refused in clear words: nothing went out. A time-out, a server error or a lost connection leaves that open. */
-const clearRefusal = (error: unknown) => { const { status } = error as { status?: number }; return !!status && status >= 400 && status < 500 && status !== 408 && status !== 429; };
+// UniHub's own reasons to stop an account's work, also between the provider's work and its answer.
+const STOPPED = ['CALENDAR_SYNC_PAUSED', 'MAIL_ACCOUNT_DISCONNECTED', 'MAIL_CALENDAR_UNLINKED'];
+/** Refused in clear words: nothing went out. A time-out, a server error, a lost connection or an account paused meanwhile leaves that open. */
+const clearRefusal = (error: unknown) => { const { status, code = '' } = error as { status?: number; code?: string }; return !!status && status >= 400 && status < 500 && status !== 408 && status !== 429 && !STOPPED.includes(code); };
 const bookPath = (args: Args) => (typeof args.book_id === 'string' && args.book_id ? args.book_id : null);
 
 const TOOLS: Tool[] = [

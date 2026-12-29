@@ -94,8 +94,8 @@ function graphFake() {
     calendars,
     /** Every Graph request: method, path with query, body and If-Match. */
     requests: [] as { method: string; path: string; body?: Record<string, unknown>; ifMatch: string | null }[],
-    /** The next create is stored but its answer never arrives. */
-    loseNextCreate: false,
+    /** The next create is stored but its answer never arrives; a function runs just before that. */
+    loseNextCreate: false as boolean | (() => void),
     refuseNextCreate: false,
     /** Events the listing leaves out while they can still be read. */
     unlisted: new Set<string>(),
@@ -160,7 +160,7 @@ function graphFake() {
       if (state.refuseNextCreate) { state.refuseNextCreate = false; return reply(403, {}); }
       let event = [...calendar.events.values()].find(item => item.transactionId === body.transactionId);
       if (!event) calendar.events.set((event = { id: `ev-${++n}`, changeKey: `ck-${++n}`, type: 'singleInstance', iCalUId: `ical-${n}`, attendees: [], isOrganizer: true, ...body } as FakeEvent).id, event);
-      if (state.loseNextCreate) { state.loseNextCreate = false; throw new TypeError('fetch failed'); }
+      if (state.loseNextCreate) { const lost = state.loseNextCreate; state.loseNextCreate = false; if (lost !== true) lost(); throw new TypeError('fetch failed'); }
       return reply(201, shown(event));
     }
     if (!eventId) {

@@ -69,13 +69,16 @@ function decode(bytes: Buffer) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { /* bytes that are not UTF-8 */ }
   // A few of them in a UTF-8 file, or a file in the older encoding of office programs? There a letter outside
   // ASCII is one byte, which is wrong as UTF-8, so the wrong ones are more than the characters that read well.
-  const text = new TextDecoder().decode(bytes);
+  // The first MiB from the first such byte decides: decoding many wrong bytes is slow, and this holds the server's thread.
+  let first = 0;
+  while (bytes[first] < 0x80) first++;
+  const sample = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes.subarray(first, first + 2 ** 20), { stream: true });
   let wrong = 0, well = 0;
-  for (let at = 0; at < text.length; at++) {
-    const code = text.charCodeAt(at);
+  for (let at = 0; at < sample.length; at++) {
+    const code = sample.charCodeAt(at);
     if (code === 0xfffd) wrong++; else if (code > 0x7f) well++;
   }
-  return well > wrong ? text : new TextDecoder('windows-1252').decode(bytes);
+  return new TextDecoder(well > wrong ? 'utf-8' : 'windows-1252').decode(bytes);
 }
 
 // A file's text is made in turn and kept for ten minutes, so its next page does not read the file again. Answered only after the caller's own access was checked.
