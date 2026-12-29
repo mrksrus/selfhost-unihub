@@ -480,9 +480,10 @@ final class ContactsSync {
         // Edited on the phone since it was read: not overwritten, merged next time.
         func unchanged() throws -> Bool { try current(contact.identifier).map { ContactCard.same(ContactPhone.card($0), phone) } == true }
         if !remote.editable {
-            // UniHub's contact as it is now counts as written too; without a last sync, whose picture it is stays open.
+            // UniHub's contact as it is now counts as written too. Whose picture it is stays open without a last sync, and
+            // while UniHub has one: another iPhone on the same iCloud account may have written it.
             let links = ContactPhone.keys(contact, scope: pass.scope).compactMap { pass.person.links[$0] }
-            let now = ContactLink(phone: remote.card.forPhone(), server: remote.card, photoComing: links.isEmpty ? true : nil)
+            let now = ContactLink(phone: remote.card.forPhone(), server: remote.card, photoComing: links.isEmpty || !remote.photo.isEmpty ? true : nil)
             if ContactPhone.holdsOwn(contact, links + [now]) {
                 guard try unchanged() else { return }
                 if links.isEmpty { pass.person.links[remote.key] = now }

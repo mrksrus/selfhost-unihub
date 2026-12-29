@@ -271,6 +271,56 @@ final class ContactsSyncTests: XCTestCase {
         XCTAssertFalse(server.log.contains { !$0.hasPrefix("GET ") }, "Nothing goes to UniHub")
     }
 
+    /// The address book may give a field back in its own way: that is no change of the person's.
+    func testAFullCardOfAReadOnlyBookStaysOneCard() async throws {
+        server.books = [FakeUniHub.Book(id: "b-1", name: "Team", permission: "read")]
+        server.add("k-1", given: "Kim ", family: "Exa\u{308}mple", phone: "+49 (0)30 / 123-45;ext=7", photo: "e1", book: "b-1")
+        server.photos["k-1"] = picture(.systemTeal)
+        func value(_ text: String, _ label: String, _ custom: String? = nil) -> [String: Any] {
+            ["id": "x" + text, "value": text, "label": label, "custom_label": custom ?? NSNull(), "preferred": false]
+        }
+        let fields: [String: Any] = [
+            "birthday": "--02-29", "anniversary": "--12-10",
+            "emails": [value("Kim@Example.com", ""), value("kim@example.com", "custom", "Club")],
+            "urls": [value("HTTPS://Example.com/", "blog"), value("example.com", "homepage")],
+            "impp": [value("Skype:Kim.One", "home"), value("matrix:u/kim:example.com", ""), value("just-a-name", "other"), value("XMPP:kim@example.com", "work")],
+            "related": [value("Lee  Example", "domestic_partner"), value("Ann", "custom", "Boss")],
+            "nicknames": [value("K", "initials"), value("Kimmy", "short_name")],
+            "addresses": [
+                ["id": "a", "label": "home", "preferred": true, "po_box": "PO 7", "extended": "Flat 2", "street": "Main St 1\r\n2nd floor", "locality": "Town", "region": "", "postal_code": "123", "country": ""] as [String: Any],
+                ["id": "b", "label": "", "preferred": false, "street": "Only street"] as [String: Any],
+            ],
+        ]
+        for (name, content) in fields { server.books[0].contacts["k-1"]?[name] = content }
+        _ = await sync.answer("enable")
+        let (card, all) = (try mine().map(\.identifier), try raw(ContactPhone.fetchKeys).count)
+        XCTAssertEqual(card.count, 1)
+        for _ in 0..<3 { await sync.sync() }
+        XCTAssertEqual([try mine().map(\.identifier) == card, try raw(ContactPhone.fetchKeys).count == all], [true, true])
+        try FileManager.default.removeItem(at: file)
+        _ = await sync.answer("enable")
+        await sync.sync()
+        XCTAssertEqual([try mine().map(\.identifier) == card, try raw(ContactPhone.fetchKeys).count == all], [true, true], "Also after a reinstall")
+    }
+
+    /// iCloud shows the cards of one iPhone on the person's other one.
+    func testAPictureAnotherIPhoneWroteIsNotThePersonsOwn() async throws {
+        server.books = [FakeUniHub.Book(id: "b-1", name: "Company", permission: "read")]
+        server.add("k-1", given: "Kim", family: "Example", phone: "+15550102", book: "b-1")
+        let otherFile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: otherFile) }
+        let box = access
+        let other = ContactsSync(origin: origin, server: server, scope: scope, store: store, file: otherFile, access: { box.status })
+        _ = await sync.answer("enable")
+        _ = await other.answer("enable")
+        let all = try raw(ContactPhone.fetchKeys).count
+        server.books[0].contacts["k-1"]?["photo"] = ["etag": "e1", "width": 8, "height": 8] as [String: Any]
+        server.photos["k-1"] = picture(.systemTeal)
+        await sync.sync()
+        await other.sync()
+        XCTAssertEqual([try mine().count, try raw(ContactPhone.fetchKeys).count], [1, all])
+    }
+
     // MARK: Removal, from the phone only
 
     func testRemoveTakesOnlyThePhonesCopies() async throws {
