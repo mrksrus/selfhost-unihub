@@ -196,6 +196,8 @@ const VALUE_LABELS_BY_KEY: Partial<Record<RowKey, Record<string, string>>> = {
   'ai.calendar': AI_LEVEL_LABELS,
   'ai.recordings': AI_LEVEL_LABELS,
   'ai.connections_per_person': { '1': '1', '2': '2', '3': '3', '5': '5', '10': '10' },
+  // The three answers as the rule's own row words them, for the security log.
+  'ai.outgoing': { drafts: t('Let assistants save drafts but not send.'), notice: t('Let assistants send with UniHub\'s notice.'), unmarked: t('Let assistants send without UniHub adding a notice.') },
 };
 const NONE = 'none';
 const valueKey = (value: unknown) => value === null ? NONE : String(value);
