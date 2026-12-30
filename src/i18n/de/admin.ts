@@ -330,7 +330,7 @@ export default {
   'Expires on {day}.': 'Läuft am {day} ab.',
   'Export of {when}': 'Export vom {when}',
   'Exports': 'Exporte',
-  'Exports {name} made of their data. Only they can download one; each is removed days after it is ready.': 'Exporte, die {name} von den eigenen Daten erstellt hat. Nur die Person selbst kann einen herunterladen; jeder wird einige Tage, nachdem er bereit ist, entfernt.',
+  'Exports {name} made of their data. Only they can download one; each is removed a few days after it is ready, on the day its row names.': 'Exporte, die {name} von den eigenen Daten erstellt hat. Nur die Person selbst kann einen herunterladen; jeder wird einige Tage, nachdem er bereit ist, entfernt, an dem Tag, den seine Zeile nennt.',
   'External, in production': 'Extern, in Produktion',
   'External, in testing': 'Extern, im Test',
   'Failed sign-in': 'Fehlgeschlagene Anmeldung',

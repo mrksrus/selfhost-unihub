@@ -48,6 +48,11 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   "drafts", "unmarked").
 - A required app lock says once what must be locked. The page used to repeat it
   ("… for Mail." and below it "Mail.").
+- Wording and German layout: on a phone the text of "Noch kein E-Mail-Konto"
+  keeps a margin and the title of the two-factor set-up no longer runs under
+  the close button; the time zone choice reads "Zeitzone dieses Geräts", which
+  fits its field; Admin › a person › Exports says that each export is removed a
+  few days after it is ready, on the day its row names.
 
 ## 0.50.4 Screens and apps, fixes
 

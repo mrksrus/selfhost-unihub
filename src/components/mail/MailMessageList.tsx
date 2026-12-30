@@ -131,14 +131,14 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
       {!account && (accountsLoading || accounts.length > 0) ? (
         <LoadingState label={t('Loading mail…')} />
       ) : !account ? (
-        <EmptyState icon={Mail} title={t('No mail account yet')} description={t('Add the account you want to read here. UniHub keeps a copy and syncs with your provider.')}
+        <EmptyState className="px-4" icon={Mail} title={t('No mail account yet')} description={t('Add the account you want to read here. UniHub keeps a copy and syncs with your provider.')}
           action={<Button onClick={onAddAccount}><Plus aria-hidden="true" />{t('Add mail account')}</Button>} />
       ) : list.isLoading || (accountsLoading && emails.length === 0) ? (
         <LoadingState label={t('Loading mail…')} />
       ) : list.query.error && !list.query.data ? (
         <div className="px-4 md:px-6"><ErrorState title={t('Could not load mail')} error={list.query.error} onRetry={() => void list.query.refetch()} retrying={list.query.isFetching} /></div>
       ) : emails.length === 0 ? (
-        <EmptyState icon={Inbox} title={empty.title} description={empty.description} />
+        <EmptyState className="px-4" icon={Inbox} title={empty.title} description={empty.description} />
       ) : (
         <ul aria-label={threads ? t('{folder}, {account}, conversations', { folder: folderLabel, account: accountLabel }) : `${folderLabel}, ${accountLabel}`}>
           {emails.map((email) => {

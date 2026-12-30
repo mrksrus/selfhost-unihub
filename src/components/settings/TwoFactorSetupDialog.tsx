@@ -53,7 +53,8 @@ export function TwoFactorSetupDialog({ setup, onClose, onEnabled }: { setup: Two
   return (
     <Dialog open={!!setup} onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto sm:max-w-xl">
-        <DialogHeader><DialogTitle>{t('Set up two-factor authentication')}</DialogTitle></DialogHeader>
+        {/* The German title takes two lines on a phone: clear of the close button, with room between the lines. */}
+        <DialogHeader><DialogTitle className="px-5 leading-tight sm:pl-0">{t('Set up two-factor authentication')}</DialogTitle></DialogHeader>
         {!codes ? (
           <form className="space-y-4" onSubmit={event => { event.preventDefault(); void confirm(); }}>
             <p className="text-sm text-muted-foreground">

@@ -620,7 +620,7 @@ export default {
   'Use Face ID, Touch ID or the iPhone\'s passcode.': 'Verwende Face ID, Touch ID oder den iPhone-Code.',
   'Use UniHub': 'UniHub verwenden',
   'Use at least {minimum} characters for the new password': 'Verwende mindestens {minimum} Zeichen für das neue Passwort',
-  'Use this device\'s time zone': 'Zeitzone dieses Geräts verwenden',
+  'Use this device\'s time zone': 'Zeitzone dieses Geräts',
   'Use your fingerprint, face or the phone\'s PIN.': 'Verwende Fingerabdruck, Gesicht oder die PIN des Telefons.',
   'Used for calendar and task dates and times.': 'Gilt für Datum und Uhrzeit von Terminen und Aufgaben.',
   'Voice calls with a colleague': 'Sprachanrufe mit einer anderen Person',

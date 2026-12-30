@@ -14,7 +14,7 @@ search: falsche Uhrzeit, eine Stunde daneben, Stunde zu früh, Stunde zu spät, 
 
 Der Hinweis **Profil gespeichert** erscheint. Kalender und Aufgaben zeigen jetzt jede Uhrzeit in dieser Zone, auf allen deinen Geräten.
 
-Mit **Zeitzone dieses Geräts verwenden** richtet sich jedes Gerät nach seiner eigenen Uhr. Zwei Geräte in verschiedenen Zonen zeigen dann für denselben Termin verschiedene Uhrzeiten. Erinnerungen sagen dann, in wie vielen Stunden ein Termin beginnt, statt Tag und Uhrzeit.
+Mit **Zeitzone dieses Geräts** richtet sich jedes Gerät nach seiner eigenen Uhr. Zwei Geräte in verschiedenen Zonen zeigen dann für denselben Termin verschiedene Uhrzeiten. Erinnerungen sagen dann, in wie vielen Stunden ein Termin beginnt, statt Tag und Uhrzeit.
 
 Auf Reisen behält dein Kalender die Uhrzeiten der gespeicherten Zone. Um die Ortszeit zu sehen, wähle die Zone des Ortes, an dem du bist.
 
@@ -39,7 +39,7 @@ Jede Person: Einstellungen › Profil › **Zeitzone** › **Profil speichern**.
 
 - Zeiten werden als Zeitpunkte (UTC) gespeichert. Jede Person sieht einen Zeitpunkt in ihrer eigenen Zone.
 - Ist eine Zone gespeichert, zeigen Kalender und Aufgaben die Zeiten auf jedem Gerät in dieser Zone und nehmen Eingaben darin an. Heute, die Tage in Monat, Woche und Tag sowie der abgerufene Zeitraum folgen dieser Zone, nicht der des Geräts.
-- **Zeitzone dieses Geräts verwenden** speichert nichts (`null`). Jedes Gerät nimmt dann die Zone seiner Uhr.
+- **Zeitzone dieses Geräts** speichert nichts (`null`). Jedes Gerät nimmt dann die Zone seiner Uhr.
 - Die Liste enthält jede Zone, die der Browser kennt.
 - Eine UniHub-Serie behält die Zone der Person, die sie angelegt hat: 09:00 bleibt dort 09:00, auch über die Zeitumstellung hinweg.
 - Ein ganztägiger Termin hat Daten: von Mitternacht bis Mitternacht in der Zone, in der er geschrieben wurde; UniHub merkt sie sich. Bei einem UniHub-Termin ist das die Zone der Person, die seine Daten zuletzt gesetzt hat, bei einer Serie die Zone der Serie.
