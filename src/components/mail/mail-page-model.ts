@@ -269,9 +269,9 @@ export const LEGACY_ACCOUNT = 'legacy';
 export const ALL_MAIL: FolderMode = 'all';
 /** The virtual view of snoozed messages (`folder=snoozed`); they keep their real folders. */
 export const SNOOZED: FolderMode = 'snoozed';
-/** A message snoozed until a time still ahead. */
 /** The id of a message's row in the list, where the focus returns when its reader closes. */
 export const mailRowId = (emailId: string) => `mail-row-${emailId}`;
+/** A message snoozed until a time still ahead. */
 export const isSnoozed = (email: Pick<Email, 'snoozed_until'>, now = Date.now()) => !!email.snoozed_until && Date.parse(email.snoozed_until) > now;
 /** Came back from a snooze within the last day and is still unread: the list marks it. */
 export const isBackFromSnooze = (email: Pick<Email, 'snooze_returned_at' | 'is_read' | 'snoozed_until'>, now = Date.now()) =>
