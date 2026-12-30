@@ -117,7 +117,7 @@ try {
   const refused = async (session: Session) => !(await session.json<{ allowed: boolean }>('GET', '/api/export')).allowed;
   assert.equal(await refused(second.session), true, 'The installation policy applies on the source');
 
-  // Nothing configured: the first run is over (a second person), so the schedule's next tick makes the key and backups are on, in the default folder and scope.
+  // Nothing configured: the first run is over (a second person), so the status makes the key and backups are on, in the default folder and scope.
   let settings = await owner.json<Row>('GET', '/api/admin/instance-backup');
   for (const deadline = Date.now() + 180000; !settings.key_source && Date.now() < deadline; settings = await owner.json<Row>('GET', '/api/admin/instance-backup')) await sleep(2000);
   assert.deepEqual({ enabled: settings.enabled, destination_source: settings.destination_source, destination_problem: settings.destination_problem, key_source: settings.key_source,
