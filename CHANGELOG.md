@@ -31,6 +31,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   in the account you have, not a second empty account or a second calendar.
 - An entry under an event's **Attendees** that is no email address is refused by
   name, and nothing of the change is saved.
+- Two UniHub installations on one MariaDB server, each with a database of its
+  own, both sync, remind and back up. Until now only the first one did, so a
+  backup restored beside the live installation never started its background
+  work. Installations on 0.50.4 or older still need the update for it.
 
 ## 0.50.4 Screens and apps, fixes
 

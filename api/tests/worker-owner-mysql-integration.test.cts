@@ -49,6 +49,49 @@ test('one API process runs the background work; another takes over only when the
   await ownerB.stop();
 });
 
+test('installations with a database of their own each work; an older version on the same database excludes and is excluded', {
+  skip: !process.env.MYSQL_TEST_HOST, timeout: 60000,
+}, async t => {
+  // The other installation's database only has to be another one: the lock needs no tables.
+  const pool = (database = process.env.MYSQL_TEST_DATABASE) => mysql.createPool({ host: process.env.MYSQL_TEST_HOST, port: Number(process.env.MYSQL_TEST_PORT || 3306),
+    user: process.env.MYSQL_TEST_USER, password: process.env.MYSQL_TEST_PASSWORD, database, connectionLimit: 3 });
+  const here = pool(), there = pool('information_schema');
+  const older = await here.getConnection();
+  t.after(async () => { older.release(); await here.end(); await there.end(); });
+  const { captureLog } = require('../dist/src/log') as typeof import('../src/log');
+  t.after(captureLog(() => {}));
+  const start = async (on: import('mysql2/promise').Pool) => {
+    const path = require.resolve('../dist/src/services/worker-owner');
+    delete require.cache[path];
+    const process = require(path) as typeof import('../src/services/worker-owner');
+    let tick!: () => void;
+    const timers = { setInterval: ((fn: () => void) => { tick = fn; return { unref() {} }; }) as unknown as typeof setInterval, clearInterval: (() => {}) as typeof clearInterval };
+    const owner = await process.startWorkerOwnership({ pool: on, timers, handoverMs: 100, onGained: () => {}, onLost: () => {} });
+    t.after(() => owner.stop());
+    return { works: process.isWorkerOwner, stop: owner.stop, tick: () => tick() };
+  };
+  // All an older version does: one name for the whole server.
+  const olderTakes = async () => Number((await older.query<FixtureRow[]>("SELECT GET_LOCK('unihub:background-work', 0) AS holder"))[0][0].holder);
+
+  const mine = await start(here), theirs = await start(there);
+  assert.deepEqual([mine.works(), theirs.works()], [true, true], 'both installations work');
+  assert.equal(await olderTakes(), 0, 'an older version does not start beside the new one');
+  await mine.stop();
+  assert.equal(await olderTakes(), 1);
+  const next = await start(here);
+  assert.equal(next.works(), false, 'the new version waits for the older one on its database');
+  theirs.tick();
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.equal(theirs.works(), true, 'an older version on another database stops nobody');
+  await older.query("SELECT RELEASE_LOCK('unihub:background-work')");
+  // The other installation takes the free old lock; this one works all the same, and lets an older version have the role that got it first.
+  theirs.tick();
+  await until('the new version taking over', next.works, next.tick);
+  await theirs.stop();
+  assert.equal(await olderTakes(), 1);
+  await until('the new version stopping', () => !next.works(), next.tick);
+});
+
 test('when the owner\'s session ends, the next owner starts only after the old one has stopped (B-06)', {
   skip: !process.env.MYSQL_TEST_HOST, timeout: 60000,
 }, async t => {
