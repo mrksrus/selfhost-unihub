@@ -22,10 +22,10 @@ function withoutTags(html: string) {
 
 // Marks where a table cell begins, until the text is made.
 const CELL = '\uE000';
-/** The HTML with a mark before each table cell; a cell's own first and last paragraph is no line of its own. */
+/** The HTML with a mark and a space before each table cell, so marks side by side are never one word; a cell's own first and last paragraph is no line of its own. */
 const markCells = (html: string) => html.replace(/\uE000/g, '')
   .replace(/(<t[dh](?:\s[^<>]*)?>)\s{0,50}(?:<(?:p|div)(?:\s[^<>]*)?>\s{0,50}){1,3}/gi, '$1').replace(/(?:<\/(?:p|div)>\s{0,50}){1,3}(?=<\/t[dh][\s>])/gi, '')
-  .replace(/(?<!\s)\s*(?=<t[dh][\s>])/gi, CELL);
+  .replace(/(?<!\s)\s*(?=<t[dh][\s>])/gi, `${CELL} `);
 /** The marks as bars, so the numbers of two cells ("3", "240 €") never read as one; none where a line begins or ends. */
 const cellBars = (text: string) => text.replace(/[ \t\u00a0\uE000]+/g, (gap, at: number) => !gap.includes(CELL) ? gap
   : at === 0 || text[at - 1] === '\n' || at + gap.length === text.length || text[at + gap.length] === '\n' ? '' : ' | ');

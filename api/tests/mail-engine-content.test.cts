@@ -75,6 +75,12 @@ test('an oversized HTML-only message keeps its HTML but is not converted to text
   assert.ok(Date.now() - started < 5000, 'a bounded parse');
   assert.equal(parsed.text || '', '');
   assert.equal(String(parsed.html).length, big.length);
+  // A large table of cells without text, however they are written, is read as quickly.
+  for (const [empty, size] of [['<td>', 1024 * 1024], ['<td title="> ">', MAX_HTML_TO_TEXT_CHARS - 1024]] as const) {
+    const begun = Date.now();
+    assert.equal((await parseMessage(message(`<table><tr>${empty.repeat(size / empty.length)}`))).text || '', '');
+    assert.ok(Date.now() - begun < 5000, 'a bounded parse');
+  }
 });
 
 test('a message\'s own pictures are written into its HTML, whichever way the address spells their id; an SVG is not', async () => {
