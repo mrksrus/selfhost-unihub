@@ -156,6 +156,7 @@ export default {
   'Authentication code is required': 'Der Authentifizierungscode ist erforderlich',
   'Authentication failed. Check your username and password (use App Password for Gmail/Yahoo).': 'Anmeldung fehlgeschlagen. Prüfe Benutzernamen und Passwort (bei Gmail und Yahoo ein App-Passwort verwenden).',
   'Automatic server deletion is unavailable in Sync mode.': 'Das automatische Löschen auf dem Server gibt es im Abgleich-Modus nicht.',
+  'Back to UniHub': 'Zurück zu UniHub',
   'Backups are off until the first run is over: the key is made then.': 'Backups sind aus, bis der erste Start abgeschlossen ist: Dann wird der Schlüssel erstellt.',
   'Backups are off: /app/uploads is not a mounted volume, so a backup would be lost with the container. Mount storage at /app/uploads (see Installation).': 'Backups sind aus: /app/uploads ist kein eingehängtes Volume, ein Backup ginge also mit dem Container verloren. Hänge Speicher unter /app/uploads ein (siehe Installation).',
   'Backups are off: the API user cannot write the backup folder.': 'Backups sind aus: Der API-Benutzer kann nicht in den Backup-Ordner schreiben.',

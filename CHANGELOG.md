@@ -20,6 +20,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   list, and **Back** returns the focus to the message's row.
 - After you change your password, the sign-in page says **Password changed**
   and that all devices were signed out. It used to open without a word.
+- Mail accounts at Microsoft and Google: a sign-in that is cancelled or refused
+  ends on a page with the link **Back to UniHub**, in the device's light or
+  dark colours. The installed app no longer has to be closed to leave it.
 
 ## 0.50.4 Screens and apps, fixes
 
