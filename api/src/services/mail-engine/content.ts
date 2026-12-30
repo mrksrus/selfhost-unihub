@@ -88,7 +88,9 @@ async function parseMessage(raw: Buffer) {
   // mailparser makes text of HTML only when that is the whole message or beside a text part, not beside a file or a picture.
   const noText = !parsed.text?.trim();
   if ((noText || parsed.textConversionError) && parsed.html.length <= MAX_HTML_TO_TEXT_CHARS) {
-    if (parsed.html.length > MAX_PARSER_TEXT_CHARS) parsed.text = textOf(parsed.html, (require('he') as { decode(text: string): string }).decode);
+    // mailparser begins every line with the signs of each quotation and list around it, so the text can grow to quotations times lines.
+    const count = (tag: RegExp) => String(parsed.html).match(tag)?.length ?? 0;
+    if (parsed.html.length > MAX_PARSER_TEXT_CHARS || count(/<(?:blockquote|[uo]l)/gi) * (count(/</g) + parsed.html.length / 20) > 300_000) parsed.text = textOf(parsed.html, (require('he') as { decode(text: string): string }).decode);
     // The HTML alone goes through it again, without the addresses of its own pictures and with its table cells kept apart.
     else if (noText) {
       const html = markCells(parsed.html.replace(/\bcid:[^'"\s>]*/gi, '')).replace(/<tr(?=[\s>])/gi, '<br>$&');

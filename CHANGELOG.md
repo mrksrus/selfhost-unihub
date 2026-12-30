@@ -9,13 +9,14 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 ## 0.50.6 Large messages
 
 How UniHub makes the plain text of very large formatted messages, for the
-mail list, the search, notifications and AI access.
+mail list, the search, notifications and AI access. Updating is recommended.
 
 - The text of a formatted message without a text part is made in one quick pass
-  when its HTML is longer than about 130,000 characters. In these messages the
-  search and the preview no longer hold link addresses, list signs and the
-  descriptions of pictures. The message itself looks as before, and messages
-  UniHub has already loaded keep their stored text.
+  when its HTML is longer than about 130,000 characters, or when it holds very
+  many quotations and lists. In these messages the search and the preview no
+  longer hold link addresses, list signs and the descriptions of pictures. The
+  message itself looks as before, and messages UniHub has already loaded keep
+  their stored text.
 - The preview of such a message, and of a text part that holds HTML, starts with
   its words, not with its title or a hidden note, and a quotation in it stands
   on lines of its own.

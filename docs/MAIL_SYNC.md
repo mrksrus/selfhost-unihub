@@ -760,7 +760,8 @@ For each selected folder:
    that search, previews and quotes use, up to 2 Mi characters of HTML in a
    message; above that there is none (the conversion blocks the API process).
    `mailparser` makes this text for HTML of up to 128 Ki characters (the HTML
-   parts of one message count together). Larger HTML gets it in one pass that
+   parts of one message count together). Larger HTML, and HTML whose quotations and
+   lists times its lines come to more than 300,000, gets it in one pass that
    drops the tags and decodes the entities: blocks and quotations keep lines of
    their own and table cells stay apart, but the text has no link addresses,
    list signs or picture descriptions. If an incomplete message is

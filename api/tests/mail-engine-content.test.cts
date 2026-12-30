@@ -82,6 +82,11 @@ test('an oversized HTML-only message keeps its HTML but is not converted to text
     assert.doesNotMatch((await parseMessage(message(`<table><tr>${empty.repeat(size / empty.length)}`))).text || '', /\w/);
     assert.ok(Date.now() - begun < 5000, 'a bounded parse');
   }
+  // Quotations inside each other are read as quickly; an ordinary exchange keeps its signs and link addresses.
+  const quoted = Date.now();
+  assert.match(String((await parseMessage(message('<blockquote>'.repeat(100) + '<p>Hello</p>'.repeat(10_000)))).text), /^Hello\nHello\n/);
+  assert.ok(Date.now() - quoted < 2000, 'a bounded parse');
+  assert.match(String((await parseMessage(message(`${'<blockquote>'.repeat(20)}${line.repeat(50)}`))).text), /^(?:> ?){20}Grüße aus Köln\n[> ]+\[https:/);
 });
 
 test('a message\'s own pictures are written into its HTML, whichever way the address spells their id; an SVG is not', async () => {
