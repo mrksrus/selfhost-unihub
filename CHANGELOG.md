@@ -19,6 +19,8 @@ mail list, the search, notifications and AI access.
 - The preview of such a message, and of a text part that holds HTML, starts with
   its words, not with its title or a hidden note, and a quotation in it stands
   on lines of its own.
+- A message with extremely deep formatting opens and can be answered without a
+  long wait. It shows only its words and lines, without links and pictures.
 
 ## 0.50.5 Fixes from the test run
 

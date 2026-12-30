@@ -15,10 +15,31 @@ const textsOf = (node: Node) => { const texts: Text[] = [], walker = document.cr
 const LINES = 'p, div, li, tr, h1, h2, h3, h4';
 const OTHER_BLOCKS = 'h5, h6, pre, dt, dd, blockquote, center, address, section, article, header, footer';
 
+// Browsers put elements no deeper than about this inside each other, but take ever longer to read them.
+const MAX_OPEN_ELEMENTS = 500;
+// Never closed, or closed by what follows, so an open one is no depth.
+const OFTEN_OPEN = new Set('area base br col embed hr img input link meta param source track wbr p li dt dd td th tr thead tbody tfoot colgroup option'.split(' ')); // i18n-skip: HTML names
+
+/** HTML a browser can read in time: with too many elements inside each other only its words and lines are left. */
+export function readableHtml(html: string) {
+  const open = new Map<string, number>();
+  let depth = 0;
+  for (const [, close, tag] of html.matchAll(/<(\/?)([a-z][^\s/>]*)/gi)) {
+    const name = tag.toLowerCase(), count = open.get(name) ?? 0;
+    if (OFTEN_OPEN.has(name) || (close && !count)) continue;
+    open.set(name, count + (close ? -1 : 1));
+    depth += close ? -1 : 1;
+    // A space or a line for each tag, so what stands around it never becomes a tag.
+    if (depth > MAX_OPEN_ELEMENTS) return html.replace(/<(style|script|title)(?=[\s/>])[\s\S]*?(?:<\/\1(?=[\s/>])[^>]*(?:>|$)|$)/gi, ' ')
+      .replace(/<\/?([a-z][^\s/>]*)[^>]*(?:>|$)/gi, (_, tag: string) => /^(?:br|p|div|li|tr|h\d|blockquote|table)$/i.test(tag) ? '<br>' : ' ');
+  }
+  return html;
+}
+
 /** Parses mail HTML for its text. Inside a template nothing loads or runs. */
 export function parseForText(html: string) {
   const template = document.createElement('template');
-  template.innerHTML = html.split(BLOCK_START).join('');
+  template.innerHTML = readableHtml(html).split(BLOCK_START).join('');
   template.content.querySelectorAll('script, style, noscript, template').forEach(node => node.remove());
   return template.content;
 }

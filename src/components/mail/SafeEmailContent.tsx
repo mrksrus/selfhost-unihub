@@ -3,7 +3,7 @@ import { useTheme } from 'next-themes';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { emailSrcDoc, messageLink, prepareEmailHtml, remoteImageAddress } from '@/lib/email-privacy';
-import { lineBreaks, parseForText, separateBlocks } from '@/lib/html-text';
+import { lineBreaks, parseForText, readableHtml, separateBlocks } from '@/lib/html-text';
 import { parseMailto } from '@/lib/mailto';
 import { fetchRemoteImageTicket, mailQueryKeys } from '@/lib/mail-api';
 import type { MailRemoteImages, ReadingFormat } from '@/lib/settings-api';
@@ -27,7 +27,7 @@ interface SafeEmailContentProps {
 // its original appearance; mail written as text reads better simplified.
 function looksDesigned(html: string) {
   const template = document.createElement('template');
-  template.innerHTML = html;
+  template.innerHTML = readableHtml(html);
   const content = template.content;
   const layoutTables = Array.from(content.querySelectorAll('table')).filter(table => table.querySelectorAll('td').length > 1).length;
   const backgrounds = content.querySelectorAll('[bgcolor], [background], [style*="background"]').length;

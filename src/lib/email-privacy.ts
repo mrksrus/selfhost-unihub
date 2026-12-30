@@ -1,3 +1,5 @@
+import { readableHtml } from '@/lib/html-text';
+
 export interface EmailPrivacyOptions {
   allowRemoteImages: boolean;
   blockSuspectedTrackers: boolean;
@@ -115,7 +117,7 @@ export function messageLink(href: string | null | undefined, composeLink?: Email
 /** Display-only projection. Parsing inside a template cannot load resources. */
 export function prepareEmailHtml(html: string, options: EmailPrivacyOptions) {
   const template = document.createElement('template');
-  template.innerHTML = html;
+  template.innerHTML = readableHtml(html);
   const content = template.content;
   const selectors = hiddenSelectors(content);
   let remoteImages = 0;
