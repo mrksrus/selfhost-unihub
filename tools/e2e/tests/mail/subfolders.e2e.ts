@@ -132,8 +132,10 @@ test('[0.40.23] a folder dragged onto another stands inside it with its message,
     const dialog = screen.getByRole('dialog', 'Mail folders');
     await dialog.getByRole('button', `Rename ${parent} › ${child}`).tap();
     await dialog.getByRole('textbox', `New name of ${parent} › ${child}`).fill(renamed);
-    await dialog.getByRole('button', 'Save').tap();
+    // Enter saves and closes the field, which must not open again under the button that takes the focus back.
+    await dialog.getByRole('textbox', `New name of ${parent} › ${child}`).press('Enter');
     await notice(`Renamed to “${renamed}”`);
+    await expect(dialog.getByRole('textbox', /^New name of /)).toBeHidden();
     await expect.poll(() => placed(childSlug)).toEqual([`${parent}.${renamed}`, parent]);
     await screen.getByRole('button', 'Undo', { visible: true }).first().tap();
     await notice('Renamed back');

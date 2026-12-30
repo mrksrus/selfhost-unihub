@@ -38,7 +38,7 @@ const same = (stored: string | null, given: string) => {
 };
 const escape = (text: string) => text.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
 function page(lang: Lang, title: string | Msg, text: string | Msg, form = '', head = ''): RouteResponse {
-  return { __html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head}
+  return { __html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">${head}
 <title>UniHub</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.5">
 <h1 style="font-size:1.25rem">${escape(tr(lang, title))}</h1><p>${escape(tr(lang, text))}</p>${form}</body></html>` };
 }
@@ -141,7 +141,9 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
     const fail = (code: SignInFailure, error: string | Msg) => {
       entry.result = { state: 'failed', code, error: String(error) };
       entry.expires = Date.now() + TEN_MINUTES;
-      return page(lang, msg`${label} mailbox not connected`, msg`${error instanceof Msg ? error : new Msg(error, [])} Go back to UniHub.`);
+      // In the browser or installed app the sign-in started in, the page is all there is: it needs its way back.
+      return page(lang, msg`${label} mailbox not connected`, msg`${error instanceof Msg ? error : new Msg(error, [])} Go back to UniHub.`,
+        entry.viaSession ? `<p><a href="/mail">${escape(tr(lang, 'Back to UniHub'))}</a></p>` : '');
     };
     if (!entry.cookieHash || !same(entry.cookieHash, digest(cookie))) return fail('refused', 'The sign-in did not come back to the browser it was started in.');
     const [sessions] = await db.execute<RowDataPacket[]>(`SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id

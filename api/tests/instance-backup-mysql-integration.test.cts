@@ -1026,10 +1026,10 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     const status = async () => (await admin.request('GET', '/api/admin/instance-backup')).body as FixtureValue;
     backup.useInstanceBackupConfig({ ...settings, key: null });
     try {
-      assert.deepEqual(await status().then(body => [body.enabled, body.key_source, body.key_fingerprint]), [false, null, null], 'no key before the start makes one');
-      await backup.recoverInterruptedInstanceBackups();
       const made = await status();
-      assert.deepEqual([made.enabled, made.key_source, made.key_shown], [true, 'generated', false]);
+      assert.deepEqual([made.enabled, made.key_source, made.key_shown], [true, 'generated', false], 'the page asked before the start has loaded the key already has it');
+      await backup.recoverInterruptedInstanceBackups();
+      assert.equal((await status()).key_fingerprint, made.key_fingerprint, 'the start makes no second one');
       const [[sealed]] = await pool.query<RowDataPacket[]>("SELECT setting_value FROM system_settings WHERE setting_key = 'instance_backup_key'");
       await keys.ensureInstanceKey();
       assert.equal((await status()).key_fingerprint, made.key_fingerprint, 'one key, also at the next start');

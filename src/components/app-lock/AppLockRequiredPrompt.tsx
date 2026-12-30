@@ -51,7 +51,9 @@ export function AppLockRequiredPrompt({ area, variant }: AppLockRequiredPromptPr
   const text = requirement
     ? requirement.reason ?? t('The app lock is required for {areaLabel}.', { areaLabel: areaLabel(area, modules) })
     : t('The app lock is on for this device, but nothing can unlock it here yet. Set it up again to continue.');
-  const detail = requirement ? describeRequirement(requirement, modules) : '';
+  // The reason already names what must be locked (with nothing required, the background limit): only the rest is added.
+  const detail = !requirement ? '' : !requirement.reason ? describeRequirement(requirement, modules)
+    : requirement.required.length ? describeRequirement({ required: [], max_background: requirement.max_background }) : '';
   const words = lockWords();
   const method = native
     ? (lock.method.deviceSecure ? words.unlocksWith : words.setScreenLockFirst)

@@ -21,7 +21,8 @@ function near(a: string, b: string) {
 /** How well a word of the query fits a word of an article: the word, its beginning, a part of it (German compounds), one wrong letter; 0 for none. */
 function fit(query: string, word: string) {
   if (word === query) return 4;
-  if (word.startsWith(query)) return 3;
+  // A single letter is no beginning: it would fit a word of nearly every article.
+  if (query.length >= 2 && word.startsWith(query)) return 3;
   if (query.length >= 4 && word.includes(query)) return 2;
   // A typo is looked for in the word's beginning (the whole word when it is no longer), not in its first letter,
   // and counts little: a misspelt word must not outrank one that was found as typed.
@@ -58,7 +59,7 @@ function indexOf(articles: Article[], reader: Reader) {
   return byReader[reader] ??= articles.map(article => entry(article, reader));
 }
 
-export interface HelpHit { article: Article; title: string; line: string }
+export interface HelpHit { article: Article; title: string; line: string; /** Every word is in the title, the search words or a heading, not only somewhere in the text. */ named: boolean }
 export interface HelpResults { hits: HelpHit[]; /** Not every word matched: these are the nearest articles. */ close: boolean }
 
 /** The articles for a query, best first, each with the line of its text that matches most of it. */
@@ -67,21 +68,26 @@ export function searchHelp(articles: Article[], reader: Reader, query: string, l
   const asked = [...new Set(words(query))].slice(0, 10);
   if (!asked.length) return { hits: [], close: false };
   const scored = indexOf(articles, reader).map(item => {
-    let score = 0, matched = 0;
+    let score = 0, matched = 0, named = 0;
     for (const word of asked) {
-      let best = 0;
-      for (const [list, weight] of item.fields) for (const candidate of list) best = Math.max(best, fit(word, candidate) * weight);
+      let best = 0, inName = false;
+      for (const [list, weight] of item.fields) for (const candidate of list) {
+        const value = fit(word, candidate) * weight;
+        if (value && weight > WEIGHTS.text) inName = true;
+        best = Math.max(best, value);
+      }
       if (best) matched++;
+      if (inName) named++;
       score += best;
     }
-    return { item, score, matched };
+    return { item, score, matched, named: named === asked.length };
   }).filter(result => result.matched);
   const full = scored.filter(result => result.matched === asked.length);
   // An article that is not written for this reader (an administrator's task under User) comes after those that are.
   const ranked = (full.length ? full : scored).sort((a, b) => b.matched - a.matched || Number(b.item.written) - Number(a.item.written) || b.score - a.score);
   return {
     close: !full.length && scored.length > 0,
-    hits: ranked.slice(0, limit).map(({ item }) => {
+    hits: ranked.slice(0, limit).map(({ item, named }) => {
       let line = '', most = 0;
       for (const candidate of item.lines) {
         const has = words(plainLine(candidate));
@@ -89,7 +95,7 @@ export function searchHelp(articles: Article[], reader: Reader, query: string, l
         if (count > most) { most = count; line = candidate; }
       }
       // A match in the title or the search words alone: the article's first line says what it is about.
-      return { article: item.article, title: item.title, line: plainLine(line || item.lines.find(candidate => !isHeading(candidate)) || '') };
+      return { article: item.article, title: item.title, named, line: plainLine(line || item.lines.find(candidate => !isHeading(candidate)) || '') };
     }),
   };
 }

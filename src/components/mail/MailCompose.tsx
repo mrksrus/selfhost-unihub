@@ -974,6 +974,16 @@ function AddTaskFromDraft({ compose, onAddTask, icon = false }: { compose: MailC
   );
 }
 
+/** A reply starts with the cursor in its message, above the quotation; a forward in To, which is still empty. */
+function focusResponseStart(form: HTMLElement | null, mode: MailCompose['composeMode']) {
+  const field = form?.querySelector<HTMLElement>(mode === 'forward' ? 'input[id^="compose-to"]' : '[id^="compose-body"]');
+  if (!field) return;
+  field.focus();
+  if (field instanceof HTMLTextAreaElement) field.setSelectionRange(0, 0);
+  else if (field.isContentEditable) window.getSelection()?.collapse(field, 0);
+  field.scrollTop = 0;
+}
+
 /**
  * Reply editor under a message. `fill` lets it take the whole column (the peek
  * on phones) instead of the lower half; its footer is then one row, as the
@@ -981,8 +991,14 @@ function AddTaskFromDraft({ compose, onAddTask, icon = false }: { compose: MailC
  */
 export function MailInlineCompose({ compose, onAddTask, fill = false }: { compose: MailCompose; onAddTask?: () => void; fill?: boolean }) {
   const files = compose.existingDraftAttachments.length + compose.composeAttachments.length;
+  const root = useRef<HTMLDivElement>(null);
+  const { responseStarts, composeMode } = compose;
+  useEffect(() => focusResponseStart(root.current, composeMode),
+    // Once per reply or forward started, also when one replaces another in the open editor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [responseStarts]);
   return (
-    <div className={fill ? 'min-h-0 flex-1' : 'max-h-[52vh] shrink-0 border-t border-border'}>
+    <div ref={root} className={fill ? 'min-h-0 flex-1' : 'max-h-[52vh] shrink-0 border-t border-border'}>
       <div className="mx-auto flex h-full max-w-4xl flex-col p-4">
         <div className="mb-4 flex shrink-0 items-center justify-between">
           <h2 className="text-lg font-semibold">
@@ -1196,6 +1212,11 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
         // The whole visible area, from the status bar down to the keyboard or the
         // home indicator (lib/visible-area.ts); the page's header and bottom bar are behind it.
         <DialogContent hideClose onEscapeKeyDown={keepDialogOpenWhileSuggesting}
+          onOpenAutoFocus={event => {
+            if (compose.composeMode === 'new') return;
+            event.preventDefault();
+            focusResponseStart(event.currentTarget as HTMLElement, compose.composeMode);
+          }}
           className="inset-x-0 !flex w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-none border-0 bg-background p-0 pt-[env(safe-area-inset-top,0px)] sm:rounded-none"
           style={{ top: 'var(--visible-top, 0px)', height: 'var(--visible-height, 100dvh)', maxHeight: 'var(--visible-height, 100dvh)' }}>
           <DialogHeader className="flex h-12 shrink-0 flex-row items-center gap-1 space-y-0 pl-1 pr-3 text-left">

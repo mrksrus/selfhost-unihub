@@ -37,7 +37,8 @@ describe('the "required by your administrator" prompt', () => {
     mountSignedIn(<AppLockContext.Provider value={lock}><AppLockRequiredPrompt area="mail" variant="inline" /></AppLockContext.Provider>);
     expect(screen.getByRole('heading', { name: 'Your administrator requires the app lock' })).toBeInTheDocument();
     expect(screen.getByText(REASON)).toBeInTheDocument();
-    expect(screen.getByText('Mail and Contacts; UniHub locks after 5 minutes in the background at most.')).toBeInTheDocument();
+    // What must be locked is said once, by the reason.
+    expect(screen.getByText('UniHub locks after 5 minutes in the background at most.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Turn on the app lock' }));
     const dialog = await screen.findByRole('dialog', { name: 'Set a UniHub PIN' });
     typePin(within(dialog).getByLabelText('New PIN'), '987654');
@@ -54,7 +55,7 @@ describe('the "required by your administrator" prompt', () => {
     const lock = fakeAppLock({ status: 'setup', scope: [], requirement: { ...requirement, required: ['app'] }, confirm, saveSettings, settingsLoaded: true,
       method: { method: 'biometric', biometric: 'available', deviceSecure: true, pinSet: false, pinUnavailable: null, appUpdateForBiometrics: false, appUpdateForChat: false } });
     mountSignedIn(<AppLockContext.Provider value={lock}><AppLockRequiredPrompt area="app" variant="page" /></AppLockContext.Provider>);
-    expect(screen.getByText('The whole app; UniHub locks after 5 minutes in the background at most.')).toBeInTheDocument();
+    expect(screen.getByText('UniHub locks after 5 minutes in the background at most.')).toBeInTheDocument();
     expect(screen.getByText('You unlock with your fingerprint, face or the phone\'s PIN.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Turn on the app lock' }));
     await waitFor(() => expect(confirm).toHaveBeenCalled());

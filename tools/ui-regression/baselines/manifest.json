@@ -255,20 +255,20 @@
       "bytes": 104417
     },
     "calendar-strips-low-dark.png": {
-      "sha256": "3578b83a757b823bf7701b05aaf3d173296d8987306fe086aefbce88f31352dc",
-      "bytes": 73547
+      "sha256": "953f0062c557a855973fd1b1dcd2aecdbae27e76e110894ae798be6910875f50",
+      "bytes": 70866
     },
     "calendar-strips-low-light.png": {
-      "sha256": "db88e226cc0a62bf9747bc664e23f27d23b47fbaa389f0094f37fdcb289ee012",
-      "bytes": 73571
+      "sha256": "1ef0642979881ca6b388f9bae723fb16078acfdb5232d515f6e5f0be2846278f",
+      "bytes": 70723
     },
     "calendar-strips-wide-dark.png": {
-      "sha256": "364b57d65911b18114e45779ed90223c17c32a0d833b87930a7bd988340377e2",
-      "bytes": 125014
+      "sha256": "7f642381c5a13ad6ef6d8a1dd57276613351e7431cba3e1041b95eb276704c7b",
+      "bytes": 122973
     },
     "calendar-strips-wide-light.png": {
-      "sha256": "d4bcc19bc7287824969e30c61760b45043b0fd207322f5f682d633a96526a504",
-      "bytes": 125636
+      "sha256": "1a8df90c1b969b30ae4942fcbb5f89e702379d5d3028dea0a31a910840a61557",
+      "bytes": 123634
     },
     "calendar-updating-phone-dark.png": {
       "sha256": "30525708318fb37c6cfc8b9828767cf75d8a555a972d3758a358b72bfd032c32",
@@ -279,28 +279,28 @@
       "bytes": 35784
     },
     "calendar-week-low-dark.png": {
-      "sha256": "2847947ac87f846a75c371fc113a53bc0cd39a689d71d9a4d6a1e8eb9bd9de08",
-      "bytes": 82946
+      "sha256": "80c697198f46c1696d12c0eb65c0aa46bb9c33e6fd9db193a9a996ca92621def",
+      "bytes": 81841
     },
     "calendar-week-low-light.png": {
-      "sha256": "24da5528e03c97fe657c5afec2b5357fb54e233dd684b57d8cd5ba0b07992baa",
-      "bytes": 83257
+      "sha256": "5d6d6cefd14f18550b740e0ca97f96bb5e4634b3a752ed3fd62701cd1e854fd1",
+      "bytes": 82115
     },
     "calendar-week-wide-dark.png": {
-      "sha256": "4db994a2bac22b8aed72989b6a129ae39553f866a4f1f744e8ab3d32536448eb",
-      "bytes": 140488
+      "sha256": "e76dbab721c06aad59e2dcd42198f38528299ba097a1c7b0411c911c947175a9",
+      "bytes": 139782
     },
     "calendar-week-wide-light.png": {
-      "sha256": "479bb6f50700b3d1846e4b218fcc87e73d9bc50c8e8e241c6eea8a0455d81bf5",
-      "bytes": 142274
+      "sha256": "9b51efa4d65278f078e546e38d622b0894efc390586d81a23fc1082a0034cbfa",
+      "bytes": 141576
     },
     "calendar-work-week-wide-dark.png": {
-      "sha256": "7592316459e455fb395907499be416a1b05e59b53af2d473eb580f1b8ef09a72",
-      "bytes": 136177
+      "sha256": "7d03df391ba8d3cb9e84ec8e768643098acc3f5f51c77874b7ffa2befce975db",
+      "bytes": 135670
     },
     "calendar-work-week-wide-light.png": {
-      "sha256": "5b9e96ca8454bc6dfb1ec487fcaa3cb4dc47412b77d5d566be434cf200cf1159",
-      "bytes": 137864
+      "sha256": "8cc56510d540fe903dc88a03ab6d975840140e8b73d0e8eaaef941b41dc8edc8",
+      "bytes": 137350
     },
     "call-active-phone-dark.png": {
       "sha256": "6d0d36bb50357913fa3a8382fdbff75b883f5ec1053de05f4a8ba210f1be1434",
@@ -903,12 +903,12 @@
       "bytes": 44754
     },
     "lock-required-phone-dark.png": {
-      "sha256": "83e2517900e3a85c6c7fdef861c7d9eb848c12c12f081aff2f84870a866f551d",
-      "bytes": 34588
+      "sha256": "9a7ad65500902b0c9ddcc69915e8994461918f126de302c8654baf1ced32f7f8",
+      "bytes": 33039
     },
     "lock-required-phone-light.png": {
-      "sha256": "9d7c732a15d5260b8d0fe838b4e01a462471cd8d1a315b6aff7e6e214355bfc6",
-      "bytes": 36641
+      "sha256": "fbcdc1ae1210f7cdd4fd9e5212bf3758410161da5cdf4fd66e526f5631ee35ae",
+      "bytes": 34736
     },
     "mail-conversation-wide-dark.png": {
       "sha256": "ac500df2ab442fa620641cac77b86c50b4e7fc72b7b9ca688469b0a3d575a7b1",
@@ -7574,6 +7574,56 @@
         "settings-export-phone-light.png",
         "settings-export-wide-dark.png",
         "settings-export-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-30T02:57:53.929Z",
+      "reason": "0.50.5: a one-line block in the week shows its title whole (with an ellipsis when it is too long) and its time only where it fits, instead of text cut in the middle (calendar-week, calendar-workweek, calendar-strips); the required app lock prompt says what must be locked once (lock-required). Issue 599.",
+      "source": {
+        "commit": "18b9e82a5588e0f7c53504992c6e2a89bd0337e2",
+        "branch": "fix/0.50.5-screens",
+        "dirty": false,
+        "digest": "b2fd9449a5aeaf83ae62fa2073d092f61eba50f1a80fa0711d23b132b6837d54"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "calendar-strips-low-dark.png",
+        "calendar-strips-low-light.png",
+        "calendar-strips-wide-dark.png",
+        "calendar-strips-wide-light.png",
+        "calendar-week-low-dark.png",
+        "calendar-week-low-light.png",
+        "calendar-week-wide-dark.png",
+        "calendar-week-wide-light.png",
+        "calendar-work-week-wide-dark.png",
+        "calendar-work-week-wide-light.png",
+        "lock-required-phone-dark.png",
+        "lock-required-phone-light.png"
       ],
       "removed": []
     }
