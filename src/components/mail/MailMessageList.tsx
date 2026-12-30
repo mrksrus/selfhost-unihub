@@ -55,7 +55,7 @@ interface ListProps {
   onAddTask?: (email: Email) => void;
 }
 
-function emptyText(list: MailListView, account: string | null, folder: string, folderLabel: string, accountLabel: string) {
+function emptyText(list: MailListView, account: string | null, folder: string, folderLabel: string, accountLabel: string, paused: boolean) {
   const search = list.searchQuery.trim();
   if (search) return { title: t('No search results'), description: list.showUnreadOnly ? t('Nothing matches "{query}" among unread mail.', { query: list.searchQuery }) : t('Nothing matches "{query}".', { query: list.searchQuery }) };
   if (list.showUnreadOnly) return {
@@ -64,7 +64,7 @@ function emptyText(list: MailListView, account: string | null, folder: string, f
   };
   if (folder === 'inbox') return {
     title: t('Inbox is empty'),
-    description: account === ALL_ACCOUNTS ? t('New mail from every account appears here.') : t('Sync the account to fetch new mail.'),
+    description: account === ALL_ACCOUNTS ? t('New mail from every account appears here.') : paused ? t('This account is paused. Edit it to reconnect.') : t('Sync the account to fetch new mail.'),
   };
   if (folder === SNOOZED) return { title: t('Nothing snoozed'), description: t('A snoozed message waits here and returns to its folder at the chosen time.') };
   return { title: t('No mail in {place}', { place: folder === ALL_MAIL ? accountLabel : folderLabel }), description: undefined };
@@ -123,7 +123,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
     if (draft) return onDeleteDraft && { label: t('Delete'), icon: Trash2, tone: 'destructive', run: () => onDeleteDraft(email) };
     return email.folder === 'trash' ? undefined : { label: t('Delete'), icon: Trash2, tone: 'destructive', leaves: true, run: () => bulk?.trash([email.id]) };
   };
-  const empty = emptyText(list, account, folder, folderLabel, accountLabel);
+  const empty = emptyText(list, account, folder, folderLabel, accountLabel, accounts.some(entry => entry.id === account && !entry.is_active && !entry.disconnected_at));
   const byLatest = new Map((threads ?? []).map(thread => [thread.latest.id, thread]));
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-x-none pb-mobile-nav md:pb-0">

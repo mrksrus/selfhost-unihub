@@ -192,7 +192,7 @@ const MailPage = () => {
 
   const selectedAccountData = accounts.find(a => a.id === selectedAccount);
   const selectedFolderData = folders.find((folder) => folder.id === selectedFolder);
-  const folderLabel = selectedFolder === ALL_MAIL ? t('All mail') : selectedFolder === SNOOZED ? t('Snoozed') : selectedFolderData?.label || selectedFolder;
+  const folderLabel = selectedFolder === ALL_MAIL ? t('All mail') : selectedFolder === SNOOZED ? t('Snoozed') : selectedFolder === 'starred' ? t('Starred') : selectedFolderData?.label || selectedFolder;
   const accountLabel = selectedAccount === LEGACY_ACCOUNT ? t('Legacy — needs review') : selectedAccount === ALL_ACCOUNTS
     ? t('All accounts')
     : selectedAccountData?.display_name || selectedAccountData?.email_address

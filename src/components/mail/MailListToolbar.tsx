@@ -143,7 +143,7 @@ export function MailListToolbar({ emailCount, selection, folderLabel, accountLab
           <div className="relative min-w-[160px] flex-1 md:max-w-md">
             <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input type="search" placeholder={t('Search mail')} aria-label={t('Search mail')} value={list.searchQuery}
-              onChange={(e) => list.setSearchQuery(e.target.value)} className="h-9 pl-9 pr-9 touch:h-10" />
+              onChange={(e) => list.setSearchQuery(e.target.value)} className="h-9 pl-9 pr-9 touch:h-10 [&::-webkit-search-cancel-button]:hidden" />
             {list.searchQuery && (
               <Button variant="ghost" size="icon-xs" className="absolute right-1 top-1/2 -translate-y-1/2" aria-label={t('Clear search')}
                 onClick={() => list.setSearchQuery('')}><X aria-hidden="true" /></Button>

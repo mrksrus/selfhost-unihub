@@ -207,7 +207,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
                       <p className="font-medium text-sm truncate">{path}</p>
                       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         {folder.moving ? <><PendingDot />{t('Waiting for the mail server. If this stays, sync the account.')}</>
-                          : <>{tn('{count} messages •', '{count} messages •', folder.total_count || 0)} {folder.is_system ? t('system') : folder.mail_account_id ? accounts.find(account => account.id === folder.mail_account_id)?.email_address : t('Shared server folder')}</>}
+                          : <>{tn('{count} message •', '{count} messages •', folder.total_count || 0)} {folder.is_system ? t('system') : folder.mail_account_id ? accounts.find(account => account.id === folder.mail_account_id)?.email_address : t('Shared server folder')}</>}
                       </p>
                     </div>
                   )}

@@ -28,6 +28,12 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   your language.
 - Mail: a row in Sent and Drafts names whom the message goes to ("To: …")
   instead of your own name, so the rows can be told apart.
+- Mail, small things: the Starred view is titled "Starred", not "starred"; the
+  sync panel shows no lone "0" beside an account that is not connected; the
+  edit and disconnect buttons no longer lie over a paused account's state, and
+  its empty Inbox says that the account is paused instead of asking for a sync;
+  Search mail has one cross to clear it, not two; Manage folders says "1
+  message".
 
 ## 0.50.4 Screens and apps, fixes
 
