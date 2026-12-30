@@ -90,13 +90,16 @@ function formFor(target: Exclude<EventDialogTarget, null>, timezone: string | nu
   if (target.kind === 'edit') {
     const event = target.event;
     const days = eventDays(event, timezone);
-    return {
+    const form = {
       calendar_id: event.calendar_id || '', title: event.title, description: event.description || '',
       ...(event.all_day ? { start_time: withDay('', days.first, '09:00'), end_time: withDay('', days.last, '10:00'), start_at: '', end_at: '' }
         : { start_time: toDatetimeLocalValue(event.start_time, timezone), end_time: toDatetimeLocalValue(event.end_time, timezone), start_at: event.start_time, end_at: event.end_time }),
       length: null, all_day: event.all_day, location: event.location || '', color: event.color, reminders: event.reminders || (reached ? [] : [0]),
       attendee_emails: (event.attendees || []).map(attendee => attendee.email).join(', '), repeat: null,
     };
+    // An opened event has its length too: the End follows a changed Start until the person types one.
+    const length = (event.all_day ? wall(form.end_time) - wall(form.start_time) : Date.parse(event.end_time) - Date.parse(event.start_time)) / 60_000;
+    return { ...form, length: length > 0 ? length : null };
   }
   const day = target.date ?? new Date();
   const start = new Date(day);

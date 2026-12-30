@@ -120,6 +120,18 @@ it('on a night the clocks change, a length button sets that much time, shows its
   expect(screen.getByRole('radio', { name: '2 h' })).toBeChecked();
 });
 
+it('an opened event keeps its length when its Start is changed, until an End is typed', () => {
+  const actions = { create: {}, update: {}, remove: {}, invite: {}, cancelMove: {} } as never;
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
+    <EventDialog target={{ kind: 'edit', event: event('talk', 'Talk', '2027-05-10T08:00:00.000Z', '2027-05-10T09:30:00.000Z', false) as never }} onClose={() => {}} calendars={[calendar] as never} accounts={[account] as never} actions={actions} timezone="Europe/Berlin" />
+  </MemoryRouter></QueryClientProvider>);
+  fireEvent.change(screen.getByLabelText('Start'), { target: { value: '2027-05-11T14:00' } });
+  expect(screen.getByLabelText('End')).toHaveValue('2027-05-11T15:30');
+  fireEvent.change(screen.getByLabelText('End'), { target: { value: '2027-05-11T18:00' } });
+  fireEvent.change(screen.getByLabelText('Start'), { target: { value: '2027-05-11T15:00' } });
+  expect(screen.getByLabelText('End')).toHaveValue('2027-05-11T18:00');
+});
+
 it('an all-day event keeps its number of days over a clock change, also where the clocks skip midnight', () => {
   const update = vi.fn();
   const actions = { create: {}, update: { mutate: update }, remove: {}, invite: {}, cancelMove: {} } as never;

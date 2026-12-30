@@ -1077,9 +1077,9 @@ new event lasts (`default_event_length`, minutes, one hour by default). In the
 event's window the buttons under Start and End (15 min, 30 min, 1 h, 2 h) set
 the end from the start in time that really passes, also on a night the clocks
 change, and "All day" makes it an all-day event, whose Start and End are dates
-only. The end then follows a changed start and keeps the length, as in a new
-event, until the person types an end; an end typed by hand leaves no length
-chosen unless it matches one. "All day" turned off again brings the times back
+only. In a new event and in one opened to edit, the end follows a changed
+start and keeps the length until the person types an end; an end typed by hand
+leaves no length chosen unless it matches one. "All day" turned off again brings the times back
 (an event stored as all-day gets 09:00 to 10:00).
 
 Opt-in offline snapshots contain calendar accounts, calendars, events/to-dos,

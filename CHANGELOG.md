@@ -60,6 +60,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   words somewhere used to stand among the results.
 - Contacts: deleting the open contact no longer asks the server for it once
   more (an error in the browser's console only).
+- Calendar: when you change the **Start** of an event you opened, its **End**
+  moves with it and the event keeps its length, as in a new event, until you
+  set **End** yourself. Save used to refuse with "The end must be after the
+  start".
 
 ## 0.50.4 Screens and apps, fixes
 
