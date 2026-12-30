@@ -64,6 +64,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   moves with it and the event keeps its length, as in a new event, until you
   set **End** yourself. Save used to refuse with "The end must be after the
   start".
+- Calendar, week with hours: a block only one line high shows its title first,
+  and its time beside it only where both fit. The time used to be cut off in
+  the middle, or to cut the title.
 
 ## 0.50.4 Screens and apps, fixes
 
