@@ -5,7 +5,7 @@ import path from 'path';
 import { clientError } from '../http/errors';
 import {
   isPathUnderRoot,
-  replaceFilenameExtension,
+  recordingDownloadName,
   listRecordings,
   getRecordingForUser,
   ensureRecordingMp3,
@@ -121,7 +121,7 @@ export = {
       const format = url.searchParams.get('format');
       let filePath = path.resolve(recording.storage_path);
       let contentType = recording.content_type || 'application/octet-stream';
-      let filename = recording.original_filename || `${recording.title || 'recording'}`;
+      let filename = recordingDownloadName(recording);
       let contentLength;
 
       if (format === 'mp3') {
@@ -129,7 +129,7 @@ export = {
         filePath = converted.path;
         contentLength = converted.size;
         contentType = 'audio/mpeg';
-        filename = replaceFilenameExtension(filename, '.mp3');
+        filename = recordingDownloadName(recording, '.mp3');
       } else {
         const stat = await fs.promises.stat(filePath);
         contentLength = stat.size;

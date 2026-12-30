@@ -160,7 +160,8 @@ test('a mailbox is connected by signing in at Microsoft, only for the person and
     await signIn(consent, NAME, { error: 'consent_required', error_description: 'AADSTS65001: The user or administrator has not consented.' });
     assert.equal((await status(consent.flow)).code, 'admin_consent_required');
     const declined = await start();
-    await signIn(declined, NAME, { error: 'access_denied', error_description: 'AADSTS65004: User declined to consent.' });
+    // The page a cancelled sign-in ends on is all the installed app shows: it leads back.
+    assert.match((await signIn(declined, NAME, { error: 'access_denied', error_description: 'AADSTS65004: User declined to consent.' })).html, /<a href="\/mail">Back to UniHub<\/a>/);
     assert.deepEqual(await status(declined.flow), { state: 'failed', code: 'cancelled', error: 'Sign-in was cancelled.' });
   });
 

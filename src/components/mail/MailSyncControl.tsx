@@ -142,7 +142,7 @@ function PanelBody({ accounts, jobs, jobsError, operations, operationsError, syn
                 disabled={requested || offline} onClick={() => onCancel(account.id)}
                 aria-label={t('Cancel sync for {email_address}', { email_address: account.email_address })}>
                 {requested ? t('Cancelling…') : t('Cancel')}
-              </Button> : account.is_active && <Button size="sm" variant="ghost" className="h-8 shrink-0 text-xs"
+              </Button> : !!account.is_active && <Button size="sm" variant="ghost" className="h-8 shrink-0 text-xs"
                 disabled={syncing.has(account.id) || offline} onClick={() => onSync(account.id)}
                 aria-label={t('Sync {email_address} now', { email_address: account.email_address })}>
                 {syncing.has(account.id) ? t('Requesting…') : t('Sync now')}

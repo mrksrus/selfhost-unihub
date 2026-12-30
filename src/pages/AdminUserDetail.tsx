@@ -330,7 +330,7 @@ const AdminUserDetail = () => {
             ))}
         </SettingsSection>
 
-        <SettingsSection title={t('Exports')} description={t('Exports {name} made of their data. Only they can download one; each is removed days after it is ready.', { name })}>
+        <SettingsSection title={t('Exports')} description={t('Exports {name} made of their data. Only they can download one; each is removed a few days after it is ready, on the day its row names.', { name })}>
           {exportsQuery.isLoading ? <SettingsBlock><LoadingState compact label={t('Loading exports…')} /></SettingsBlock>
             : exportsQuery.error ? <SettingsBlock><ErrorState title={t('Could not load the exports')} error={exportsQuery.error} onRetry={() => void exportsQuery.refetch()} retrying={exportsQuery.isFetching} /></SettingsBlock>
             : exportsQuery.data!.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('{name} has no exports on this server.', { name })}</p></SettingsBlock>

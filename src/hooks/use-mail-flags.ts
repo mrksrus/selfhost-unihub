@@ -88,7 +88,7 @@ export function useMailFlags(setSelectedEmail: Dispatch<SetStateAction<Email | n
   }, [busy, client, onError, publish]);
 
   const requestFlag = useCallback((email: Email, kind: MailFlagKind, value: boolean) => {
-    if (isOfflineMode() || !isOnline()) return;
+    if (isOfflineMode() || !isOnline()) { onError(kind, t('Offline mode is read-only. Reconnect and sign in before making changes.')); return; }
     const key = `${kind}:${email.id}`;
     let slot = slots.current.get(key);
     if (!slot) {
@@ -102,7 +102,7 @@ export function useMailFlags(setSelectedEmail: Dispatch<SetStateAction<Email | n
     busy();
     void client.cancelQueries({ queryKey: mailQueryKeys.all });
     void pump(key, kind);
-  }, [busy, client, publish, pump]);
+  }, [busy, client, onError, publish, pump]);
 
   return { flagRequests, requestFlag };
 }

@@ -2,16 +2,19 @@ import { useEffect, useState } from 'react';
 import { CloudOff } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { api } from '@/lib/api';
-import { emitAppEvent, onAppEvent } from '@/lib/app-events';
+import { onAppEvent } from '@/lib/app-events';
 import { isOnline, onConnectivityChange } from '@/lib/platform';
 import { captureOfflineSave, getOfflineSnapshotInfo, isOfflineMode, OFFLINE_CONFIRMED_KEY, saveOfflineSnapshot, type OfflineSnapshot } from '@/lib/offline';
 import { Button } from '@/components/ui/button';
 import { useAfterStart } from '@/lib/start-phase';
+import { useToast } from '@/hooks/use-toast';
 import { t } from '@/i18n';
 import { formatDate } from '@/i18n/format';
 
 const REFRESH_EVERY_MS = 5 * 60_000;
 const CHECK_EVERY_MS = 60_000;
+// While offline mode is on and the device reports a connection: the server may be back without anyone asking.
+const RETRY_EVERY_MS = 15_000;
 // The hash of the copy saved at `savedAt` and when the server last confirmed it unchanged.
 interface Confirmed { savedAt: string; etag: string; at: string }
 function confirmed(savedAt: string): Confirmed | null {
@@ -30,6 +33,8 @@ export default function OfflineBanner() {
   const [online, setOnline] = useState(() => isOnline() && !isOfflineMode());
   const [savedAt, setSavedAt] = useState(offlineSavedAt);
   const afterStart = useAfterStart();
+  const [retrying, setRetrying] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     const status = () => setOnline(isOnline() && !isOfflineMode());
@@ -82,14 +87,27 @@ export default function OfflineBanner() {
     };
   }, [user, isOffline, afterStart]);
 
+  useEffect(() => {
+    if (!isOffline) return;
+    const timer = window.setInterval(() => { if (document.visibilityState !== 'hidden') api.checkConnectionQuietly(); }, RETRY_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [isOffline]);
+
+  const retry = async () => {
+    setRetrying(true);
+    await api.checkConnection(true);
+    setRetrying(false);
+    if (isOfflineMode() || !isOnline()) toast({ title: t('Still no connection to UniHub') });
+  };
+
   if (online && !isOffline) return null;
   return (
     <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-muted px-4 py-2 text-sm">
       <CloudOff aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">
-        {t('Offline. Some changes are sent when you are back online.')}{savedAt && <span className="text-muted-foreground"> {t('Saved {when}.', { when: formatDate(new Date(savedAt), { dateStyle: 'medium', timeStyle: 'short' }) })}</span>}
+        {t('Offline. Most changes need a connection.')}{savedAt && <span className="text-muted-foreground"> {t('Saved {when}.', { when: formatDate(new Date(savedAt), { dateStyle: 'medium', timeStyle: 'short' }) })}</span>}
       </span>
-      <Button size="sm" variant="outline" type="button" onClick={() => emitAppEvent('unihub:retry-session')}>{t('Try again')}</Button>
+      <Button size="sm" variant="outline" type="button" onClick={() => void retry()} disabled={retrying}>{t('Try again')}</Button>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
+import { PASSWORD_CHANGED_KEY } from '@/lib/sign-out';
 import { changePassword, disableTwoFactor, fetchTwoFactorStatus, regenerateRecoveryCodes, startTwoFactorSetup, twoFactorStatusQueryKey, type TwoFactorSetup } from '@/lib/auth-api';
 import { useModules } from '@/hooks/use-modules';
 import { usePolicy } from '@/hooks/use-policies';
@@ -48,7 +49,8 @@ function PasswordDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
     setBusy(true);
     try {
       await changePassword(form.current_password, form.new_password);
-      toast({ title: t('Password changed'), description: t('All devices were signed out. Sign in again with your new password.') });
+      // A notice here would go with the session: the sign-in page says it.
+      try { sessionStorage.setItem(PASSWORD_CHANGED_KEY, '1'); } catch { /* storage off: the sign-in page opens without the notice */ }
       close(false);
       await signOut();
     } catch (error) {

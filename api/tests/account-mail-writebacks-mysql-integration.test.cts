@@ -134,6 +134,11 @@ test('durable mail commands: ownership, restart, retry retention and operation-a
   const folderId=crypto.randomUUID();
   await pool.execute<ResultSetHeader>("INSERT INTO mail_folders (id,user_id,slug,display_name,is_system,mail_account_id) VALUES (?,?,'filed','Filed',FALSE,?)",[folderId,user,accountId]);
   await pool.execute<ResultSetHeader>("INSERT INTO mail_folder_remote_boxes (folder_id,mail_account_id,remote_name) VALUES (?,?,'Filed')",[folderId,accountId]);
+  // The mail server has neither folder, and Trash cannot be made there (no saved password): the refusal names what is missing.
+  const command = { url: '/api/mail/emails', headers: { host: 'localhost' } } as FixtureValue;
+  for (const [name, refused] of [['Archive', await mailRoutes['POST /api/mail/emails/bulk-move'](command, user, { email_ids: [emailId], folder: 'archive' })],
+    ['Trash', await mailRoutes['POST /api/mail/emails/bulk-delete'](command, user, { email_ids: [emailId] })]] as [string, FixtureValue][])
+    assert.deepEqual([refused.status, String(refused.error)], [409, `The mail server of mail@example.test has no folder "${name}". Create it there, sync the account and try again.`]);
   await queue({move:'filed'});
   const [[move]]=await pool.execute<RowDataPacket[]>("SELECT * FROM mail_writebacks WHERE action='move'");
   const box=await repository.withTransaction((cx) => repository.ensureMailbox({userId:user,accountId,folderName:'Filed',epoch:10},cx),pool);

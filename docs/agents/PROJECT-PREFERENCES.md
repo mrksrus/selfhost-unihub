@@ -464,6 +464,10 @@ Offline, the changes the app already queues (such as ticking a task done) stay
 allowed and are sent when the connection returns. The offline banner does not
 promise "read-only"; it says that some changes are sent later.
 
+Since 0.49 a change made without a connection is refused at once and never
+held, so the banner says that most changes need a connection. A Chat message
+and a recording not uploaded yet still wait.
+
 #### P-78 Android Back walks back like browser history
 
 Accepted 2026-12-18 (maintainer, for 0.40.29). Built in 0.40.29

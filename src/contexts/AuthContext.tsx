@@ -150,7 +150,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     window.addEventListener('storage', onStorage);
     const onOnline = () => {
-      if (isOfflineMode()) void refreshSession();
+      if (isOfflineMode()) api.connectionBack();
       else if (signOutPending()) void finishSignOut();
     };
     const onSessionExpired = () => { void refreshSession(); };

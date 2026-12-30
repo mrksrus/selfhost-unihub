@@ -103,6 +103,17 @@ describe('reply all', () => {
     expect(await screen.findByLabelText('To')).toHaveValue('sparks@example.test, Bo <bo@example.test>');
     expect(screen.getByLabelText('Cc')).toHaveValue('cy@example.test');
   });
+
+  it('puts the cursor into a reply\'s text, and into To of a forward that replaces it', async () => {
+    wrap();
+    await screen.findByText('2 accounts, settings');
+    screen.getByRole('button', { name: 'Reply all' }).focus();
+    fireEvent.click(screen.getByRole('button', { name: 'Reply all' }));
+    await waitFor(() => expect(document.getElementById('compose-body-inline')).toHaveFocus());
+    state.message = received;
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    await waitFor(() => expect(screen.getByLabelText('To')).toHaveFocus());
+  });
 });
 
 describe('a forward and its quote', () => {
@@ -141,7 +152,7 @@ describe('a forward and its quote', () => {
 
   it('in the plain-text version every paragraph and every quote keeps its own line', () => {
     expect(htmlToPlainText('<p>Fine.</p><hr><blockquote>\n  <p>One\n  line</p>\n  <p>Two</p>\n  <blockquote><div>Older</div></blockquote>\n <table>\n<tr>\n<td>Net</td>\n<td>100</td></tr></table></blockquote>'))
-      .toBe('Fine.\n\n--------\n\n> One line\n> Two\n> \n> > Older\n> Net  100');
+      .toBe('Fine.\n\n--------\n\n> One line\n> Two\n> \n> > Older\n> Net | 100');
   });
 
   it('waits for the content of a message that is still on its way, or goes on without it when told to', async () => {

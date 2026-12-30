@@ -77,6 +77,7 @@ const {
   seriesKeySql,
   meetingSql,
   parseDatetimeToMillis,
+  assertAttendeeAddresses,
   replaceEventAttendees,
   applyLocalEventUpdate,
   getCalendarEventWithSubtasks,
@@ -664,6 +665,7 @@ export = {
     if (!body.title?.trim()) return { error: 'Title is required', status: 400 };
 
     try {
+      assertAttendeeAddresses(body.attendees);
       const { title, description, start_time, end_time, all_day, location, color, recurrence, reminder_minutes, reminders, is_todo_only, source_email_id } = body;
       // A task made from an email keeps the email's header with it.
       if (source_email_id) {
@@ -800,6 +802,7 @@ export = {
     try {
       const id = getCalendarEventIdFromReq(req)!;
       if (!id) return { error: 'Invalid event id', status: 400 };
+      assertAttendeeAddresses(body.attendees);
 
       // The calendar and server copy the writeback decision below rests on,
       // read first: the local write is refused if either changed meanwhile

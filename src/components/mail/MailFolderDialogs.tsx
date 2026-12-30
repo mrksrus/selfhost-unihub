@@ -198,14 +198,16 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
               return (
                 <div key={folder.slug} className="flex flex-wrap items-center gap-2 rounded-row bg-muted px-3 py-2">
                   {edit?.how === 'rename' ? (
-                    <Input value={edit.value} onChange={event => setEditing({ ...edit, value: event.target.value })} onKeyDown={event => { if (event.key === 'Enter' && changed) save(); }}
+                    <Input value={edit.value} onChange={event => setEditing({ ...edit, value: event.target.value })}
+                      // Not the Enter's default: the Rename button gets the focus back and would be pressed by it.
+                      onKeyDown={event => { if (event.key === 'Enter' && changed) { event.preventDefault(); save(); } }}
                       autoFocus aria-label={t('New name of {path}', { path })} className="h-8 min-w-0 flex-1 bg-card" />
                   ) : (
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-sm truncate">{path}</p>
                       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         {folder.moving ? <><PendingDot />{t('Waiting for the mail server. If this stays, sync the account.')}</>
-                          : <>{tn('{count} messages •', '{count} messages •', folder.total_count || 0)} {folder.is_system ? t('system') : folder.mail_account_id ? accounts.find(account => account.id === folder.mail_account_id)?.email_address : t('Shared server folder')}</>}
+                          : <>{tn('{count} message •', '{count} messages •', folder.total_count || 0)} {folder.is_system ? t('system') : folder.mail_account_id ? accounts.find(account => account.id === folder.mail_account_id)?.email_address : t('Shared server folder')}</>}
                       </p>
                     </div>
                   )}

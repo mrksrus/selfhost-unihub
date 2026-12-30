@@ -9,25 +9,70 @@ const tidyLines = (text: string) => text.split('\n')
   .map(line => line.replace(/^ +/, '')).join('\n')
   .replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 
+const textsOf = (node: Node) => { const texts: Text[] = [], walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); while (walker.nextNode()) texts.push(walker.currentNode as Text); return texts; };
+
+// What a browser shows on lines of its own: these end their line with their text, the rest only where text follows.
+const LINES = 'p, div, li, tr, h1, h2, h3, h4';
+const OTHER_BLOCKS = 'h5, h6, pre, dt, dd, blockquote, center, address, section, article, header, footer';
+
+/** Parses mail HTML for its text. Inside a template nothing loads or runs. */
+export function parseForText(html: string) {
+  const template = document.createElement('template');
+  template.innerHTML = html.split(BLOCK_START).join('');
+  template.content.querySelectorAll('script, style, noscript, template').forEach(node => node.remove());
+  return template.content;
+}
+
+/**
+ * Puts what separates blocks and table cells on a screen into the text: line ends, block marks (`lineBreaks`) and " | "
+ * between the cells of a row, so the numbers of two cells ("3", "240 €") never read as one. Before `<br>` becomes a line end.
+ */
+export function separateBlocks(content: DocumentFragment) {
+  const blocks = `${LINES}, ${OTHER_BLOCKS}`;
+  // Between rows and cells the source holds only its own layout.
+  content.querySelectorAll('table, thead, tbody, tfoot, tr').forEach(node => node.childNodes.forEach(child => { if (child.nodeType === Node.TEXT_NODE && !child.nodeValue?.trim()) child.nodeValue = ''; }));
+  content.querySelectorAll('tr').forEach(row => {
+    let next: Element | null = null;
+    for (const cell of [...row.children].reverse()) {
+      if (!cell.textContent?.trim()) { textsOf(cell).forEach(text => { text.data = ''; }); continue; }
+      // A cell that is one paragraph (every cell of a table from Word) stands in its row's line.
+      for (let only = cell.firstElementChild; only?.matches('p, div') && only.textContent?.trim() === cell.textContent?.trim(); only = cell.firstElementChild) only.replaceWith(...only.childNodes);
+      const inLine = !cell.querySelector(blocks);
+      if (inLine) {
+        const texts = textsOf(cell);
+        texts.forEach(text => { text.data = text.data.replace(/[ \t\r\n]+/g, ' '); });
+        texts[0].data = texts[0].data.trimStart();
+        texts.at(-1)!.data = texts.at(-1)!.data.trimEnd();
+      }
+      if (next) cell.append(inLine && !next.querySelector(blocks) ? ' | ' : BLOCK_START);
+      next = cell;
+    }
+  });
+  content.querySelectorAll(LINES).forEach(node => { node.prepend(BLOCK_START); node.append('\n'); });
+  content.querySelectorAll(OTHER_BLOCKS).forEach(node => { node.prepend(BLOCK_START); node.append(BLOCK_START); });
+}
+
+/** Turns the block marks of a text that comes in pieces into line breaks. */
+export function lineBreaks() {
+  let onLine = false;
+  return (text: string) => text.replace(/\uE000|[^\uE000]+/g, piece => {
+    if (piece === BLOCK_START) { const start = onLine ? '\n' : ''; onLine = false; return start; }
+    const end = piece.lastIndexOf('\n');
+    onLine = !!piece.slice(end + 1).trim() || (end === -1 && onLine);
+    return piece;
+  });
+}
+
 /** Text of composed HTML: paragraphs and line breaks become new lines, a quote's lines start with "> ". */
 export function htmlToPlainText(html: string) {
   if (!html) return '';
-  const template = document.createElement('template');
-  template.innerHTML = html.split(BLOCK_START).join('');
-  const content = template.content;
-  content.querySelectorAll('script, style, noscript, template').forEach(node => node.remove());
+  const content = parseForText(html);
   // A line break in the source is a space on the screen; a quoted message brings many.
-  const texts = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
-  while (texts.nextNode()) {
-    const text = texts.currentNode as Text;
-    if (!text.parentElement?.closest('pre')) text.data = text.data.replace(/[ \t\r\n]+/g, ' ');
-  }
+  for (const text of textsOf(content)) if (!text.parentElement?.closest('pre')) text.data = text.data.replace(/[ \t\r\n]+/g, ' ');
+  // Also "Name<div>Company</div>", as the editor writes a second line.
+  separateBlocks(content);
   content.querySelectorAll('br').forEach(node => node.replaceWith('\n'));
   content.querySelectorAll('hr').forEach(node => node.replaceWith('\n--------\n'));
-  content.querySelectorAll('td, th').forEach(node => node.append(' '));
-  // A block ends its line, and starts a new one after text on the same line
-  // ("Name<div>Company</div>", as the editor writes a second line).
-  content.querySelectorAll('p, div, li, tr, h1, h2, h3, h4').forEach(node => { node.prepend(BLOCK_START); node.append('\n'); });
   // The inner quotes first: a quote in a quote is marked twice.
   Array.from(content.querySelectorAll('blockquote')).reverse().forEach(node => {
     node.replaceWith(`\n${tidyLines(node.textContent || '').split('\n').map(line => `> ${line}`).join('\n')}\n`);

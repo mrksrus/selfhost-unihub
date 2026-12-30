@@ -134,19 +134,28 @@ function BlockButton({ block, day, strip, timezone, describe, onOpen }: { block:
   const withTime = block.height >= strip.minEvent + 14;
   // A start on an earlier day names that day, as the day's own list does.
   const start = startsOn(event, day, timezone) ? startTime(event, timezone) : formatEventTime(event.start_time, 'EEE HH:mm', timezone);
-  const time = <span className="tabular-nums text-muted-foreground">{block.cutTop ? t('from {time}', { time: start }) : start}</span>;
+  const time = block.cutTop ? t('from {time}', { time: start }) : start;
   return (
     <button type="button" onClick={() => onOpen(event)} title={describe(event)} aria-label={describe(event)}
       className={cn('absolute overflow-hidden py-px text-left hover:brightness-125 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        strip.pph < 20 ? 'rounded-[5px] px-1.5 text-[11px] leading-[14px]' : 'rounded-[7px] px-[7px] text-xs leading-4', !withTime && 'whitespace-nowrap')}
+        strip.pph < 20 ? 'rounded-[5px] px-1.5 text-[11px] leading-[14px]' : 'rounded-[7px] px-[7px] text-xs leading-4')}
       style={{
         top: block.top, height: block.height, left: `calc(${block.column / block.columns * 100}% + 2px)`, width: `calc(${100 / block.columns}% - 5px)`,
         backgroundColor: tint(event.color, 22), boxShadow: `inset 3px 0 0 ${event.color}`,
       }}>
       {/* A button centres what it holds; the text starts at the block's top. */}
       <span className="block h-full">
-        <b className={cn('font-semibold', withTime && (block.height >= strip.minEvent + 30 ? 'line-clamp-2' : 'block truncate'), event.todo_status === 'done' && 'line-through opacity-70')}>{event.title}</b>
-        {withTime ? <span className="block">{time}</span> : <> {time}</>}
+        {withTime ? <>
+          <b className={cn('font-semibold', block.height >= strip.minEvent + 30 ? 'line-clamp-2' : 'block truncate', event.todo_status === 'done' && 'line-through opacity-70')}>{event.title}</b>
+          <span className="block tabular-nums text-muted-foreground">{time}</span>
+        </> : (
+          // One line only: the title first, and its time beside it where it fits whole; a time that does not wraps out of sight instead of being cut.
+          // The time may reach into the block's right padding, as text that fits always could; a cut title keeps the padding.
+          <span className="-mr-1.5 flex max-h-[1lh] flex-wrap overflow-hidden">
+            <b className={cn('max-w-[calc(100%-0.375rem)] truncate font-semibold', event.todo_status === 'done' && 'line-through opacity-70')}>{event.title}</b>
+            <span className="whitespace-pre tabular-nums text-muted-foreground"> {time}</span>
+          </span>
+        )}
       </span>
     </button>
   );

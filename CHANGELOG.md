@@ -6,6 +6,102 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.5 Fixes from the test run
+
+What a long test in the browser found in 0.50.4: pages that looked empty when
+the connection dropped, sorting and deleting mail of a Sync account, and many
+small things in looks, wording and the keyboard.
+
+- When the connection drops while UniHub is open, every page shows the offline
+  copy at once, as after a reload. Without a copy, or for a page the copy does
+  not hold (Recordings, Music), it says that it could not be loaded, never that
+  there is nothing. When the connection is back, the pages update by themselves
+  in the same place, and a message you are writing stays open.
+- The offline banner says that most changes need a connection. **Try again**
+  stays in the open folder and says when there is still no connection, and
+  starring a message offline says why nothing happened.
+- **Sort now** for sender rules moves the messages of a Sync account again,
+  also into a folder made in the last weeks.
+- Deleting works on a Sync account whose mail server has no Trash folder:
+  UniHub makes it there. If the server refuses, the notice names the missing
+  folder and the account. **Move** offers a Sync account's messages only
+  folders that its server has.
+- The reading view of a message keeps the cells of a table apart: "3 | 240 €"
+  instead of "3240 €", and a quotation ends its line. The same goes for the
+  text of an HTML message in the list, the search, notifications, AI access, a
+  quoted reply and the plain-text part of a sent message. Messages UniHub has
+  already loaded keep their stored text for the list and the search.
+- After you hand over your last calendar, UniHub makes one new Default calendar
+  in the account you have, not a second empty account or a second calendar.
+- An entry under an event's **Attendees** that is no email address is refused by
+  name, and nothing of the change is saved.
+- Two UniHub installations on one MariaDB server, each with a database of its
+  own, both sync, remind and back up. Until now only the first one did, so a
+  backup restored beside the live installation never started its background
+  work. Installations on 0.50.4 or older still need the update for it.
+- Mail: **Reply** and **Reply all** open with the cursor in the reply's text,
+  above the quoted message, and **Forward** with the cursor in **To**, on a
+  phone too.
+- ToDo: **Add a subtask** in a task's menu puts the cursor into the new field,
+  so what you type next is the subtask and no longer goes to the menu button.
+- Mail › Manage folders: Enter in a folder's new name renames it and closes the
+  field. The field used to open again with the old name.
+- Mail with the keyboard: opening a message moves the focus to it, so Tab goes
+  on with its buttons (**Reply** and the others) instead of the rest of the
+  list, and **Back** returns the focus to the message's row.
+- After you change your password, the sign-in page says **Password changed**
+  and that all devices were signed out. It used to open without a word.
+- Mail accounts at Microsoft and Google: a sign-in that is cancelled or refused
+  ends on a page with the link **Back to UniHub**, in the device's light or
+  dark colours. The installed app no longer has to be closed to leave it.
+- While UniHub starts or restarts, the notice "UniHub is not answering right
+  now" comes in English and German: the web server that writes it does not know
+  your language.
+- Mail: a row in Sent and Drafts names whom the message goes to ("To: …")
+  instead of your own name, so the rows can be told apart.
+- Mail, small things: the Starred view is titled "Starred", not "starred"; the
+  sync panel shows no lone "0" beside an account that is not connected; the
+  edit and disconnect buttons no longer lie over a paused account's state, and
+  its empty Inbox says that the account is paused instead of asking for a sync;
+  Search mail has one cross to clear it, not two; Manage folders says "1
+  message".
+- Admin › Backups opened right after a server start shows the backups as they
+  are. It used to say "Off" and that the key is still to be made, with **Back
+  up now** greyed out, until the page was loaded again.
+- Admin › Backups: the reason of a failed run reads under **Last run** at the
+  row's full width. A long one used to squeeze the label to a word a line and
+  lie over the text beside it.
+- The Activity log calls a new task "Created a task", not "Created an event".
+- The rules notice and Settings › Profile no longer list what AI assistants may
+  do while AI access is off.
+- Admin › Security › Events names the answer of a changed **May AI assistants
+  send mail and invitations?** in words instead of its stored value ("notice",
+  "drafts", "unmarked").
+- A required app lock says once what must be locked. The page used to repeat it
+  ("… for Mail." and below it "Mail.").
+- Wording and German layout: on a phone the text of "Noch kein E-Mail-Konto"
+  keeps a margin and the title of the two-factor set-up no longer runs under
+  the close button; the time zone choice reads "Zeitzone dieses Geräts", which
+  fits its field; Admin › a person › Exports says that each export is removed a
+  few days after it is ready, on the day its row names.
+- Recordings: a downloaded recording is named by its name ("Memo.wav"), not by
+  the time it was made.
+- Search (Ctrl K) offers a Help article only when it is about your words (they
+  stand in its title, search words or a heading). Articles that merely held the
+  words somewhere used to stand among the results.
+- Contacts: deleting the open contact no longer asks the server for it once
+  more (an error in the browser's console only).
+- Calendar: when you change the **Start** of an event you opened, its **End**
+  moves with it and the event keeps its length, as in a new event, until you
+  set **End** yourself. Save used to refuse with "The end must be after the
+  start".
+- Calendar, week with hours: a block only one line high shows its title first,
+  and its time beside it only where both fit. The time used to be cut off in
+  the middle, or to cut the title.
+- Reference pictures replaced: Calendar's week, work week and strips (wide and
+  low) and the required app lock prompt (phone), each in both themes, for the
+  two changes above.
+
 ## 0.50.4 Screens and apps, fixes
 
 Texts and layouts that were cut or untranslated, drafts and reminders that could

@@ -19,6 +19,8 @@ export function useContactActions() {
   const { toast } = useToast();
   const bin = useBinActions('contacts');
   const refresh = () => { void invalidateContactQueries(client); };
+  // After a delete everything but the deleted contacts' own queries: an open one would ask the server for what is gone.
+  const refreshWithout = (ids: string[]) => { void client.invalidateQueries({ queryKey: contactsQueryKeys.all, predicate: query => !ids.includes(String(query.queryKey[2])) }); };
   const failed = (title: string) => (error: Error) => toast({ title, description: error.message, variant: 'destructive' });
 
   // A stale version is answered by the editor (reload or overwrite), not by a notice.
@@ -39,14 +41,14 @@ export function useContactActions() {
   const remove = useSessionMutation({
     mutationFn: (id: string) => contactsApi.remove(id),
     // Deleted contacts wait in the bin; the notice offers Undo.
-    onSuccess: binItemIds => { refresh(); bin.movedToBin(tn('{count} contact', '{count} contacts', 1), binItemIds); },
+    onSuccess: (binItemIds, id) => { refreshWithout([id]); bin.movedToBin(tn('{count} contact', '{count} contacts', 1), binItemIds); },
     // It may be gone already: the list then shows so.
     onError: error => { refresh(); failed(t('Could not delete the contact'))(error); },
   });
 
   const removeMany = useSessionMutation({
     mutationFn: (ids: string[]) => contactsApi.removeMany(ids),
-    onSuccess: ({ deleted, binItemIds }) => { refresh(); bin.movedToBin(tn('{count} contact', '{count} contacts', deleted), binItemIds); },
+    onSuccess: ({ deleted, binItemIds }, ids) => { refreshWithout(ids); bin.movedToBin(tn('{count} contact', '{count} contacts', deleted), binItemIds); },
     onError: failed(t('Could not delete the contacts')),
   });
 

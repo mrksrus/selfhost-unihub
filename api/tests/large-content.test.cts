@@ -24,6 +24,7 @@ async function quickly<T>(name: string, work: () => T | Promise<T>) {
 
 test('large content of any shape is read within two seconds', async () => {
   for (const text of ['<style', '<style>', '<script ', '</style', '<', '<a ']) await quickly(`HTML of ${text}`, () => withoutTags(withoutStyles(filled(text))));
+  for (const text of ['<td', '<td ', '<td><p>', '</p>', '</p> ']) await quickly(`table HTML of ${text}`, () => textOf(filled(text)));
   await quickly('a recipient of @ signs', () => addressesOf([`<${filled('a@')}`]));
   await quickly('a folder name of underscores', () => normalizeMailFolderSlug(`a${filled('_')}b`));
   await quickly('a web address of slashes', () => valueKey('url', `https://example.test${filled('/')}x`));
@@ -51,6 +52,7 @@ test('of very large HTML the first five million characters become text, without 
 test('mail HTML becomes its visible text, and each inline image its own attachment', () => {
   const text = (html: string) => withoutTags(withoutStyles(html)).replace(/\s+/g, ' ').trim();
   assert.equal(text('<style>p{color:red}</style><p>Hello <b class="x">you</b></p><script src="a.js">run()</script > 5 < 6'), 'Hello you 5 < 6');
+  assert.equal(textOf('Nights <table><tr> <td><p>3</p></td> <td></td> <td>240 €</td></tr><tr><td>4</td><td>310 €</td></tr></table>'), 'Nights\n3 | 240 €\n4 | 310 €');
   assert.equal(text('<p>Seen</p><style>p{} <p>never closed'), 'Seen');
   const stored = (html: string) => rewriteInlineAttachments(html, [{ id: 'one', content_id: '<img1>' }, { id: 'ten', content_id: '<img10>' }, { id: 'none', content_id: null }] as FixtureValue);
   assert.equal(stored('<img src="cid:img10"><i style="background:url(cid:IMG1) url(cid:img10)"><img src="cid:other">'),

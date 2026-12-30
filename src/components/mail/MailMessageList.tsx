@@ -18,7 +18,8 @@ import { MailRowGrip } from '@/components/mail/MailDragArea';
 import { MailMoveMenu } from '@/components/mail/MailListToolbar';
 import { RowAction, RowActions } from '@/components/ui/row-actions';
 import { SwipeRow, type SwipeAction } from '@/components/ui/swipe-row';
-import { ALL_ACCOUNTS, ALL_MAIL, SNOOZED, folderMenu, formatListDate, isBackFromSnooze, isSnoozed, type MailFolderItem } from '@/components/mail/mail-page-model';
+import { recipientChipLabel } from '@/lib/recipient-chips';
+import { ALL_ACCOUNTS, ALL_MAIL, SNOOZED, folderMenu, formatListDate, isBackFromSnooze, isSnoozed, mailRowId, type MailFolderItem } from '@/components/mail/mail-page-model';
 import { lower, t, tn } from '@/i18n';
 
 // Lines of body text under each message (Settings, Mail): 0 to 5.
@@ -54,7 +55,7 @@ interface ListProps {
   onAddTask?: (email: Email) => void;
 }
 
-function emptyText(list: MailListView, account: string | null, folder: string, folderLabel: string, accountLabel: string) {
+function emptyText(list: MailListView, account: string | null, folder: string, folderLabel: string, accountLabel: string, paused: boolean) {
   const search = list.searchQuery.trim();
   if (search) return { title: t('No search results'), description: list.showUnreadOnly ? t('Nothing matches "{query}" among unread mail.', { query: list.searchQuery }) : t('Nothing matches "{query}".', { query: list.searchQuery }) };
   if (list.showUnreadOnly) return {
@@ -63,7 +64,7 @@ function emptyText(list: MailListView, account: string | null, folder: string, f
   };
   if (folder === 'inbox') return {
     title: t('Inbox is empty'),
-    description: account === ALL_ACCOUNTS ? t('New mail from every account appears here.') : t('Sync the account to fetch new mail.'),
+    description: account === ALL_ACCOUNTS ? t('New mail from every account appears here.') : paused ? t('This account is paused. Edit it to reconnect.') : t('Sync the account to fetch new mail.'),
   };
   if (folder === SNOOZED) return { title: t('Nothing snoozed'), description: t('A snoozed message waits here and returns to its folder at the chosen time.') };
   return { title: t('No mail in {place}', { place: folder === ALL_MAIL ? accountLabel : folderLabel }), description: undefined };
@@ -122,7 +123,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
     if (draft) return onDeleteDraft && { label: t('Delete'), icon: Trash2, tone: 'destructive', run: () => onDeleteDraft(email) };
     return email.folder === 'trash' ? undefined : { label: t('Delete'), icon: Trash2, tone: 'destructive', leaves: true, run: () => bulk?.trash([email.id]) };
   };
-  const empty = emptyText(list, account, folder, folderLabel, accountLabel);
+  const empty = emptyText(list, account, folder, folderLabel, accountLabel, accounts.some(entry => entry.id === account && !entry.is_active && !entry.disconnected_at));
   const byLatest = new Map((threads ?? []).map(thread => [thread.latest.id, thread]));
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-x-none pb-mobile-nav md:pb-0">
@@ -130,14 +131,14 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
       {!account && (accountsLoading || accounts.length > 0) ? (
         <LoadingState label={t('Loading mail…')} />
       ) : !account ? (
-        <EmptyState icon={Mail} title={t('No mail account yet')} description={t('Add the account you want to read here. UniHub keeps a copy and syncs with your provider.')}
+        <EmptyState className="px-4" icon={Mail} title={t('No mail account yet')} description={t('Add the account you want to read here. UniHub keeps a copy and syncs with your provider.')}
           action={<Button onClick={onAddAccount}><Plus aria-hidden="true" />{t('Add mail account')}</Button>} />
       ) : list.isLoading || (accountsLoading && emails.length === 0) ? (
         <LoadingState label={t('Loading mail…')} />
       ) : list.query.error && !list.query.data ? (
         <div className="px-4 md:px-6"><ErrorState title={t('Could not load mail')} error={list.query.error} onRetry={() => void list.query.refetch()} retrying={list.query.isFetching} /></div>
       ) : emails.length === 0 ? (
-        <EmptyState icon={Inbox} title={empty.title} description={empty.description} />
+        <EmptyState className="px-4" icon={Inbox} title={empty.title} description={empty.description} />
       ) : (
         <ul aria-label={threads ? t('{folder}, {account}, conversations', { folder: folderLabel, account: accountLabel }) : `${folderLabel}, ${accountLabel}`}>
           {emails.map((email) => {
@@ -154,7 +155,9 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
             // Who took part, most recent first: names, or the part of the address before the @.
             const participants = thread?.participants.map(person => person.name || person.address.split('@')[0]).join(', ');
             const draft = email.is_draft || email.folder === 'drafts';
-            const moveTargets = movableFolders.filter(target => target.id !== email.folder);
+            // What you wrote is told apart by whom it goes to: its sender is always you.
+            const recipients = (draft || email.folder === 'sent') && (email.to_addresses ?? []).map(recipientChipLabel).join(', ');
+            const moveTargets = movableFolders.filter(target => target.id !== email.folder && !target.missingOn?.includes(email.mail_account_id));
             return (
               <MailRowGrip key={email.id} id={email.id} disabled={!draggable}>{grip => (
               <SwipeRow disabled={!swipes} left={swipeAction(swipeLeft, email, draft, unread)} right={swipeAction(swipeRight, email, draft, unread)} onArmed={hapticTick}>{swipe => (
@@ -180,12 +183,12 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
                   </Button>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <button type="button" className="block min-w-0 w-full py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                  <button type="button" id={mailRowId(email.id)} className="block min-w-0 w-full py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                     onClick={() => { void onOpen(email.id); }}>
                     <span className="flex min-w-0 items-baseline gap-2">
                       <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 self-center rounded-full', unread ? 'bg-accent' : 'bg-transparent')} />
                       <span className={cn('min-w-0 truncate', unread ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
-                        {thread ? participants || email.from_name || email.from_address : email.from_name || email.from_address}
+                        {recipients ? t('To: {names}', { names: recipients }) : draft ? t('No recipient yet') : thread ? participants || email.from_name || email.from_address : email.from_name || email.from_address}
                       </span>
                       {thread && thread.message_count > 1 && (
                         // Filled while something in it is unread, soft once all is read; the icon tells it from an unread count.
@@ -348,7 +351,7 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
           </button>
         ))}
         <div className="my-1 h-px bg-border" />
-        {folderMenu(movableFolders.filter((folder) => folder.id !== target.email.folder))
+        {folderMenu(movableFolders.filter((folder) => folder.id !== target.email.folder && !folder.missingOn?.includes(target.email.mail_account_id)))
           .map(({ folder, depth, text }) => (
             <button
               key={`context-move-${folder.id}`}

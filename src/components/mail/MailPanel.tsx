@@ -37,8 +37,9 @@ function AccountState({ account }: { account: MailAccount }) {
   const serverDelete = getServerDeleteStatus(account);
   return <>
     <span className="block truncate">{account.email_address}</span>
-    {account.disconnected_at ? <span className="block text-warning">{t('Disconnected · local mail retained')}</span>
-      : !account.is_active && <span className="block text-warning">{signInProvider(account.provider) ? t('Sign in again · edit the account') : t('Paused · edit the account to reconnect')}</span>}
+    {/* The state keeps clear of the row's two buttons, which stand over its right end. */}
+    {account.disconnected_at ? <span className="block pr-16 text-warning touch:pr-24">{t('Disconnected · local mail retained')}</span>
+      : !account.is_active && <span className="block pr-16 text-warning touch:pr-24">{signInProvider(account.provider) ? t('Sign in again · edit the account') : t('Paused · edit the account to reconnect')}</span>}
     {serverDelete && <span className="block truncate text-destructive">{serverDelete}</span>}
   </>;
 }

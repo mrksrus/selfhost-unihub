@@ -250,7 +250,7 @@ refuses the client.
 | Google did not give UniHub access to mail. Sign in again and leave the mail permission ticked. | The person unticked the mail permission on Google's page. Nothing was saved. |
 | Mail connected, calendar not connected | The person unticked the calendar permission. Turning the calendar on in the account's settings is refused and offers **Sign in with Google again**. |
 | Your organisation's Google administrator has to allow UniHub first. | The organisation restricts the app ([Workspace](#a-google-workspace-organisation)). |
-| Sign-in was cancelled. | The person declined on Google's page. |
+| Sign-in was cancelled. | The person declined on Google's page. The page that says so has the link **Back to UniHub**, as every "mailbox not connected" page in the browser or installed app the sign-in started in. |
 | You signed in at Google as …, not as the owner of this mailbox. | On **Sign in again** or **Sign in with Google instead**, the person chose another Google account. Sign in with the mailbox's own. |
 | The sign-in expired. Start it again. / This link has expired / This sign-in has expired | More than ten minutes passed, the link was used already, or the server restarted meanwhile. Start again from UniHub. |
 | The UniHub session that started the sign-in has ended. | The person signed out of UniHub, or the session expired, during the sign-in. |

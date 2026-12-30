@@ -1,5 +1,5 @@
 import type { IncomingMessage } from 'node:http';
-import type { ExecuteValues, RowDataPacket } from 'mysql2/promise';
+import type { ExecuteValues, Pool, RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor, StoredFlag } from '../types';
 import type { CalendarAccount, CalendarCalendar, CalendarSubtask, CalendarAttendee, CalendarEvent } from '../types/calendar';
 
@@ -11,8 +11,10 @@ import { allDayDates } from './calendar-ical';
 import { attachRanks } from './task-order';
 import { attachMoveState, refuseWhileMoving, refuseIfMoved, fenceTaskLocks } from './calendar-move-state';
 import type { WritebackIdentity } from './calendar-move-state';
-import { s, trMaybe, type Lang } from '../i18n';
+import { msg, s, trMaybe, type Lang } from '../i18n';
 import { calendarAccountName, calendarName } from './built-in-names';
+import { withTransaction } from './transactions';
+import { badRequest } from '../http/errors';
 
 const CALENDAR_PROVIDER_DEFAULT_CAPABILITIES = {
   local: {
@@ -166,30 +168,45 @@ function serializeCalendarCalendar(row: CalendarCalendar, lang: Lang = 'en') {
   };
 }
 
-async function ensureDefaultLocalCalendarForUser(userId: string, connection: SqlExecutor = db) {
-  const [existingCalendars] = await connection.execute<(RowDataPacket & { calendar_id: string; account_id: string })[]>(
+async function firstLocalCalendar(userId: string, connection: SqlExecutor, lock = '') {
+  const [[found]] = await connection.execute<(RowDataPacket & { calendar_id: string; account_id: string })[]>(
     `SELECT c.id AS calendar_id, a.id AS account_id
      FROM calendar_calendars c
      INNER JOIN calendar_accounts a ON a.id = c.account_id
      WHERE c.user_id = ? AND a.user_id = ? AND a.provider = 'local'
      ORDER BY c.created_at ASC
-     LIMIT 1`,
+     LIMIT 1 ${lock}`,
     [userId, userId]
   );
-  if (existingCalendars.length > 0) {
-    return {
-      accountId: existingCalendars[0].account_id,
-      calendarId: existingCalendars[0].calendar_id,
-    };
-  }
+  return found ? { accountId: found.account_id, calendarId: found.calendar_id } : null;
+}
 
-  const accountId = crypto.randomUUID();
-  await connection.execute(
-    `INSERT INTO calendar_accounts
-      (id, user_id, provider, account_email, display_name, capabilities, is_active)
-     VALUES (?, ?, 'local', NULL, 'Local Calendar', ?, TRUE)`,
-    [accountId, userId, JSON.stringify(CALENDAR_PROVIDER_DEFAULT_CAPABILITIES.local)]
-  );
+async function ensureDefaultLocalCalendarForUser(userId: string, connection: SqlExecutor = db): Promise<{ accountId: string; calendarId: string }> {
+  const existing = await firstLocalCalendar(userId, connection);
+  if (existing) return existing;
+  const pool = connection as Partial<Pool>;
+  if (typeof pool.getConnection === 'function') return withTransaction(cx => makeDefaultLocalCalendar(userId, cx), pool as Pool);
+  return makeDefaultLocalCalendar(userId, connection);
+}
+
+async function makeDefaultLocalCalendar(userId: string, connection: SqlExecutor) {
+  // A page asks for accounts, calendars and events at once: the first request makes the calendar, the others find it.
+  await connection.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
+  const made = await firstLocalCalendar(userId, connection, 'FOR UPDATE');
+  if (made) return made;
+
+  // The account stays when its last calendar is handed over.
+  const [[kept]] = await connection.execute<RowDataPacket[]>(
+    "SELECT id FROM calendar_accounts WHERE user_id = ? AND provider = 'local' ORDER BY created_at, id LIMIT 1 FOR UPDATE", [userId]);
+  const accountId = kept ? String(kept.id) : crypto.randomUUID();
+  if (!kept) {
+    await connection.execute(
+      `INSERT INTO calendar_accounts
+        (id, user_id, provider, account_email, display_name, capabilities, is_active)
+       VALUES (?, ?, 'local', NULL, 'Local Calendar', ?, TRUE)`,
+      [accountId, userId, JSON.stringify(CALENDAR_PROVIDER_DEFAULT_CAPABILITIES.local)]
+    );
+  }
 
   const calendarId = crypto.randomUUID();
   await connection.execute(
@@ -404,6 +421,15 @@ function normalizeAttendeesPayload(attendees: unknown) {
     });
   }
   return normalized;
+}
+
+/** Refuses a list with an entry that is no address, by name. Called before anything is written, here or on a calendar server. */
+function assertAttendeeAddresses(attendees: unknown) {
+  for (const { email } of normalizeAttendeesPayload(attendees)) {
+    if (email.length > 255 || !/^[^\s@<>,;]+@[^\s@<>,;]+$/.test(email)) {
+      throw badRequest('ATTENDEE_INVALID', msg`"${email.slice(0, 100)}" is not an email address. Correct it under Attendees, or remove it.`);
+    }
+  }
 }
 
 // ownerId: the user_id the event's rows carry (null in a calendar no person owns).
@@ -688,6 +714,7 @@ export {
   meetingSql,
   normalizeResponseStatus,
   normalizeAttendeesPayload,
+  assertAttendeeAddresses,
   replaceEventAttendees,
   applyLocalEventUpdate,
   formatProviderDateRange,

@@ -36,6 +36,13 @@ describe('Help search', () => {
     expect(await top('en', '  ')).toMatchObject({ hits: [], close: false });
   });
 
+  // Ctrl K offers only these: an article that merely holds the words somewhere is no answer to a search for an event or a person.
+  it('marks the articles that are about the words, and a single letter is no beginning of a word', async () => {
+    expect((await top('en', 'stop sending')).hits.find(hit => hit.article.id === 'mail-stop-sending')?.named).toBe(true);
+    expect((await top('en', 'B Stand')).hits.filter(hit => hit.named)).toEqual([]);
+    expect((await top('en', 'Planning Tuesday')).hits.filter(hit => hit.named)).toEqual([]);
+  });
+
   it('lists an administrator\'s task after the articles written for the reader', async () => {
     const asUser = await top('en', 'password');
     const firstAdminOnly = asUser.hits.findIndex(hit => !hit.article.titles.user);

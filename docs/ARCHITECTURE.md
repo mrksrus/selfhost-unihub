@@ -877,9 +877,17 @@ Important boundaries in the current code:
 - This is a single-container app design. Do not run multiple app containers
   against the same database without reviewing in-memory locks and rate limits.
   As a safeguard, one API process per database runs the background work (the
-  timers, mail IDLE sessions and the durable mail scheduler): it holds the
-  MariaDB named lock `unihub:background-work` on a connection it keeps
-  (`api/src/services/worker-owner.ts`). Another process logs that it serves
+  timers, mail IDLE sessions and the durable mail scheduler): it holds a
+  MariaDB named lock on a connection it keeps
+  (`api/src/services/worker-owner.ts`). The lock's name carries the database,
+  so installations with a database of their own on one MariaDB server each do
+  their work, as does a backup restored into another database beside the live
+  one. Versions up to 0.50.4 use one name for the whole server,
+  `unihub:background-work`. The owner holds that one too when it is free, and
+  waits while a process on the same database holds it, so during an update the
+  old and the new version never work at the same time. An installation still on
+  such a version works only when no other one on the server holds that name.
+  Another process logs that it serves
   requests only; mail work it accepts stays queued for the owner. Every process
   checks the lock every 5 s, and each database step of a check ends within
   4 s. An owner that finds the lock no longer its own, or gets no answer,

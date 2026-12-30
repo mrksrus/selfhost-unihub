@@ -69,6 +69,7 @@ export const registerCustomImapFoldersForUser = folders.registerCustomImapFolder
 export const pickImapSyncFolders = folders.pickImapSyncFolders;
 export const createImapBox = folders.createImapBox;
 export const createRemoteMailFolderForUserAccounts = folders.createRemoteMailFolderForUserAccounts;
+export const persistRemoteMailFolderBoxes = folders.persistRemoteMailFolderBoxes;
 export const getCurrentBoxUidValidity = serverDelete.getCurrentBoxUidValidity;
 export const recordMailServerMessageForDeletion = serverDelete.recordMailServerMessageForDeletion;
 export const seedMailServerDeletionQueueForAccount = serverDelete.seedMailServerDeletionQueueForAccount;

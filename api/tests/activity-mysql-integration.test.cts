@@ -120,7 +120,10 @@ test('activity log and app log: recording, views, the switch and never content',
   const calendarId = calendar?.id ?? String((await pool.query<RowDataPacket[]>("SELECT id FROM calendar_calendars WHERE name = 'Support rota'"))[0][0].id);
   const event = (await call(alex, 'POST', '/api/calendar/events', { title: PLANTED.title, start_time: '2026-12-21T09:00:00.000Z', end_time: '2026-12-21T10:00:00.000Z', calendar_id: calendarId })).event;
   entry = await last();
-  assert.deepEqual([entry.module, entry.action, entry.item_id, entry.resource_kind, entry.resource_id, entry.actor_id], ['calendar', 'created', event.id, 'calendar', calendarId, ids.manager]);
+  assert.deepEqual([entry.module, entry.action, entry.item_type, entry.item_id, entry.resource_kind, entry.resource_id, entry.actor_id], ['calendar', 'created', 'event', event.id, 'calendar', calendarId, ids.manager]);
+  const task = (await call(alex, 'POST', '/api/calendar/events', { title: PLANTED.title, is_todo_only: true })).event;
+  const noted = await last();
+  assert.deepEqual([noted.action, noted.item_type, noted.item_id], ['created', 'task', task.id], 'a new task is a task, not an event');
   const resource = `/api/activity/resources/calendar/${calendarId}`;
   const managed = await call(alex, 'GET', resource);
   assert.ok(managed.entries.some((row: FixtureValue) => row.item_id === event.id && row.actor.id === ids.manager));

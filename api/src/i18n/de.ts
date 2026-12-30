@@ -2,6 +2,7 @@
 // pattern, {0} for its first value). '' is a sentence without German yet.
 export default {
   '"{0}" stopped at {1}%. It is saved on the device that recorded it. Open UniHub there to finish.': '„{0}“ wurde bei {1}\u00a0% unterbrochen. Die Aufnahme ist auf dem Gerät gespeichert, das sie aufgenommen hat. Öffne UniHub dort, um sie fertigzustellen.',
+  '"{0}" is not an email address. Correct it under Attendees, or remove it.': '„{0}“ ist keine E-Mail-Adresse. Berichtige sie unter Teilnehmende oder entferne sie.',
   '(No subject)': '(Kein Betreff)',
   '1 calendar entry could not be read. Its last readable version is kept.': '1 Kalendereintrag konnte nicht gelesen werden. Seine letzte lesbare Version bleibt erhalten.',
   '1 other detail did not fit the 256 KB kept for each contact and was not kept': '1 weiteres Detail passte nicht in die 256\u00a0KB, die für jeden Kontakt behalten werden, und wurde nicht behalten',
@@ -156,6 +157,7 @@ export default {
   'Authentication code is required': 'Der Authentifizierungscode ist erforderlich',
   'Authentication failed. Check your username and password (use App Password for Gmail/Yahoo).': 'Anmeldung fehlgeschlagen. Prüfe Benutzernamen und Passwort (bei Gmail und Yahoo ein App-Passwort verwenden).',
   'Automatic server deletion is unavailable in Sync mode.': 'Das automatische Löschen auf dem Server gibt es im Abgleich-Modus nicht.',
+  'Back to UniHub': 'Zurück zu UniHub',
   'Backups are off until the first run is over: the key is made then.': 'Backups sind aus, bis der erste Start abgeschlossen ist: Dann wird der Schlüssel erstellt.',
   'Backups are off: /app/uploads is not a mounted volume, so a backup would be lost with the container. Mount storage at /app/uploads (see Installation).': 'Backups sind aus: /app/uploads ist kein eingehängtes Volume, ein Backup ginge also mit dem Container verloren. Hänge Speicher unter /app/uploads ein (siehe Installation).',
   'Backups are off: the API user cannot write the backup folder.': 'Backups sind aus: Der API-Benutzer kann nicht in den Backup-Ordner schreiben.',
@@ -225,7 +227,7 @@ export default {
   'Choose a backup from the list.': 'Wähle ein Backup aus der Liste.',
   'Choose a calendar for this event.': 'Wähle einen Kalender für diesen Termin.',
   'Choose a chat passphrase first': 'Wähle zuerst eine Chat-Passphrase',
-  'Choose a folder connected to this provider account.': 'Wähle einen Ordner, der mit diesem Anbieterkonto verbunden ist.',
+  'The mail server of {0} has no folder "{1}". Create it there, sync the account and try again.': 'Auf dem E-Mail-Server von {0} gibt es keinen Ordner „{1}“. Lege ihn dort an, gleiche das Konto ab und versuche es erneut.',
   'Choose a group ToDo list for this task.': 'Wähle für diese Aufgabe eine Aufgabenliste einer Gruppe.',
   'Choose a group to create a group task list.': 'Wähle eine Gruppe, um eine Aufgabenliste der Gruppe zu erstellen.',
   'Choose a group to set member notifications.': 'Wähle eine Gruppe, um die Benachrichtigungen der Mitglieder festzulegen.',

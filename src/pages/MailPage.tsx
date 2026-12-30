@@ -192,13 +192,15 @@ const MailPage = () => {
 
   const selectedAccountData = accounts.find(a => a.id === selectedAccount);
   const selectedFolderData = folders.find((folder) => folder.id === selectedFolder);
-  const folderLabel = selectedFolder === ALL_MAIL ? t('All mail') : selectedFolder === SNOOZED ? t('Snoozed') : selectedFolderData?.label || selectedFolder;
+  const folderLabel = selectedFolder === ALL_MAIL ? t('All mail') : selectedFolder === SNOOZED ? t('Snoozed') : selectedFolder === 'starred' ? t('Starred') : selectedFolderData?.label || selectedFolder;
   const accountLabel = selectedAccount === LEGACY_ACCOUNT ? t('Legacy — needs review') : selectedAccount === ALL_ACCOUNTS
     ? t('All accounts')
     : selectedAccountData?.display_name || selectedAccountData?.email_address
       // Until the accounts are known and the remembered one is chosen (B-21).
       || (!selectedAccount && (accountsLoading || accounts.length > 0) ? t('Loading…') : t('No account selected'));
   const movableFolders = folders.filter(folder => movableFolderIds.includes(folder.id));
+  // For the ticked messages: only what every one of their accounts has.
+  const tickedFolders = movableFolders.filter(folder => !emails.some(email => selectedIds.includes(email.id) && folder.missingOn?.includes(email.mail_account_id)));
   // A message is dragged onto exactly the folders its Move menu offers.
   const dropTargets = readOnly ? [] : movableFolders.filter(folder => !folder.container && folder.id !== selectedFolder).map(folder => folder.id);
   // On a phone the ticked messages move through a sheet: the folders, with the open one marked, then Snooze for one message and Trash last.
@@ -206,7 +208,7 @@ const MailPage = () => {
   const ticked = selectedIds.length === 1 ? emails.find(email => email.id === selectedIds[0]) : undefined;
   const tickedAccount = accounts.find(account => account.id === ticked?.mail_account_id);
   const sheetTargets: MoveTarget[] = [
-    ...folderMenu(movableFolders.filter(folder => folder.id !== 'trash')).map(({ folder, depth, text }) => ({ id: folder.id, label: text, icon: folder.icon, depth,
+    ...folderMenu(tickedFolders.filter(folder => folder.id !== 'trash')).map(({ folder, depth, text }) => ({ id: folder.id, label: text, icon: folder.icon, depth,
       here: folder.id === selectedFolder, reason: folder.container ? t('Holds only folders') : null })),
     ...(ticked && !ticked.is_draft && ticked.folder !== 'drafts' ? [{ id: SNOOZED, label: t('Snooze until…'), icon: AlarmClock, reason: readOnly ? t('Not available offline') : null }] : []),
     ...movableFolders.filter(folder => folder.id === 'trash').map(folder => ({ id: folder.id, label: folder.label, icon: folder.icon, here: folder.id === selectedFolder })),
@@ -268,7 +270,7 @@ const MailPage = () => {
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <MailListToolbar emailCount={emails.length}
           selection={selection} folderLabel={folderLabel} accountLabel={accountLabel} account={selectedAccount} list={list}
-          bulk={bulk} moveTargets={movableFolders.filter(folder => folder.id !== selectedFolder)} onMoveSheet={isMobile ? () => setMoveSheet(true) : undefined}
+          bulk={bulk} moveTargets={tickedFolders.filter(folder => folder.id !== selectedFolder)} onMoveSheet={isMobile ? () => setMoveSheet(true) : undefined}
           canDeleteForGood={selectedFolder === 'trash' && !deleteForGoodPolicy.lock && selectedIds.length > 0 && bulk.expand(selectedIds).every(id => {
             const email = emails.find(item => item.id === id) ?? list.threads?.flatMap(thread => thread.messages ?? []).find(item => item.id === id);
             return !!email && accounts.some(account => account.id === email.mail_account_id && account.sync_mode === 'download');

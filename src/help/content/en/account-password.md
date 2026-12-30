@@ -27,7 +27,7 @@ If the sign-in page has no **Forgot password?**, ask your administrator to set a
 3. Enter your **Current password**, a **New password**, and the same under **New password again**.
 4. Press **Change password**.
 
-The notice **Password changed** appears. Every device is signed out, this one too. Sign in again with the new password. Chat then asks for your chat passphrase.
+Every device is signed out, this one too. The sign-in page opens and says **Password changed**. Sign in again with the new password. Chat then asks for your chat passphrase.
 
 ### If it does not work
 

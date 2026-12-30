@@ -81,7 +81,6 @@ test('MySQL offline queries match application schema, include every contact and 
   await connection.execute<ResultSetHeader>('INSERT INTO mail_folders (id, user_id, slug, display_name, is_system) VALUES (?, ?, ?, ?, FALSE)', [linkedFolder, userId, 'linked', 'Linked']);
   await connection.execute<ResultSetHeader>('INSERT INTO mail_folders (id, user_id, slug, display_name, is_system, mail_account_id) VALUES (?, ?, ?, ?, FALSE, ?)', [sourceFolder, userId, 'source-only', 'Source only', accountId]);
   await connection.execute<ResultSetHeader>('INSERT INTO mail_folder_remote_boxes (folder_id, mail_account_id, remote_name) VALUES (?, ?, ?)', [linkedFolder, receivingId, 'Linked']);
-  await connection.execute<ResultSetHeader>('INSERT INTO mail_folder_reconciliations (mail_account_id, user_id, inventory, previous_mappings) VALUES (?, ?, ?, ?)', [receivingId, userId, '["INBOX","Linked"]', '[]']);
   await connection.execute<ResultSetHeader>('INSERT INTO mail_sender_rules (id, user_id, mail_account_id, match_type, match_value, target_folder) VALUES (?, ?, ?, ?, ?, ?)', [ruleId, userId, receivingId, 'email', 'sender@example.test', 'source-only']);
   const emailIds = Array.from({ length: 101 }, () => crypto.randomUUID());
   for (let index = 0; index < emailIds.length; index++) await connection.execute<ResultSetHeader>(

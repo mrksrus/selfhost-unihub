@@ -36,6 +36,8 @@ interface Options {
   random?: () => number;
   doc?: Document;
   win?: Window;
+  /** An earlier stream of this session was stopped (offline mode): the first connection catches up, as a reconnect does. */
+  interrupted?: boolean;
 }
 
 function parse<T>(event: Event): T | null {
@@ -65,13 +67,13 @@ function applyJobProgress(client: QueryClient, event: MailJobEvent) {
 export function startServerEvents({
   client, onConnectedChange, url = SERVER_EVENTS_PATH,
   EventSourceImpl = globalThis.EventSource, random = Math.random,
-  doc = document, win = window,
+  doc = document, win = window, interrupted = false,
 }: Options): () => void {
   if (typeof EventSourceImpl !== 'function') return () => {};
   let source: EventSource | null = null;
   let stopped = false;
   let connected = false;
-  let everConnected = false;
+  let everConnected = interrupted;
   let attempts = 0;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let stableTimer: ReturnType<typeof setTimeout> | undefined;

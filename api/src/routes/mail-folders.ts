@@ -9,7 +9,6 @@ import { getScopedSettings } from '../services/settings';
 import { filingAccountId, folderAcceptsAccount } from '../services/mail-filing';
 import crypto from 'crypto';
 import * as mailWritebacks from '../services/mail-writebacks';
-import { ensureMailbox } from '../services/mail-engine/repository';
 import { db } from '../state';
 import {
   MAIL_SENDER_RULE_MATCH_TYPES,
@@ -19,6 +18,7 @@ import {
   normalizeMailFolderDisplayName,
   allocateCollisionSafeMailFolderSlug,
   createRemoteMailFolderForUserAccounts,
+  persistRemoteMailFolderBoxes,
   loadMailFoldersForUser,
   loadMailFolderTree,
   mailFolderRoles,
@@ -152,20 +152,6 @@ async function getMailFolderRowsWithCounts(userId: string, accountId: string | n
     total_count: countsByFolder.get(folder.slug)?.total_count || 0,
     unread_count: countsByFolder.get(folder.slug)?.unread_count || 0,
   }));
-}
-
-async function persistRemoteMailFolderBoxes(userId: string, folderId: string, remoteFolder: Awaited<ReturnType<typeof createRemoteMailFolderForUserAccounts>>, connection: SqlExecutor) {
-  for (const account of remoteFolder?.accounts || []) {
-    if (account.status === 'failed') continue;
-    await connection.execute(
-      `INSERT INTO mail_folder_remote_boxes (folder_id, mail_account_id, remote_name)
-       VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE remote_name = VALUES(remote_name)`,
-      [folderId, account.accountId, account.remoteName]
-    );
-    // The generation of a folder UniHub just created, stored as discovery stores it.
-    if ('generation' in account && account.generation) await ensureMailbox({ userId, accountId: account.accountId, folderName: account.remoteName,
-      epoch: account.generation.uidvalidity, metadata: { providerMailboxId: account.generation.mailboxId } }, connection);
-  }
 }
 
 function encodeSenderRuleBackfillCursor(email: { received_at_cursor?: unknown; id?: unknown } | null) {

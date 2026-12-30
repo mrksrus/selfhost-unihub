@@ -20,5 +20,7 @@ describe('the security log\'s words', () => {
     const changed = (to: string) => auditActionLabel({ action: 'admin.policy_changed', details: { key: 'app_lock.required', from: null, to } }, policyWords);
     expect(changed('app')).toBe('Changed a policy: App lock required to Whole app');
     expect(changed('mail,contacts')).toBe('Changed a policy: App lock required to Mail, Contacts');
+    expect(auditActionLabel({ action: 'admin.policy_changed', details: { key: 'ai.outgoing', from: 'notice', to: 'drafts' } }, policyWords))
+      .toBe('Changed a policy: May AI assistants send mail and invitations? to Let assistants save drafts but not send.');
   });
 });

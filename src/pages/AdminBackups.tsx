@@ -198,9 +198,11 @@ const AdminBackups = () => {
               {status.running ? t('Backing up…') : t('Back up now')}
             </Button>
           </SettingsRow>
-          <SettingsRow label={t('Last run')} description={status.last_run ? runLine(status.last_run) : t('No run yet.')}>
-            {status.last_run?.error && <span className="text-sm text-destructive">{status.last_run.error}</span>}
-          </SettingsRow>
+          {/* The reason of a failed run can be long: it reads under the line, not squeezed beside it. */}
+          <SettingsRow label={t('Last run')} description={<>
+            {status.last_run ? runLine(status.last_run) : t('No run yet.')}
+            {status.last_run?.error && <span className="mt-1 block max-w-prose break-words text-destructive">{status.last_run.error}</span>}
+          </>} />
           {status.last_success && status.last_success.id !== status.last_run?.id && (
             <SettingsRow label={t('Last success')} description={runLine(status.last_success)} />
           )}

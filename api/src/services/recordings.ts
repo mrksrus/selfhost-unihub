@@ -194,6 +194,12 @@ function replaceFilenameExtension(filename: unknown, extension: string) {
   return `${parsed.name || 'recording'}${extension}`;
 }
 
+/** The name a download carries: the recording's own name, with the ending of the file that is sent. */
+function recordingDownloadName(recording: { title?: string | null; original_filename?: string | null }, extension = path.extname(recording.original_filename || '')) {
+  const name = String(recording.title || '').replace(/[\\/:*?"<>|]/g, '_').trim() || path.parse(recording.original_filename || '').name || 'recording';
+  return `${name}${extension}`;
+}
+
 function isPathUnderRoot(filePath: string | null | undefined, rootPath = RECORDINGS_ROOT) {
   const resolvedRoot = path.resolve(rootPath);
   const resolvedPath = path.resolve(filePath || '');
@@ -1094,6 +1100,7 @@ export {
   isPathUnderRoot,
   isMp3Audio,
   replaceFilenameExtension,
+  recordingDownloadName,
   getConvertedMp3Path,
   normalizeSha256,
   calculateFileSha256,

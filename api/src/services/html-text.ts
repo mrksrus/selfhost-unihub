@@ -20,13 +20,23 @@ function withoutTags(html: string) {
   return html.slice(0, end).replace(/<[^>]+>/g, ' ') + html.slice(end);
 }
 
+// Marks where a table cell begins, until the text is made.
+const CELL = '\uE000';
+/** The HTML with a mark and a space before each table cell, so marks side by side are never one word; a cell's own first and last paragraph is no line of its own. */
+const markCells = (html: string) => html.replace(/\uE000/g, '')
+  .replace(/(<t[dh](?:\s[^<>]*)?>)\s{0,50}(?:<(?:p|div)(?:\s[^<>]*)?>\s{0,50}){1,3}/gi, '$1').replace(/(?:<\/(?:p|div)>\s{0,50}){1,3}(?=<\/t[dh][\s>])/gi, '')
+  .replace(/(?<!\s)\s*(?=<t[dh][\s>])/gi, `${CELL} `);
+/** The marks as bars, so the numbers of two cells ("3", "240 €") never read as one; none where a line begins or ends. */
+const cellBars = (text: string) => text.replace(/[ \t\u00a0\uE000]+/g, (gap, at: number) => !gap.includes(CELL) ? gap
+  : at === 0 || text[at - 1] === '\n' || at + gap.length === text.length || text[at + gap.length] === '\n' ? '' : ' | ');
+
 const usualEntities = (text: string) => text.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
 /** The text a person sees in HTML; blocks and line breaks end a line. `entities` decodes what is left once the tags are gone. */
-const textOf = (html: unknown, entities = usualEntities) => entities(withoutTags(withoutStyles(String(html ?? '')).replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d)>/gi, '\n')))
-  .replace(/[ \t\u00a0]+/g, ' ').replace(/(?<!\s)\s*\n\s*/g, '\n').trim();
+const textOf = (html: unknown, entities = usualEntities) => cellBars(entities(withoutTags(markCells(withoutStyles(String(html ?? ''))).replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d)>|(?=<tr[\s>])/gi, '\n')))
+  .replace(/[ \t\u00a0]+/g, ' ')).replace(/(?<!\s)\s*\n\s*/g, '\n').trim();
 
 /** Whether the HTML shows one word of thousands of characters, tags inside it or not. */
 const hasLongWord = (html: string) => withoutStyles(html).replace(/<[^>]*(>|$)/g, '').split(/[ \t\r\n\f]+/).some(word => word.length > 4000);
 
-export { MAX_HTML_CHARS, withoutStyles, withoutTags, textOf, hasLongWord };
+export { MAX_HTML_CHARS, withoutStyles, withoutTags, markCells, cellBars, textOf, hasLongWord };

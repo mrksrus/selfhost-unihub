@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { AlarmClock, AlarmClockOff, ArrowLeft, CheckCircle2, Forward, ListTodo, Loader2, Mail, Reply, ReplyAll, Star } from 'lucide-react';
 import type { Email, MailAccount, MailFlagKind, MailThreadResponse } from '@/lib/mail-api';
@@ -11,7 +11,7 @@ import { MailPendingMark } from '@/components/mail/MailPendingMark';
 import { MailMessageView } from '@/components/mail/MailMessageView';
 import { MailConversation } from '@/components/mail/MailConversation';
 import { WhenDialog, WhenMenuItems } from '@/components/mail/WhenPicker';
-import { isSnoozed } from '@/components/mail/mail-page-model';
+import { isSnoozed, mailRowId } from '@/components/mail/mail-page-model';
 import { t } from '@/i18n';
 
 interface Props {
@@ -54,9 +54,20 @@ export function MailReader({ email, loading = false, accounts, location, backLab
   const [pickingSnooze, setPickingSnooze] = useState(false);
   const snoozed = isSnoozed(email);
   const width = useResizableWidth('unihub:mail:reader-width', { element: pane, defaultValue: 0.45, min: 0.3, max: 0.7 });
+  // For the keyboard: an opened message takes the focus, so Tab goes on in it and not through the rest of the list;
+  // closing it gives the focus back to the message's row. A layout effect: its clean-up still finds the focus in the pane.
+  useLayoutEffect(() => {
+    if (!pane.current?.contains(document.activeElement)) pane.current?.focus();
+    const reader = pane.current;
+    return () => {
+      const active = document.activeElement;
+      // Closed with the mouse, the list stays where it was scrolled to.
+      if (reader?.contains(active)) document.getElementById(mailRowId(email.id))?.focus({ preventScroll: !active?.matches(':focus-visible') });
+    };
+  }, [email.id]);
   return (
-    <div ref={pane} style={{ '--reader-width': `${(width.value * 100).toFixed(1)}%` } as CSSProperties}
-      className="fixed inset-0 z-50 bg-background xl:relative xl:inset-auto xl:z-auto xl:my-3 xl:mr-3 xl:w-[var(--reader-width)] xl:max-w-[calc(100%-20rem)] xl:shrink-0 xl:rounded-card xl:bg-card">
+    <div ref={pane} tabIndex={-1} role="region" aria-label={t('Open message')} style={{ '--reader-width': `${(width.value * 100).toFixed(1)}%` } as CSSProperties}
+      className="fixed inset-0 z-50 bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring xl:relative xl:inset-auto xl:z-auto xl:my-3 xl:mr-3 xl:w-[var(--reader-width)] xl:max-w-[calc(100%-20rem)] xl:shrink-0 xl:rounded-card xl:bg-card">
       {/* The handle stands on the card's left edge; a thin accent line shows it while hovered, dragged or focused. */}
       <div {...width.handle} aria-label={t('Reader width')} title={t('Drag to resize, double-click to reset')}
         className={cn('absolute inset-y-5 -left-1.5 z-10 hidden w-2 cursor-col-resize touch-none select-none xl:block focus-visible:outline-none',

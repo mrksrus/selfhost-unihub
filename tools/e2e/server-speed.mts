@@ -174,7 +174,7 @@ try {
     user: 'root', password: /^ROOT_PW=(.*)$/m.exec(credentials)![1] });
   try {
     const { LOCK_NAME } = apiRequire('./dist/src/services/worker-owner.js');
-    const [[[lock]]] = await Promise.all([observer.query<RowDataPacket[]>('SELECT GET_LOCK(?, 60) AS held', [LOCK_NAME]), restartApi()]);
+    const [[[lock]]] = await Promise.all([db.query<RowDataPacket[]>('SELECT GET_LOCK(?, 60) AS held', [LOCK_NAME]), restartApi()]);
     assert.equal(lock.held, 1, 'could not isolate the stack from periodic jobs');
     await observer.query("UPDATE performance_schema.setup_consumers SET enabled = 'YES' WHERE name LIKE 'events_statements%'");
     await db.query(readFileSync(new URL('support/server-speed.sql', import.meta.url), 'utf8'));

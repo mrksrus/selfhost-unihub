@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ServerEventsContext } from '@/hooks/use-server-events';
 import { startServerEvents } from '@/lib/server-events';
@@ -11,10 +11,12 @@ import { startServerEvents } from '@/lib/server-events';
 export function ServerEventsProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const client = useQueryClient();
   const [connected, setConnected] = useState(false);
+  const interrupted = useRef(false);
 
   useEffect(() => {
     if (!enabled) return;
-    const stop = startServerEvents({ client, onConnectedChange: setConnected });
+    const stop = startServerEvents({ client, onConnectedChange: setConnected, interrupted: interrupted.current });
+    interrupted.current = true;
     return () => {
       stop();
       setConnected(false);

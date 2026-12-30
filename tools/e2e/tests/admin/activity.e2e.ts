@@ -58,7 +58,6 @@ test('[41-A1] with the Activity log on a person is told by the rules notice, and
       await screen.getByRole('button', `Select ${subject}`).tap();
       await screen.getByRole('button', 'Move selected').tap();
       const sheet = screen.getByRole('dialog', 'Move to');
-      await sheet.getByPlaceholder('Find a folder').fill(folder.slice(0, 12));
       await sheet.getByRole('option', new RegExp(`^${escaped(folder)}`)).tap();
     }
     await expect(screen.getByText(`Moved to ${folder}`, { exact: true })).toBeVisible();

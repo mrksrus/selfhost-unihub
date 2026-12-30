@@ -34,5 +34,6 @@ UniHub sends no invitation to the addresses under **Attendees**. To invite guest
 
 - **You can read this calendar, not change it.**: ask the calendar's owner to let you edit it.
 - You can tick only one reminder: calendars from Microsoft 365 and Exchange keep one.
+- **"…" is not an email address.**: under **Attendees**, enter addresses separated by commas, no names. Nothing was saved yet; correct the entry and press **Create** or **Save** again.
 
 Related: [Make an event repeat, and change one date or all of them](help:calendar-repeats) · [See your calendar by day, week or month](help:calendar-views) · [Get back something you deleted](help:account-bin)

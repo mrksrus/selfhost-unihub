@@ -22,6 +22,13 @@ import { log } from '../log';
 //
 // Before startWorkerOwnership runs (tests, scripts) every caller counts as the
 // owner, as the single-process design always assumed.
+//
+// The lock's name carries the database: a named lock counts for the whole
+// server, where another installation may have a database of its own. Older
+// versions know only LOCK_NAME, one for the whole server. The owner takes that
+// one too when it is free, so an older process on this database does not start
+// beside it; one that already holds it keeps the role until it ends.
+const LOCK_SQL = "SHA2(CONCAT(DATABASE(), ':background-work'), 256)";
 const LOCK_NAME = 'unihub:background-work';
 let owner: boolean | null = null;
 
@@ -57,22 +64,28 @@ async function startWorkerOwnership({ pool, onGained, onLost, everyMs = 5_000, h
       if (late) drop(connection); else { clearTimeout(timer); resolve(connection); }
     }, error => { if (!late) { clearTimeout(timer); reject(error); } });
   });
+  // Ours: this connection's session holds the database's lock, and no older version works on this database. One query, so
+  // a check stays within its time. A holder of the old lock that this database user may not see works for another installation.
+  const ours = async (connection: PoolConnection) => {
+    const [[row]] = await connection.query<RowDataPacket[]>({ sql: `SELECT IS_USED_LOCK(${LOCK_SQL}) = CONNECTION_ID()
+      AND (IF(IS_USED_LOCK(?) = CONNECTION_ID(), 1, GET_LOCK(?, 0))
+        OR NOT EXISTS (SELECT 1 FROM information_schema.PROCESSLIST WHERE ID = IS_USED_LOCK(?) AND DB = DATABASE())) AS mine`, timeout: stepMs },
+    [LOCK_NAME, LOCK_NAME, LOCK_NAME]);
+    return Number(row?.mine) === 1;
+  };
   const acquire = async () => {
     const connection = await connect();
     try {
-      const [[row]] = await connection.query<RowDataPacket[]>({ sql: 'SELECT GET_LOCK(?, 0) AS got', timeout: stepMs }, [LOCK_NAME]);
-      if (Number(row?.got) === 1) return connection;
+      const [[row]] = await connection.query<RowDataPacket[]>({ sql: `SELECT GET_LOCK(${LOCK_SQL}, 0) AS got`, timeout: stepMs });
+      if (Number(row?.got) === 1) {
+        if (await ours(connection)) return connection;
+        await connection.query({ sql: 'SELECT RELEASE_ALL_LOCKS()', timeout: stepMs });
+      }
     } catch (error) { drop(connection); throw error; }
     connection.release();
     return null;
   };
-  // Still ours: the session holding the lock is this connection's.
-  const stillHeld = async () => {
-    try {
-      const [[row]] = await held!.query<RowDataPacket[]>({ sql: 'SELECT IS_USED_LOCK(?) = CONNECTION_ID() AS mine', timeout: stepMs }, [LOCK_NAME]);
-      return Number(row?.mine) === 1;
-    } catch { return false; }
-  };
+  const stillHeld = () => ours(held!).catch(() => false);
 
   const check = async () => {
     if (checking || stopped) return;
@@ -127,7 +140,7 @@ async function startWorkerOwnership({ pool, onGained, onLost, everyMs = 5_000, h
       stopped = true;
       timers.clearInterval(timer);
       if (held) {
-        await held.query('SELECT RELEASE_LOCK(?)', [LOCK_NAME]).catch(() => {});
+        await held.query('SELECT RELEASE_ALL_LOCKS()').catch(() => {});
         held.release();
         held = null;
       }

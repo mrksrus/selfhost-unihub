@@ -24,6 +24,7 @@ Eine gelöschte E-Mail liegt in **Gelöscht**, nicht unter **Einstellungen** ›
 
 - Im Hinweis steht **Wartet auf den Server**: Dein E-Mail-Dienst hat die Änderung noch nicht bestätigt. Bleibt es dabei, lies [Eine Änderung klären, die auf deinen E-Mail-Dienst wartet](help:mail-pending-changes).
 - Unter **Alle Konten** fehlt bei **Verschieben** ein Ordner: Tippe zuerst auf das Konto des Ordners und verschiebe die E-Mail dann.
+- Unter **Verschieben** fehlt **Archiv**: Dein E-Mail-Dienst hat keinen solchen Ordner. Lege dort einen mit dem Namen „Archive“ an; nach dem nächsten Abgleich erscheint er hier.
 
 Verwandt: [E-Mail-Ordner erstellen, umbenennen und löschen](help:mail-folders) · [E-Mails eines Absenders in einen Ordner sortieren](help:mail-sender-rules)
 
@@ -33,7 +34,7 @@ Für angehakte Zeilen zeigt die Leiste **Gelesen**, **Ungelesen**, **Stern setze
 
 ### So funktioniert es
 
-- Löschen ist in beiden Modi ein Verschieben nach Gelöscht; bei einem Konto im Abgleich-Modus ist das der Ordner Gelöscht des Servers.
+- Löschen ist in beiden Modi ein Verschieben nach Gelöscht; bei einem Konto im Abgleich-Modus ist das der Ordner Gelöscht des Servers. Hat der Server keinen, legt das erste Löschen ihn an (nicht bei Gmail).
 - Bei einem Konto im Abgleich-Modus verschiebt UniHub eine Nachricht auch auf dem Server, sofern es den Zielordner dort gibt. Bei einem Konto im Download-Modus, einer lokalen Kopie und Legacy-E-Mails bleibt die Änderung in UniHub.
 - Ein Verschieben ändert die Liste sofort; die Annahme durch UniHub und die Bestätigung des Servers folgen. Verschieben braucht natives IMAP MOVE; einen Ersatz durch Kopieren und Löschen gibt es nicht.
 - **Rückgängig** wird 8 s lang angeboten und legt jede Nachricht dorthin zurück, wo sie war. Eine Nachricht, die aus Gelöscht heraus verschoben wurde, hat kein Rückgängig.
@@ -50,5 +51,6 @@ Verwaltung › Richtlinien › Papierkorb und Daten › **Personen dürfen den P
 ### Wenn es fehlschlägt
 
 - „Verschieben fehlgeschlagen“ oder „Verschieben in Gelöscht fehlgeschlagen“, mit dem Grund. „Noch keine Antwort von UniHub“: Die Antwort ging verloren.
+- „Auf dem E-Mail-Server von … gibt es keinen Ordner „Trash“. Lege ihn dort an, gleiche das Konto ab und versuche es erneut.“: Der Server hat das Anlegen abgelehnt, oder es ist ein Gmail-Konto, das seinen Papierkorb vor IMAP verbirgt.
 - „Endgültiges Löschen fehlgeschlagen“ mit „Einige der ausgewählten E-Mails sind nicht verfügbar“, „Nur Nachrichten in Gelöscht eines Kontos im Download-Modus können endgültig gelöscht werden.“ oder „UniHub lädt diesen Ordner noch vom Server herunter. Lösche die Nachricht in ein paar Minuten endgültig.“
 - Ein Verschieben, das der Server eines Kontos im Abgleich-Modus nicht bestätigt hat, steht im Fenster **E-Mail-Abgleich**. Siehe [Änderungen, die auf den E-Mail-Server warten](help:mail-pending-changes).

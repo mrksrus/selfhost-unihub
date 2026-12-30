@@ -20,11 +20,12 @@ async function prepareFolderReconciliation(connection: SqlExecutor = db) {
       AND NOT EXISTS (SELECT 1 FROM mail_folder_recovery_items i WHERE i.email_id = e.id)`);
 }
 
+/** By folder slug, the mail accounts whose server has the folder: what a move to it asks too (mail-writebacks.ts). */
 async function folderConnections(userId: string, connection: SqlExecutor = db) {
   const [rows] = await connection.execute<(RowDataPacket & { slug: string; mail_account_id: string })[]>(`SELECT f.slug, b.mail_account_id FROM mail_folders f
     JOIN mail_folder_remote_boxes b ON b.folder_id = f.id
-    JOIN mail_folder_reconciliations r ON r.mail_account_id = b.mail_account_id AND r.user_id = f.user_id
-    WHERE f.user_id = ? AND JSON_CONTAINS(r.inventory, JSON_QUOTE(b.remote_name))`, [userId]);
+    WHERE f.user_id = ? AND NOT EXISTS (SELECT 1 FROM mail_remote_mailboxes m WHERE m.user_id = f.user_id
+      AND m.mail_account_id = b.mail_account_id AND BINARY m.remote_name = BINARY b.remote_name AND m.state = 'missing')`, [userId]);
   const links = new Map<string, string[]>();
   for (const row of rows) {
     if (!links.has(row.slug)) links.set(row.slug, []);

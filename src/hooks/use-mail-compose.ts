@@ -547,6 +547,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [awaited, arrived]);
 
+  // Counts the replies and forwards started: each one puts the cursor where its writing begins.
+  const [responseStarts, setResponseStarts] = useState(0);
   /** Starts a reply, reply to all or forward of the open message; asks first when a dirty compose would be replaced. */
   const startResponse = (email: Email, mode: ResponseMode, withoutContent = false) => {
     if ((isReplying || isComposeOpen) && (isComposeDirty || attachmentsDirty) && hasMeaningfulContent()) {
@@ -557,6 +559,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     if (!withoutContent && contentMissing(email)) return;
     newComposition();
     setComposeMode(mode === 'forward' ? 'forward' : 'reply');
+    setResponseStarts(count => count + 1);
     setReplyToEmailId(mode === 'forward' ? null : email.id);
     const quote = quoteOf(email, mode, timezone);
     // A forward takes the message's files along.
@@ -1325,7 +1328,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   }
 
   return {
-    isComposeOpen, openCompose: startNewMessage, composeMode, isReplying,
+    isComposeOpen, openCompose: startNewMessage, composeMode, isReplying, responseStarts,
     composeForm, updateComposeForm, fromAccountId, setFromAccount,
     smime: {
       offered: canSign || sign, sign, setSign,

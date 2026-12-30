@@ -277,7 +277,7 @@ refuses the secret.
 | --- | --- |
 | Microsoft sign-in is not set up on this server. … | No registration is saved. Administrators get a link to this page. |
 | Your organisation's Microsoft administrator has to approve UniHub first. | Consent was not granted and the person may not consent themselves. Grant it (step 5); for another organisation, its administrator does. |
-| Sign-in was cancelled. | The person declined on Microsoft's page. |
+| Sign-in was cancelled. | The person declined on Microsoft's page. The page that says so has the link **Back to UniHub**, as every "mailbox not connected" page in the browser or installed app the sign-in started in. |
 | You signed in at Microsoft as …, not as the owner of this mailbox. | On **Sign in again**, the person signed in with another Microsoft account. Sign in with the mailbox's own. |
 | The sign-in expired. Start it again. / This link has expired / This sign-in has expired | More than ten minutes passed, the link was used already, or the server restarted meanwhile. Start again from UniHub. |
 | The UniHub session that started the sign-in has ended. | The person signed out of UniHub, or the session expired, during the sign-in. |

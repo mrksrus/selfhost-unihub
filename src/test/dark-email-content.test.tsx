@@ -38,6 +38,15 @@ describe('Dark email reading', () => {
     expect(screen.getByText('Use <b> for bold.')).toBeInTheDocument();
   });
 
+  it('keeps table cells, a quotation and text beside a block apart', () => {
+    const { container } = render(<SafeEmailContent emailId="a" bodyText={null} bodyHtml={`Nights 12<table>
+      <tr><td>Nights</td><td>Price</td></tr>
+      <tr> <td>3</td> <td></td> <td>
+        240 €
+      </td> </tr><tr><td><a href="https://shop.example/"><img src="cid:logo"></a></td><td><p>4</p></td><td><p><b>310</b> €</p></td></tr></table><blockquote>Older message</blockquote>Kind regards<div>Sam</div>`} />);
+    expect(container.querySelector('.whitespace-pre-wrap')!.textContent).toBe('Nights 12\nNights | Price\n3 | 240 €\n(https://shop.example/) | 4 | 310 €\nOlder message\nKind regards\nSam');
+  });
+
   it('keeps a link\'s address in the reading view', () => {
     render(<SafeEmailContent emailId="a" bodyHtml={'<p><a href="https://example.com/reset">Reset password</a></p>'} bodyText="Reset: https://example.com/reset" />);
     expect(screen.getByRole('link', { name: 'Reset password (https://example.com/reset)' })).toHaveAttribute('href', 'https://example.com/reset');
