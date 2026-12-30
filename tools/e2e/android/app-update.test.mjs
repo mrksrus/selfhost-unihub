@@ -5,8 +5,9 @@
 // opens the installer itself: at once while it is on screen, and from its own
 // notification after a download that finished in the background. Android
 // asks once to allow UniHub as a source, then offers the update. The app
-// hands the installer only a checked copy: a download at the update's address
-// that is another app, or this app signed with another key, is refused.
+// installs only a checked copy: a download at the update's address
+// that is another app, or this app signed with another key, is refused. The
+// installed update leaves full-screen call screens as the person set them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -96,6 +97,47 @@ test('[B-24] the downloaded app update opens Android\'s installer with UniHub as
     if (!topActivity().includes(PACKAGE)) adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
     for (const name of downloads) adb('shell', 'rm', '-f', `/sdcard/Download/${name}`);
     await device.close();
+  }
+});
+
+// Android's switch is the mode of the app's uid, which goes before the package's.
+const setFullScreenIntents = mode => {
+  adb('shell', 'appops', 'set', PACKAGE, 'USE_FULL_SCREEN_INTENT', 'default');
+  adb('shell', 'appops', 'set', '--uid', PACKAGE, 'USE_FULL_SCREEN_INTENT', mode);
+};
+const fullScreenIntents = () => /Uid mode: USE_FULL_SCREEN_INTENT: (\w+)/.exec(adb('shell', 'appops', 'get', PACKAGE, 'USE_FULL_SCREEN_INTENT'))?.[1];
+const installedAt = () => /lastUpdateTime=(.*)/.exec(adb('shell', 'dumpsys', 'package', PACKAGE))?.[1].trim();
+// Android takes full-screen call screens away only from Android 14 on.
+const olderAndroid = Number(adb('shell', 'getprop', 'ro.build.version.sdk').trim()) < 34;
+
+test('an installed app update keeps full-screen call screens as the person set them', { timeout: 900_000, skip: olderAndroid && 'Android 14 and later' }, async () => {
+  adb('shell', 'appops', 'set', PACKAGE, 'REQUEST_INSTALL_PACKAGES', 'allow');
+  try {
+    for (const set of ['allow', 'deny']) {
+      setFullScreenIntents(set);
+      assert.equal(fullScreenIntents(), set);
+      const before = installedAt();
+      const { device, page } = await openApp();
+      try {
+        await startUpdate(page, `unihub-update-${run}-${set}.apk`);
+        const texts = await installerShown(`android-app-update-installs-${set}`);
+        assert.ok(texts.some(text => /update this app/i.test(text)), 'the update is offered');
+        await tapNative(/^Update$/);
+        for (let attempt = 0; attempt < 120 && installedAt() === before; attempt++) await sleep(1000);
+      } finally {
+        await device.close();
+      }
+      assert.notEqual(installedAt(), before, 'the update is installed');
+      // Android still ends the app's processes for a moment: an app started now would be closed again.
+      await sleep(10_000);
+      const after = fullScreenIntents();
+      console.log(`full-screen call screens: ${set} before the update, ${after} after it`);
+      assert.equal(after, set, 'the update leaves full-screen call screens as they were');
+    }
+    assert.doesNotMatch(adb('shell', 'dumpsys', 'package', 'installs').split(/(?:Finalized|Historical) install sessions/)[0], new RegExp(PACKAGE.replace(/[.]/g, '\\.')), 'no install session is left behind');
+  } finally {
+    setFullScreenIntents('default');
+    for (const name of downloads) adb('shell', 'rm', '-f', `/sdcard/Download/${name}`);
   }
 });
 
