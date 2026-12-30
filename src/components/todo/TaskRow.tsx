@@ -186,7 +186,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
                 <DropdownMenuSeparator />
               </>}
               {edits && <DropdownMenuItem disabled={moving} aria-describedby={moving ? movingReasonId : undefined} onClick={menu.then(() => onEdit(task))}>{t('Edit')}</DropdownMenuItem>}
-              {(edits || contributes) && task.subtasks.length === 0 && <DropdownMenuItem onClick={() => setAddingSubtask(true)}>{t('Add a subtask')}</DropdownMenuItem>}
+              {(edits || contributes) && task.subtasks.length === 0 && <DropdownMenuItem onClick={menu.then(() => setAddingSubtask(true))}>{t('Add a subtask')}</DropdownMenuItem>}
               {(edits || mine) && <>
                 {(edits || (contributes && task.subtasks.length === 0)) && <DropdownMenuSeparator />}
                 <DropdownMenuItem onClick={() => actions.moveItem({ task }, state === 'in_progress' ? 'open' : 'in_progress', list)}>{state === 'in_progress' ? t('Back to To do') : t('Start')}</DropdownMenuItem>

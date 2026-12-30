@@ -11,6 +11,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - Mail: **Reply** and **Reply all** open with the cursor in the reply's text,
   above the quoted message, and **Forward** with the cursor in **To**, on a
   phone too.
+- ToDo: **Add a subtask** in a task's menu puts the cursor into the new field,
+  so what you type next is the subtask and no longer goes to the menu button.
 
 ## 0.50.4 Screens and apps, fixes
 

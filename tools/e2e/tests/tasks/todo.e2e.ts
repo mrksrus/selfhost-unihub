@@ -26,6 +26,8 @@ test('[0-13] a task keeps its subtasks and reminder, and keeps them when done; t
   let row = screen.getByRole('listitem').filter({ hasText: title });
   await row.getByRole('button', `More actions for ${title}`).tap();
   await screen.getByRole('menuitem', 'Add a subtask', { exact: true }).tap();
+  // The closing menu must not take the cursor back to its button: what is typed next is the subtask.
+  await expect(screen.getByLabel(`Add a subtask to ${title}`)).toBeFocused();
   for (const subtask of [first, second]) {
     await screen.getByLabel(`Add a subtask to ${title}`).fill(subtask);
     await row.getByRole('button', 'Add', { exact: true }).tap();
