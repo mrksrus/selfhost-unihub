@@ -6,6 +6,12 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.5 Fixes from the test run
+
+- Mail: **Reply** and **Reply all** open with the cursor in the reply's text,
+  above the quoted message, and **Forward** with the cursor in **To**, on a
+  phone too.
+
 ## 0.50.4 Screens and apps, fixes
 
 Texts and layouts that were cut or untranslated, drafts and reminders that could

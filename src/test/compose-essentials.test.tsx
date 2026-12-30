@@ -103,6 +103,17 @@ describe('reply all', () => {
     expect(await screen.findByLabelText('To')).toHaveValue('sparks@example.test, Bo <bo@example.test>');
     expect(screen.getByLabelText('Cc')).toHaveValue('cy@example.test');
   });
+
+  it('puts the cursor into a reply\'s text, and into To of a forward that replaces it', async () => {
+    wrap();
+    await screen.findByText('2 accounts, settings');
+    screen.getByRole('button', { name: 'Reply all' }).focus();
+    fireEvent.click(screen.getByRole('button', { name: 'Reply all' }));
+    await waitFor(() => expect(document.getElementById('compose-body-inline')).toHaveFocus());
+    state.message = received;
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    await waitFor(() => expect(screen.getByLabelText('To')).toHaveFocus());
+  });
 });
 
 describe('a forward and its quote', () => {
