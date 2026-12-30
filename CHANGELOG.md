@@ -67,6 +67,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - Calendar, week with hours: a block only one line high shows its title first,
   and its time beside it only where both fit. The time used to be cut off in
   the middle, or to cut the title.
+- Reference pictures replaced: Calendar's week, work week and strips (wide and
+  low) and the required app lock prompt (phone), each in both themes, for the
+  two changes above.
 
 ## 0.50.4 Screens and apps, fixes
 
