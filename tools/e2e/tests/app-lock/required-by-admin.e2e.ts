@@ -25,7 +25,7 @@ test('[29-08] alex is prompted after the notice, Mail is refused until the devic
     const prompt = screen.getByRole('heading', 'Your administrator requires the app lock');
     await expect(prompt).toBeVisible();
     await expect(screen.getByText(REQUIRED, { exact: true })).toBeVisible();
-    await expect(screen.getByText('Mail; UniHub locks after 5 minutes in the background at most.', { exact: true })).toBeVisible();
+    await expect(screen.getByText('UniHub locks after 5 minutes in the background at most.', { exact: true })).toBeVisible();
     if (target === 'android-app') {
       await expect(screen.getByText('Update the UniHub app to unlock with your fingerprint. Until then, use a UniHub PIN.', { exact: true })).toBeVisible();
     }

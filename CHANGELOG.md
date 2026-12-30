@@ -46,6 +46,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - Admin › Security › Events names the answer of a changed **May AI assistants
   send mail and invitations?** in words instead of its stored value ("notice",
   "drafts", "unmarked").
+- A required app lock says once what must be locked. The page used to repeat it
+  ("… for Mail." and below it "Mail.").
 
 ## 0.50.4 Screens and apps, fixes
 
