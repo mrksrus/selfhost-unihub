@@ -37,6 +37,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - Admin › Backups opened right after a server start shows the backups as they
   are. It used to say "Off" and that the key is still to be made, with **Back
   up now** greyed out, until the page was loaded again.
+- Admin › Backups: the reason of a failed run reads under **Last run** at the
+  row's full width. A long one used to squeeze the label to a word a line and
+  lie over the text beside it.
 
 ## 0.50.4 Screens and apps, fixes
 
