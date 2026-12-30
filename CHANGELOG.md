@@ -55,6 +55,11 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   few days after it is ready, on the day its row names.
 - Recordings: a downloaded recording is named by its name ("Memo.wav"), not by
   the time it was made.
+- Search (Ctrl K) offers a Help article only when it is about your words (they
+  stand in its title, search words or a heading). Articles that merely held the
+  words somewhere used to stand among the results.
+- Contacts: deleting the open contact no longer asks the server for it once
+  more (an error in the browser's console only).
 
 ## 0.50.4 Screens and apps, fixes
 

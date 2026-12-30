@@ -118,12 +118,13 @@ const GlobalCommandPalette = () => {
     staleTime: 30000,
   });
 
-  // Help's articles, searched on the device for the reader and language Help last had here; only whole matches.
+  // Help's articles, searched on the device for the reader and language Help last had here; only whole matches,
+  // and only articles that are about the words: one that merely holds them somewhere would stand among the results looked for.
   const helpWanted = open && query.trim().length >= 2;
   const helpArticles = useHelpArticles(storedHelpLanguage(), helpWanted).data;
   const helpHits = useMemo(() => {
-    const found = helpWanted && helpArticles ? searchHelp(helpArticles, storedReader(), query, 4) : null;
-    return found && !found.close ? found.hits : [];
+    const found = helpWanted && helpArticles ? searchHelp(helpArticles, storedReader(), query) : null;
+    return found && !found.close ? found.hits.filter(hit => hit.named).slice(0, 4) : [];
   }, [helpWanted, helpArticles, query]);
 
   const commands = useMemo(() => {

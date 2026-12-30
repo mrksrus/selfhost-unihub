@@ -129,15 +129,19 @@ The search looks through the chosen language's articles for the chosen reader.
   a heading 3, the text 1.
 - Capital letters and accents do not matter; ä, ae and a are the same letter,
   as are ö and ü, and ß is ss. "E-Mail" and "email" are the same word.
-- A word matches a word of the article, its beginning, a part inside a longer
-  word from four letters on (German compounds), or, from five letters on, the
-  word with one letter wrong, missing, extra or swapped.
+- A word matches a word of the article, its beginning (from two letters on),
+  a part inside a longer word from four letters on (German compounds), or,
+  from five letters on, the word with one letter wrong, missing, extra or
+  swapped.
 - Every word of the query has to match. When no article has them all, the
   nearest are listed under "Close matches".
 - A result shows the title and the line that matches best.
 
 Search (Ctrl K) lists matching articles as the group "Help", for the reader
-and language Help last had on the device. It shows whole matches only.
+and language Help last had on the device. It shows whole matches only, and
+of those only articles that have every word in the title, the search words or
+a heading: an article that merely holds the words in its text would stand
+among the events, people and mail that were looked for.
 
 ## Links from screens
 
