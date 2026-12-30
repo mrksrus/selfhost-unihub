@@ -5,6 +5,8 @@
 import { api, type ApiResponse } from '@/lib/api';
 
 export const SIGN_OUT_KEY = 'unihub:sign-out-pending';
+// Set by a password change, which signs this device out: the sign-in page says that it worked, also after a reload.
+export const PASSWORD_CHANGED_KEY = 'unihub:password-changed';
 // For a browser without storage, where only this page can know.
 let pendingHere = false;
 

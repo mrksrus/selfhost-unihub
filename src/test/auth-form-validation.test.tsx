@@ -45,6 +45,15 @@ describe('the sign-in form', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }));
     expect(screen.getByLabelText('Email')).toHaveFocus();
   });
+  // Changing the password signs this device out, and every notice of the session goes with it.
+  it('says on the sign-in page that the password was changed, until the next sign-in', async () => {
+    sessionStorage.setItem('unihub:password-changed', '1');
+    const page = render(<MemoryRouter><Auth /></MemoryRouter>);
+    expect(await screen.findByRole('status')).toHaveTextContent('Password changedAll devices were signed out. Sign in again with your new password.');
+    user = { id: 'user-1' };
+    page.rerender(<MemoryRouter><Auth /></MemoryRouter>);
+    await waitFor(() => expect(sessionStorage.getItem('unihub:password-changed')).toBeNull());
+  });
   // The sign-in with a recovery code can reload the page into the person's language; the notice waits in the tab.
   it('says that a recovery code was used after the sign-in reloaded the page, once', async () => {
     sessionStorage.setItem('unihub:recovery-codes-left', '1');

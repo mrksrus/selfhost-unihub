@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/useAuth';
 import { RECOVERY_NOTICE_KEY } from '@/contexts/AuthContext';
+import { PASSWORD_CHANGED_KEY } from '@/lib/sign-out';
 import { fetchPublicSignupMode, requestPasswordReset } from '@/lib/auth-api';
 import { connectReturnPath } from '@/lib/ai-access-api';
 import type { SignupMode } from '@/lib/admin-api';
@@ -86,9 +87,13 @@ const Auth = () => {
   const [forgot, setForgot] = useState(false);
   const [returned, setReturned] = useState(false);
 
+  // A password change ended here: said until the next sign-in, also after the sign-out reloaded the page.
+  const [passwordChanged] = useState(() => { try { return sessionStorage.getItem(PASSWORD_CHANGED_KEY) !== null; } catch { return false; } });
+
   // Said once: at the sign-in, or after it reloaded the page into the person's language.
   useEffect(() => {
     if (!user) return;
+    try { sessionStorage.removeItem(PASSWORD_CHANGED_KEY); } catch { /* storage off */ }
     let left: string | null = null;
     try { left = sessionStorage.getItem(RECOVERY_NOTICE_KEY); sessionStorage.removeItem(RECOVERY_NOTICE_KEY); } catch { /* storage off */ }
     if (left === null) return;
@@ -242,6 +247,10 @@ const Auth = () => {
                 </TabsList>
                 
                 <TabsContent value="signin">
+                  {passwordChanged && <p role="status" className="mb-4 rounded-row bg-muted p-3 text-sm text-muted-foreground">
+                    <span className="block font-medium text-foreground">{t('Password changed')}</span>
+                    {t('All devices were signed out. Sign in again with your new password.')}
+                  </p>}
                   {twoFactorChallengeToken ? (
                     <form onSubmit={handleTwoFactorSubmit} className="space-y-4">
                       <div className="space-y-2">

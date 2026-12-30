@@ -27,7 +27,7 @@ Hat die Anmeldeseite kein **Passwort vergessen?**, frage deine Administration: S
 3. Gib dein **Aktuelles Passwort** ein. Gib dann unter **Neues Passwort** und **Neues Passwort wiederholen** dasselbe neue Passwort ein.
 4. Tippe auf **Passwort ändern**.
 
-Der Hinweis **Passwort geändert** erscheint. Alle Geräte sind abgemeldet, auch dieses. Melde dich mit dem neuen Passwort wieder an. Danach fragt Chat nach deiner Chat-Passphrase.
+Alle Geräte sind abgemeldet, auch dieses. Die Anmeldeseite öffnet sich und meldet **Passwort geändert**. Melde dich mit dem neuen Passwort wieder an. Danach fragt Chat nach deiner Chat-Passphrase.
 
 ### Wenn es nicht klappt
 
