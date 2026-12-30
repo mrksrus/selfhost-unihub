@@ -13,6 +13,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   phone too.
 - ToDo: **Add a subtask** in a task's menu puts the cursor into the new field,
   so what you type next is the subtask and no longer goes to the menu button.
+- Mail › Manage folders: Enter in a folder's new name renames it and closes the
+  field. The field used to open again with the old name.
 
 ## 0.50.4 Screens and apps, fixes
 

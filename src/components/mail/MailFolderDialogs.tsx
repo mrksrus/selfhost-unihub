@@ -198,7 +198,9 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
               return (
                 <div key={folder.slug} className="flex flex-wrap items-center gap-2 rounded-row bg-muted px-3 py-2">
                   {edit?.how === 'rename' ? (
-                    <Input value={edit.value} onChange={event => setEditing({ ...edit, value: event.target.value })} onKeyDown={event => { if (event.key === 'Enter' && changed) save(); }}
+                    <Input value={edit.value} onChange={event => setEditing({ ...edit, value: event.target.value })}
+                      // Not the Enter's default: the Rename button gets the focus back and would be pressed by it.
+                      onKeyDown={event => { if (event.key === 'Enter' && changed) { event.preventDefault(); save(); } }}
                       autoFocus aria-label={t('New name of {path}', { path })} className="h-8 min-w-0 flex-1 bg-card" />
                   ) : (
                     <div className="min-w-0 flex-1">
