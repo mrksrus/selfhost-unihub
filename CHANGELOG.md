@@ -23,6 +23,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - Mail accounts at Microsoft and Google: a sign-in that is cancelled or refused
   ends on a page with the link **Back to UniHub**, in the device's light or
   dark colours. The installed app no longer has to be closed to leave it.
+- While UniHub starts or restarts, the notice "UniHub is not answering right
+  now" comes in English and German: the web server that writes it does not know
+  your language.
 
 ## 0.50.4 Screens and apps, fixes
 
