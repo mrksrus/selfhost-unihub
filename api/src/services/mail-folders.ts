@@ -461,6 +461,8 @@ async function createRemoteMailFolderForUserAccounts(userId: string, folderName:
     try {
       const config = await buildImapConnectionConfig(account);
       if (!config) throw new Error('No password configured');
+      // Someone waits for this: a silent mail server ends it early.
+      config.imap.connTimeout = 15000; config.imap.authTimeout = 15000; config.imap.socketTimeout = 30000;
       connection = guardImapConnection(await imapClient.connectImap(config));
       const delimiters = new Map<string, string>();
       const availableFolders = await listAvailableImapFolders(connection, undefined, false, null, delimiters);
@@ -468,7 +470,12 @@ async function createRemoteMailFolderForUserAccounts(userId: string, folderName:
       if (availableFolders.some(name => String(name).toLowerCase() === displayName.toLowerCase())) {
         results.push({ accountId: account.id, remoteName: displayName, status: 'existing' });
       } else {
-        const { created } = await createImapBox(connection, displayName);
+        // Refused because another request has made it since the list was read: the folder is there.
+        const imap = connection;
+        const { created } = await createImapBox(imap, displayName).catch(async error => {
+          if ((await listAvailableImapFolders(imap)).includes(displayName)) return { created: false };
+          throw error;
+        });
         // Read now, so the new folder can be deleted before a sync has read it; null leaves that to the sync.
         const generation = created ? await mailboxGeneration(connection, displayName).catch(() => null) : null;
         results.push({ accountId: account.id, remoteName: displayName, status: created ? 'created' : 'existing', generation });

@@ -149,6 +149,11 @@ class ApiClient {
     else void this.checkConnection(true);
   }
 
+  /** The offline banner's own check. Not for a saved identity: its return starts the page anew, which on a weak signal would go round and round. */
+  checkConnectionQuietly() {
+    if (this.csrfToken) void this.checkConnection();
+  }
+
   /**
    * Asks whether the API is back, which ends offline mode (leaveOfflineMode), using a
    * public route without side effects (/auth/me needs a session and sets cookies).
@@ -157,7 +162,7 @@ class ApiClient {
   async checkConnection(now = false) {
     if (now) this.sessionRetryAt = 0;
     else if (isBrowserOffline()) return;
-    await this.get('/auth/signup-mode').catch(() => {});
+    await this.get('/auth/signup-mode', { signal: AbortSignal.timeout(15_000) }).catch(() => {});
   }
 
   getDownloadUrl(endpoint: string): string {

@@ -89,7 +89,7 @@ export default function OfflineBanner() {
 
   useEffect(() => {
     if (!isOffline) return;
-    const timer = window.setInterval(() => { if (document.visibilityState !== 'hidden') void api.checkConnection(); }, RETRY_EVERY_MS);
+    const timer = window.setInterval(() => { if (document.visibilityState !== 'hidden') api.checkConnectionQuietly(); }, RETRY_EVERY_MS);
     return () => window.clearInterval(timer);
   }, [isOffline]);
 

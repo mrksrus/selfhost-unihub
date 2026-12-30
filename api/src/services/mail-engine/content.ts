@@ -96,7 +96,7 @@ async function parseMessage(raw: Buffer) {
     // The HTML alone goes through it again, without the addresses of its own pictures.
     else if (noText) {
       const html = markCells(parsed.html.replace(/\bcid:[^'"\s>]*/gi, '')).replace(/<tr(?=[\s>])/gi, '<br>$&');
-      parsed.text = cellBars((await parse(Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${html}`))).text ?? '').replace(/\n{3,}/g, '\n\n').trim();
+      parsed.text = cellBars((await parse(Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${html}`), 2 * MAX_HTML_TO_TEXT_CHARS)).text ?? '').replace(/\n{3,}/g, '\n\n').trim();
     }
     else parsed = await parse(raw);
   }

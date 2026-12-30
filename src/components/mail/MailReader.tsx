@@ -59,7 +59,11 @@ export function MailReader({ email, loading = false, accounts, location, backLab
   useLayoutEffect(() => {
     if (!pane.current?.contains(document.activeElement)) pane.current?.focus();
     const reader = pane.current;
-    return () => { if (reader?.contains(document.activeElement)) document.getElementById(mailRowId(email.id))?.focus(); };
+    return () => {
+      const active = document.activeElement;
+      // Closed with the mouse, the list stays where it was scrolled to.
+      if (reader?.contains(active)) document.getElementById(mailRowId(email.id))?.focus({ preventScroll: !active?.matches(':focus-visible') });
+    };
   }, [email.id]);
   return (
     <div ref={pane} tabIndex={-1} role="region" aria-label={t('Open message')} style={{ '--reader-width': `${(width.value * 100).toFixed(1)}%` } as CSSProperties}
