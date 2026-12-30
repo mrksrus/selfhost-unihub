@@ -47,7 +47,7 @@ Kalender › **⋯** neben dem Konto › **Kalender hinzufügen**. Einstellungen
 
 ### So funktioniert es
 
-- Jede Person hat das lokale Konto „Lokaler Kalender“ mit dem Kalender „Standard“ (auf Englisch „Local Calendar“ und „Default“); beide entstehen, sobald sie gebraucht werden. Jede Person liest die beiden Namen in ihrer Sprache; ein zweiter Kalender, den jemand selbst „Default“ nennt, behält seinen Namen.
+- Jede Person hat das lokale Konto „Lokaler Kalender“ mit dem Kalender „Standard“ (auf Englisch „Local Calendar“ und „Default“); beide entstehen, sobald sie gebraucht werden. Jede Person liest die beiden Namen in ihrer Sprache, den des Kalenders auch, nachdem er aus dem Papierkorb zurückgekommen ist oder übergeben wurde; ein zweiter Kalender, den jemand selbst „Default“ nennt, behält seinen Namen.
 - Der Haken: Bei den eigenen Kalendern einer Person gilt er für das Gerät und wird mit dem Gerät auch auf dem Server gespeichert. Bei einem geteilten Kalender gilt er für die Person auf jedem Gerät.
 - **Farbe** wird gespeichert, sobald die Farbauswahl schließt. Ein Kalender von einem Server zeigt zusätzlich, wo die Farbe gespeichert ist, die neun Farben von Outlook als Farbfelder und **Farbe des Servers verwenden**.
 - **Termine dieses Kalenders in Aufgaben anzeigen** ist bei einem neuen UniHub-Kalender eingeschaltet, bei neuen Kalendern von einem Server und bei importierten ICS-Kalendern ausgeschaltet. Ausschalten nimmt die Termine aus Aufgaben und löscht nichts.

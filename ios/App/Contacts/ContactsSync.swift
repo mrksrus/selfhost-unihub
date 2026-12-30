@@ -16,7 +16,8 @@ extension AppSession: ContactsServer {}
 /// - UniHub → phone: new, changed and deleted contacts, the shared books the person keeps on their phones included
 ///   (docs/ANDROID.md has the fields; notes never reach the phone; ContactMerge has the rules).
 /// - Phone → UniHub: an edit of a card UniHub wrote, and a new card put into the group (it goes to the person's own
-///   contacts). A card of a book the person may not edit is put back as UniHub has it.
+///   contacts). A card of a book the person may not edit is put back as UniHub has it; what they added to it stays in a
+///   card of their own.
 /// - Never phone → UniHub: a deletion. No request here deletes anything in UniHub; a card deleted on the phone comes
 ///   back at the next sync, and so does a picture removed there.
 ///
@@ -470,11 +471,27 @@ final class ContactsSync {
         pass.person.links = pass.person.links.filter { pass.cards[$0.key] != nil }
     }
 
-    /// One card with its contact: merged both ways when the person may edit it, else put back as UniHub has it.
+    /// One card with its contact: merged both ways when the person may edit it, else put back as UniHub has it. A card
+    /// they may not edit that holds something of their own (`release`) becomes theirs, and UniHub's comes anew.
     /// Its link is updated once both sides hold the result; a refusal or an edit meanwhile leaves it for next time.
     private func merge(_ contact: CNContact, _ remote: Remote, base: ContactLink?, pass: inout Pass, mark: Bool = false) async throws {
         pass.cards[remote.key] = contact.identifier
         let phone = ContactPhone.card(contact)
+        // Edited on the phone since it was read: not overwritten, merged next time.
+        func unchanged() throws -> Bool { try current(contact.identifier).map { ContactCard.same(ContactPhone.card($0), phone) } == true }
+        if !remote.editable {
+            // UniHub's contact as it is now counts as written too. Whose picture it is stays open without a last sync, and
+            // while UniHub has one: another iPhone on the same iCloud account may have written it.
+            let links = ContactPhone.keys(contact, scope: pass.scope).compactMap { pass.person.links[$0] }
+            let now = ContactLink(phone: remote.card.forPhone(), server: remote.card, photoComing: links.isEmpty || !remote.photo.isEmpty ? true : nil)
+            if ContactPhone.holdsOwn(contact, links + [now]) {
+                guard try unchanged() else { return }
+                if links.isEmpty { pass.person.links[remote.key] = now }
+                try takeOff(contact, pass)
+                (pass.cards[remote.key], pass.person.links[remote.key]) = (nil, nil)
+                return
+            }
+        }
         var merged = remote.editable
             ? ContactMerge.merge(phone: phone, phoneBase: base?.phone ?? ContactCard(), server: remote.card, serverBase: base?.server ?? ContactCard())
             : MergedContact(phone: remote.card.forPhone(), server: remote.card)
@@ -482,8 +499,7 @@ final class ContactsSync {
         if !merged.server.forServer().hasIdentity && remote.card.hasIdentity { merged = MergedContact(phone: remote.card.forPhone(), server: remote.card) }
         let writesPhone = mark || !ContactCard.same(merged.phone, phone)
         let writesServer = remote.editable && !ContactCard.same(merged.server, remote.card)
-        // Edited on the phone since it was read: not overwritten, merged next time.
-        if writesPhone || writesServer, try current(contact.identifier).map({ ContactCard.same(ContactPhone.card($0), phone) }) != true { return }
+        if writesPhone || writesServer, try !unchanged() { return }
         if writesPhone {
             let changed = contact.mutableCopy() as! CNMutableContact
             ContactPhone.write(merged.phone, marker: ContactPhone.marker(scope: pass.scope, key: remote.key), to: changed)

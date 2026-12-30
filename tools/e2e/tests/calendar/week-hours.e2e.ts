@@ -82,7 +82,8 @@ test('an event over several days stands on each of them in Month, the picked day
   const at = (offset: number, hour: number) => new Date(day(offset).getTime() + hour * HOUR - zoneOffset(day(offset), zone)).toISOString();
   const name = (offset: number) => `${WEEKDAYS[day(offset).getUTCDay()]} ${day(offset).getUTCDate()} ${MONTHS[day(offset).getUTCMonth()]}`;
   const make = async (body: object) => ok(await blair<{ event: { id: string } }>('POST', '/api/calendar/events', body), 'an event').event.id;
-  const made = [await make({ title: `Fair ${id}`, all_day: true, start_time: at(0, 0), end_time: at(3, 0) }), await make({ title: `Trip ${id}`, start_time: at(0, 14), end_time: at(2, 11) })];
+  const made = [await make({ title: `Fair ${id}`, all_day: true, start_time: at(0, 0), end_time: at(3, 0) }), await make({ title: `Trip ${id}`, start_time: at(0, 14), end_time: at(2, 11) }),
+    await make({ title: `Night ${id}`, start_time: at(1, 22), end_time: at(2, 2) })];
   try {
     await app.open(`/calendar?event=${made[0]}`);
     await screen.getByRole('dialog').getByRole('button', 'Cancel', { exact: true }).tap();
@@ -114,6 +115,8 @@ test('an event over several days stands on each of them in Month, the picked day
       // Its start time stands on its first day only, as in Month.
       await expect(lines.filter({ hasText: '14:00' })).toHaveCount(1);
       await expect(lines.first()).toContainText('14:00');
+      // Before the shown hours of the day after it began, an event is named without the evening's time.
+      await expect(screen.getByRole('button', `Night ${id}`, { exact: true })).toBeVisible();
     }
   } finally {
     for (const eventId of made) await blair('DELETE', `/api/calendar/events/${eventId}`);

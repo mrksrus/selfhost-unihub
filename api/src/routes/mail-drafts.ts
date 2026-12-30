@@ -18,6 +18,7 @@ import { withoutStyles, withoutTags } from '../services/html-text';
 import { normalizeRecipients } from '../services/mail-recipients';
 import { filesFromStorage } from '../services/mail-attachments';
 import { extractMailRouteId, routeError, idempotencyKey } from './mail-route-helpers';
+import { recordReceipt } from '../services/mail-engine/repository';
 import { smimeRequest } from '../services/smime-send';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
@@ -39,9 +40,13 @@ interface Input {
   in_reply_to_email_id?: unknown;
   /** contracts/smime.ts SmimeSendRequest; a draft keeps it. */
   smime?: unknown;
+  /** The version of the draft this save was written on, as a save or the open message answered it: refused (409 DRAFT_CHANGED) when another is stored. */
+  draft_version?: unknown;
 }
 
 const MAIL_DRAFT_FOLDER = 'drafts';
+// One key makes one draft, whatever the repeat of a first save holds.
+const FIRST_SAVE = crypto.createHash('sha256').update('first save of a draft').digest('hex');
 const RECIPIENT_FIELDS = ['to', 'cc', 'bcc'] as const;
 const MAX_RECIPIENT_FIELD_LENGTH = 10000;
 
@@ -97,13 +102,15 @@ async function draftThreadColumns(connection: PoolConnection, { userId, draftId,
 const replyLinkGiven = (value: unknown) => value !== undefined;
 const replyLinkRemoved = (value: unknown) => value === null || value === '';
 
-export = {
+const routes = {
   'POST /api/mail/drafts': async (req: Request, userId: string | null, body: Input) => {
     if (!userId) return { error: 'Unauthorized', status: 401 };
 
+    const earlier: { draft_id?: string } = {};
     try {
       const invalidRecipients = recipientFieldError(body);
       if (invalidRecipients) return { error: invalidRecipients, status: 400 };
+      const clientKey = idempotencyKey(req);
       const account = await loadMailAccountForDraft(userId, body?.account_id);
       if (!account) return { error: 'Account not found', status: 404 };
 
@@ -122,6 +129,13 @@ export = {
       const ids = await saveDraftMutation({ db, userId, emailId: draftId, isNew: true, body: { ...body, attachments },
         deleteFiles: deleteStoredAttachmentFiles,
         mutate: async (connection) => {
+        if (clientKey) {
+          const claim = await recordReceipt({ userId, clientKey, requestHash: FIRST_SAVE, response: { draft_id: draftId } }, connection);
+          if (claim.replayed) {
+            Object.assign(earlier, claim.response);
+            throw new Error('Saved already: undone here, answered below');
+          }
+        }
         const thread = await draftThreadColumns(connection, { userId, draftId, threading, subject: subject || null, participants });
         await connection.execute(
         `INSERT INTO emails
@@ -157,6 +171,8 @@ export = {
       (require('../services/realtime') as typeof import('../services/realtime')).publishMailChanged(userId, account.id, 'local');
       return { draft: await loadDraftEmail(userId, draftId), uploaded: uploadedAttachments(body?.attachments, ids) };
     } catch (error) {
+      // The answer to the first save was lost: this one goes to the same draft, as its window's next save. It knows no version to name.
+      if (earlier.draft_id) return routes['PUT /api/mail/drafts/:id'](Object.create(req, { params: { value: { id: earlier.draft_id } } }), userId, { ...body, draft_version: undefined });
       console.error('Create draft error:', error);
       return routeError(error, 'Failed to save draft');
     }
@@ -173,7 +189,7 @@ export = {
       const taken = own ? null : await takeOverProviderDraft(userId, asked, body ?? {});
       const draftId = taken?.id ?? asked;
       const current = own ?? (taken && await loadDraftEmail(userId, draftId));
-      if (!current) return { error: 'Draft not found', status: 404 };
+      if (!current) return { error: 'Draft not found', status: 404, code: 'DRAFT_NOT_FOUND' };
       // A scheduled draft stays editable until it goes out.
       await assertDraftEditable(userId, draftId);
 
@@ -224,6 +240,8 @@ export = {
       // Taken over by this save, the draft has its files already.
       const files = taken?.uploaded ? {} : { attachments: await filesFromStorage(userId, body?.attachments), existing_attachment_ids: body?.existing_attachment_ids };
       const ids = await saveDraftMutation({ db, userId, emailId: draftId, body: files,
+        // Taken over just now, it holds what the original held.
+        version: taken?.uploaded || typeof body?.draft_version !== 'string' ? undefined : body.draft_version,
         deleteFiles: deleteStoredAttachmentFiles,
         mutate: async (connection) => {
           const thread = relink ? await draftThreadColumns(connection, { userId, draftId, threading,
@@ -315,3 +333,5 @@ export = {
     }
   },
 };
+
+export = routes;

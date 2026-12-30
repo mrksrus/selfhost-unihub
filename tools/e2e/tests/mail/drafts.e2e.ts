@@ -114,6 +114,42 @@ test('Discard on a reopened draft keeps the draft as it was saved', { session: '
   await expect(attachedFile(screen, fixtures.pdf.name)).toBeVisible();
 });
 
+// The same draft in another window: that window's save, and its deletion, never cost what is typed here, and nothing is overwritten.
+test('a draft changed or deleted in another window leaves what is typed here as a draft of its own', { session: 'admin', timeout: 180_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop', 'phone');
+  const subject = `Draft two windows ${runId()}`;
+  await app.open('/mail');
+  await openCompose(screen, people.admin.mailbox);
+  await screen.getByLabel('To', { exact: true }).fill(outside.sam);
+  await screen.getByLabel('Subject', { exact: true }).fill(subject);
+  await typeAtStart(screen, 'First words. ');
+  await attachFiles(browser, [fixtures.pdf.path]);
+  await screen.getByRole('button', 'Save draft', { visible: true }).tap();
+  await expect.poll(async () => (await storedDrafts(browser, subject))[0]?.attachments, { timeout: 30_000 }).toEqual([PDF]);
+  await reopenDraft(app, screen, browser, subject);
+
+  const [original] = await storedDrafts(browser, subject);
+  ok(await pageApi(browser, 'PUT', `/api/mail/drafts/${original.id}`, { body: 'Written in the other window.', isHtml: false }), 'the other window saves');
+  await typeAtStart(screen, 'Typed here. ');
+  await expect(screen.getByText('The draft was changed elsewhere').first()).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await storedDrafts(browser, subject)).length, { timeout: 30_000 }).toBe(2);
+  const both = await storedDrafts(browser, subject);
+  const mine = both.find((draft) => draft.id !== original.id)!;
+  expect(both.find((draft) => draft.id === original.id)!.body_text).toBe('Written in the other window.');
+  expect([/Typed here\.\s+First words\./.test(mine.body_text ?? ''), mine.attachments]).toEqual([true, [PDF]]);
+
+  ok(await pageApi(browser, 'DELETE', `/api/mail/drafts/${mine.id}`), 'the other window deletes this one');
+  await screen.getByRole('button', 'Send', { exact: true, visible: true }).tap();
+  await expect(screen.getByText('This message is no longer in Drafts').first()).toBeVisible({ timeout: 30_000 });
+  expect(await deliveredWithSubject(outside.sam, subject), 'nothing is sent before the person knows').toHaveLength(0);
+  await screen.getByRole('button', 'Send', { exact: true, visible: true }).tap();
+  await expect(composeDialog(screen)).toBeHidden({ timeout: 30_000 });
+  const arrived = await receive(outside.sam, subject);
+  expect(arrived.text).toMatch(/Typed here\.\s+First words\./);
+  expect(arrived.attachments.map((part) => part.filename)).toEqual([fixtures.pdf.name]);
+  expect(await deliveredWithSubject(outside.sam, subject), 'sent once').toHaveLength(1);
+});
+
 // A draft another mail program left on the mail server: changed or sent here it becomes UniHub's own, with its file, and
 // the original goes to the server's Trash. Discard puts back what it held, and a sync brings no second copy of either.
 test('a draft another mail program wrote can be finished and sent, or discarded', { session: 'admin', timeout: 300_000 }, async ({ app, screen, browser }) => {

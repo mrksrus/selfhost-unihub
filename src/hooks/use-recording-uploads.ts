@@ -44,10 +44,11 @@ export function stopRecordingUploads() {
 }
 
 // Notices that a recording is not uploaded yet are stale once it is.
+// The Android app's WebView has a service worker but no notifications.
 export async function closeUploadNotices(tags: string[]) {
   if (!navigator.serviceWorker || !tags.length) return;
   const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined);
-  const notifications = await registration?.getNotifications().catch(() => []) ?? [];
+  const notifications = await registration?.getNotifications?.().catch(() => []) ?? [];
   notifications.filter(notification => tags.includes(notification.tag)).forEach(notification => notification.close());
 }
 

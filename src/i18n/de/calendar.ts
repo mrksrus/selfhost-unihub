@@ -465,6 +465,7 @@ export default {
   'archived': 'archiviert',
   'day [repeat]': 'Tag',
   'days [repeat]': 'Tage',
+  'from {time}': 'ab {time}',
   'its new calendar': 'seinem neuen Kalender',
   'local time': 'Ortszeit',
   'month [repeat]': 'Monat',

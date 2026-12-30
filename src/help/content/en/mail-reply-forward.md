@@ -16,6 +16,7 @@ search: answer, respond, reply to everyone, pass on, send on, redirect, attachme
 - **Reply** goes only to the sender or the address at **Reply to:**. **Reply all** also goes to everyone under **To** and **Cc**, except you.
 - The earlier email is quoted under **Original Message** or **Forwarded Message**, with its formatting and the pictures it contains. A reply leaves these pictures out when they are more than 1 MB together. Pictures that would have to be loaded from the internet are always left out. If you write in plain text, only the text is quoted.
 - **The text of this message is not here yet**: UniHub is still waiting for it from your email service. It goes on by itself once the text is there. **Go on without them** starts your email without the quoted text and the files.
+- **The text of this message is not here**: your email service did not hand it over, for example because the email is too large. The line below says what you can do. **Go on without them** works here too.
 - An email takes up to 25 MB of files and pictures. A file that does not fit is left out, and a notice names it.
 - A reply goes out from the account that received the email. On a phone you can change **From**.
 - With **On reply** chosen under **Mark messages as read**, the email counts as read once your reply has gone out. Forwarding does not count.

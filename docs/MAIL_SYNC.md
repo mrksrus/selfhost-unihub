@@ -470,7 +470,7 @@ messages again (**Sync now**). A message above 50 MiB, one that cannot be parsed
 whose rows the database refuses (`persist_failure`; the operator log carries the error
 code, never message content) is set aside for good (`deferred`); the provider keeps the
 message, and a rolled-back import releases no held notification. All keep the "Loading
-message" placeholder. A deadlock, a lost database connection, a full disk or a lost lease
+message" placeholder in the list; the open message says why it has no text. A deadlock, a lost database connection, a full disk or a lost lease
 is not the message's fault: the job fails and the message stays queued for the next one.
 Header-derived values (Message-ID, sender address and name, attachment file name, content
 type and content ID) are cut to their column lengths before the import, so an overlong
@@ -924,7 +924,7 @@ conflict response.
 | POST | `/api/mail/emails/bulk-move` | Move selected messages to another app folder |
 | GET | `/api/mail/unread-counts` | Unread counts by folder and optionally account |
 | GET | `/api/mail/attachments/:id` | Authenticated attachment download |
-| POST | `/api/mail/drafts` | Create an app-local draft; answers the draft and `uploaded` (see below) |
+| POST | `/api/mail/drafts` | Create an app-local draft; answers the draft and `uploaded` (see below); one draft per `Idempotency-Key` |
 | PUT | `/api/mail/drafts/:id` | Update an app-local draft; answers the draft and `uploaded`. A provider's draft becomes an app-local one, with a new id (see [SMTP sending](#smtp-sending)) |
 | DELETE | `/api/mail/drafts/:id` | Delete an app-local draft and its attachments; a provider's draft moves to Trash |
 | POST | `/api/mail/drafts/:id/send` | Send an app-local draft and remove it after SMTP succeeds |
@@ -1154,8 +1154,8 @@ the `sent` folder. Drafts are app-local rows in the `drafts` folder with
 
 A draft that another mail program left in the provider's Drafts folder is an
 imported message there (`is_draft = false`). It opens in the composer, with the
-names and Bcc from its raw source; without its content, or locked (S/MIME), it
-opens in the reader and can only be read. The first save, from the autosave, Send
+names and Bcc from its raw source; without all of its content (`import_complete`),
+or locked (S/MIME), it opens in the reader and can only be read. The first save, from the autosave, Send
 or an AI app, takes it over (`takeOverProviderDraft`): one transaction stores an
 app-local copy with its files and moves the original to Trash like any message,
 so in Sync mode the provider's copy goes there too, and in Download mode the
@@ -1166,6 +1166,21 @@ files) leaves the original where it is; where it cannot be moved, as on a server
 without a Trash folder, it stays in Drafts beside the copy, and changing the
 original again makes another copy. The copy keeps recipients, subject, text,
 files and the thread; it is From the account's address and has no Reply-To.
+
+**One draft in two windows.** A stored draft and the open message carry
+`draft_version`, a hash of what is stored (account, recipients, subject, text,
+S/MIME choice, the ids of its files). The app names the one it knows with each
+`PUT /api/mail/drafts/:id`. When another is stored, the save changes nothing and
+answers `409 DRAFT_CHANGED`. A save without `draft_version` is not checked: an AI
+app, and the composer after a save that got no answer or a server error, which
+may be the stored one. It names a version again once a save is answered, so in
+that moment another window's save is not noticed. The first save, `POST
+/api/mail/drafts`, takes an `Idempotency-Key`: a later one with the same key is
+saved into the same draft, whatever it holds. A draft that is gone answers `404
+DRAFT_NOT_FOUND`. After either refusal the composer says so, sends nothing and
+goes on as a new message with a new send key, its text and those of its files
+that UniHub still has. Such a message no longer carries the link to the one it
+answered when the draft was opened from Drafts.
 
 Both send routes accept an `Idempotency-Key` header; the app sends one per
 composed message. The key is claimed in `mail_command_receipts` before SMTP and

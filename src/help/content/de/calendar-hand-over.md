@@ -45,7 +45,7 @@ Inhaber: Kalender › Einstellungen des Kalenders › Inhaber › **Übergeben�
 - Die Liste des Inhabers zeigt bis zu 20 Personen, mit denen er teilen darf. Die Leitung einer Gruppe kann den Kalender einem Mitglied dieser Gruppe anbieten oder übergeben, wenn er mit der Gruppe geteilt ist, mindestens mit **Darf lesen**.
 - Das Annehmen eines Angebots und das sofortige Übergeben sind jeweils eine einzelne Transaktion. Der Kalender wechselt mit Terminen, Unteraufgaben, Teilnehmenden, Papierkorb und Einstellungen in das lokale Konto des neuen Inhabers.
 - Die Freigaben bleiben. Die eigene Freigabe des neuen Inhabers entfällt. Der frühere Inhaber bekommt **Darf bearbeiten**; der neue kann das entfernen.
-- Die Erinnerungen der Termine gehören nun dem neuen Inhaber. Der frühere behält eine Kopie als eigene.
+- Die Erinnerungen der Termine gehören nun dem neuen Inhaber. Der frühere behält eine Kopie als eigene. Bei einem Termin, der gerade im Papierkorb liegt, bleiben sie nur die des früheren.
 - Benachrichtigt werden: wer ein Angebot bekommt, und der frühere Inhaber nach dem Annehmen oder einem sofortigen Übergeben („<Kalender> gehört jetzt <Name>“). Ein sofortiges Übergeben steht im Sicherheitsprotokoll.
 
 ### Grenzen

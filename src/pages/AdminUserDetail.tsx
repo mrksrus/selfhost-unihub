@@ -299,7 +299,7 @@ const AdminUserDetail = () => {
                       userId: id, title: t('Disconnect {email}?', { email: account.email_address }), description: t('Sync stops and the saved password is removed. Their mail stays in UniHub.'), action: t('Disconnect'),
                       run: (password, generation) => removeMail.mutate({ userId: id, generation, accountId: account.id, password, purge: false }) })}>{t('Disconnect, keep mail')}</DropdownMenuItem>}
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => openConfirm({
+                    <DropdownMenuItem destructive onClick={() => openConfirm({
                       userId: id, title: account.disconnected_at ? t('Delete UniHub\'s copy of {email}\'s mail?', { email: account.email_address }) : t('Remove {email} with its mail?', { email: account.email_address }),
                       description: t('UniHub\'s copy of the account, its mail, attachments and linked calendar is deleted. Mail at the provider is not touched.'), action: t('Remove with its mail'), destructive: true,
                       run: (password, generation) => removeMail.mutate({ userId: id, generation, accountId: account.id, password, purge: true }) })}>{account.disconnected_at ? t('Delete UniHub\'s copy of the mail') : t('Remove with its mail')}</DropdownMenuItem>
@@ -320,7 +320,7 @@ const AdminUserDetail = () => {
                     <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" disabled={!!dataLock} aria-label={account.display_name || account.account_email ? t('Actions for {name}', { name: account.display_name || account.account_email || '' }) : t('Actions for the calendar account')}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       {!account.mail_account_id && <DropdownMenuItem onClick={() => openCalendarDialog(account)}>{t('Change settings or password')}</DropdownMenuItem>}
-                      <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => openConfirm({
+                      <DropdownMenuItem destructive onClick={() => openConfirm({
                         userId: id, title: account.display_name || account.account_email ? t('Remove {name}?', { name: account.display_name || account.account_email || '' }) : t('Remove this calendar account?'), description: t('Its calendars and events are removed from UniHub. Nothing is deleted on the calendar server.'), action: t('Remove account'), destructive: true,
                         run: (password, generation) => removeCalendar.mutate({ userId: id, generation, accountId: account.id, password }) })}>{t('Remove account')}</DropdownMenuItem>
                     </DropdownMenuContent>

@@ -40,6 +40,7 @@ export default {
   'Attach to a new email': 'An neue E-Mail anhängen',
   'Attachments are available when you reconnect.': 'Anhänge sind verfügbar, sobald du wieder verbunden bist.',
   'Attention': 'Aufmerksamkeit',
+  'Attention [folded sidebar]': 'Aufmerk\u00adsamkeit',
   'Attention, {count} item': ['Aufmerksamkeit, {count} Eintrag', 'Aufmerksamkeit, {count} Einträge'],
   'Back to sign in': 'Zurück zur Anmeldung',
   'Back to the AI app at {host}': 'Zurück zur KI-App unter {host}',

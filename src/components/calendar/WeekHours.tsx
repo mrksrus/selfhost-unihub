@@ -92,11 +92,11 @@ interface Handlers {
 const tint = (color: string, share: number) => `color-mix(in srgb, ${color} ${share}%, hsl(var(--card)))`; // i18n-skip: CSS
 const SMALL = 'rounded-[5px] text-[11px] leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 const startTime = (event: CalendarEvent, timezone: string | null) => formatEventTime(event.start_time, 'HH:mm', timezone);
+const startsOn = (event: CalendarEvent, day: Date, timezone: string | null) => eventDays(event, timezone).first === formatPattern(day, 'yyyy-MM-dd');
 
 /** One event as a line of title and, on the day it starts, its time, as in Month. */
 function Line({ event, day, prefix, timezone, describe, onOpen }: { event: CalendarEvent; day: Date; prefix?: string } & Handlers) {
-  const starts = eventDays(event, timezone).first === formatPattern(day, 'yyyy-MM-dd');
-  const lead = [prefix, !event.all_day && starts && startTime(event, timezone)].filter(Boolean).join(' ');
+  const lead = [prefix, !event.all_day && startsOn(event, day, timezone) && startTime(event, timezone)].filter(Boolean).join(' ');
   return (
     <button type="button" onClick={() => onOpen(event)} title={describe(event)} aria-label={describe(event)}
       className={cn(SMALL, 'mb-0.5 flex h-[18px] w-full min-w-0 items-center gap-1 px-1.5 text-left hover:brightness-125')}
@@ -128,11 +128,13 @@ function More({ onClick, className, style, children }: { onClick: () => void; cl
   );
 }
 
-function BlockButton({ block, strip, timezone, describe, onOpen }: { block: Block<CalendarEvent>; strip: HoursStrip } & Handlers) {
+function BlockButton({ block, day, strip, timezone, describe, onOpen }: { block: Block<CalendarEvent>; day: Date; strip: HoursStrip } & Handlers) {
   const event = block.item;
   // What a block says follows from its height: the title, then its time under it, then the title on two lines.
   const withTime = block.height >= strip.minEvent + 14;
-  const time = <span className="tabular-nums text-muted-foreground">{block.cutTop && 'from '}{startTime(event, timezone)}</span>;
+  // A start on an earlier day names that day, as the day's own list does.
+  const start = startsOn(event, day, timezone) ? startTime(event, timezone) : formatEventTime(event.start_time, 'EEE HH:mm', timezone);
+  const time = <span className="tabular-nums text-muted-foreground">{block.cutTop ? t('from {time}', { time: start }) : start}</span>;
   return (
     <button type="button" onClick={() => onOpen(event)} title={describe(event)} aria-label={describe(event)}
       className={cn('absolute overflow-hidden py-px text-left hover:brightness-125 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -168,14 +170,15 @@ function HoursDay({ day, strip, now, onNew, ...handlers }: { day: WeekDay; strip
   const edge = (parts: DayPart<CalendarEvent>[], Icon: typeof ChevronUp, several: (count: number) => string, place: string) => parts.length > 0 && (
     <More className={cn('absolute inset-x-[3px] z-[2] bg-muted', place)} onClick={() => parts.length === 1 ? handlers.onOpen(parts[0].item) : handlers.onMore(day.date)}>
       <Icon aria-hidden="true" className="size-[11px] shrink-0" />
-      <span className="truncate">{parts.length === 1 ? `${startTime(parts[0].item, handlers.timezone)} ${parts[0].item.title}` : several(parts.length)}</span>
+      {/* The time of an event that began on an earlier day is not this day's: the title alone, as in Month. */}
+      <span className="truncate">{parts.length > 1 ? several(parts.length) : startsOn(parts[0].item, day.date, handlers.timezone) ? `${startTime(parts[0].item, handlers.timezone)} ${parts[0].item.title}` : parts[0].item.title}</span>
     </More>
   );
   return (
     <div onClick={add} className={cn('relative min-w-0 cursor-cell border-l border-border first:border-l-0', nowHour >= 0 && nowHour < 24 && 'bg-accent/[.06]')}>
       {lines.map(hour => <i key={hour} aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t border-border/70" style={{ top: (hour - from) * strip.pph }} />)}
       {edge(day.parts.filter(part => part.end <= from), ChevronUp, count => t('{count} earlier', { count }), 'top-0.5')}
-      {blocks.map(block => <BlockButton key={block.item.id} block={block} strip={strip} {...handlers} />)}
+      {blocks.map(block => <BlockButton key={block.item.id} block={block} day={day.date} strip={strip} {...handlers} />)}
       {more.map(group => <More key={group.top} className="absolute right-0.5 z-[2] bg-muted" style={{ top: group.top + 1 }} onClick={() => handlers.onMore(day.date)}>{t('{count} more', { count: group.items.length })}</More>)}
       {edge(day.parts.filter(part => part.start >= to), ChevronDown, count => t('{count} later', { count }), 'bottom-0.5')}
       {nowHour > from && nowHour < to && (

@@ -436,6 +436,51 @@ test('a scheduled draft sends once at its time, waits while Mail is off, recover
   assert.equal((await status(inactive)).status, 'scheduled');
 });
 
+test('a save written on an older version of the draft changes nothing, and a first save that comes again goes to the same draft', {
+  skip: !process.env.MYSQL_TEST_HOST, timeout: 120000,
+}, async t => {
+  const fs = require('node:fs/promises') as typeof import('node:fs/promises'), path = require('node:path') as typeof import('node:path');
+  const root = await fs.mkdtemp(path.join((require('node:os') as typeof import('node:os')).tmpdir(), 'unihub-draft-version-'));
+  process.env.MAIL_ATTACHMENT_UPLOAD_ROOT = root;
+  t.after(async () => { delete process.env.MAIL_ATTACHMENT_UPLOAD_ROOT; await fs.rm(root, { recursive: true, force: true }); });
+  const { pool, owner, stranger, ownerId, account } = await setup(t, 'version');
+  const file = (name: string) => ({ filename: name, dataBase64: Buffer.from(name).toString('base64'), client_id: name.split('.')[0] });
+  const detail = async (id: string) => (await owner.request('GET', `/api/mail/emails/${id}`)).body.email as FixtureValue;
+  const save = async (id: string, body: object) => { const { status, body: answer } = await owner.request('PUT', `/api/mail/drafts/${id}`, body); return { status, code: answer.code, draft: answer.draft as FixtureValue, uploaded: answer.uploaded as FixtureValue }; };
+  const holds = (draft: FixtureValue) => [draft.subject, draft.body_text, draft.attachments.map((entry: FixtureValue) => entry.filename)];
+  const drafts = async () => (await pool.execute<RowDataPacket[]>('SELECT id FROM emails WHERE user_id = ? AND is_draft = TRUE', [ownerId]))[0].map(row => row.id);
+
+  // The answer to the first save is lost and it comes again, also while the first still runs: one draft, its file once.
+  const first = { account_id: account, to: 'team@example.test', subject: 'Plan', body: 'One', isHtml: false, attachments: [file('one.txt')], existing_attachment_ids: [] };
+  const create = (body: object = first, who = owner) => who.request('POST', '/api/mail/drafts', body, { 'idempotency-key': 'draft-first-save' });
+  const created = (await Promise.all([create(), create()])).concat(await create()).map(answer => { assert.equal(answer.status, 200, String(answer.body.error)); return answer.body; });
+  const id = (created[0].draft as FixtureValue).id as string;
+  assert.deepEqual([created.map(answer => (answer.draft as FixtureValue).id), await drafts()], [[id, id, id], [id]]);
+  const known = created[2].draft as FixtureValue;
+  assert.deepEqual([holds(known), (created[2].uploaded as FixtureValue)[0].client_id], [['Plan', 'One', ['one.txt']], 'one']);
+  assert.equal((await create(first, stranger)).status, 404, 'the key opens nothing of another person');
+  assert.equal((await detail(id)).draft_version, known.draft_version, 'the open message and the save name the same version');
+
+  // Two windows opened it. The second adds a file; the first, saving its text and files after that, changes nothing.
+  const theirs = await save(id, { subject: 'Plan', existing_attachment_ids: [known.attachments[0].id], attachments: [file('two.txt')], draft_version: known.draft_version });
+  assert.deepEqual([theirs.status, holds(theirs.draft)], [200, ['Plan', 'One', ['one.txt', 'two.txt']]]);
+  const older = await save(id, { subject: 'Plan B', existing_attachment_ids: [known.attachments[0].id], attachments: [], draft_version: known.draft_version });
+  assert.deepEqual([older.status, older.code], [409, 'DRAFT_CHANGED']);
+  assert.deepEqual(holds(await detail(id)), ['Plan', 'One', ['one.txt', 'two.txt']]);
+  assert.equal((await fs.readdir(path.join(root, ownerId))).length, 2, 'the files on disk are the draft\'s two');
+
+  // The second window goes on from the version its save answered. A save that names none is not checked: an app, or a window after a lost answer.
+  assert.equal((await save(id, { subject: 'Plan C', draft_version: theirs.draft.draft_version })).status, 200);
+  assert.equal((await save(id, { subject: 'Plan D' })).status, 200, 'an app that names no version saves as before');
+  // The first save comes again with what was typed since its answer was lost: the same draft, the newer text.
+  const late = await create({ ...first, body: 'One, and more' });
+  assert.deepEqual([late.status, (late.body.draft as FixtureValue).id, holds(late.body.draft as FixtureValue), await drafts()], [200, id, ['Plan', 'One, and more', ['one.txt']], [id]]);
+
+  // Deleted elsewhere, it is not made again by a late save.
+  assert.equal((await owner.request('DELETE', `/api/mail/drafts/${id}`)).status, 200);
+  assert.deepEqual([(await save(id, { subject: 'Late' })).code, (await create()).body.code, await drafts()], ['DRAFT_NOT_FOUND', 'DRAFT_NOT_FOUND', []]);
+});
+
 test('a draft another mail program wrote becomes the person\'s own on the first save: files and hidden recipients come along, the original goes to Trash, a repeat makes no second copy', {
   skip: !process.env.MYSQL_TEST_HOST, timeout: 120000,
 }, async t => {
@@ -497,6 +542,9 @@ test('a draft another mail program wrote becomes the person\'s own on the first 
     assert.deepEqual([draft.attachments.length, await content(draft.attachments[0].id)], [1, 'the plan']);
     assert.deepEqual([await listed('drafts'), (await listed('trash')).includes(source)], [[draft.id], true], `${mode}: one draft, the original in Trash`);
     assert.equal((await detail(source)).folder, 'trash', `${mode}: opened there it is read, not written into the draft again`);
+
+    // Another window still has the original open: its save does not replace what this one stored.
+    assert.equal((await save(owner, source, { ...edit, draft_version: opened.draft_version, subject: 'The other window' })).body.code, 'DRAFT_CHANGED');
 
     // The answer was lost: the same save again goes to the same draft.
     const again = await save(owner, source, { ...edit, subject: 'Changed twice' });

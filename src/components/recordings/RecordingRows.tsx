@@ -47,7 +47,7 @@ export function RecordingRow({ recording, playing, exporting, activeTag, onPlay,
           <DropdownMenuItem onClick={onEdit}>{t('Edit')}</DropdownMenuItem>
           <DropdownMenuItem onClick={() => onDownload(false)}>{t('Download')}</DropdownMenuItem>
           <DropdownMenuItem onClick={() => onDownload(true)}>{t('Download as MP3')}</DropdownMenuItem>
-          <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={onDelete}>{t('Delete')}</DropdownMenuItem>
+          <DropdownMenuItem destructive onClick={onDelete}>{t('Delete')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {(playing || details) && (

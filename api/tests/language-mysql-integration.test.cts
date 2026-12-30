@@ -43,6 +43,9 @@ test('the server answers, notifies and mails in each person\'s language', { skip
     assert.equal(await refused(alex, lang('de')), ENGLISH);
     const shape = await blair.request('PUT', '/api/settings/values', {});
     assert.deepEqual([shape.status, shape.body.error], [400, 'Erwartet { values: { ... } }']);
+    // A field a refusal names is in the person's language too.
+    const date = await blair.request('POST', '/api/contacts', { name: { given: 'A' }, birthday: '2023-02-29' });
+    assert.deepEqual([date.status, date.body.error], [400, 'Geburtstag ist kein echtes Datum']);
     assert.equal(await seen(ids.member), null, 'an own choice keeps no device language');
     const signin = await api.client().request('POST', '/api/auth/signin', { email: 'blair@example.test', password, device: { key: crypto.randomBytes(32).toString('base64url'), kind: 'web' } });
     assert.equal(signin.body.language, 'de', 'a sign-in tells the page the person\'s own language');
@@ -64,6 +67,18 @@ test('the server answers, notifies and mails in each person\'s language', { skip
     assert.deepEqual((await shown(blair)).calendars.map(([name]: string[]) => name).sort(), ['Default', 'Standard']);
     const [stored] = await pool.query<RowDataPacket[]>('SELECT name FROM calendar_calendars WHERE user_id = ?', [ids.member]);
     assert.deepEqual(stored.map(row => row.name), ['Default', 'Default'], 'nothing stored changes');
+
+    // Back from the bin and handed over, UniHub's calendar still reads in each reader's language; the person's own "Default" never does.
+    const mine = async (client: Client) => ((await client.request('GET', '/api/calendar/calendars')).body.calendars as FixtureValue[]).map(calendar => [calendar.id, calendar.name]);
+    const [builtIn] = (await mine(blair)).find(([, name]) => name === 'Standard')!;
+    assert.equal((await blair.request('DELETE', `/api/calendar/calendars/${builtIn}`)).status, 200);
+    const binned = ((await blair.request('GET', '/api/bin')).body.items as FixtureValue[]).find(item => item.item_type === 'calendar');
+    assert.equal(binned.title, 'Standard');
+    assert.equal((await blair.request('POST', `/api/bin/${binned.id}/restore`, {})).status, 200);
+    assert.deepEqual((await mine(blair)).map(([, name]) => name).sort(), ['Default', 'Standard']);
+    assert.equal((await blair.request('POST', `/api/calendar/calendars/${builtIn}/hand-over`, { to: ids.manager })).status, 200);
+    assert.equal((await alex.request('POST', `/api/calendar/calendars/${builtIn}/hand-over/accept`)).status, 200);
+    assert.deepEqual([(await mine(alex)).find(([id]) => id === builtIn)?.[1], (await mine(blair)).find(([id]) => id === builtIn)?.[1]], ['Default', 'Standard']);
   });
 
   await t.test('with "auto" the page\'s language applies and is kept as the one last seen; without one the last seen applies', async () => {

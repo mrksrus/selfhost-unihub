@@ -88,6 +88,27 @@ test('two shares right after one another, into a starting and into an open app, 
   }
 });
 
+test('a share whose new email was closed does not come back with the next one', { timeout: 600_000 }, async () => {
+  const { device, page: opened } = await openApp();
+  const share = words => adb('shell', `am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${words}' ${PACKAGE}`);
+  const composer = page => page.getByRole('dialog').filter({ has: page.getByLabel('Subject') });
+  try {
+    share(`Unwanted ${run}`);
+    // Closed within the seconds in which a next share still joins: attaching to the page anew takes longer.
+    const page = await composer(opened).getByText(`Unwanted ${run}`).waitFor({ timeout: 60_000 }).then(() => opened, () =>
+      pageShows(device, 'the composer did not show the shared text', current => composer(current).getByText(`Unwanted ${run}`).waitFor({ timeout: 10_000 })));
+    await composer(page).getByRole('button', { name: 'Close' }).click();
+    await composer(page).waitFor({ state: 'hidden', timeout: 30_000 });
+    share(`Wanted ${run}`);
+    await pageShows(device, 'the composer did not show the next share', async current => {
+      await composer(current).getByText(`Wanted ${run}`).waitFor({ timeout: 10_000 });
+      assert.doesNotMatch(await composer(current).innerText(), new RegExp(`Unwanted ${run}`));
+    });
+  } finally {
+    await device.close();
+  }
+});
+
 test('a shared calendar file and an opened contact file go to their imports once chosen', { timeout: 900_000 }, async () => {
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//UniHub e2e//EN', `X-WR-CALNAME:Phone ${run}`, 'BEGIN:VEVENT', `UID:phone-${run}@example.org`,
     'DTSTAMP:20270110T090000Z', 'DTSTART:20270116T100000Z', 'DTEND:20270116T110000Z', `SUMMARY:Phone event ${run}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');

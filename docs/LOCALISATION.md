@@ -51,8 +51,11 @@ server puts them into the reader's language where it answers a page, a
 notification or an AI app (`api/src/services/built-in-names.ts`); Export my
 data keeps the stored name. The calendar is known by its mark
 `local-default`, so a second calendar somebody calls "Default" is their own
-word and stays as typed. It loses the mark when it comes back from the bin or
-is handed over to another person: from then on it reads "Default" too.
+word and stays as typed. It keeps the mark, with its own id behind it, when it
+comes back from the bin or is handed over (the account it joins has a
+`local-default` of its own), so it reads in each reader's language until
+somebody renames it. One that came back or changed hands before 0.50.4 lost
+the mark and reads "Default".
 
 Never translated:
 

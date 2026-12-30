@@ -171,6 +171,8 @@ export interface Email {
   read_sync_pending?: boolean;
   star_sync_pending?: boolean;
   is_draft?: boolean;
+  /** Drafts only: what the stored draft holds, as one value a later save names. */
+  draft_version?: string;
   received_at: string;
   has_attachments?: boolean;
   attachments?: EmailAttachment[];
@@ -616,6 +618,11 @@ export const bodyPending = (email: Email) => !email.import_complete && email.con
 
 /** UniHub holds no content of the message: on its way, or too large or too slow to fetch. Its text and files are missing, not empty. */
 export const contentMissing = (email: Email) => !email.import_complete && ['queued', 'deferred', 'slow'].includes(email.content_state ?? '');
+
+/** Why the content does not come by itself; null while it is on its way, or here. */
+export const contentRefused = (email: Email) => !contentMissing(email) || bodyPending(email) ? null
+  : email.content_state === 'slow' ? t('The mail server did not send the text and files of this message in time. Press Sync now on the account to try again.')
+    : t('UniHub could not fetch the text and files of this message: it is too large, or it cannot be read. Open it in another mail program.');
 
 /** One message in full (body, attachments, tasks), as the reader and the peek show it. */
 export async function fetchMailDetail(emailId: string, signal?: AbortSignal): Promise<Email> {

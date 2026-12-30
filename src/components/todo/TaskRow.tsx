@@ -401,7 +401,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
                     {!ownOnly && <DropdownMenuItem disabled={index === 0} onClick={() => actions.moveSubtask(task, subtask.id, -1)}>{t('Move up')}</DropdownMenuItem>}
                     {!ownOnly && <DropdownMenuItem disabled={index === task.subtasks.length - 1} onClick={() => actions.moveSubtask(task, subtask.id, 1)}>{t('Move down')}</DropdownMenuItem>}
                     <DropdownMenuItem onClick={() => setTitle(subtask.title)}>{t('Rename')}</DropdownMenuItem>
-                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => actions.deleteSubtask.mutate({ eventId: task.id, subtaskId: subtask.id })}>{t('Delete')}</DropdownMenuItem>
+                    <DropdownMenuItem destructive onClick={() => actions.deleteSubtask.mutate({ eventId: task.id, subtaskId: subtask.id })}>{t('Delete')}</DropdownMenuItem>
                   </>}
                 </DropdownMenuContent>
               </DropdownMenu>

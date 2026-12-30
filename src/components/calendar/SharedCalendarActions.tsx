@@ -121,7 +121,7 @@ export function useSharedCalendarActions() {
           {may.manage && <DropdownMenuItem onClick={() => open({ action: 'share', calendar: target })}>{t('Share')}</DropdownMenuItem>}
           {may.admin && <DropdownMenuItem onClick={() => open({ action: 'hand-over', calendar: target })}>{t('Hand over…')}</DropdownMenuItem>}
           {may.admin && <DropdownMenuItem onClick={() => open({ action: 'archive', calendar: target })}>{target.archived_at ? t('Unarchive') : t('Archive')}</DropdownMenuItem>}
-          {may.manage && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => open({ action: 'delete', calendar: target })}>{t('Delete')}</DropdownMenuItem></>}
+          {may.manage && <><DropdownMenuSeparator /><DropdownMenuItem destructive onClick={() => open({ action: 'delete', calendar: target })}>{t('Delete')}</DropdownMenuItem></>}
         </DropdownMenuContent>
       </DropdownMenu>
     </li>

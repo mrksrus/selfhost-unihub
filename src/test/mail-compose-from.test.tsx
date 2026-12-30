@@ -96,7 +96,7 @@ describe('which account a message is sent from', () => {
     const editor = document.getElementById('compose-body-inline')!;
     editor.innerHTML = '<p>Thanks, I will check</p>';
     fireEvent.input(editor);
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/mail/drafts', expect.objectContaining({ in_reply_to_email_id: 'email-1' })), { timeout: 4000 });
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/mail/drafts', expect.objectContaining({ in_reply_to_email_id: 'email-1' }), expect.anything()), { timeout: 4000 });
   });
 
   it('closes the contact list after a pick until more is typed, and sends a Bcc-only message', async () => {

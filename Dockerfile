@@ -4,7 +4,7 @@ ARG UNIHUB_ANDROID=1
 # ── Stage 0: Build Chat's MLS module (crypto/chat-mls) ──────────────
 # WebAssembly is the same for every platform, so this runs on the build
 # machine's own processor.
-FROM --platform=$BUILDPLATFORM rust:1.100.0-alpine3.22@sha256:f8ddfd4b265d9a9e7fd7c36821af4a55771aee2ac3894294687a66c709319be9 AS crypto-builder
+FROM --platform=$BUILDPLATFORM rust:1.100.1-alpine3.22@sha256:f7a4adc938a20534620b9dc4f109444e28f0f2e23e2ceb913411eeeb94f3e732 AS crypto-builder
 WORKDIR /build
 RUN rustup target add wasm32-unknown-unknown
 COPY scripts/install-wasm-bindgen.sh scripts/build-crypto.sh ./scripts/
@@ -14,7 +14,7 @@ RUN sh scripts/build-crypto.sh && sh crypto/collect-notices.sh /build/crypto-dep
     && sha256sum src/lib/chat/mls-module/chat_mls_bg.wasm
 
 # ── Stage 1: Build the React frontend ──────────────────────────────
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS frontend-builder
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS frontend-builder
 
 WORKDIR /build
 
@@ -29,7 +29,7 @@ RUN node scripts/collect-frontend-notices.mts /build/frontend-dependency-notices
 # ── Stage 2: Compile the API ───────────────────────────────────────
 # The compiler is a development dependency; the production image below installs
 # only runtime dependencies and copies the compiled CommonJS tree.
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS api-builder
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS api-builder
 WORKDIR /build/api
 COPY api/package*.json ./
 RUN npm ci
@@ -68,13 +68,13 @@ ARG UNIHUB_ANDROID_SIGNER=none
 RUN --mount=type=secret,id=android_keystore --mount=type=secret,id=android_keystore_password \
     bash android/scripts/build-apk.sh /out
 
-FROM --platform=$BUILDPLATFORM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS android-0
+FROM --platform=$BUILDPLATFORM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS android-0
 RUN mkdir /out
 
 FROM android-${UNIHUB_ANDROID} AS android-app
 
 # ── Stage 4: Production image (Nginx + Node.js API) ───────────────
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 
 # Install runtime services plus ffmpeg for recording conversion, openssl for S/MIME and temporary build deps for native node modules.
 RUN apk add --no-cache nginx wget netcat-openbsd mariadb-client ffmpeg openssl \

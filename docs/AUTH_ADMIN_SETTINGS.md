@@ -1335,7 +1335,9 @@ Behavior:
 - result objects include `type`, `title`, `subtitle`, `href`, and `entity_id`.
   An event or a task has no `subtitle`: it carries `date`, `all_day` (with
   `start_date` and `end_date`, its own days) and `undated`, and the page
-  writes the second line in the person's time zone and language
+  writes the second line in the person's time zone and language. A message
+  also carries `sender`, `folder` (the stored name) and `folder_name`, and the
+  page names a system folder by its role (**Inbox**, **Posteingang**)
 
 ## Stats Endpoint
 

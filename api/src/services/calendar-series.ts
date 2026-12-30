@@ -263,7 +263,13 @@ async function changeSeriesEvent(userId: string, target: { event: CalendarEvent;
     if (!series || repeat === null) {
       // A single event (a rule added makes it the first date), or the date a removed rule leaves single.
       await setRow([...updates, ...rowMove.sets, ...(series ? ['series_id = NULL', 'recurrence_id = NULL', 'recurrence = NULL'] : [])], [...params, ...rowMove.values]);
-      if (series) await binSeries(cx, ownerId, series.id);
+      if (series) {
+        // People's own reminders for all dates stay with the one that stays; one they set for it alone wins.
+        await cx.execute(`INSERT INTO calendar_reminders (id, user_id, event_id, reminders)
+          SELECT UUID(), r.user_id, ?, r.reminders FROM calendar_reminders r WHERE r.series_id = ?
+          ON DUPLICATE KEY UPDATE reminders = calendar_reminders.reminders`, [row.id, series.id]);
+        await binSeries(cx, ownerId, series.id);
+      }
       const seriesId = !series && repeat ? await startSeries(cx, userId, ownerId, row.id, repeat, change.timeZone) : null;
       if (ownReminders) await setOwnReminders(cx, userId, seriesId ? { seriesId } : row.id, ownReminders);
     } else if (!wholeSeries) {

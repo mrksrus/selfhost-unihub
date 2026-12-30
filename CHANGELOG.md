@@ -6,6 +6,66 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.4 Screens and apps, fixes
+
+Texts and layouts that were cut or untranslated, drafts and reminders that could
+get lost in rare cases, and two gaps in the phone apps. No database upgrade.
+
+- A red menu entry such as **Delete** can be read while it is highlighted: it
+  takes the highlight's text colour, as the other entries do, in every look.
+- On a tablet (768 px) Calendar shows its title and **All calendars** whole: the
+  view switch and the period buttons go under the title where they do not fit
+  beside it. The folded sidebar's **Aufmerksamkeit** takes two lines instead of
+  being cut.
+- On a narrow phone the sync line of a calendar account and the title of an
+  export wrap instead of being cut, and the line under an export breaks between
+  its parts. The sync line wraps in the sidebar too.
+- Search (Ctrl K) names a message's folder as Mail does ("Inbox",
+  "Posteingang"), not by its stored name ("inbox").
+- Admin › Backups in German: a backup that did not run, or is off, for two
+  reasons gives both in German. Earlier runs keep their half-English message.
+- Admin › Security › Events names what a changed **App lock required** rule
+  locks ("Whole app", "Mail, Contacts") instead of its stored value.
+- Contacts in German: a refused date ("Geburtstag ist kein echtes Datum"), a
+  missing custom label and too many values name the field in German.
+- The calendar UniHub made, **Default** ("Standard"), still reads in each
+  reader's language after it comes back from the bin or is handed over, until
+  somebody renames it. One that came back or changed hands before this version
+  stays "Default".
+- In a week with hours, "from 05:30" on an event cut at the top is German in
+  German ("ab 05:30"). An event that began the day before no longer shows that
+  evening's time as if it were this day's: at the day's upper edge it is named
+  by its title, and a block reads "from Wed 22:00".
+- **Reload** under "Something went wrong on this page" fetches the page's code
+  from the server again and replaces a damaged copy on the device. Before, such a
+  copy was taken again at every start, and the page stayed broken.
+- An email UniHub could not fetch, for example because it is too large, says so
+  instead of looking empty. **Reply** and **Forward** no longer say that they go
+  on once its text is here.
+- A draft of another mail program that UniHub never fetched completely opens to
+  be read, not in the composer, where it could not be saved.
+- The same draft open in two windows, or on two devices: the older window no
+  longer overwrites what the other one saved, text or files. It says so, and what
+  was typed there goes on as a new message.
+- A draft that was deleted, sent or saved again by its own mail program while it
+  is open here: UniHub says so and goes on with your text as a new message,
+  instead of refusing every save and **Send**. Nothing is sent before that notice.
+- When the answer to the first save of a new email is lost on the way, the next
+  save goes to the same draft instead of making a second one.
+- Taking the repeat off an event no longer loses the reminders other people had
+  set for all its dates: the date that stays keeps them.
+- An event that was in the bin while its calendar got another owner comes back
+  with the former owner's reminders for the former owner. The new owner no longer
+  gets them.
+- iPhone app: a contact of a book you may only read, merged with a card of your own
+  in the Contacts app, keeps your numbers and addresses. The next sync leaves that
+  card to you and puts UniHub's beside it; before, it removed what was yours.
+- Android app: what you shared to UniHub and then discarded, saved or sent no
+  longer comes back in the next email when you share again within ten seconds.
+- Android app: when Android restarts the app's screen while **Connect** checks a
+  server, for example after a change of the font size, the check starts again by
+  itself instead of being dropped.
+
 ## 0.50.3 Calendar, contacts and backups, fixes
 
 Fixes in Calendar, its reminders and the bin, and in the daily backup. No

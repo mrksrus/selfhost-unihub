@@ -299,6 +299,43 @@ test.describe('a highlighted row keeps its quieter text readable', () => {
   });
 });
 
+test.describe('German texts keep their room', () => {
+  test.use({ viewport: { width: 768, height: 1000 }, hasTouch: true, isMobile: true, locale: 'de-DE' });
+
+  test('the folded sidebar and Calendar\'s header at 768 px, an export and a calendar account at 360 px show their texts whole', async ({ page, open, settle }) => {
+    const cut = (selector: string) => page.locator(selector).evaluateAll(elements => elements.filter(element => element.scrollWidth > element.clientWidth + 1).map(element => element.textContent));
+    await open('/calendar');
+    await page.getByRole('radio', { name: 'Woche', exact: true }).click();
+    await settle();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('15. Juni bis 21. Juni 2026');
+    expect(await cut('nav span, header h1, header h1 ~ button span')).toEqual([]);
+
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.locator('header button[aria-haspopup="dialog"]').click();
+    await expect(page.getByRole('dialog').getByText(/aus einem E-Mail-Konto/)).toBeVisible();
+    expect(await cut('[role="dialog"] section p')).toEqual([]);
+    await open('/settings?section=export');
+    await expect(page.getByText('E-Mail, Kontakte, Kalender und Aufgaben, Aufnahmen und Musik')).toBeVisible();
+    expect(await cut('p')).toEqual([]);
+  });
+});
+
+test.describe('the search in German', () => {
+  test.use({ ...VIEWPORTS.wide, locale: 'de-DE' });
+
+  test('a message\'s second line names a system folder as Mail does and any other folder by its own name', async ({ page, open }) => {
+    const mail = (id: string, folder: string, folderName: string) => ({ id: `email:${id}`, type: 'mail', title: `Garden ${id}`, subtitle: `Sam Sender • ${folderName}`,
+      sender: 'Sam Sender', folder, folder_name: folderName, href: `/mail?email=${id}`, entity_id: id, date: '2026-06-15T09:00:00.000Z' });
+    await page.route(url => url.pathname === '/api/search', route => route.fulfill({ json: { query: 'garden', results: [mail('one', 'inbox', 'Inbox'), mail('two', 'clients_acme', 'Clients/Acme')] } }));
+    await open('/mail');
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox').fill('garden');
+    await expect(dialog.getByRole('option', { name: /Garden one/ })).toContainText('Sam Sender • Posteingang');
+    await expect(dialog.getByRole('option', { name: /Garden two/ })).toContainText('Sam Sender • Clients/Acme');
+  });
+});
+
 test.describe('P-02 theme is painted before the app runs and follows the choice', () => {
   test.use(VIEWPORTS.wide);
   // The Light Default page colour (src/index.css `--background` of `.light`).

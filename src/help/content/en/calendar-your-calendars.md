@@ -47,7 +47,7 @@ Calendar › **⋯** beside the account › **Add a calendar**. A calendar's set
 
 ### How it works
 
-- Every person has the local account "Local Calendar" with the calendar "Default" (in German "Lokaler Kalender" and "Standard"), created when first needed. Each person reads the two names in their own language; a second calendar somebody names "Default" themselves keeps its name.
+- Every person has the local account "Local Calendar" with the calendar "Default" (in German "Lokaler Kalender" and "Standard"), created when first needed. Each person reads the two names in their own language, the calendar's also after it comes back from the bin or is handed over; a second calendar somebody names "Default" themselves keeps its name.
 - The tick box: for a person's own calendars it is the device's choice, also stored with the device on the server. For a shared calendar it is the person's view on every device.
 - **Colour** is saved when the picker closes. A server calendar adds a note where the colour is kept, Outlook's nine colours as swatches, and **Use the server's colour**.
 - **Show its events in ToDo** is on for a new UniHub calendar and off for new server calendars and imported ICS calendars. Off takes the events out of ToDo and deletes nothing.

@@ -284,7 +284,10 @@ times, lower.
   rest of such a group is "n more".
 - **Outside the shown hours.** An event wholly before or after them is named
   at the day's upper or lower edge ("05:00 Morning run", "2 later"); one that
-  crosses an edge is cut there and reads "from 05:30".
+  crosses an edge is cut there and reads "from 05:30". The time of an event
+  that began on an earlier day is not this day's: the edge names it by its
+  title alone, as Month does, and a block reads "from Wed 22:00", as the
+  day's list names a start on another day.
 - **Now.** Today's column is tinted and a line stands at the time now, while
   it lies in the shown hours.
 - **Clicks.** A day's name picks the day. An event opens. "more" picks the day
@@ -667,7 +670,9 @@ route (`calendar_reminders`), for one event or for every date of a series.
 One rule everywhere: a person's own row wins (one date's before its
 series'); without one, the owner gets the event's reminders and nobody else
 gets any. Someone creating an event in another person's calendar gets the
-reminders they send as their own. Events of group and organisation
+reminders they send as their own. When the repeat is taken off an event, the
+date that stays keeps everyone's own reminders for all dates, unless they set
+others for that date. Events of group and organisation
 calendars have only personal reminders. The scheduler queues reminders per
 person and checks the person's access again when one is queued and when it
 is delivered, so a person whose access ended gets nothing; nothing is
@@ -722,7 +727,9 @@ no owner change.
   own share goes, and the old owner keeps `edit`, which the new owner may
   remove. The events' reminders become the new owner's; the old owner gets a
   copy as their own, for a repeating event also for its later dates, and
-  anyone's own reminders keep winning. A group
+  anyone's own reminders keep winning. An event in the bin at that time comes
+  back with them as the old owner's own only; the new owner has none on it
+  until they set some. A group
   calendar handed to a person or the organisation loses its group link; the
   group's share stays. It is refused while a move of one of its events is
   pending.

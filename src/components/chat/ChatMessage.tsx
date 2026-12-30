@@ -110,10 +110,10 @@ export function ChatMessage({ engine, message, found, onOpenFile, turn, named, a
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align={mine ? 'end' : 'start'} onCloseAutoFocus={onMenuCloseAutoFocus}>
-              {!stored ? <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={onDelete}>{t('Discard')}</DropdownMenuItem> : <>
+              {!stored ? <DropdownMenuItem destructive onClick={onDelete}>{t('Discard')}</DropdownMenuItem> : <>
                 <DropdownMenuItem disabled={!canWrite} onClick={onReply}>{t('Reply')}</DropdownMenuItem>
                 {mine && <DropdownMenuItem disabled={!canWrite} onClick={onEdit}>{t('Edit')}</DropdownMenuItem>}
-                {mine && <PolicyMenuItem lock={deleteLock} className="text-destructive focus:text-destructive" onClick={onDelete}>{t('Delete')}</PolicyMenuItem>}
+                {mine && <PolicyMenuItem lock={deleteLock} destructive onClick={onDelete}>{t('Delete')}</PolicyMenuItem>}
               </>}
             </DropdownMenuContent>
           </DropdownMenu>

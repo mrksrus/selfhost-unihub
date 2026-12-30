@@ -6,7 +6,7 @@ import { outside, people, runId, stack } from '../support/env.ts';
 import { createProviderFolder, createProviderMailbox, deleteProviderFolder, deliveredWithSubject, moveProviderMessage, providerFlags, receive, sendMail, setProviderFlags, waitForDelivery, waitForProviderFlag } from '../support/mail.ts';
 import { addMailAccount, emailsWithSubject, ok, pageApi, setSettings } from '../support/api.ts';
 import { dbRead } from '../support/db.ts';
-import { onlyOn, openFolder, openMessage, syncNow, typeAtStart } from '../support/ui.ts';
+import { isNarrow, onlyOn, openFolder, openMessage, syncNow, typeAtStart } from '../support/ui.ts';
 
 const mailbox = people.admin.mailbox;
 
@@ -36,6 +36,13 @@ test('[0-02] a received message opens, and read and star reach the provider', { 
 
   const [stored] = await emailsWithSubject(browser, 'inbox', subject);
   expect(stored).toMatchObject({ is_read: false, is_starred: true });
+
+  // The search names the folder as Mail does, not by its stored name. On a phone the open message covers the Search button.
+  if (!(await isNarrow(browser))) {
+    await browser.keyboard.press('Control+K');
+    await screen.getByPlaceholder('Search or go to…').fill(subject);
+    await expect(screen.getByRole('option').filter({ hasText: subject })).toContainText('Sam Sender • Inbox');
+  }
 });
 
 // "Mark messages as read": with Manual only, opening leaves a message unread; with On

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Download, FileDown, Loader2, Square, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -160,13 +160,14 @@ export default function ExportSettings({ active }: { active: boolean }) {
             job.file_size ? formatBytes(job.file_size) : null,
             job.provider_copies ? t('with provider copies') : null,
             job.status === 'ready' && job.expires_at ? t('removed {day}', { day: formatDay(job.expires_at) }) : null,
-          ].filter(Boolean).join(' · ');
+          ].filter(Boolean);
           return (
             <div key={job.id} className="space-y-2 px-3.5 py-3">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{title}</p>
-                  <p className="text-xs text-muted-foreground">{meta}</p>
+                  <p className="text-sm font-medium">{title}</p>
+                  {/* A narrow row breaks the line between its parts only. */}
+                  <p className="text-xs text-muted-foreground">{meta.map((part, index) => <Fragment key={index}><span className="whitespace-nowrap">{part}{index < meta.length - 1 && ' ·'}</span>{' '}</Fragment>)}</p>
                   {job.error && <p className="text-xs text-destructive">{job.error}</p>}
                   {job.downloaded_at && <p className="mt-1 max-w-prose text-xs text-muted-foreground">{OPEN_EXPORT}</p>}
                 </div>

@@ -16,7 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { AttentionList } from '@/components/layout/AttentionList';
 import { useVisibleAttention } from '@/components/layout/visible-attention';
 import { MY_GROUPS_PAGE, SERVER_PAGES } from '@/components/settings/settings-sections';
-import { t, tn } from '@/i18n';
+import { t, tc, tn } from '@/i18n';
 
 type IconType = ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
 
@@ -37,7 +37,8 @@ function Entry({ icon: Icon, label, mini, active = false, count, dot }: { icon: 
       {mini && !!count && <span aria-hidden="true" className="absolute -top-1 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold tabular-nums text-accent-foreground">{shown}</span>}
       {dot && <span aria-hidden="true" className={cn('absolute h-2 w-2 rounded-full ring-2 ring-background', mini ? 'right-2.5 top-0.5' : '-right-0.5 -top-0.5', dot === 'quiet' ? 'bg-muted-foreground' : 'bg-warning')} />}
     </span>
-    <span className={cn('truncate', mini ? 'max-w-full' : 'min-w-0 flex-1 text-left')}>{label}</span>
+    {/* Folded, a name that does not fit breaks onto a second line instead of being cut. */}
+    <span className={mini ? 'max-w-full overflow-hidden text-ellipsis text-center' : 'min-w-0 flex-1 truncate text-left'}>{label}</span>
     {!mini && !!count && <span aria-hidden="true" className="text-xs font-semibold tabular-nums text-foreground">{shown}</span>}
   </>;
 }
@@ -95,7 +96,7 @@ export default function AppSidebar({ folded, onFold, slotRef }: { folded: boolea
       <PopoverTrigger asChild>
         <button type="button" className={mini ? entryClass(true, false) : cn(roundClass, 'relative')}
           aria-label={attention.length ? tn('Attention, {count} item', 'Attention, {count} items', attention.length) : t('Attention')}>
-          {mini ? <Entry icon={Bell} label={t('Attention')} mini dot={attention.length ? 'warning' : undefined} /> : <>
+          {mini ? <Entry icon={Bell} label={tc('folded sidebar', 'Attention')} mini dot={attention.length ? 'warning' : undefined} /> : <>
             <Bell aria-hidden="true" className="h-[18px] w-[18px]" />
             {attention.length > 0 && <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-warning ring-2 ring-background touch:right-3 touch:top-3" />}
           </>}

@@ -224,8 +224,101 @@ final class ContactsSyncTests: XCTestCase {
         await sync.sync()
         let titles = Dictionary(try mine().map { ($0.givenName, $0.jobTitle) }, uniquingKeysWith: { a, _ in a })
         XCTAssertEqual(titles, ["Kim": "", "Lee": "Changed on the phone"])
+        XCTAssertEqual(try raw(ContactPhone.fetchKeys).filter { !ContactPhone.isMarked($0) && $0.jobTitle == "Changed on the phone" }.map(\.givenName), ["Kim"],
+                       "What they wrote stays, on a card of their own")
         XCTAssertFalse(server.log.contains { $0.hasPrefix("PUT /api/address-books/b-1/") })
         XCTAssertEqual(server.books[1].contacts["k-2"]?["job_title"] as? String, "Changed on the phone")
+    }
+
+    /// The person's own card merged into one of a book they may only read, in the Contacts app: UniHub cannot take their
+    /// values, so they stay in a card of their own, and UniHub's card is there again and follows the book.
+    func testACardOfAReadOnlyBookMergedWithThePersonsOwnKeepsTheirValues() async throws {
+        server.books = [FakeUniHub.Book(id: "b-1", name: "Team", permission: "read")]
+        server.add("k-1", given: "Kim", family: "Example", phone: "+15550102", book: "b-1")
+        server.add("k-2", given: "Lee", family: "Example", phone: "+15550103", book: "b-1")
+        _ = await sync.answer("enable")
+        func addOwn(_ name: String, _ number: String) throws {
+            let card = try XCTUnwrap(try mine().first { $0.givenName == name }).mutableCopy() as! CNMutableContact
+            card.phoneNumbers.append(CNLabeledValue(label: CNLabelHome, value: CNPhoneNumber(stringValue: number)))
+            card.emailAddresses = [CNLabeledValue(label: CNLabelHome, value: "\(name.lowercased()).own@example.com" as NSString)]
+            try save { $0.update(card) }
+        }
+        func numbers(_ cards: [CNContact]) -> [String: [String]] {
+            Dictionary(cards.map { ($0.givenName, $0.phoneNumbers.map(\.value.stringValue)) }, uniquingKeysWith: +)
+        }
+        func own() throws -> [CNContact] {
+            try raw(ContactPhone.fetchKeys).filter { !ContactPhone.isMarked($0) && $0.emailAddresses.contains { ($0.value as String).hasSuffix(".own@example.com") } }
+        }
+        try addOwn("Kim", "+15550199")
+        await sync.sync()
+        XCTAssertEqual(numbers(try own()), ["Kim": ["+15550102", "+15550199"]], "Nothing of theirs is removed")
+        XCTAssertEqual(numbers(try mine()), ["Kim": ["+15550102"], "Lee": ["+15550103"]])
+        XCTAssertEqual(try own().first?.phoneNumbers.count, 2)
+        XCTAssertTrue(Set(try inGroup()).isDisjoint(with: try own().map(\.identifier)))
+
+        // A later change in the book reaches UniHub's card, and nothing is made twice.
+        server.books[0].contacts["k-1"]?["job_title"] = "Engineer"
+        await sync.sync()
+        XCTAssertEqual(try mine().map(\.jobTitle).sorted(), ["", "Engineer"])
+        XCTAssertEqual([try own().count, try own().first?.phoneNumbers.count], [1, 2])
+
+        // Nothing says any more what UniHub wrote (a reinstall): what the book does not hold is the person's.
+        try addOwn("Lee", "+15550198")
+        try FileManager.default.removeItem(at: file)
+        _ = await sync.answer("enable")
+        XCTAssertEqual(numbers(try own()), ["Kim": ["+15550102", "+15550199"], "Lee": ["+15550103", "+15550198"]])
+        XCTAssertEqual(numbers(try mine()), ["Kim": ["+15550102"], "Lee": ["+15550103"]])
+        XCTAssertFalse(server.log.contains { !$0.hasPrefix("GET ") }, "Nothing goes to UniHub")
+    }
+
+    /// The address book may give a field back in its own way: that is no change of the person's.
+    func testAFullCardOfAReadOnlyBookStaysOneCard() async throws {
+        server.books = [FakeUniHub.Book(id: "b-1", name: "Team", permission: "read")]
+        server.add("k-1", given: "Kim ", family: "Exa\u{308}mple", phone: "+49 (0)30 / 123-45;ext=7", photo: "e1", book: "b-1")
+        server.photos["k-1"] = picture(.systemTeal)
+        func value(_ text: String, _ label: String, _ custom: String? = nil) -> [String: Any] {
+            ["id": "x" + text, "value": text, "label": label, "custom_label": custom ?? NSNull(), "preferred": false]
+        }
+        let fields: [String: Any] = [
+            "birthday": "--02-29", "anniversary": "--12-10",
+            "emails": [value("Kim@Example.com", ""), value("kim@example.com", "custom", "Club")],
+            "urls": [value("HTTPS://Example.com/", "blog"), value("example.com", "homepage")],
+            "impp": [value("Skype:Kim.One", "home"), value("matrix:u/kim:example.com", ""), value("just-a-name", "other"), value("XMPP:kim@example.com", "work")],
+            "related": [value("Lee  Example", "domestic_partner"), value("Ann", "custom", "Boss")],
+            "nicknames": [value("K", "initials"), value("Kimmy", "short_name")],
+            "addresses": [
+                ["id": "a", "label": "home", "preferred": true, "po_box": "PO 7", "extended": "Flat 2", "street": "Main St 1\r\n2nd floor", "locality": "Town", "region": "", "postal_code": "123", "country": ""] as [String: Any],
+                ["id": "b", "label": "", "preferred": false, "street": "Only street"] as [String: Any],
+            ],
+        ]
+        for (name, content) in fields { server.books[0].contacts["k-1"]?[name] = content }
+        _ = await sync.answer("enable")
+        let (card, all) = (try mine().map(\.identifier), try raw(ContactPhone.fetchKeys).count)
+        XCTAssertEqual(card.count, 1)
+        for _ in 0..<3 { await sync.sync() }
+        XCTAssertEqual([try mine().map(\.identifier) == card, try raw(ContactPhone.fetchKeys).count == all], [true, true])
+        try FileManager.default.removeItem(at: file)
+        _ = await sync.answer("enable")
+        await sync.sync()
+        XCTAssertEqual([try mine().map(\.identifier) == card, try raw(ContactPhone.fetchKeys).count == all], [true, true], "Also after a reinstall")
+    }
+
+    /// iCloud shows the cards of one iPhone on the person's other one.
+    func testAPictureAnotherIPhoneWroteIsNotThePersonsOwn() async throws {
+        server.books = [FakeUniHub.Book(id: "b-1", name: "Company", permission: "read")]
+        server.add("k-1", given: "Kim", family: "Example", phone: "+15550102", book: "b-1")
+        let otherFile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: otherFile) }
+        let box = access
+        let other = ContactsSync(origin: origin, server: server, scope: scope, store: store, file: otherFile, access: { box.status })
+        _ = await sync.answer("enable")
+        _ = await other.answer("enable")
+        let all = try raw(ContactPhone.fetchKeys).count
+        server.books[0].contacts["k-1"]?["photo"] = ["etag": "e1", "width": 8, "height": 8] as [String: Any]
+        server.photos["k-1"] = picture(.systemTeal)
+        await sync.sync()
+        await other.sync()
+        XCTAssertEqual([try mine().count, try raw(ContactPhone.fetchKeys).count], [1, all])
     }
 
     // MARK: Removal, from the phone only
@@ -395,10 +488,11 @@ final class ContactsSyncTests: XCTestCase {
         return ids
     }
 
-    /// Everything a test made: UniHub's cards, and cards with a synthetic address.
+    /// Everything a test made: UniHub's cards, and cards with a synthetic address or number.
     private func clean() throws {
-        let doomed = try raw([CNContactIdentifierKey, CNContactUrlAddressesKey, CNContactEmailAddressesKey] as [CNKeyDescriptor]).filter { contact in
+        let doomed = try raw([CNContactIdentifierKey, CNContactUrlAddressesKey, CNContactEmailAddressesKey, CNContactPhoneNumbersKey] as [CNKeyDescriptor]).filter { contact in
             ContactPhone.isMarked(contact) || contact.emailAddresses.contains { ($0.value as String).hasSuffix("@example.com") }
+                || contact.phoneNumbers.contains { $0.value.stringValue.hasPrefix("+155501") }
         }
         guard !doomed.isEmpty else { return }
         try save { request in doomed.forEach { request.delete($0.mutableCopy() as! CNMutableContact) } }
@@ -496,7 +590,7 @@ final class FakeUniHub: ContactsServer {
             guard let saved = write(sent, over: contacts[id]) else { return answer(["code": "VERSION_CONFLICT"], status: 409) }
             contacts[id] = saved
             return answer(["contact": saved])
-        case ("GET", "api/contacts/:id/photo"):
+        case ("GET", "api/contacts/:id/photo"), ("GET", "api/address-books/:book/contacts/:id/photo"):
             return photos[id].map { AppSession.Answer(status: 200, body: $0) } ?? answer([:], status: 404)
         case ("PUT", "api/contacts/:id/photo"):
             guard var contact = contacts[id], let body else { return answer([:], status: 404) }

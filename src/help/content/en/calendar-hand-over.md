@@ -45,7 +45,7 @@ The owner: Calendar › the calendar's settings › Owner › **Hand over…** �
 - The owner's list holds up to 20 people within their sharing reach. A group's manager needs the calendar shared with that group at **Can read** or more, and offers or hands it to a member of the groups they manage.
 - Accepting, or handing over at once, is one transaction. The calendar moves to the new owner's local account with its events, subtasks, attendees, bin items and settings.
 - The shares stay. The new owner's own share goes. The old owner gets **Can edit**, which the new owner may remove.
-- The events' reminders become the new owner's. The old owner keeps a copy as their own.
+- The events' reminders become the new owner's. The old owner keeps a copy as their own. On an event that is in the bin at that moment, they stay the old owner's only.
 - Notified: the recipient of an offer, and the old owner after an accept or a hand-over at once ("<calendar> now belongs to <name>"). A hand-over at once leaves a security-log entry.
 
 ### Limits

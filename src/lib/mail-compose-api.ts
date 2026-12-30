@@ -27,6 +27,8 @@ export interface DraftInput extends OutgoingMessage, ReplyThreading {
   /** Attachments of the stored draft that stay; the others are removed. */
   existing_attachment_ids?: string[];
   attachments?: AttachmentPayload;
+  /** The `draft_version` this save was written on: refused (DRAFT_CHANGED) when another window or device stored something else since. */
+  draft_version?: string;
 }
 
 // sendKey is the Idempotency-Key of the composed message: a repeat after a
@@ -54,11 +56,12 @@ type SavedDraft = { draft: Email; uploaded?: Array<{ client_id: string; id: stri
 /**
  * Creates the draft, or updates it when draftId names one. Returns the stored
  * draft and, for each uploaded file that had a client_id, the attachment it became.
+ * `key` names the draft a first save creates: the same save again finds it instead of making a second one.
  */
-export async function saveDraft(draftId: string | null, draft: DraftInput) {
+export async function saveDraft(draftId: string | null, draft: DraftInput, key?: string) {
   const saved = unwrap(draftId
     ? await api.put<SavedDraft>(`/mail/drafts/${draftId}`, draft)
-    : await api.post<SavedDraft>('/mail/drafts', draft));
+    : await api.post<SavedDraft>('/mail/drafts', draft, key ? keyed(key) : undefined));
   if (!saved?.draft) throw new Error(t('Failed to save draft'));
   return { draft: saved.draft, uploaded: saved.uploaded ?? [] };
 }

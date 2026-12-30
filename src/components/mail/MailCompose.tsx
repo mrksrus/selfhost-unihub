@@ -29,7 +29,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import type { MailAccount } from '@/lib/mail-api';
+import { contentRefused, type MailAccount } from '@/lib/mail-api';
 import type { AttachmentUpload, MailCompose } from '@/hooks/use-mail-compose';
 import { getActiveRecipientSearchTerm } from '@/components/mail/mail-page-model';
 import { joinRecipients, looksLikeAddress, recipientAddress, recipientChipLabel, splitRecipients } from '@/lib/recipient-chips';
@@ -1266,6 +1266,7 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
 
 /** Unsaved-changes prompt and draft deletion confirmation. */
 export function MailComposeDialogs({ compose }: { compose: MailCompose }) {
+  const awaited = compose.awaitsContentOf, awaitedRefused = awaited && contentRefused(awaited);
   return <>
     <AlertDialog open={compose.composeClosePromptOpen} onOpenChange={compose.setComposeClosePromptOpen}>
       <AlertDialogContent>
@@ -1304,12 +1305,12 @@ export function MailComposeDialogs({ compose }: { compose: MailCompose }) {
       </AlertDialogContent>
     </AlertDialog>
 
-    <AlertDialog open={compose.waitsForContent} onOpenChange={(open) => { if (!open) compose.stopWaiting(); }}>
+    <AlertDialog open={!!awaited} onOpenChange={(open) => { if (!open) compose.stopWaiting(); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('The text of this message is not here yet')}</AlertDialogTitle>
+          <AlertDialogTitle>{awaitedRefused ? t('The text of this message is not here') : t('The text of this message is not here yet')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t('UniHub does not have its text and files from the mail server yet. It goes on by itself once they are here. Without them your message quotes nothing and has no files.')}
+            {awaitedRefused ? <>{awaitedRefused} {t('Without them your message quotes nothing and has no files.')}</> : t('UniHub does not have its text and files from the mail server yet. It goes on by itself once they are here. Without them your message quotes nothing and has no files.')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

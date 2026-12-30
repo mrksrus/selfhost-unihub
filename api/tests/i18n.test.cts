@@ -23,6 +23,9 @@ test('a stored sentence finds its most specific German; a short pattern never re
   assert.equal(trMaybe('de', 'The backup did not run: INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.'),
     `Das Backup ist nicht gelaufen: ${tr('de', 'INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.')}`);
   assert.notEqual(tr('de', 'INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.'), 'INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.');
+  // Two reasons, a line each, are both read in German.
+  assert.equal(trMaybe('de', 'The backup did not run: INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.\nJWT_SECRET_FILE (/app/uploads/jwt) is inside the stored files, which backups copy; keep secret files outside /app/uploads.'),
+    `Das Backup ist nicht gelaufen: ${tr('de', 'INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.')}\nJWT_SECRET_FILE (/app/uploads/jwt) liegt in den gespeicherten Dateien, die Backups kopieren; bewahre geheime Dateien außerhalb von /app/uploads auf.`);
   assert.equal(trMaybe('de', 'Local Calendar is deactivated.'), 'Local Calendar ist deaktiviert.');
   // "{0} deleted {1}" and "{0} on {1}" are sentences of notifications, never matched against stored text.
   for (const theirs of ['Mailbox deleted by server', 'Error on line 5', 'NO [ALERT] quota: exceeded']) assert.equal(trMaybe('de', theirs), theirs);

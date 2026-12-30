@@ -252,6 +252,11 @@ test('shared calendars beyond the page: reminders, change notifications, revocat
     assert.equal(await restore(blair, await remove(alex, date)), date);
     assert.deepEqual([await remindersOf(alex, date), await remindersOf(blair, date)], [[minutes], [10]], 'one date alone');
   }
+  // The repeat is taken off: Alex's reminders for all dates stay with the one that stays, and so does their place in the schedule.
+  await call(blair, 'PUT', `/api/calendar/events/${one}`, { repeat: null });
+  assert.deepEqual([await dates(), await remindersOf(alex, one), await remindersOf(blair, one)], [[one, two, three], [40], [10]]);
+  await pass();
+  assert.deepEqual((await scheduled(one)).map(entry => entry[1]), [10, 40]);
   // In a group's calendar every reminder is someone's own.
   const shift = await from(blair, 'Shift', day, { calendar_id: rota.id });
   await call(alex, 'PUT', `/api/calendar/events/${shift.id}`, { reminders: [60] });

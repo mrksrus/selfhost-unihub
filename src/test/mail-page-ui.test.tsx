@@ -227,6 +227,19 @@ describe('MailPage UI regressions', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
     expect(screen.queryByText('Loading email…')).not.toBeInTheDocument();
   });
 
+  it('says that UniHub could not fetch a message instead of showing it empty, and a reply does not wait for it', async () => {
+    const refused: Email = { ...inboxEmail, id: 'email-3', subject: '(Loading message)', body_text: null, body_html: null, is_read: true, content_state: 'deferred', import_complete: 0 };
+    renderMailPageWithPeek([refused]);
+    const answer = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (endpoint: string, options?: unknown) => endpoint === '/mail/emails/email-3' ? { data: { email: refused } } : answer(endpoint, options as never));
+    fireEvent.click(await screen.findByText('(Loading message)'));
+    expect(await screen.findByText(/it is too large, or it cannot be read/)).toBeInTheDocument();
+    expect(screen.queryAllByText('(No content)').filter(element => !element.closest('li'))).toEqual([]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reply' })[0]);
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Open it in another mail program.');
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('goes on by itself');
+  });
+
   it('shows a message whose content is still downloading as loading, and in full once a mail change brings it', async () => {
     let downloaded = false;
     const queued: Email = { ...inboxEmail, id: 'email-3', subject: '(Loading message)', body_text: null, body_html: null, is_read: true, content_state: 'queued', import_complete: 0 };

@@ -48,7 +48,8 @@ export = defineRoutes({
       const shared = modules.get('contacts') ? await searchBooks(userId, q, perTypeLimit) : [];
 
       const [emails] = await queryModule('mail',
-        `SELECT id, subject, from_address, from_name, folder, received_at
+        `SELECT id, subject, from_address, from_name, folder, received_at,
+           (SELECT f.display_name FROM mail_folders f WHERE f.user_id = emails.user_id AND f.slug = emails.folder) AS folder_name
          FROM emails
          WHERE user_id = ?
            AND (
@@ -114,7 +115,11 @@ export = defineRoutes({
           id: `email:${email.id}`,
           type: 'mail',
           title: email.subject || tr(lang, '(No subject)'),
-          subtitle: `${email.from_name || email.from_address} • ${email.folder}`,
+          subtitle: `${email.from_name || email.from_address} • ${email.folder_name || email.folder}`,
+          // The page names a system folder by its role, in the reader's language.
+          sender: email.from_name || email.from_address,
+          folder: email.folder,
+          folder_name: email.folder_name || email.folder,
           href: `/mail?email=${encodeURIComponent(email.id)}`,
           entity_id: email.id,
           date: isoDate(email.received_at),

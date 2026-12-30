@@ -207,28 +207,28 @@
       "bytes": 135936
     },
     "calendar-account-calendars-wide-dark.png": {
-      "sha256": "7b184f99db4b38c99ef462e46bdbc662e9202e578cbf80785e546021df5d152f",
-      "bytes": 112163
+      "sha256": "46389a25aeb7472d5e87f0bb74a4211944d28131c235712df7ec7968ad1eda51",
+      "bytes": 112643
     },
     "calendar-account-calendars-wide-light.png": {
-      "sha256": "466945e1d6c118384c08c6dd95ab4bb625428ccf1dc34afe50410c916fb441b2",
-      "bytes": 114802
+      "sha256": "12f30911b5f27e0f50e52f78e9e5d26fe6529182378690792f243e66cc061d9a",
+      "bytes": 115260
     },
     "calendar-colour-wide-dark.png": {
-      "sha256": "3d7b09059c8373de864fd6e4f1c9f81a649c8d7e6ba6d51046f731abe6356335",
-      "bytes": 95349
+      "sha256": "ff7bcefa57a51bfac7f5b78364fecc6c238c958a58e66ba28e92bf9a92cba424",
+      "bytes": 95888
     },
     "calendar-colour-wide-light.png": {
-      "sha256": "d66ac65d4e0a165fce89b1453bee0f46bb8f6756e68a25391180cd91648a3c15",
-      "bytes": 97235
+      "sha256": "551df279a4850d659b8b2cd6ba4a88cd540d4a67c5c4aaf8dd1d4d4dad028063",
+      "bytes": 97672
     },
     "calendar-hand-over-wide-dark.png": {
-      "sha256": "a66cf0adf88b617fa2b68435d0be28494d400c6478513728897e85f1d6cfce74",
-      "bytes": 94047
+      "sha256": "e3dde0e783498bd3bb25d967abdbfee361607b8a8b5f1fdecbb040033b16d1b7",
+      "bytes": 93963
     },
     "calendar-hand-over-wide-light.png": {
-      "sha256": "8ad0649ddabf965ec1d7e04acc709ba8ac827b2b2b21265175b6e31fd532a523",
-      "bytes": 95569
+      "sha256": "59c8ef571c6389d0a625269e583e27eabf55225aea75f06aa14e10eea94dcf2a",
+      "bytes": 95508
     },
     "calendar-offer-wide-dark.png": {
       "sha256": "53cbb037ea9d04e6abf3ae379999b5d30d86d26f61b7998544649063d84f7bc4",
@@ -239,20 +239,20 @@
       "bytes": 110919
     },
     "calendar-share-wide-dark.png": {
-      "sha256": "9478caab194ad33d695922fe33312b4c3b4356e3701a788f64568ecc6b51dbe9",
-      "bytes": 142356
+      "sha256": "adb35c141f4420d2282d21b84c3a15c66ba8ee134d5951244dce9f8021804871",
+      "bytes": 142251
     },
     "calendar-share-wide-light.png": {
-      "sha256": "31d323149cd481747cabcc54f6f01a9304bd68dfe82d4907e3b624b48c166c1d",
-      "bytes": 142876
+      "sha256": "1d7fcd3cd6304ac0a2d2e8584ef44da6ba206957efcafc2f42c739b0ab9ce7b6",
+      "bytes": 142799
     },
     "calendar-shared-wide-dark.png": {
-      "sha256": "629a3b812dba05af3619d3f2b41fcbc53c12e72d2ee42d4eefcaa069cc0b706b",
-      "bytes": 103291
+      "sha256": "135d584b328e04422991a2e0d0ee852defc74821d394cf27faf91111e529bec6",
+      "bytes": 103379
     },
     "calendar-shared-wide-light.png": {
-      "sha256": "c90e7710471ef40276e4c8c25468561745d65d2afbf9cc6405c5e71adc7a3493",
-      "bytes": 104412
+      "sha256": "689df10caa94a2e036a6d0b6c3fb3ff04209000821869adfbf6e7f25aab7e4df",
+      "bytes": 104417
     },
     "calendar-strips-low-dark.png": {
       "sha256": "3578b83a757b823bf7701b05aaf3d173296d8987306fe086aefbce88f31352dc",
@@ -263,12 +263,12 @@
       "bytes": 73571
     },
     "calendar-strips-wide-dark.png": {
-      "sha256": "caae11657050bee862dd8f9804979c9e2aed53958268ee959315cb52cb09eeab",
-      "bytes": 124329
+      "sha256": "364b57d65911b18114e45779ed90223c17c32a0d833b87930a7bd988340377e2",
+      "bytes": 125014
     },
     "calendar-strips-wide-light.png": {
-      "sha256": "810a106857fc0e20c6b5e9a22b9d239087e1099deacf5651e41e0dc35ba7fd45",
-      "bytes": 124984
+      "sha256": "d4bcc19bc7287824969e30c61760b45043b0fd207322f5f682d633a96526a504",
+      "bytes": 125636
     },
     "calendar-updating-phone-dark.png": {
       "sha256": "30525708318fb37c6cfc8b9828767cf75d8a555a972d3758a358b72bfd032c32",
@@ -287,20 +287,20 @@
       "bytes": 83257
     },
     "calendar-week-wide-dark.png": {
-      "sha256": "edcf6220ed73fe20e59aff2ea96bce49be4294c1b32bc9252f2a840498e615eb",
-      "bytes": 139830
+      "sha256": "4db994a2bac22b8aed72989b6a129ae39553f866a4f1f744e8ab3d32536448eb",
+      "bytes": 140488
     },
     "calendar-week-wide-light.png": {
-      "sha256": "53e477c400a944d14ae8f3b0a26b90a5f48f731ac2c28a94e6c5ddb30b5539d8",
-      "bytes": 141605
+      "sha256": "479bb6f50700b3d1846e4b218fcc87e73d9bc50c8e8e241c6eea8a0455d81bf5",
+      "bytes": 142274
     },
     "calendar-work-week-wide-dark.png": {
-      "sha256": "a927a72392ec36350c8bd7c966d779b4e1c023c45b9b3a6bad87fbfc301503f3",
-      "bytes": 135473
+      "sha256": "7592316459e455fb395907499be416a1b05e59b53af2d473eb580f1b8ef09a72",
+      "bytes": 136177
     },
     "calendar-work-week-wide-light.png": {
-      "sha256": "8b7be3677be7ca9f7403b4bc19a804da1b7f42126b8ad877f1bc5b176a5bac5d",
-      "bytes": 137210
+      "sha256": "5b9e96ca8454bc6dfb1ec487fcaa3cb4dc47412b77d5d566be434cf200cf1159",
+      "bytes": 137864
     },
     "call-active-phone-dark.png": {
       "sha256": "6d0d36bb50357913fa3a8382fdbff75b883f5ec1053de05f4a8ba210f1be1434",
@@ -1239,20 +1239,20 @@
       "bytes": 179271
     },
     "settings-export-phone-dark.png": {
-      "sha256": "2fe05bb304dc814336d3037c2e8e5a559910bf0d0fd262c689eb34137bc734a4",
-      "bytes": 74292
+      "sha256": "50b26291f41f4ce5f8fcf90c729b8b21fcd8cd06084708777cf6eeaa0b5a6a36",
+      "bytes": 74412
     },
     "settings-export-phone-light.png": {
-      "sha256": "0c7729cdb60d7d7a05f951db6612e381ca63ce675544c1a5bfd24b6d750584cb",
-      "bytes": 75788
+      "sha256": "28623124f76b241e9a6e5fd1851f349a8f11f4f5eda1eabaa69a63de820df963",
+      "bytes": 75978
     },
     "settings-export-wide-dark.png": {
-      "sha256": "a908939b7555300f909ec6225395a962673d9596c1cf19fac0792989b536d3e7",
-      "bytes": 182159
+      "sha256": "38f9f446c69cc59bd332f8cb0a0930748e2371f2210b911fcd7dc42e40bc74ce",
+      "bytes": 182161
     },
     "settings-export-wide-light.png": {
-      "sha256": "b7614fde9b6b69132ef343ccb67b4b7bc6ce9af741e0b29ba8f72fb7f4101a65",
-      "bytes": 184017
+      "sha256": "f82d797777ec6d0d32f79b7f150d88fe8b059eb3e1e321a0004cb5dffac2ebd8",
+      "bytes": 184013
     },
     "settings-list-phone-dark.png": {
       "sha256": "50aa5cc71b3e7566b1226c78da765062bb4817338434cc64395a75b6139d2791",
@@ -7516,6 +7516,64 @@
         "chat-recorder-phone-light.png",
         "chat-recorder-wide-dark.png",
         "chat-recorder-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-29T16:50:06.531Z",
+      "reason": "0.50.4 #559: the sync line of a calendar account wraps in the sidebar instead of being cut, before 'from a mail account' (16 wide Calendar pictures); an export's title wraps on a phone instead of being cut, and the line under it is drawn part by part so that it breaks between them (4 pictures, the wide ones by fractions of a pixel). Recorded by the builder of part A, looked at one by one.",
+      "source": {
+        "commit": "593694b42d75b6bb70f6bb09c417d10f1e7322ff",
+        "branch": "fix/0.50.4-screens",
+        "dirty": false,
+        "digest": "8b0661cb357e6bfddb6c052b8c9b6cdd7c0b271c484fba99c91b52be612b30d9"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "calendar-account-calendars-wide-dark.png",
+        "calendar-account-calendars-wide-light.png",
+        "calendar-colour-wide-dark.png",
+        "calendar-colour-wide-light.png",
+        "calendar-hand-over-wide-dark.png",
+        "calendar-hand-over-wide-light.png",
+        "calendar-share-wide-dark.png",
+        "calendar-share-wide-light.png",
+        "calendar-shared-wide-dark.png",
+        "calendar-shared-wide-light.png",
+        "calendar-strips-wide-dark.png",
+        "calendar-strips-wide-light.png",
+        "calendar-week-wide-dark.png",
+        "calendar-week-wide-light.png",
+        "calendar-work-week-wide-dark.png",
+        "calendar-work-week-wide-light.png",
+        "settings-export-phone-dark.png",
+        "settings-export-phone-light.png",
+        "settings-export-wide-dark.png",
+        "settings-export-wide-light.png"
       ],
       "removed": []
     }

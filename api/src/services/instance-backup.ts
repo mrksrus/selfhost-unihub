@@ -134,7 +134,7 @@ const PROBLEMS: Record<DestinationProblem, string> = {
 
 /** The key and the folder a run writes with, or why it cannot run. */
 function runSettings(settings = config): { ok: true; settings: InstanceBackupConfig & { key: Buffer } } | { ok: false; reason: string } {
-  if (settings.errors.length) return { ok: false, reason: String(msg`The instance backup is off: ${settings.errors.join(' ')}`) };
+  if (settings.errors.length) return { ok: false, reason: String(msg`The instance backup is off: ${settings.errors.join('\n')}`) };
   const { problem } = destinationState(settings);
   if (problem) return { ok: false, reason: PROBLEMS[problem] };
   const key = instanceKey();
@@ -443,7 +443,7 @@ async function execute(row: RunRow, settings: InstanceBackupConfig & { key: Buff
     const reserve = await checkDestination(settings, syncedMail, controller.signal);
     // The setup checks of the start, again: secret files can have moved since.
     const refused = instanceBackupSetupErrors(settings);
-    if (refused.length) throw new InstanceBackupError(String(msg`The backup did not run: ${refused.join(' ')}`));
+    if (refused.length) throw new InstanceBackupError(String(msg`The backup did not run: ${refused.join('\n')}`));
     const secrets = sampleSecretsAtStart();
     const { bytes, sha256, manifest } = await writeBackup(partialPath, row, { ...settings, reserve }, controller.signal, hooks, syncedMail);
     // Counted only once the whole file reads back with the key.
