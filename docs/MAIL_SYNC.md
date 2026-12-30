@@ -759,11 +759,11 @@ For each selected folder:
    `mailparser`. HTML without a text alternative also becomes the plain text
    that search, previews and quotes use, up to 2 Mi characters of HTML in a
    message; above that there is none (the conversion blocks the API process).
-   `mailparser` makes this text, except for HTML over 128 Ki characters that
-   shows one word of more than 4,000 characters, such as a table written
-   without a space (the HTML parts of one message count together): joining such a word takes it time that grows with the
-   square of the size, so there one pass drops the tags and decodes the
-   entities, and the text has no link addresses. If an incomplete message is
+   `mailparser` makes this text for HTML of up to 128 Ki characters (the HTML
+   parts of one message count together). Larger HTML gets it in one pass that
+   drops the tags and decodes the entities: blocks and quotations keep lines of
+   their own and table cells stay apart, but the text has no link addresses,
+   list signs or picture descriptions. If an incomplete message is
    absent from the provider, its guarded local `.eml` archive can supply the
    content for repair. A whole message signed with S/MIME is checked here and stores the
    verified content with its signature state; a failed check never fails the

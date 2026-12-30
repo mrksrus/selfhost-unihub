@@ -11,8 +11,8 @@ function firstPart(html: string) {
   return tag > cut.lastIndexOf('>') ? cut.slice(0, tag) : cut;
 }
 
-/** Style and script elements out, of the first MAX_HTML_CHARS; an unfinished one hides the rest, as in a browser. */
-const withoutStyles = (html: string) => firstPart(html).replace(/<(style|script)(?=[\s/>])[\s\S]*?(?:<\/\1(?=[\s/>])[^>]*(?:>|$)|$)/gi, ' ');
+/** What a page does not show (comments, title, style and script elements) out, of the first MAX_HTML_CHARS; an unfinished one hides the rest, as in a browser. */
+const withoutStyles = (html: string) => firstPart(html).replace(/<!--(?:-?>|[\s\S]*?(?:--!?>|$))|<(style|script|title)(?=[\s/>])[\s\S]*?(?:<\/\1(?=[\s/>])[^>]*(?:>|$)|$)/gi, ' ');
 
 /** Every tag becomes a space; a "<" that no ">" follows is text. */
 function withoutTags(html: string) {
@@ -33,10 +33,7 @@ const cellBars = (text: string) => text.replace(/[ \t\u00a0\uE000]+/g, (gap, at:
 const usualEntities = (text: string) => text.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
 /** The text a person sees in HTML; blocks and line breaks end a line. `entities` decodes what is left once the tags are gone. */
-const textOf = (html: unknown, entities = usualEntities) => cellBars(entities(withoutTags(markCells(withoutStyles(String(html ?? ''))).replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d)>|(?=<tr[\s>])/gi, '\n')))
+const textOf = (html: unknown, entities = usualEntities) => cellBars(entities(withoutTags(markCells(withoutStyles(String(html ?? ''))).replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d|blockquote)>|(?=<(?:tr|blockquote)[\s>])/gi, '\n')))
   .replace(/[ \t\u00a0]+/g, ' ')).replace(/(?<!\s)\s*\n\s*/g, '\n').trim();
 
-/** Whether the HTML shows one word of thousands of characters, tags inside it or not. */
-const hasLongWord = (html: string) => withoutStyles(html).replace(/<[^>]*(>|$)/g, '').split(/[ \t\r\n\f]+/).some(word => word.length > 4000);
-
-export { MAX_HTML_CHARS, withoutStyles, withoutTags, markCells, cellBars, textOf, hasLongWord };
+export { MAX_HTML_CHARS, withoutStyles, withoutTags, markCells, cellBars, textOf };

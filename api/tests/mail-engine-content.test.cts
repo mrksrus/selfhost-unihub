@@ -55,13 +55,13 @@ test('an oversized HTML-only message keeps its HTML but is not converted to text
     'MIME-Version: 1.0', 'Content-Type: text/html; charset=utf-8', '', html].join('\r\n'));
   const small = await parseMessage(message('<p>Quarterly <b>notes</b></p>'));
   assert.match(String(small.text), /Quarterly notes/);
-  // A long letter reads as a short one does: its special characters, its link addresses, and a text part beside it.
-  const letter = '<p>Gr&uuml;&szlig;e aus <a href="https://example.test/offer">K&ouml;ln</a></p>'.repeat(3000);
-  assert.match(String((await parseMessage(message(letter))).text), /^Grüße aus Köln \[https:\/\/example\.test\/offer\]\n\nGrüße aus Köln/);
+  // Up to 128 Ki characters the text names link addresses; a longer letter keeps its words, its special characters and a text part beside it.
+  const line = '<p>Gr&uuml;&szlig;e aus <a href="https://example.test/offer">K&ouml;ln</a></p>', letter = `<title>Letter</title><!-- <p>note</p> -->${line.repeat(3000)}`;
+  assert.match(String((await parseMessage(message(line.repeat(1000)))).text), /^Grüße aus Köln \[https:\/\/example\.test\/offer\]\n\nGrüße aus Köln/);
+  assert.match(String((await parseMessage(message(letter))).text), /^Grüße aus Köln\nGrüße aus Köln\n/);
   const listed = await parseMessage(Buffer.from(['MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=part', '', '--part',
     'Content-Type: text/html; charset=utf-8', '', letter, '--part', 'Content-Type: text/plain', '', 'List footer', '--part--', ''].join('\r\n')));
-  assert.match(String(listed.text), /^Grüße aus Köln \[[\s\S]*\nList footer$/);
-  // A table written without a space is one word to mailparser, which reads it slowly: its text is made in one pass.
+  assert.match(String(listed.text), /^Grüße aus Köln\n[\s\S]*\nList footer$/);
   const table = await parseMessage(message(`<table>${'<tr><td>12,50&nbsp;&euro;</td><td>M&uuml;ller</td></tr>'.repeat(4000)}</table>`));
   assert.match(String(table.text), /^12,50 € \| Müller\n12,50 € \| Müller[\s\S]*\n12,50 € \| Müller$/);
   // Cells side by side never read as one number, whatever stands around them.
@@ -75,10 +75,11 @@ test('an oversized HTML-only message keeps its HTML but is not converted to text
   assert.ok(Date.now() - started < 5000, 'a bounded parse');
   assert.equal(parsed.text || '', '');
   assert.equal(String(parsed.html).length, big.length);
-  // A large table of cells without text, however they are written, is read as quickly.
-  for (const [empty, size] of [['<td>', 1024 * 1024], ['<td title="> ">', MAX_HTML_TO_TEXT_CHARS - 1024]] as const) {
+  // Large HTML of any shape is read as quickly.
+  for (const [empty, size] of [['<td>', 1024 * 1024], ['<td title="> ">', MAX_HTML_TO_TEXT_CHARS - 1024], ['<<img>', MAX_HTML_TO_TEXT_CHARS - 1024]] as const) {
     const begun = Date.now();
-    assert.equal((await parseMessage(message(`<table><tr>${empty.repeat(size / empty.length)}`))).text || '', '');
+    // What is left of an attribute that holds a ">" is no word.
+    assert.doesNotMatch((await parseMessage(message(`<table><tr>${empty.repeat(size / empty.length)}`))).text || '', /\w/);
     assert.ok(Date.now() - begun < 5000, 'a bounded parse');
   }
 });

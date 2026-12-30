@@ -8,7 +8,7 @@ import type { ProtocolConnection } from '../../types/imap-protocol';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { cellBars, hasLongWord, markCells, textOf } from '../html-text';
+import { cellBars, markCells, textOf } from '../html-text';
 import { rawRoot } from '../mail-storage';
 
 interface RawArchiveRow {
@@ -50,7 +50,7 @@ const BODY_DEADLINE_CODES = new Set(['MAIL_BODY_TIMEOUT', 'MAIL_IMAP_TIMEOUT']);
 // plain text that search and previews read: the conversion runs synchronously
 // on the process that serves every request, and a message may be 50 MiB.
 const MAX_HTML_TO_TEXT_CHARS = 2 * 1024 * 1024;
-// Up to here mailparser's worst case, a word joined from many pieces, stays under a second; its time grows with the square of the size.
+// Up to here mailparser makes the text, with link addresses and list signs. Its time can grow with the square of the size, so larger HTML gets its text in one pass.
 const MAX_PARSER_TEXT_CHARS = 128 * 1024;
 
 // All pictures written into one message's HTML together, as base64 text.
@@ -81,24 +81,20 @@ function withOwnPictures(html: string, attachments: readonly Attachment[]) {
 
 async function parseMessage(raw: Buffer) {
   const { simpleParser } = require('mailparser') as typeof import('mailparser');
-  const parse = (message: Buffer, limit = MAX_HTML_TO_TEXT_CHARS, skipHtmlToText = false) => simpleParser(message, { maxHtmlLengthToParse: limit, keepCidLinks: true, skipHtmlToText });
-  // mailparser judges each HTML part alone, so the parts of a message share the amount. Every one of them names its type.
-  const parts = raw.toString('latin1').match(/text\/html/gi)?.length || 1;
-  // A message that is only HTML gets its text below, where its table cells are kept apart: mailparser joins them.
-  const onlyHtml = /^content-type:\s*text\/html\b/im.test(raw.subarray(0, (raw.indexOf('\r\n\r\n') + 1 || raw.indexOf('\n\n') + 1)).toString('latin1'));
-  let parsed = await parse(raw, MAX_PARSER_TEXT_CHARS / parts, onlyHtml);
+  const parse = (message: Buffer, limit: number) => simpleParser(message, { maxHtmlLengthToParse: limit, keepCidLinks: true });
+  // Nothing is converted at first: the error then says that the text lacks an HTML part, and the size of all parts together is known.
+  let parsed = await parse(raw, 0);
   if (!parsed.html) return parsed;
-  // mailparser makes text of HTML only when that is the whole message, not beside a file or a picture.
-  const noText = !parsed.text?.trim() && !parsed.textConversionError;
+  // mailparser makes text of HTML only when that is the whole message or beside a text part, not beside a file or a picture.
+  const noText = !parsed.text?.trim();
   if ((noText || parsed.textConversionError) && parsed.html.length <= MAX_HTML_TO_TEXT_CHARS) {
-    // Larger HTML gets mailparser's text too, unless it has such a word: then the tags are dropped in one pass.
-    if (parsed.html.length > MAX_PARSER_TEXT_CHARS && hasLongWord(parsed.html)) parsed.text = textOf(parsed.html, (require('he') as { decode(text: string): string }).decode);
-    // The HTML alone goes through it again, without the addresses of its own pictures.
+    if (parsed.html.length > MAX_PARSER_TEXT_CHARS) parsed.text = textOf(parsed.html, (require('he') as { decode(text: string): string }).decode);
+    // The HTML alone goes through it again, without the addresses of its own pictures and with its table cells kept apart.
     else if (noText) {
       const html = markCells(parsed.html.replace(/\bcid:[^'"\s>]*/gi, '')).replace(/<tr(?=[\s>])/gi, '<br>$&');
-      parsed.text = cellBars((await parse(Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${html}`), 2 * MAX_HTML_TO_TEXT_CHARS)).text ?? '').replace(/\n{3,}/g, '\n\n').trim();
+      parsed.text = cellBars((await parse(Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${html}`), 2 * MAX_PARSER_TEXT_CHARS)).text ?? '').replace(/\n{3,}/g, '\n\n').trim();
     }
-    else parsed = await parse(raw);
+    else parsed = await parse(raw, MAX_PARSER_TEXT_CHARS);
   }
   parsed.html = withOwnPictures(parsed.html || '', parsed.attachments);
   return parsed;
