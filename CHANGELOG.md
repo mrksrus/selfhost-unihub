@@ -16,6 +16,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - The offline banner says that most changes need a connection. **Try again**
   stays in the open folder and says when there is still no connection, and
   starring a message offline says why nothing happened.
+- **Sort now** for sender rules moves the messages of a Sync account again,
+  also into a folder made in the last weeks.
 
 ## 0.50.4 Screens and apps, fixes
 
