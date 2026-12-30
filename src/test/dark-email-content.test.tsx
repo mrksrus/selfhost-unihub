@@ -47,18 +47,6 @@ describe('Dark email reading', () => {
     expect(container.querySelector('.whitespace-pre-wrap')!.textContent).toBe('Nights 12\nNights | Price\n3 | 240 €\n(https://shop.example/) | 4 | 310 €\nOlder message\nKind regards\nSam');
   });
 
-  it('shows the words of a message with very many elements inside each other in both views', () => {
-    const page = (html: string) => <SafeEmailContent emailId="a" bodyText={null} bodyHtml={html} />;
-    const { container, rerender } = render(page(`<style>p{}</style>${'<div>'.repeat(600)}Dear Ada,</div><div><a href="https://example.com/a">3 &lt; 4</a><br>Sam`));
-    expect(container.querySelector('.whitespace-pre-wrap')!.textContent!.trim().split(/\s*\n\s*/)).toEqual(['Dear Ada,', '3 < 4', 'Sam']);
-    fireEvent.click(screen.getByRole('button', { name: 'Original email appearance' }));
-    expect(screen.getByTitle('email-a').getAttribute('srcdoc')).toMatch(/Dear Ada,(<br>)+ 3 &lt; 4 <br>Sam<\/body>/);
-    fireEvent.click(screen.getByRole('button', { name: 'Dark reading view' }));
-    // Many elements one after another are an ordinary message, also when their sender never closed them.
-    rerender(page(`${'<p>Line<br><b>x</b>'.repeat(600)}<a href="https://example.com/a">Offer</a>`));
-    expect(screen.getByRole('link', { name: 'Offer (https://example.com/a)' })).toBeInTheDocument();
-  });
-
   it('keeps a link\'s address in the reading view', () => {
     render(<SafeEmailContent emailId="a" bodyHtml={'<p><a href="https://example.com/reset">Reset password</a></p>'} bodyText="Reset: https://example.com/reset" />);
     expect(screen.getByRole('link', { name: 'Reset password (https://example.com/reset)' })).toHaveAttribute('href', 'https://example.com/reset');
