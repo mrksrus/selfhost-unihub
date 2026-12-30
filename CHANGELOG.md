@@ -22,6 +22,11 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   UniHub makes it there. If the server refuses, the notice names the missing
   folder and the account. **Move** offers a Sync account's messages only
   folders that its server has.
+- The reading view of a message keeps the cells of a table apart: "3 | 240 €"
+  instead of "3240 €", and a quotation ends its line. The same goes for the
+  text of an HTML message in the list, the search, notifications, AI access, a
+  quoted reply and the plain-text part of a sent message. Messages UniHub has
+  already loaded keep their stored text for the list and the search.
 
 ## 0.50.4 Screens and apps, fixes
 

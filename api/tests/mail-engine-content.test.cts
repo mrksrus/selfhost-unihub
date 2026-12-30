@@ -63,7 +63,11 @@ test('an oversized HTML-only message keeps its HTML but is not converted to text
   assert.match(String(listed.text), /^Grüße aus Köln \[[\s\S]*\nList footer$/);
   // A table written without a space is one word to mailparser, which reads it slowly: its text is made in one pass.
   const table = await parseMessage(message(`<table>${'<tr><td>12,50&nbsp;&euro;</td><td>M&uuml;ller</td></tr>'.repeat(4000)}</table>`));
-  assert.match(String(table.text), /^12,50 € Müller\n12,50 € Müller[\s\S]*\n12,50 € Müller$/);
+  assert.match(String(table.text), /^12,50 € \| Müller\n12,50 € \| Müller[\s\S]*\n12,50 € \| Müller$/);
+  // Cells side by side never read as one number, whatever stands around them.
+  for (const html of ['Nights <table><tr><td>3</td><td>240 €</td></tr><tr><td>4</td><td>310 €</td></tr></table>',
+    'Nights <table><tr>\n<td><p class="x">3</p></td>\n<td>&nbsp;</td><td><p>240 €</p></td></tr><tr><td>4<td>310 €</table>'])
+    assert.match(String((await parseMessage(message(html))).text), /^Nights\s+3 \| 240 €\n4 \| 310 €$/);
   const cell = '<td><a href="https://example.test/x">cell</a></td>';
   const big = `<table><tr>${cell.repeat(Math.ceil((MAX_HTML_TO_TEXT_CHARS + 1024 * 1024) / cell.length))}</tr></table>`;
   const started = Date.now();

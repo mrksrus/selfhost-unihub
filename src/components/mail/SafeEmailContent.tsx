@@ -3,6 +3,7 @@ import { useTheme } from 'next-themes';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { emailSrcDoc, messageLink, prepareEmailHtml, remoteImageAddress } from '@/lib/email-privacy';
+import { lineBreaks, parseForText, separateBlocks } from '@/lib/html-text';
 import { parseMailto } from '@/lib/mailto';
 import { fetchRemoteImageTicket, mailQueryKeys } from '@/lib/mail-api';
 import type { MailRemoteImages, ReadingFormat } from '@/lib/settings-api';
@@ -44,13 +45,9 @@ function opensOriginal(format: ReadingFormat, dark: boolean, bodyHtml: string) {
 }
 
 interface TextPart { text: string; href?: string; anchor: Element | null }
-/** The reading view: a message's text, its links the only thing kept of its HTML. Parsing inside a template loads nothing. */
+/** The reading view: a message's text, its links the only thing kept of its HTML. */
 function readableParts(html: string, composeLink: SafeEmailContentProps['composeLink']) {
-  const template = document.createElement('template');
-  template.innerHTML = html;
-  const content = template.content;
-  content.querySelectorAll('script, style, noscript, template').forEach(node => node.remove());
-  content.querySelectorAll('br').forEach(node => node.replaceWith('\n'));
+  const content = parseForText(html);
   const links = new Map<Element, string>();
   content.querySelectorAll('a[href]').forEach(node => {
     const link = node.getAttribute('href')!.trim(), href = messageLink(link, composeLink);
@@ -60,7 +57,8 @@ function readableParts(html: string, composeLink: SafeEmailContentProps['compose
     const address = parseMailto(link)?.to.join(', ') ?? link.replace(/^tel:/i, '');
     if (address && !node.textContent?.includes(address)) node.append(` (${address})`);
   });
-  content.querySelectorAll('p, div, tr, li, h1, h2, h3').forEach(node => node.append('\n'));
+  separateBlocks(content);
+  content.querySelectorAll('br').forEach(node => node.replaceWith('\n'));
   const parts: TextPart[] = [];
   const texts = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
   while (texts.nextNode()) {
@@ -68,6 +66,8 @@ function readableParts(html: string, composeLink: SafeEmailContentProps['compose
     if (last?.anchor === anchor) last.text += text;
     else parts.push({ text, anchor, href: anchor ? links.get(anchor) : undefined });
   }
+  const breaks = lineBreaks();
+  for (const part of parts) part.text = breaks(part.text);
   while (parts.length && !parts[0].text.trim()) parts.shift();
   while (parts.length && !parts.at(-1)!.text.trim()) parts.pop();
   if (parts.length) {

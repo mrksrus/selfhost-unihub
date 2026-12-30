@@ -8,7 +8,7 @@ import type { ProtocolConnection } from '../../types/imap-protocol';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { hasLongWord, textOf } from '../html-text';
+import { cellBars, hasLongWord, markCells, textOf } from '../html-text';
 import { rawRoot } from '../mail-storage';
 
 interface RawArchiveRow {
@@ -81,10 +81,12 @@ function withOwnPictures(html: string, attachments: readonly Attachment[]) {
 
 async function parseMessage(raw: Buffer) {
   const { simpleParser } = require('mailparser') as typeof import('mailparser');
-  const parse = (message: Buffer, limit = MAX_HTML_TO_TEXT_CHARS) => simpleParser(message, { maxHtmlLengthToParse: limit, keepCidLinks: true });
+  const parse = (message: Buffer, limit = MAX_HTML_TO_TEXT_CHARS, skipHtmlToText = false) => simpleParser(message, { maxHtmlLengthToParse: limit, keepCidLinks: true, skipHtmlToText });
   // mailparser judges each HTML part alone, so the parts of a message share the amount. Every one of them names its type.
   const parts = raw.toString('latin1').match(/text\/html/gi)?.length || 1;
-  let parsed = await parse(raw, MAX_PARSER_TEXT_CHARS / parts);
+  // A message that is only HTML gets its text below, where its table cells are kept apart: mailparser joins them.
+  const onlyHtml = /^content-type:\s*text\/html\b/im.test(raw.subarray(0, (raw.indexOf('\r\n\r\n') + 1 || raw.indexOf('\n\n') + 1)).toString('latin1'));
+  let parsed = await parse(raw, MAX_PARSER_TEXT_CHARS / parts, onlyHtml);
   if (!parsed.html) return parsed;
   // mailparser makes text of HTML only when that is the whole message, not beside a file or a picture.
   const noText = !parsed.text?.trim() && !parsed.textConversionError;
@@ -92,7 +94,10 @@ async function parseMessage(raw: Buffer) {
     // Larger HTML gets mailparser's text too, unless it has such a word: then the tags are dropped in one pass.
     if (parsed.html.length > MAX_PARSER_TEXT_CHARS && hasLongWord(parsed.html)) parsed.text = textOf(parsed.html, (require('he') as { decode(text: string): string }).decode);
     // The HTML alone goes through it again, without the addresses of its own pictures.
-    else if (noText) parsed.text = (await parse(Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${parsed.html.replace(/\bcid:[^'"\s>]*/gi, '')}`))).text;
+    else if (noText) {
+      const html = markCells(parsed.html.replace(/\bcid:[^'"\s>]*/gi, '')).replace(/<tr(?=[\s>])/gi, '<br>$&');
+      parsed.text = cellBars((await parse(Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${html}`))).text ?? '').replace(/\n{3,}/g, '\n\n').trim();
+    }
     else parsed = await parse(raw);
   }
   parsed.html = withOwnPictures(parsed.html || '', parsed.attachments);
