@@ -6,7 +6,9 @@ import { endSharedSession } from '@/lib/share';
 import { SessionScopeContext, type SessionScope } from '@/lib/session-scope';
 import { OPEN_PHASE, StartPhaseContext, watchStart } from '@/lib/start-phase';
 import { seedModules } from '@/hooks/use-modules';
-import { deleteOwnOfflineCopy } from '@/lib/offline';
+import { deleteOwnOfflineCopy, isOfflineMode } from '@/lib/offline';
+import { onAppEvent } from '@/lib/app-events';
+import { isOnline } from '@/lib/platform';
 import { keptModule } from '@/lib/kept-view';
 import { policiesQueryKey, resolvePolicies } from '@/lib/policies-api';
 import { DEFAULT_USER_SETTINGS, defaultsResolved, userSettingsQueryKey } from '@/lib/settings-api';
@@ -36,12 +38,22 @@ function seed(client: QueryClient, start: StartResponse) {
 export function SessionQueryProvider({ children, liveUpdates = false, privateSession = false, start = null }: { children: ReactNode; liveUpdates?: boolean; privateSession?: boolean; start?: StartResponse | null }) {
   const [client] = useState(() => {
     // Offline mode is read-only: a change fails at once with that reason (lib/api.ts). The default would hold it and run it when the connection returns.
-    const created = new QueryClient({ defaultOptions: { mutations: { networkMode: 'always' } } });
+    const created = new QueryClient({ defaultOptions: {
+      mutations: { networkMode: 'always' },
+      queries: { retry: failures => isOnline() && !isOfflineMode() && failures < 3 },
+    } });
     // A first-screen list (the kept view's) stays for the whole session, so a return shows it at once; the rest goes 5 minutes after its page.
     const defaults = created.defaultQueryOptions.bind(created);
     created.defaultQueryOptions = (options => {
       const resolved = defaults(options);
-      return resolved.gcTime === undefined && keptModule(resolved.queryKey) ? { ...resolved, gcTime: Infinity } : resolved;
+      if (resolved.gcTime === undefined && keptModule(resolved.queryKey)) resolved.gcTime = Infinity;
+      // Without a connection a list with nothing to show asks all the same: lib/api.ts answers from the offline copy or says why it
+      // cannot. The default would hold the request, and the page would look empty. A list already shown waits for the connection.
+      if (resolved.networkMode === undefined && created.getQueryCache().get(resolved.queryHash)?.state.data === undefined) {
+        resolved.networkMode = 'always';
+        resolved.refetchOnReconnect = true;
+      }
+      return resolved;
     }) as QueryClient['defaultQueryOptions'];
     if (start) seed(created, start);
     return created;
@@ -50,6 +62,15 @@ export function SessionQueryProvider({ children, liveUpdates = false, privateSes
   const [scope] = useState<SessionScope>(() => ({ ended: false }));
   // Fixed for the provider's life: it is keyed by the user, so signing in or out mounts a new one.
   const [endsPrivate] = useState(privateSession);
+
+  useEffect(() => {
+    let since = 0;
+    return onAppEvent('unihub:offline-mode', () => {
+      if (isOfflineMode()) { since = Date.now(); return; }
+      // Connected again: what the offline copy answered, or could not, is asked for anew.
+      void client.invalidateQueries({ predicate: ({ state }) => Math.max(state.dataUpdatedAt, state.errorUpdatedAt) >= since });
+    });
+  }, [client]);
 
   useEffect(() => () => {
     // Late answers of this session check the scope (src/lib/session-scope.ts).

@@ -6,6 +6,17 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.5 Fixes from the test run
+
+- When the connection drops while UniHub is open, every page shows the offline
+  copy at once, as after a reload. Without a copy, or for a page the copy does
+  not hold (Recordings, Music), it says that it could not be loaded, never that
+  there is nothing. When the connection is back, the pages update by themselves
+  in the same place, and a message you are writing stays open.
+- The offline banner says that most changes need a connection. **Try again**
+  stays in the open folder and says when there is still no connection, and
+  starring a message offline says why nothing happened.
+
 ## 0.50.4 Screens and apps, fixes
 
 Texts and layouts that were cut or untranslated, drafts and reminders that could

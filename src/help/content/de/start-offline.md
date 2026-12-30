@@ -13,11 +13,11 @@ search: kein Internet, ohne Internet, kein Netz, kein Empfang, kein WLAN, Flugmo
 
 In der Zeile steht jetzt, wie viele E-Mails, Kontakte und Termine gespeichert sind und wann.
 
-Ohne Verbindung öffnet UniHub diese gespeicherte Kopie. Ein Banner zeigt, wann sie gespeichert wurde.
+Ohne Verbindung öffnet UniHub diese gespeicherte Kopie, auch wenn die Verbindung abbricht, während du es benutzt. Ein Banner zeigt, wann sie gespeichert wurde.
 
 In der Kopie sind deine neuesten 100 E-Mails (keine Entwürfe), alle deine Kontakte und alle deine Termine und Aufgaben. Ältere E-Mails, Dateien an E-Mails, Aufnahmen und der Chat sind nicht dabei.
 
-Du kannst die Kopie lesen. Senden, Bearbeiten und Löschen brauchen eine Verbindung. Eine Aufgabe kannst du trotzdem abhaken; UniHub speichert das, sobald die Verbindung wieder da ist.
+Du kannst die Kopie lesen. Senden, Bearbeiten, Löschen und Abhaken einer Aufgabe brauchen eine Verbindung. Ist sie wieder da, macht UniHub von selbst weiter.
 
 UniHub aktualisiert die Kopie, solange es geöffnet, auf dem Bildschirm zu sehen und verbunden ist. **Jetzt aktualisieren** macht das sofort, zum Beispiel vor einem Flug. **Entfernen** löscht die Kopie von diesem Gerät, ebenso das Abmelden.
 
@@ -37,7 +37,7 @@ Jede Person schaltet es pro Gerät ein: Einstellungen › Offline lesen › **Di
 
 - Die Kopie liegt in der IndexedDB des Browsers, pro Person: die neuesten 100 E-Mails aller Konten (keine Entwürfe) mit vollem Text, alle Kontakte (auch Firma und geteilte Adressbücher, jeder Wert, keine Fotos) und alle Kalendereinträge und Aufgaben mit Unteraufgaben. Bis 32 MiB.
 - Sie wird etwa alle 5 Minuten aktualisiert, solange UniHub geöffnet, sichtbar und verbunden ist, und lädt nur, wenn sich etwas geändert hat.
-- Offline öffnet UniHub die Kopie schreibgeschützt, mit einem Banner, das die Speicherzeit zeigt, und **Erneut versuchen** für die Verbindung. Einige Änderungen an Aufgaben (etwa „Als erledigt markieren“) warten und werden gesendet, sobald die Verbindung zurück ist. Eine offline geöffnete Nachricht wird nicht als gelesen markiert.
+- Offline öffnet UniHub die Kopie schreibgeschützt, mit einem Banner, das die Speicherzeit zeigt, und **Erneut versuchen** für die Verbindung. Änderungen werden abgelehnt und nicht für später aufgehoben; nur eine Chat-Nachricht und eine noch nicht hochgeladene Aufnahme warten. Eine Seite, die nicht in der Kopie ist, sagt, dass sie nicht geladen werden konnte. Eine offline geöffnete Nachricht wird nicht als gelesen markiert.
 - Entfernt wird die Kopie durch Abmelden, **Entfernen**, die Anmeldung einer anderen Person, **PIN vergessen? Abmelden** und die Regel.
 - Unter der Regel ist die Zeile ausgegraut, mit „Deine Administration erlaubt keine Offline-Kopien.“ Jeder Browser und jede App löscht die eigene Kopie, sobald sie das nächste Mal online ist. Ein Gerät, das nie mehr online geht, behält sie.
 - Ist die App-Sperre eingeschaltet, verlangt ein Offline-Start zuerst das Entsperren.

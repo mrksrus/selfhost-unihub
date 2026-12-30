@@ -13,11 +13,11 @@ search: no internet, no signal, no network, no Wi-Fi, airplane mode, aeroplane m
 
 The row now says how many emails, contacts and events are saved, and when.
 
-Without a connection, UniHub opens this saved copy. A banner shows when it was saved.
+Without a connection, UniHub opens this saved copy, also when the connection drops while you use it. A banner shows when it was saved.
 
 In the copy are your latest 100 emails (no drafts), all your contacts, and all your events and tasks. Older emails, files attached to emails, recordings and Chat are not in it.
 
-You can read the copy. Sending, editing and deleting need a connection. You can still tick off a task; UniHub saves that once the connection is back.
+You can read the copy. Sending, editing, deleting and ticking off a task need a connection. When it is back, UniHub goes on by itself.
 
 UniHub updates the copy while it is open on your screen and connected. **Refresh now** does that at once, for example before a flight. **Clear** removes the copy from this device, and so does signing out.
 
@@ -37,7 +37,7 @@ Each person turns it on per device: Settings › Offline reading › **This devi
 
 - The copy is kept in the browser's IndexedDB, per person: the latest 100 non-draft emails of all accounts with full text, all contacts (Company and shared books included, every value, no photos), and all calendar entries and tasks with subtasks. Up to 32 MiB.
 - It refreshes about every 5 minutes while UniHub is open, visible and connected, and downloads only when something changed.
-- Offline, UniHub opens the copy read-only, with a banner that shows the saved time and **Try again** for the connection. A few task changes (such as Mark done) wait and are sent when the connection returns. Opening a message offline does not mark it read.
+- Offline, UniHub opens the copy read-only, with a banner that shows the saved time and **Try again** for the connection. Changes are refused, not kept for later; only a Chat message and a recording not uploaded yet wait. A page the copy does not hold says that it could not be loaded. Opening a message offline does not mark it read.
 - Cleared by sign-out, **Clear**, another person signing in, **Forgot PIN? Sign out**, and the rule.
 - Under the rule the row is greyed with "Your administrator does not allow offline copies." Each browser and app deletes its own copy the next time it is online. One that never comes online keeps it.
 - With the app lock on, an offline start asks for the unlock first.

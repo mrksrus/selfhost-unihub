@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Loader2, MessagesSquare } from 'lucide-react';
 import { fetchMailDetail, mailQueryKeys, type Email, type MailFlagKind, type MailListRow, type MailThreadResponse } from '@/lib/mail-api';
+import { useOfflineReadOnly } from '@/hooks/use-offline-read-only';
 import { cn } from '@/lib/utils';
 import { selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
 import { MailMessageView } from '@/components/mail/MailMessageView';
@@ -77,9 +78,10 @@ function CollapsedMessage({ row, expanded, onToggle, openFolder, timezone, reque
     enabled: expanded,
   });
   const readOnOpen = (useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('mail_mark_read') }).data ?? 'open') === 'open';
-  // Unfolding reads the message, as opening one from the list does.
+  const readOnly = useOfflineReadOnly();
+  // Unfolding reads the message, as opening one from the list does; offline neither does.
   useEffect(() => {
-    if (readOnOpen && expanded && detail.data && !detail.data.is_read && !detail.data.read_sync_pending) requestFlag(detail.data, 'read', true);
+    if (readOnOpen && !readOnly && expanded && detail.data && !detail.data.is_read && !detail.data.read_sync_pending) requestFlag(detail.data, 'read', true);
     // Once per load; the flag request itself updates what the row shows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expanded, detail.data?.id]);

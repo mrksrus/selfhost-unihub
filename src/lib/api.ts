@@ -143,11 +143,21 @@ class ApiClient {
     emitAppEvent('unihub:retry-session');
   }
 
-  // A write refused in offline mode checks whether the API is back, using a
-  // public route without side effects (/auth/me needs a session and sets cookies).
-  private probeConnection() {
-    if (isBrowserOffline()) return;
-    void this.get('/auth/signup-mode').catch(() => {});
+  /** The device reports a connection again. A live session goes on at once, so nothing that waited for this moment is refused; a saved identity asks the server first. */
+  connectionBack() {
+    if (this.csrfToken) setOfflineMode(false);
+    else void this.checkConnection(true);
+  }
+
+  /**
+   * Asks whether the API is back, which ends offline mode (leaveOfflineMode), using a
+   * public route without side effects (/auth/me needs a session and sets cookies).
+   * `now`: a person asked, or the device reports a connection.
+   */
+  async checkConnection(now = false) {
+    if (now) this.sessionRetryAt = 0;
+    else if (isBrowserOffline()) return;
+    await this.get('/auth/signup-mode').catch(() => {});
   }
 
   getDownloadUrl(endpoint: string): string {
@@ -188,7 +198,7 @@ class ApiClient {
     const sessionCheck = endpoint.startsWith('/auth/') || endpoint === '/start';
     const isSessionAction = ['/auth/signin', '/auth/signup', '/auth/2fa/login', '/auth/signout'].includes(endpoint);
     if (method !== 'GET' && !isSessionAction && (isOfflineMode() || isBrowserOffline())) {
-      this.probeConnection();
+      void this.checkConnection();
       return { error: OFFLINE_WRITE_MESSAGE, code: 'OFFLINE_WRITE' };
     }
     if (this.csrfToken && !headers['X-CSRF-Token'] && ['POST', 'PUT', 'DELETE'].includes(method)) {
@@ -349,7 +359,7 @@ class ApiClient {
   /** `onProgress` (bytes sent) sends through XMLHttpRequest, the one browser API that reports an upload's progress; `signal` rejects with its AbortError. */
   async uploadBlob<T>(endpoint: string, blob: Blob, contentType = 'application/octet-stream', method: 'POST' | 'PUT' = 'POST', options: UploadOptions = {}): Promise<ApiResponse<T>> {
     if (isOfflineMode() || isBrowserOffline()) {
-      this.probeConnection();
+      void this.checkConnection();
       return { error: t('Offline mode is read-only. Reconnect and sign in before uploading.') };
     }
     let url: string;
