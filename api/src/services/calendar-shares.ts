@@ -158,10 +158,10 @@ async function peopleReaching(calendarId: string, executor: SqlExecutor = db): P
 async function afterEventWrite(userId: string, calendarId: string | null, change: { eventId: string; seriesKey?: string | null; action: CalendarChange; notified?: string | null }) {
   if (!calendarId) return;
   try {
-    // Deleting is recorded by the bin; a shared calendar's entry is seen by its managers.
+    // Deleting is recorded by the bin; a shared calendar's entry is seen by its managers. A task is told from an event as the bin tells them.
     if (change.action !== 'deleted' && await activityOn()) {
-      const [[target]] = await db.execute<RowDataPacket[]>('SELECT user_id FROM calendar_calendars WHERE id = ?', [calendarId]);
-      await recordActivity({ module: 'calendar', action: change.action === 'created' ? 'created' : 'changed', itemType: 'event', ownerId: target?.user_id ?? null,
+      const [[target]] = await db.execute<RowDataPacket[]>('SELECT user_id, (SELECT is_todo_only OR todo_status IS NOT NULL FROM calendar_events WHERE id = ?) AS task FROM calendar_calendars WHERE id = ?', [change.eventId, calendarId]);
+      await recordActivity({ module: 'calendar', action: change.action === 'created' ? 'created' : 'changed', itemType: Number(target?.task) ? 'task' : 'event', ownerId: target?.user_id ?? null,
         itemId: change.eventId, resource: { kind: 'calendar', id: calendarId },
         ...(change.action === 'ticked' || change.action === 'point' ? { details: { what: change.action === 'ticked' ? 'state' : 'point' } } : {}) });
     }

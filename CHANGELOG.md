@@ -40,6 +40,7 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - Admin › Backups: the reason of a failed run reads under **Last run** at the
   row's full width. A long one used to squeeze the label to a word a line and
   lie over the text beside it.
+- The Activity log calls a new task "Created a task", not "Created an event".
 
 ## 0.50.4 Screens and apps, fixes
 
