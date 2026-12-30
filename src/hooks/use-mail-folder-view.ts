@@ -30,6 +30,8 @@ export function useMailFolderView(selectedAccount: string | null, accounts: Mail
 
   const folders = useMemo<MailFolderItem[]>(() => {
     const systemBySlug = new Map(systemFolders.map(folder => [folder.id, folder]));
+    // A Sync account whose folders the server has listed. Trash is made there when something is deleted.
+    const listed = accounts.filter(account => account.sync_mode === 'sync' && account.is_active && mailFolders.some(folder => folder.connected_account_ids?.includes(account.id)));
     if (mailFolders.length === 0) return systemFolders.map(folder => ({ ...folder, legacy: false, accountId: null as string | null }));
     return orderMailFolders(visibleMailFolders, mailFolders).map(({ folder, parent, name, path }) => {
       const container = folder.selectable === false;
@@ -45,6 +47,7 @@ export function useMailFolderView(selectedAccount: string | null, accounts: Mail
         icon: folder.special_use === 'junk' ? ShieldAlert : systemFolder?.icon || FolderOpen,
         legacy: false,
         accountId: folder.mail_account_id || null,
+        missingOn: folder.is_system && folder.slug !== 'trash' ? listed.filter(account => !folder.connected_account_ids?.includes(account.id)).map(account => account.id) : [],
         pin: pinAccount === -1 ? undefined : { account: accounts[pinAccount].id, ref: `folder:${folder.id}` as const, place: place === undefined ? null : pinAccount * 1000 + place },
         site: selectedAccount === LEGACY_ACCOUNT ? undefined : folderSite(folder), moving: folder.moving,
       };
@@ -73,10 +76,12 @@ export function useMailFolderView(selectedAccount: string | null, accounts: Mail
     return [{ id: ALL_MAIL, label: t('All mail'), icon: Mail, legacy: false, accountId: null }, ...orderedFolders];
   }, [folders, selectedAccount]);
 
-  const movableFolderIds = useMemo(
-    () => selectedAccount === LEGACY_ACCOUNT ? [] : folders.filter(folder => !folder.accountId || folder.accountId === selectedAccount).map(folder => folder.id).filter(folderId => folderId !== 'starred' && folderId !== SNOOZED),
-    [folders, selectedAccount]
-  );
+  const movableFolderIds = useMemo(() => {
+    if (selectedAccount === LEGACY_ACCOUNT) return [];
+    const viewed = accounts.filter(account => selectedAccount === ALL_ACCOUNTS || account.id === selectedAccount);
+    return folders.filter(folder => (!folder.accountId || folder.accountId === selectedAccount) && !(viewed.length && viewed.every(account => folder.missingOn?.includes(account.id))))
+      .map(folder => folder.id).filter(folderId => folderId !== 'starred' && folderId !== SNOOZED);
+  }, [folders, selectedAccount, accounts]);
 
   const { data: unreadCountsData } = useMailUnreadCounts(selectedAccount);
   const unreadByFolder = unreadCountsData?.unreadByFolder || {};

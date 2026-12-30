@@ -156,6 +156,8 @@ export interface MailFolderItem {
   pin?: { account: string; ref: `folder:${string}`; place: number | null };
   /** Where it stands on its mail server (`folderSite`); none for a folder that no folder can be moved into. */
   site?: FolderSite;
+  /** The Sync accounts whose mail server does not have this system folder: their messages cannot be moved to it. */
+  missingOn?: string[];
   /** A move or rename of it waits for the mail server: it shows the mark and cannot be dragged. */
   moving?: boolean;
 }

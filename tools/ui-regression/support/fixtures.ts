@@ -69,7 +69,7 @@ const ownFolder = (display_name: string, place?: number, unread_count = 0) => {
 };
 export const MAIL_PINNED_FOLDERS = {
   folders: [
-    ...FOLDERS.filter(folder => folder.is_system).map(folder => ({ connected_account_ids: [], legacy_count: 0, mail_account_id: null, special_use: null, total_count: 0, unread_count: 0, pins: {}, ...folder })),
+    ...FOLDERS.filter(folder => folder.is_system).map(folder => ({ connected_account_ids: ['acct-work'], legacy_count: 0, mail_account_id: null, special_use: null, total_count: 0, unread_count: 0, pins: {}, ...folder })),
     ownFolder('Clients', 1), ownFolder('Garden club'), ownFolder('Invoices', 0, 2), ownFolder('Newsletters', undefined, 14), ownFolder('Receipts'),
     ownFolder('School'), ownFolder('Taxes 2026'), ownFolder('Travel'), ownFolder('Waiting for an answer'),
   ],
@@ -1101,7 +1101,7 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/mail\/accounts\/acct-contoso\/calendar$/, () => ok({ calendar: MICROSOFT_CALENDAR })],
     ['GET', /^\/mail\/accounts\/acct-google\/calendar$/, () => ok({ calendar: GOOGLE_CALENDAR })],
     ['GET', /^\/mail\/accounts\/acct-exchange\/calendar$/, () => ok({ calendar: EXCHANGE_CALENDAR })],
-    ['GET', /^\/mail\/folders$/, () => ok({ folders: FOLDERS.map(folder => ({ connected_account_ids: [], legacy_count: 0, mail_account_id: null, special_use: null, ...folder,
+    ['GET', /^\/mail\/folders$/, () => ok({ folders: FOLDERS.map(folder => ({ connected_account_ids: ['acct-work'], legacy_count: 0, mail_account_id: null, special_use: null, ...folder,
       total_count: emails.filter(row => row.folder === folder.slug).length,
       unread_count: emails.filter(row => row.folder === folder.slug && !row.is_read).length })) })],
     ['GET', /^\/mail\/unread-counts$/, () => ok(unreadCounts(emails))],

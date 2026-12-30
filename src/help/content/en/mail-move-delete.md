@@ -24,6 +24,7 @@ A deleted email is in **Trash**, not under **Settings** › **Bin**. To get it b
 
 - **Waiting for the server** on the notice: your email service has not confirmed the change yet. If it stays that way, see [Clear a change that waits for your email service](help:mail-pending-changes).
 - A folder is missing under **Move** in **All accounts**: press the folder's account first, then move the email.
+- **Archive** is missing under **Move**: your email service has no such folder. Create one named "Archive" there; it appears here after the next sync.
 
 Related: [Create, rename and delete email folders](help:mail-folders) · [Sort email from a sender into a folder](help:mail-sender-rules)
 
@@ -33,7 +34,7 @@ Ticked rows get the toolbar buttons **Read**, **Unread**, **Star**, **Move** and
 
 ### How it works
 
-- Delete is a move to Trash in both modes; on a Sync account that is the server's Trash.
+- Delete is a move to Trash in both modes; on a Sync account that is the server's Trash. Where the server has none, the first delete creates it (not on Gmail).
 - A message moved into a folder moves on the server for a Sync account, if the folder exists there. For a Download account, a local copy and Legacy mail the move stays in UniHub.
 - A move changes the list at once; UniHub's acceptance and the server's confirmation come afterwards. Moves need native IMAP MOVE; there is no copy-and-delete fallback.
 - **Undo** is offered for 8 s and moves each message back to where it was. A message moved out of Trash has no Undo.
@@ -50,5 +51,6 @@ Admin › Policies › Bin and data › **Users may empty the bin or delete for 
 ### When it fails
 
 - "Could not move" or "Could not move to Trash", with the reason. "No answer from UniHub yet": the answer was lost.
+- "The mail server of … has no folder "Trash". Create it there, sync the account and try again.": the server refused to create it, or it is a Gmail account that hides its Trash from IMAP.
 - "Could not delete for good" with "Some selected emails are unavailable", "Only messages in Trash of a Download account can be deleted for good." or "UniHub is still downloading this folder from the server. Delete the message for good in a few minutes."
 - A move that a Sync account's server did not confirm is listed in the sync panel. See [Changes waiting for the mail server](help:mail-pending-changes).

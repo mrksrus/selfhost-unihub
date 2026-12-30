@@ -8,6 +8,8 @@ import * as imapClient from './mail-imap-client';
 import { guardImapConnection, runGuardedImap, closeImapConnection } from './mail-imap-guard';
 import { buildImapConnectionConfig } from './mail-host-policy';
 import { mailboxGeneration } from './mail-engine/transport';
+import { ensureMailbox } from './mail-engine/repository';
+import { isGmailAccount } from './mail-sync-policy';
 
 interface SenderRule {
   id?: string;
@@ -486,6 +488,41 @@ async function createRemoteMailFolderForUserAccounts(userId: string, folderName:
   };
 }
 
+async function persistRemoteMailFolderBoxes(userId: string, folderId: string, remoteFolder: Awaited<ReturnType<typeof createRemoteMailFolderForUserAccounts>>, connection: SqlExecutor) {
+  for (const account of remoteFolder?.accounts || []) {
+    if (account.status === 'failed') continue;
+    await connection.execute(
+      `INSERT INTO mail_folder_remote_boxes (folder_id, mail_account_id, remote_name)
+       VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE remote_name = VALUES(remote_name)`,
+      [folderId, account.accountId, account.remoteName]
+    );
+    // The generation of a folder UniHub just created, stored as discovery stores it.
+    if ('generation' in account && account.generation) await ensureMailbox({ userId, accountId: account.accountId, folderName: account.remoteName,
+      epoch: account.generation.uidvalidity, metadata: { providerMailboxId: account.generation.mailboxId } }, connection);
+  }
+}
+
+/**
+ * Before messages go to Trash: makes the folder on the mail server of a Sync account that has none. Gmail is left out,
+ * where it would be a label. A server that refuses leaves it missing, and the move then names it.
+ */
+async function ensureServerTrash(userId: string, emailIds: readonly string[]) {
+  const [accounts] = await db.execute<(RowDataPacket & { id: string; trash_id: string })[]>(`SELECT DISTINCT a.id, f.id AS trash_id FROM emails e
+    JOIN mail_accounts a ON a.id = e.mail_account_id AND a.user_id = e.user_id AND a.sync_mode = 'sync' AND a.is_active = TRUE
+    JOIN mail_folders f ON f.user_id = e.user_id AND f.slug = 'trash'
+    WHERE e.user_id = ? AND e.id IN (${emailIds.map(() => '?').join(',')}) AND e.remote_folder IS NOT NULL AND e.is_legacy = FALSE
+      AND COALESCE(e.filing_account_id, e.mail_account_id) = e.mail_account_id
+      AND NOT EXISTS (SELECT 1 FROM mail_folder_remote_boxes b WHERE b.folder_id = f.id AND b.mail_account_id = a.id
+        AND NOT EXISTS (SELECT 1 FROM mail_remote_mailboxes m WHERE m.user_id = f.user_id AND m.mail_account_id = b.mail_account_id
+          AND BINARY m.remote_name = BINARY b.remote_name AND m.state = 'missing'))`, [userId, ...emailIds]);
+  for (const account of accounts) {
+    if (await isGmailAccount(db, userId, account.id)) continue;
+    const site = (await loadMailFolderTree(userId)).sites.get(account.id);
+    const remote = await createRemoteMailFolderForUserAccounts(userId, `${site?.root ?? ''}Trash`, account.id, site?.root ? site.delimiter : undefined);
+    await persistRemoteMailFolderBoxes(userId, account.trash_id, remote, db);
+  }
+}
+
 export {
   MAIL_FOLDER_DEFINITIONS,
   ALLOWED_MAIL_FOLDER_SET,
@@ -514,4 +551,6 @@ export {
   pickImapSyncFolders,
   createImapBox,
   createRemoteMailFolderForUserAccounts,
+  persistRemoteMailFolderBoxes,
+  ensureServerTrash,
 };

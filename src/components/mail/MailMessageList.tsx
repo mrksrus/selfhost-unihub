@@ -154,7 +154,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
             // Who took part, most recent first: names, or the part of the address before the @.
             const participants = thread?.participants.map(person => person.name || person.address.split('@')[0]).join(', ');
             const draft = email.is_draft || email.folder === 'drafts';
-            const moveTargets = movableFolders.filter(target => target.id !== email.folder);
+            const moveTargets = movableFolders.filter(target => target.id !== email.folder && !target.missingOn?.includes(email.mail_account_id));
             return (
               <MailRowGrip key={email.id} id={email.id} disabled={!draggable}>{grip => (
               <SwipeRow disabled={!swipes} left={swipeAction(swipeLeft, email, draft, unread)} right={swipeAction(swipeRight, email, draft, unread)} onArmed={hapticTick}>{swipe => (
@@ -348,7 +348,7 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
           </button>
         ))}
         <div className="my-1 h-px bg-border" />
-        {folderMenu(movableFolders.filter((folder) => folder.id !== target.email.folder))
+        {folderMenu(movableFolders.filter((folder) => folder.id !== target.email.folder && !folder.missingOn?.includes(target.email.mail_account_id)))
           .map(({ folder, depth, text }) => (
             <button
               key={`context-move-${folder.id}`}

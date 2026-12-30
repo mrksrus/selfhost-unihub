@@ -225,7 +225,7 @@ export default {
   'Choose a backup from the list.': 'Wähle ein Backup aus der Liste.',
   'Choose a calendar for this event.': 'Wähle einen Kalender für diesen Termin.',
   'Choose a chat passphrase first': 'Wähle zuerst eine Chat-Passphrase',
-  'Choose a folder connected to this provider account.': 'Wähle einen Ordner, der mit diesem Anbieterkonto verbunden ist.',
+  'The mail server of {0} has no folder "{1}". Create it there, sync the account and try again.': 'Auf dem E-Mail-Server von {0} gibt es keinen Ordner „{1}“. Lege ihn dort an, gleiche das Konto ab und versuche es erneut.',
   'Choose a group ToDo list for this task.': 'Wähle für diese Aufgabe eine Aufgabenliste einer Gruppe.',
   'Choose a group to create a group task list.': 'Wähle eine Gruppe, um eine Aufgabenliste der Gruppe zu erstellen.',
   'Choose a group to set member notifications.': 'Wähle eine Gruppe, um die Benachrichtigungen der Mitglieder festzulegen.',

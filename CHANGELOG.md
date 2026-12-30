@@ -18,6 +18,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   starring a message offline says why nothing happened.
 - **Sort now** for sender rules moves the messages of a Sync account again,
   also into a folder made in the last weeks.
+- Deleting works on a Sync account whose mail server has no Trash folder:
+  UniHub makes it there. If the server refuses, the notice names the missing
+  folder and the account. **Move** offers a Sync account's messages only
+  folders that its server has.
 
 ## 0.50.4 Screens and apps, fixes
 

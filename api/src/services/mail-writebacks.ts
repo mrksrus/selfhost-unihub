@@ -10,6 +10,7 @@ import * as repository from './mail-engine/repository';
 import { WAITING, UNRESOLVED, UNPROVEN, ACTIVE, CANCELLABLE, MOVE_RECHECK, sqlStates,
   dispatchedMove, canRetry, canCancel, canAcceptServerState, operationReason } from './mail-engine/operation-states';
 import { sqlList } from './mail-engine/job-kinds';
+import { ensureServerTrash } from './mail-folders';
 import { recordActivity } from './activity';
 import type { Activity } from './activity';
 import { publishMailChanged, publishMailOperation } from './realtime';
@@ -140,7 +141,11 @@ async function queueChanges(cx: SqlExecutor, userId: string, emails: EmailRow[],
             WHERE m.user_id=f.user_id AND m.mail_account_id=b.mail_account_id AND BINARY m.remote_name=BINARY b.remote_name AND m.state='missing') AS gone
           FROM mail_folder_remote_boxes b JOIN mail_folders f ON f.id=b.folder_id
           WHERE f.user_id=? AND f.slug=? AND b.mail_account_id=?`, [userId, value as ExecuteValues, email.mail_account_id]);
-        if (mappings.length !== 1) throw fail('Choose a folder connected to this provider account.');
+        if (mappings.length !== 1) {
+          const [[wanted]] = await cx.execute<RowDataPacket[]>(`SELECT a.email_address, f.display_name FROM mail_accounts a
+            LEFT JOIN mail_folders f ON f.user_id=a.user_id AND f.slug=? WHERE a.id=? AND a.user_id=?`, [value as ExecuteValues, email.mail_account_id, userId]);
+          throw fail(msg`The mail server of ${wanted?.email_address} has no folder "${wanted?.display_name ?? value}". Create it there, sync the account and try again.`);
+        }
         // A move into a folder deleted on the server would only fail there.
         if (Number(mappings[0].gone)) throw fail('This folder no longer exists on the mail server.');
         targetFolder = value as string; target = mappings[0].remote_name;
@@ -209,6 +214,7 @@ async function mutateMessages(userId: string, ids: string[], changes: Record<str
   const key = keyCheck(options?.idempotencyKey);
   const requestHash = canonicalRequest(ids, changes);
   if (!await isModuleEnabled(userId, 'mail')) throw fail('Mail module is disabled');
+  if (changes.move === 'trash') await ensureServerTrash(userId, ids);
   let accounts = new Set<string>(), jobIds = new Map<string, string[]>(), replayed = false;
   const response = await repository.withTransaction(async cx => {
     accounts = new Set<string>(); jobIds = new Map(); replayed = false;

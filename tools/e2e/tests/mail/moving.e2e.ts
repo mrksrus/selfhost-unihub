@@ -2,7 +2,7 @@ import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { outside, runId } from '../support/env.ts';
 import { addMailAccount, emailsWithSubject, setSettings } from '../support/api.ts';
-import { createProviderFolder, createProviderMailbox, sendMail, waitForImap, waitForProviderFlag } from '../support/mail.ts';
+import { createProviderFolder, createProviderMailbox, providerFolder, sendMail, waitForImap, waitForProviderFlag } from '../support/mail.ts';
 import { boxCentre, centreOf, mouseDrag, onlyOn, swipeRow, waitForRow } from '../support/ui.ts';
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -45,7 +45,8 @@ test('on a phone a ticked message moves through the "Move to" sheet, found by th
   const id = runId();
   const mailbox = `sheet-${id}@mail.test`, folder = `Receipts-${id}`, subject = `Filed by sheet ${id}`;
   await createProviderMailbox(mailbox);
-  await createProviderFolder(mailbox, folder);
+  // The sheet has its search field from eight folders on.
+  for (const name of [folder, 'Archive', 'Trash', 'Clients', 'Garden', 'School', 'Travel']) await createProviderFolder(mailbox, name);
   await sendMail({ from: `Sam Sender <${outside.sam}>`, to: [mailbox], subject, text: 'Synthetic message.' });
   await app.open('/mail');
   await addMailAccount(browser, mailbox);
@@ -70,14 +71,14 @@ test('on a phone a ticked message moves through the "Move to" sheet, found by th
 
 // A swipe on a message's row on a phone acts at once from a third of the
 // row's width: to the left it marks the message read or unread, to the right
-// it moves it to Trash, with Undo. Each direction follows its setting.
-test('on a phone a swipe left marks a message read, a short swipe does nothing, a swipe right moves it to Trash with Undo, and "Add task" set for a direction opens the form', { session: 'alex', timeout: 360_000 }, async ({ app, screen, browser }) => {
+// it moves it to Trash, with Undo. Each direction follows its setting. The
+// mail server has an inbox only: Move offers no folder it lacks, and the first
+// delete makes its Trash.
+test('on a phone a swipe left marks a message read, a short swipe does nothing, a swipe right moves it to Trash (made on a server without one) with Undo, and "Add task" set for a direction opens the form', { session: 'alex', timeout: 360_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'phone', 'android-app');
   const id = runId();
   const mailbox = `swipe-${id}@mail.test`, subject = `Swiped ${id}`;
   await createProviderMailbox(mailbox);
-  // A Sync account deletes into the mail server's own Trash.
-  await createProviderFolder(mailbox, 'Trash');
   await sendMail({ from: `Sam Sender <${outside.sam}>`, to: [mailbox], subject, text: 'Synthetic message.' });
   await app.open('/mail');
   await addMailAccount(browser, mailbox);
@@ -101,7 +102,15 @@ test('on a phone a swipe left marks a message read, a short swipe does nothing, 
     row = await openInbox();
     expect(await unread(), 'still read after a reload').toBe(false);
 
+    await screen.getByRole('button', `Select ${subject}`).tap();
+    await screen.getByRole('button', 'Move selected').tap();
+    const sheet = screen.getByRole('dialog', 'Move to');
+    await expect(sheet.getByRole('option', /^Trash/)).toBeVisible();
+    await expect(sheet.getByRole('option', /^Archive/)).toHaveCount(0);
+    row = await openInbox();
+
     // To the right: Trash, at the mail server too; Undo brings it back.
+    expect(await providerFolder(mailbox, 'Trash'), 'the mail server has no Trash yet').toBeNull();
     await swipeRow(browser, await centreOf(row), 190);
     await expect(screen.getByText('Moved to Trash', { exact: true })).toBeVisible();
     await expect(row).toBeHidden();
