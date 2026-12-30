@@ -59,6 +59,9 @@ test('an oversized HTML-only message keeps its HTML but is not converted to text
   const line = '<p>Gr&uuml;&szlig;e aus <a href="https://example.test/offer">K&ouml;ln</a></p>', letter = `<title>Letter</title><!-- <p>note</p> -->${line.repeat(3000)}`;
   assert.match(String((await parseMessage(message(line.repeat(1000)))).text), /^Grüße aus Köln \[https:\/\/example\.test\/offer\]\n\nGrüße aus Köln/);
   assert.match(String((await parseMessage(message(letter))).text), /^Grüße aus Köln\nGrüße aus Köln\n/);
+  // Formatting inside a word leaves it whole for the search, and a "<" in a sentence takes nothing with it.
+  const words = '<p>Un<b>ter</b>lagen: <SPAN class=x>240</SPAN>,00 &euro;, am 4<sup>th</sup>, Umsatz < 5 Mio, <a href="https://example.test/a">hier</a><a href="https://example.test/b">dort</a></p>';
+  assert.match(String((await parseMessage(message(words.repeat(1000)))).text), /^Unterlagen: 240,00 €, am 4th, Umsatz < 5 Mio, hier dort\nUnterlagen/);
   const listed = await parseMessage(Buffer.from(['MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=part', '', '--part',
     'Content-Type: text/html; charset=utf-8', '', letter, '--part', 'Content-Type: text/plain', '', 'List footer', '--part--', ''].join('\r\n')));
   assert.match(String(listed.text), /^Grüße aus Köln\n[\s\S]*\nList footer$/);

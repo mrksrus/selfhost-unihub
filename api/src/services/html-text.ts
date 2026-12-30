@@ -14,10 +14,12 @@ function firstPart(html: string) {
 /** What a page does not show (comments, title, style and script elements) out, of the first MAX_HTML_CHARS; an unfinished one hides the rest, as in a browser. */
 const withoutStyles = (html: string) => firstPart(html).replace(/<!--(?:-?>|[\s\S]*?(?:--!?>|$))|<(style|script|title)(?=[\s/>])[\s\S]*?(?:<\/\1(?=[\s/>])[^>]*(?:>|$)|$)/gi, ' ');
 
-/** Every tag becomes a space; a "<" that no ">" follows is text. */
+// These only format words, or a part of one, so nothing parts the text around them.
+const IN_WORDS = new Set('b big code del em font i ins mark o:p s small span strike strong sub sup u wbr'.split(' '));
+/** Every other tag becomes a space; a "<" that begins no tag, or that no ">" follows, is text. In one pass, where every "<" finds its ">". */
 function withoutTags(html: string) {
   const end = html.lastIndexOf('>') + 1;
-  return html.slice(0, end).replace(/<[^>]+>/g, ' ') + html.slice(end);
+  return html.slice(0, end).replace(/<(?=[a-z/!?])\/?([a-z][^\s<>/]*)?[^>]*>/gi, (_, name = '') => IN_WORDS.has(name.toLowerCase()) ? '' : ' ') + html.slice(end);
 }
 
 // Marks where a table cell begins, until the text is made.
