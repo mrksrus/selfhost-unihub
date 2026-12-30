@@ -15,6 +15,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   so what you type next is the subtask and no longer goes to the menu button.
 - Mail › Manage folders: Enter in a folder's new name renames it and closes the
   field. The field used to open again with the old name.
+- Mail with the keyboard: opening a message moves the focus to it, so Tab goes
+  on with its buttons (**Reply** and the others) instead of the rest of the
+  list, and **Back** returns the focus to the message's row.
 
 ## 0.50.4 Screens and apps, fixes
 

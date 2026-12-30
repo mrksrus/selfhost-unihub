@@ -227,6 +227,16 @@ describe('MailPage UI regressions', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
     expect(screen.queryByText('Loading email…')).not.toBeInTheDocument();
   });
 
+  it('moves the focus into an opened message, and Back gives it to the message\'s row again', async () => {
+    renderMailPage([inboxEmail]);
+    const row = (await screen.findByText('Inbox subject')).closest('button')!;
+    row.focus();
+    fireEvent.click(row);
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Open message' })).toHaveFocus());
+    fireEvent.click(await screen.findByRole('button', { name: /^Back to / }));
+    await waitFor(() => expect(row).toHaveFocus());
+  });
+
   it('says that UniHub could not fetch a message instead of showing it empty, and a reply does not wait for it', async () => {
     const refused: Email = { ...inboxEmail, id: 'email-3', subject: '(Loading message)', body_text: null, body_html: null, is_read: true, content_state: 'deferred', import_complete: 0 };
     renderMailPageWithPeek([refused]);

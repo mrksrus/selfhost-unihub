@@ -507,6 +507,7 @@ export default {
   'Open in Mail': 'In E-Mail öffnen',
   'Open in new tab': 'In neuem Tab öffnen',
   'Open it in another app.': 'Öffne die Datei in einer anderen App.',
+  'Open message': 'Geöffnete Nachricht',
   'Opening PDF…': 'PDF wird geöffnet…',
   'Optional': 'Optional',
   'Optional. Mail is set up either way.': 'Optional. Das E-Mail-Konto wird in jedem Fall eingerichtet.',
