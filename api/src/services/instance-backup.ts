@@ -1132,6 +1132,8 @@ async function runDueInstanceBackup(now = new Date()) {
  */
 async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackupStatus> {
   const lang = await currentLanguage();
+  // Asked before the background work has loaded the key (right after a start), the page would say "Off" until it is loaded again.
+  if (!instanceKey()) await ensureInstanceKey();
   const on = runSettings().ok;
   const destinationNow = destinationState();
   const key = instanceKey();

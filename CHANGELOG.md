@@ -34,6 +34,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   its empty Inbox says that the account is paused instead of asking for a sync;
   Search mail has one cross to clear it, not two; Manage folders says "1
   message".
+- Admin › Backups opened right after a server start shows the backups as they
+  are. It used to say "Off" and that the key is still to be made, with **Back
+  up now** greyed out, until the page was loaded again.
 
 ## 0.50.4 Screens and apps, fixes
 
