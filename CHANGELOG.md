@@ -26,6 +26,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - While UniHub starts or restarts, the notice "UniHub is not answering right
   now" comes in English and German: the web server that writes it does not know
   your language.
+- Mail: a row in Sent and Drafts names whom the message goes to ("To: …")
+  instead of your own name, so the rows can be told apart.
 
 ## 0.50.4 Screens and apps, fixes
 

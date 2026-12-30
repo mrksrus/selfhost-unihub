@@ -307,6 +307,8 @@ describe('MailPage UI regressions', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
   it('opens draft rows in compose instead of the reader', async () => {
     renderMailPage([draftEmail]);
 
+    // A draft's row names whom it goes to; its sender is always the person.
+    expect((await screen.findByText('Draft subject')).closest('button')).toHaveTextContent('To: reader@example.test');
     fireEvent.click(await screen.findByText('Draft subject'));
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();

@@ -18,6 +18,7 @@ import { MailRowGrip } from '@/components/mail/MailDragArea';
 import { MailMoveMenu } from '@/components/mail/MailListToolbar';
 import { RowAction, RowActions } from '@/components/ui/row-actions';
 import { SwipeRow, type SwipeAction } from '@/components/ui/swipe-row';
+import { recipientChipLabel } from '@/lib/recipient-chips';
 import { ALL_ACCOUNTS, ALL_MAIL, SNOOZED, folderMenu, formatListDate, isBackFromSnooze, isSnoozed, mailRowId, type MailFolderItem } from '@/components/mail/mail-page-model';
 import { lower, t, tn } from '@/i18n';
 
@@ -154,6 +155,8 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
             // Who took part, most recent first: names, or the part of the address before the @.
             const participants = thread?.participants.map(person => person.name || person.address.split('@')[0]).join(', ');
             const draft = email.is_draft || email.folder === 'drafts';
+            // What you wrote is told apart by whom it goes to: its sender is always you.
+            const recipients = (draft || email.folder === 'sent') && (email.to_addresses ?? []).map(recipientChipLabel).join(', ');
             const moveTargets = movableFolders.filter(target => target.id !== email.folder);
             return (
               <MailRowGrip key={email.id} id={email.id} disabled={!draggable}>{grip => (
@@ -185,7 +188,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
                     <span className="flex min-w-0 items-baseline gap-2">
                       <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 self-center rounded-full', unread ? 'bg-accent' : 'bg-transparent')} />
                       <span className={cn('min-w-0 truncate', unread ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
-                        {thread ? participants || email.from_name || email.from_address : email.from_name || email.from_address}
+                        {recipients ? t('To: {names}', { names: recipients }) : draft ? t('No recipient yet') : thread ? participants || email.from_name || email.from_address : email.from_name || email.from_address}
                       </span>
                       {thread && thread.message_count > 1 && (
                         // Filled while something in it is unread, soft once all is read; the icon tells it from an unread count.
