@@ -37,9 +37,9 @@ test('large content of any shape is read within two seconds', async () => {
   const lengths = Array.from({ length: 255 }, (_, index) => ({ id: `stored-${index}`, content_id: 'x'.repeat(index + 1) }));
   for (const text of ['cid:=', `cid:${'y'.repeat(255)}`]) await quickly(`inline images of every id length, ${text.length}`, () => rewriteInlineAttachments(filled(text), lengths));
   for (const text of ['<img ', ' src=', '<img src="data:image/png;base64,']) await quickly(`the files beside HTML of ${text}`, () => filesNotShown(images, `<img${filled(text)}`));
-  const part = `--b\r\nContent-Type: text/html\r\n\r\n${filled('synthetic<td>', MB / 10)}\r\n`;
-  // Beside a text part the parser turns every HTML part into text itself.
-  await quickly('forty parts of one long word each', () => parseMessage(Buffer.from(`Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nx\r\n${part.repeat(40)}--b--`)));
+  const part = (type: string) => `--b\r\nContent-Type: ${type}\r\n\r\n${filled('synthetic<td>', MB / 10)}\r\n`;
+  // Beside a text part the parser turns every HTML part into text itself, however the part writes its type.
+  for (const type of ['text/html', 'text/(x)html']) await quickly(`forty parts of one long word each, ${type}`, () => parseMessage(Buffer.from(`Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nx\r\n${part(type).repeat(40)}--b--`)));
   await quickly('HTML of one long word', () => parseMessage(Buffer.from(`Content-Type: text/html\r\n\r\n${filled('synthetic<td>')}`)));
 });
 
@@ -53,6 +53,7 @@ test('mail HTML becomes its visible text, and each inline image its own attachme
   const text = (html: string) => withoutTags(withoutStyles(html)).replace(/\s+/g, ' ').trim();
   assert.equal(text('<style>p{color:red}</style><p>Hello <b class="x">you</b></p><script src="a.js">run()</script > 5 < 6'), 'Hello you 5 < 6');
   assert.equal(textOf('Nights <table><tr> <td><p>3</p></td> <td></td> <td>240 €</td></tr><tr><td>4</td><td>310 €</td></tr></table>'), 'Nights\n3 | 240 €\n4 | 310 €');
+  assert.equal(textOf('<title>Offer</title><!--[if mso]><p>Old</p><![endif]-->Thanks<blockquote>Until <!-- a > b -->Friday?</blockquote>Yes'), 'Thanks\nUntil Friday?\nYes');
   assert.equal(text('<p>Seen</p><style>p{} <p>never closed'), 'Seen');
   const stored = (html: string) => rewriteInlineAttachments(html, [{ id: 'one', content_id: '<img1>' }, { id: 'ten', content_id: '<img10>' }, { id: 'none', content_id: null }] as FixtureValue);
   assert.equal(stored('<img src="cid:img10"><i style="background:url(cid:IMG1) url(cid:img10)"><img src="cid:other">'),
