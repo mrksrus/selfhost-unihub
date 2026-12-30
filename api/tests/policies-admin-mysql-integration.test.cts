@@ -133,7 +133,8 @@ test('policies, notices and the administrator\'s path for a person, with an owne
   });
 
   await t.test('the rules people are told about: effective policies, the notice revision and its confirmation, sign-up', async () => {
-    await setPolicies({ 'bin.delete': 'forbidden', 'accounts.remove': 'forbidden' }, { bin_min_retention: 'forever' });
+    // The AI rules are set but AI access is off: none of them is among the rules below.
+    await setPolicies({ 'bin.delete': 'forbidden', 'accounts.remove': 'forbidden', 'ai.level': 'read_write', 'ai.connections_per_person': 5 }, { bin_min_retention: 'forever' });
     const effective = await call(alex, 'GET', '/api/policies/effective');
     const revision = effective.revision as number;
     assert.ok(revision > 0);

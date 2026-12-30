@@ -719,7 +719,10 @@ async function assertAllowed(userId: string, keys: PolicyKey | readonly PolicyKe
  */
 function rulesOf(levels: readonly PolicyLevel[]): string[] {
   const rules: string[] = [];
+  // While AI access is off no assistant connects: what its other rules would allow says nothing true about the person's data.
+  const aiOff = effectivePolicy('ai.access', levels).value !== 'on';
   for (const key of Object.keys(POLICIES) as PolicyKey[]) {
+    if (aiOff && key.startsWith('ai.')) continue;
     const policy = effectivePolicy(key, levels);
     if ((policy.allowed && sameValue(policy.value as Value, POLICIES[key].default as Value)) || !policy.reason) continue;
     rules.push(policy.reason);

@@ -41,6 +41,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   row's full width. A long one used to squeeze the label to a word a line and
   lie over the text beside it.
 - The Activity log calls a new task "Created a task", not "Created an event".
+- The rules notice and Settings › Profile no longer list what AI assistants may
+  do while AI access is off.
 
 ## 0.50.4 Screens and apps, fixes
 
