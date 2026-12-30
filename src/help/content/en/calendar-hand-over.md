@@ -46,6 +46,7 @@ The owner: Calendar › the calendar's settings › Owner › **Hand over…** �
 - Accepting, or handing over at once, is one transaction. The calendar moves to the new owner's local account with its events, subtasks, attendees, bin items and settings.
 - The shares stay. The new owner's own share goes. The old owner gets **Can edit**, which the new owner may remove.
 - The events' reminders become the new owner's. The old owner keeps a copy as their own. On an event that is in the bin at that moment, they stay the old owner's only.
+- Whoever hands over their last calendar gets a new, empty one named **Default**.
 - Notified: the recipient of an offer, and the old owner after an accept or a hand-over at once ("<calendar> now belongs to <name>"). A hand-over at once leaves a security-log entry.
 
 ### Limits

@@ -2,6 +2,7 @@
 // pattern, {0} for its first value). '' is a sentence without German yet.
 export default {
   '"{0}" stopped at {1}%. It is saved on the device that recorded it. Open UniHub there to finish.': '„{0}“ wurde bei {1}\u00a0% unterbrochen. Die Aufnahme ist auf dem Gerät gespeichert, das sie aufgenommen hat. Öffne UniHub dort, um sie fertigzustellen.',
+  '"{0}" is not an email address. Correct it under Attendees, or remove it.': '„{0}“ ist keine E-Mail-Adresse. Berichtige sie unter Teilnehmende oder entferne sie.',
   '(No subject)': '(Kein Betreff)',
   '1 calendar entry could not be read. Its last readable version is kept.': '1 Kalendereintrag konnte nicht gelesen werden. Seine letzte lesbare Version bleibt erhalten.',
   '1 other detail did not fit the 256 KB kept for each contact and was not kept': '1 weiteres Detail passte nicht in die 256\u00a0KB, die für jeden Kontakt behalten werden, und wurde nicht behalten',

@@ -51,6 +51,13 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
   await pool.execute("UPDATE calendar_event_attendees SET response_status = 'accepted' WHERE event_id = ?", [meeting.id]);
   const legacy = await call(blair, 'PUT', `/api/calendar/events/${meeting.id}`, { attendees: [{ email: 'guest@example.test', response_status: 'needsAction' }] });
   assert.equal(legacy.event.attendees[0].response_status, 'accepted');
+  // An entry that is no address is named, and nothing of the change is written.
+  const people = [{ email: 'guest@example.test' }, { email: 'hello world' }];
+  for (const [method, url] of [['POST', '/api/calendar/events'], ['PUT', `/api/calendar/events/${meeting.id}`]] as const) {
+    const answer = await blair.request(method, url, { title: 'Not saved', start_time: '2031-03-04T09:00:00Z', end_time: '2031-03-04T10:00:00Z', calendar_id: team.id, attendees: people });
+    assert.deepEqual([answer.status, answer.body.code, answer.body.error], [400, 'ATTENDEE_INVALID', '"hello world" is not an email address. Correct it under Attendees, or remove it.']);
+  }
+  assert.deepEqual((await pool.query<RowDataPacket[]>("SELECT id FROM calendar_events WHERE title = 'Not saved'"))[0], []);
   await call(blair, 'PUT', `/api/calendar/events/${meeting.id}/rsvp`, { response_status: 'declined', email: 'guest@example.test' }, 403);
   const ownRead = (await call(blair, 'GET', `/api/calendar/events/${meeting.id}`)).event;
   assert.deepEqual([ownRead.subtasks.map((point: FixtureValue) => [point.title, point.created_by]), ownRead.attendees.map((person: FixtureValue) => person.email), ownRead.series_key],

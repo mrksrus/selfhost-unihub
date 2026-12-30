@@ -966,7 +966,12 @@ they are not renamed or deleted in UniHub.
 
 The backend refuses to delete the last calendar in an account, and names
 **Delete account** as the way out only where the person has another UniHub
-account: their only one cannot be deleted either.
+account: their only one cannot be deleted either. When the last one is handed
+over, the person's next request makes a new Default in the account they have.
+
+An entry of `attendees` that is no address is refused by name
+(`400 ATTENDEE_INVALID`) before anything is written, here or at a calendar
+server.
 
 ### Sharing, group and organisation calendars, owner
 

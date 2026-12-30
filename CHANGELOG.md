@@ -27,6 +27,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   text of an HTML message in the list, the search, notifications, AI access, a
   quoted reply and the plain-text part of a sent message. Messages UniHub has
   already loaded keep their stored text for the list and the search.
+- After you hand over your last calendar, UniHub makes one new Default calendar
+  in the account you have, not a second empty account or a second calendar.
+- An entry under an event's **Attendees** that is no email address is refused by
+  name, and nothing of the change is saved.
 
 ## 0.50.4 Screens and apps, fixes
 

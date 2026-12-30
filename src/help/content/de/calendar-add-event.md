@@ -34,5 +34,6 @@ An die Adressen unter **Teilnehmende** sendet UniHub keine Einladung. Wie du Gä
 
 - **Du kannst diesen Kalender lesen, aber nicht ändern.**: Frage die Person, der er gehört, ob sie dir das Bearbeiten erlaubt.
 - Du kannst nur eine Erinnerung anhaken: Kalender von Microsoft 365 und Exchange behalten nur eine.
+- **„…“ ist keine E-Mail-Adresse.**: Trage unter **Teilnehmende** Adressen ein, durch Kommas getrennt, keine Namen. Gespeichert ist noch nichts; berichtige den Eintrag und drücke noch einmal **Erstellen** oder **Speichern**.
 
 Verwandt: [Einen Termin wiederholen und einen oder alle Termine ändern](help:calendar-repeats) · [Deinen Kalender nach Tag, Woche oder Monat ansehen](help:calendar-views) · [Etwas Gelöschtes zurückholen](help:account-bin)

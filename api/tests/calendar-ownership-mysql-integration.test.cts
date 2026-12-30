@@ -215,6 +215,14 @@ test('calendar ownership: offers, a manager\'s hand-over, the administrator\'s h
   await call(alex, 'POST', `${hand(blairDefault)}/accept`);
   assert.deepEqual(await owners(blairDefault), [ids.manager]);
 
+  // ── The last calendar goes: the account it leaves gets one new Default, also when a page asks for everything at once ──
+  const { id: caseyDefault, account_id: caseyAccount } = (await call(casey, 'GET', '/api/calendar/calendars')).calendars.find((found: FixtureValue) => found.user_id === ids.stranger);
+  await pool.execute("INSERT INTO grants (id, resource_kind, resource_id, principal_kind, principal_id, permission) VALUES (UUID(), 'calendar', ?, 'user', ?, 'read')", [caseyDefault, ids.manager]);
+  await call(ari, 'POST', adminHand(caseyDefault), { to: ids.manager, current_password: password });
+  await Promise.all(['accounts', 'calendars', 'events', 'calendars', 'accounts'].map(part => call(casey, 'GET', `/api/calendar/${part}`)));
+  assert.deepEqual((await rows('SELECT id FROM calendar_accounts WHERE user_id = ?', [ids.stranger])).map(found => found.id), [caseyAccount]);
+  assert.deepEqual((await rows('SELECT name, account_id FROM calendar_calendars WHERE user_id = ?', [ids.stranger])).map(found => [found.name, found.account_id]), [['Default', caseyAccount]]);
+
   // ── Deprovision before Deactivate: leave it, a colleague, the organisation, the bin ──
   const leave = await newCalendar(blair, blairAccount, 'Leave', [[support, 'read']]);
   const colleague = await newCalendar(blair, blairAccount, 'Colleague', [[support, 'read']]);
