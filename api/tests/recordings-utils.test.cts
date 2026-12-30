@@ -12,6 +12,7 @@ const {
   normalizeSha256,
   normalizeTags,
   replaceFilenameExtension,
+  recordingDownloadName,
   serializeRecording,
   updateRecording,
   MAX_CHORDS_LENGTH,
@@ -42,6 +43,10 @@ test('recording MP3 helpers identify formats and keep conversion paths under the
   assert.equal(isMp3Audio('application/octet-stream', 'recording.mp3'), true);
   assert.equal(isMp3Audio('audio/webm', 'recording.webm'), false);
   assert.equal(replaceFilenameExtension('meeting.webm', '.mp3'), 'meeting.mp3');
+  // A download is named as the recording is, not by the time it was made.
+  assert.equal(recordingDownloadName({ title: 'Büro: Memo 1.2', original_filename: 'recording-2026-12-30T00-41-18-564Z.wav' }), 'Büro_ Memo 1.2.wav');
+  assert.equal(recordingDownloadName({ title: 'Song', original_filename: 'take.wav' }, '.mp3'), 'Song.mp3');
+  assert.equal(recordingDownloadName({ title: '', original_filename: 'take.wav' }), 'take.wav');
   assert.equal(
     getConvertedMp3Path('/app/uploads/recordings/user-1/recording.webm'),
     '/app/uploads/recordings/user-1/recording.converted-v2.mp3'

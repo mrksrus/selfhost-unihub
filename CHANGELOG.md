@@ -53,6 +53,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   the close button; the time zone choice reads "Zeitzone dieses Geräts", which
   fits its field; Admin › a person › Exports says that each export is removed a
   few days after it is ready, on the day its row names.
+- Recordings: a downloaded recording is named by its name ("Memo.wav"), not by
+  the time it was made.
 
 ## 0.50.4 Screens and apps, fixes
 
