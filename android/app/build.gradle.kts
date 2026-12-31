@@ -74,8 +74,8 @@ dependencies {
     implementation("androidx.core:core:1.13.1")
     // Calls through Android's call handling (CallService); it needs compileSdk 36.1.
     implementation("androidx.core:core-telecom:1.1.0")
-    // The library's runtime dependency, which its API is written in; the version it asks for.
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
+    // The library's runtime dependency, which its API is written in.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     // JVM tests of code without Android classes (PushCrypto), run by scripts/build-apk.sh.
     testImplementation("junit:junit:4.13.2")
     // The real org.json for those tests (contact cards); Android's own is a stub there.
