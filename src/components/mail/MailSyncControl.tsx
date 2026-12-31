@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { skipToken, useQuery } from '@tanstack/react-query';
 
-import { ChevronDown, ChevronRight, RefreshCw, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
 import { needsSyncPolicyDecision, type MailAccount, type MailWriteback } from '@/lib/mail-api';
 import type { MailSyncJob } from '@/hooks/use-mail-sync-jobs';
 import { groupWritebacks } from '@/hooks/use-mail-writebacks';
@@ -208,14 +208,11 @@ export function MailSyncControl(props: ControlProps) {
   const title = t('Mail sync');
 
   const trigger = <div ref={anchorRef} className="flex items-center">
-    <Button ref={buttonRef} variant="ghost" size="icon" className="group relative" onClick={activate}
+    <Button ref={buttonRef} variant="ghost" size="icon" className="relative" onClick={activate}
       disabled={idle && (requesting || targets.length === 0)} title={label} aria-label={label}
       aria-haspopup={idle ? undefined : 'dialog'} aria-expanded={idle ? undefined : open}>
-      {running || requesting ? <>
-        <span aria-hidden="true" className={cn('block h-[18px] w-[18px] rounded-full border-2 border-current border-r-transparent text-accent motion-safe:animate-spin group-hover:text-current',
-          !touch && running && 'group-hover:hidden group-focus-visible:hidden')} />
-        {!touch && running && <X aria-hidden="true" className="hidden group-hover:block group-focus-visible:block" />}
-      </> : <RefreshCw aria-hidden="true" className={cn(paused && 'opacity-60')} />}
+      {/* Mail syncs nearly all the time, so the button does not show that it runs; the panel does. */}
+      <RefreshCw aria-hidden="true" className={cn(paused && 'opacity-60')} />
       {paused && idle && <span aria-hidden="true" className="absolute bottom-2 right-2 flex gap-[2px]">
         <span className="h-2 w-[2px] rounded-full bg-current" /><span className="h-2 w-[2px] rounded-full bg-current" />
       </span>}

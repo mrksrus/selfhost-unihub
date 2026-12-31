@@ -46,6 +46,7 @@ Mail header, right end: the circle arrow syncs every account in view while idle 
 ### What the button and the panel show
 
 - Tooltip: "Sync mail", "Syncing" or "Requesting mail sync", then what applies of "<n> changes waiting", "<n> changes need attention", "sync failed", "status unavailable", "background sync paused".
+- The circle arrow looks the same while a sync runs; the panel shows what it does.
 - Badge: the number of waiting changes. Amber dot: attention, failure or unknown state. Two small bars: background sync paused.
 - Running: "Queued · <phase> · <x of y>", "Syncing · <phase> · <x of y>", with "Cancelling at the next safe point" after **Cancel**.
 - Stopped: "Waiting · <reason>" (default "provider or credentials needed"), "Sync failed · <error>" (default "check the account and try again"), "Folder not moved · <reason>", "Sync cancelled · last sync <time ago>".

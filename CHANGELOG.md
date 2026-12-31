@@ -57,6 +57,9 @@ set, and notifications that went away unread. Updating is recommended.
   is saved as a draft also when you change nothing, and closing it at once
   asks **Save this draft?**. Until now it was dropped without a question when
   you closed the email or shared something else.
+- The sync button in Mail no longer turns into a turning circle while mail
+  syncs, which looked as if the page was still loading. What a sync is doing is
+  in **Sync details**, behind the small arrow, as before.
 - The Android app and the tools that build UniHub use newer versions of their
   libraries; nothing you see changes.
 
