@@ -547,6 +547,13 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
     await expect(page.getByRole('list', { name: 'Attachments' }).getByRole('button')).toHaveCount(2);
     await settle();
     expectOnlyKnown(await touchViolations(page, '[role="dialog"]'), []);
+
+    // The question on closing, asked while the change is not saved yet: its three buttons stand apart by one gap.
+    await page.route(url => url.pathname.startsWith('/api/mail/drafts'), () => {});
+    await page.getByLabel('Subject').fill('Lamps');
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
+    const buttons = await page.getByRole('alertdialog').getByRole('button').evaluateAll(all => all.map(button => button.getBoundingClientRect()).map(box => [box.top, box.bottom]).sort((a, b) => a[0] - b[0]));
+    expect(buttons.slice(1).map(([top], index) => Math.round(top - buttons[index][1]))).toEqual([8, 8]);
   });
 
   test('Recordings', async ({ page, open }) => {

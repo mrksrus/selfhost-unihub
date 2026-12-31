@@ -22,6 +22,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - The preview line of a message without a text part, a newsletter for example,
   no longer shows the addresses of its pictures, only their descriptions.
   Mail that is already in UniHub keeps the line it has.
+- **Save this draft?** on a phone: the three buttons stand apart by the same
+  gap. The same holds for every other question with more than two buttons,
+  and the two buttons of the time picker and of **Save template** no longer
+  touch either.
 
 ## 0.50.7 Fixes
 
