@@ -311,7 +311,7 @@ const AdminUserDetail = () => {
 
         <SettingsSection title={t('Calendar accounts')} action={<Button size="sm" variant="outline" disabled={!!dataLock} onClick={() => openCalendarDialog(null)}><Plus aria-hidden="true" />{tc('section', 'Add calendar account')}</Button>}>
           {accountsQuery.isLoading ? <SettingsBlock><LoadingState compact label={t('Loading accounts…')} /></SettingsBlock>
-            : accountsQuery.error ? null
+            : accountsQuery.isLoadingError ? null
             : accountsQuery.data!.calendar_accounts.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('{name} has no calendar accounts.', { name })}</p></SettingsBlock>
             : accountsQuery.data!.calendar_accounts.map(account => (
               <SettingsRow key={account.id} label={account.display_name || account.account_email || t('Calendars')} description={calendarMeta(account, accountsQuery.data!.mail_accounts.some(mail => mail.id === account.mail_account_id && mail.provider === 'google'))}>

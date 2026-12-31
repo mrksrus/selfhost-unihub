@@ -48,10 +48,10 @@ describe('Dark email reading', () => {
   });
 
   it('leaves out the page title and what the sender hid, unless the message is nothing else', () => {
-    const letter = '<html><head><title>Hidden title</title></head><body><div style="display:none;max-height:0">Preview line</div><span hidden>Also hidden</span><p style="opacity:0">Unseen</p><p>Offer for the lamps</p></body></html>';
+    const letter = '<html><head><title>Hidden title</title></head><body><div style="display:none;max-height:0">Preview line</div><span hidden>Also hidden</span><p style="opacity:0">Unseen</p><p style="visibility:hidden">Nor this</p><p>Offer for the lamps</p><div style="visibility:hidden"><p style="visibility:visible">Until Friday</p></div></body></html>';
     const { container, rerender } = render(<SafeEmailContent emailId="a" bodyHtml={letter} bodyText={null} />);
     const shown = () => container.querySelector('.whitespace-pre-wrap')!.textContent;
-    expect(shown()).toBe('Offer for the lamps');
+    expect(shown()).toBe('Offer for the lamps\nUntil Friday');
     rerender(<SafeEmailContent emailId="b" bodyHtml={'<title>Your receipt</title><div style="display: none">Paid on 3 May</div><img src="cid:receipt">'} bodyText={null} />);
     expect(shown()).toBe('Your receipt\nPaid on 3 May');
   });

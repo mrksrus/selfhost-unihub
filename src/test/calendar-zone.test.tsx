@@ -152,3 +152,15 @@ it('an all-day event keeps its number of days over a clock change, also where th
   expect(update.mock.calls[0][0].event).toMatchObject({ start_time: '2027-09-05T04:00:00.000Z', end_time: '2027-09-06T02:59:00.000Z', time_zone: 'America/Santiago' });
   close();
 });
+
+it('an event with more reminders than the dialog offers keeps them all when something else is changed', () => {
+  const update = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
+    <EventDialog target={{ kind: 'edit', event: { ...event('fair', 'Fair', '2027-05-10T08:00:00.000Z', '2027-05-10T09:00:00.000Z', false), reminders: [0, 5, 10, 30, 60] } as never }} onClose={() => {}}
+      calendars={[calendar] as never} accounts={[account] as never} actions={{ create: {}, update: { mutate: update }, remove: {}, invite: {}, cancelMove: {} } as never} timezone="Europe/Berlin" />
+  </MemoryRouter></QueryClientProvider>);
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Book fair' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(update.mock.calls[0][0].event).toMatchObject({ title: 'Book fair' });
+  expect(update.mock.calls[0][0].event).not.toHaveProperty('reminders');
+});

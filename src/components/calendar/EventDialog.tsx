@@ -252,6 +252,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
   };
 
   const reminders = form.reminders.slice(0, maxReminders);
+  const sameReminders = !!editing && String(maxReminders === 1 ? reminders : form.reminders) === String(editing.reminders ?? []);
   const payload = (scope?: RecurrenceScope): Partial<CalendarEvent> & { title: string } => ({
     calendar_id: form.calendar_id || undefined,
     title: form.title.trim(),
@@ -260,7 +261,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     location: form.location || null,
     color: form.color,
     // Reminders nobody changed are not sent: a calendar server's own, also those UniHub cannot show, stay as they are.
-    ...(editing && String(reminders) === String(editing.reminders ?? []) ? {} : { reminders }),
+    ...(sameReminders ? {} : { reminders }),
     ...(calendarById.get(form.calendar_id)?.owner_kind === 'group' ||
       (editing && form.attendee_emails === editing.attendees.map(person => person.email).join(', ')) ? {} : {
       attendees: form.attendee_emails.split(',').map(email => email.trim().toLowerCase()).filter(Boolean)

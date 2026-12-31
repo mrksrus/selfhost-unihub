@@ -16,8 +16,10 @@ const LINES = 'p, div, li, tr, h1, h2, h3, h4';
 const OTHER_BLOCKS = 'h5, h6, pre, dt, dd, blockquote, center, address, section, article, header, footer';
 
 // Hidden in the element itself, as the line a sender writes for the message list is; a style sheet's rules are not read.
-const hiddenByItself = ({ hidden, style }: HTMLElement) => !!hidden || (!!style && (style.display === 'none' || /^(hidden|collapse)$/.test(style.visibility)
-  || (style.opacity !== '' && Number(style.opacity) === 0)));
+// What an element with `visibility: hidden` holds can show itself again, so it is kept where its inside sets a visibility.
+const hiddenByItself = (node: HTMLElement) => !!node.hidden || (!!node.style && (node.style.display === 'none'
+  || (/^(hidden|collapse)$/.test(node.style.visibility) && !node.querySelector('[style*="visibility" i]'))
+  || (node.style.opacity !== '' && Number(node.style.opacity) === 0)));
 
 /** Parses mail HTML for its text. Inside a template nothing loads or runs. The page's title and what the sender hid are no text, unless `all` asks for them. */
 export function parseForText(html: string, all = false) {
