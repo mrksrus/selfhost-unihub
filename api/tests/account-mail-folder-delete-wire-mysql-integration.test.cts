@@ -622,7 +622,10 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
         await pool.execute("UPDATE emails SET received_at = '2020-01-01 00:00:00' WHERE id = ?", [known.mail[0]]);
         await sync(accountId);
         assert.deepEqual(await box(accountId, path), { slug: name, special_use: null }, 'no role, so neither the Trash window nor another view');
-        assert.deepEqual(await deleted(await inboxMail(accountId)), [path, name]);
+        const arrived = await inboxMail(accountId);
+        await owner('POST', '/mail/emails/bulk-delete', { email_ids: [arrived, known.mail[0]] });
+        assert.deepEqual((await pool.query<RowDataPacket[]>("SELECT email_id, target_value, target_folder FROM mail_writebacks WHERE mail_account_id = ? AND action = 'move'", [accountId]))[0].map(row => ({ ...row })),
+          [{ email_id: arrived, target_value: path, target_folder: name }], 'of a conversation, only the message that is not there yet moves');
         assert.deepEqual([...server.boxes.keys()], ['INBOX', path], 'no second folder');
         const refused = await owner('POST', '/mail/emails/bulk-delete', { email_ids: known.mail }, 409);
         assert.match(refused.error, new RegExp(`already in "${path}"`));

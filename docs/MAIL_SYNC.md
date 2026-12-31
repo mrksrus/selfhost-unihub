@@ -608,8 +608,8 @@ A folder UniHub already shows as an ordinary folder is never turned into the
 Trash by its name: its mail would leave its view, and the shorter Trash
 window would remove older copies from UniHub. On a Sync account without a
 Trash, deleted mail goes to that folder and is shown there. A message already
-in it cannot be deleted again (409), as in Trash. An established Trash stays
-the Trash.
+in it stays when it is deleted together with others, and is refused (409) when
+nothing else is selected. An established Trash stays the Trash.
 
 ### Pinned folders
 

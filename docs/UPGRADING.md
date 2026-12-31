@@ -9,7 +9,12 @@ version-specific upgrade guidance. Preserve existing data and keys when upgradin
 
 No database upgrade. On Android, allow **Full-screen call screens** once more
 after this update of the app (Settings › Chat › **Calls on this phone**): it is
-still installed the old way, which turns them off. What changed is in the
+still installed the old way, which turns them off.
+
+On a Sync account whose mail server does not mark its trash folder, the folder
+UniHub uses as Trash now counts for **Trash & spam: keep the last** too: older
+messages in it leave UniHub after that time (default 1 month) and stay on the
+mail server. What changed is in the
 [changelog](../CHANGELOG.md#0507-fixes). The Android app window is now
 0.50.7 back to 0.50.4; the 0.50.3 app leaves it. The minimum app stays 0.39.2
 ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
