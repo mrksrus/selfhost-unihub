@@ -85,8 +85,7 @@ function toggleAllDay(form: Form, timezone: string | null): Form {
 }
 
 // A new event starts with the account's default reminder and length (Settings, Calendar and ToDo).
-// In a calendar someone else owns, the reminders are the person's own: none until they set some.
-function formFor(target: Exclude<EventDialogTarget, null>, timezone: string | null, calendarId: string, defaultReminder: number | null, reached: boolean, defaultLength: number): Form {
+function formFor(target: Exclude<EventDialogTarget, null>, timezone: string | null, calendarId: string, defaultReminder: number | null, defaultLength: number): Form {
   if (target.kind === 'edit') {
     const event = target.event;
     const days = eventDays(event, timezone);
@@ -94,7 +93,7 @@ function formFor(target: Exclude<EventDialogTarget, null>, timezone: string | nu
       calendar_id: event.calendar_id || '', title: event.title, description: event.description || '',
       ...(event.all_day ? { start_time: withDay('', days.first, '09:00'), end_time: withDay('', days.last, '10:00'), start_at: '', end_at: '' }
         : { start_time: toDatetimeLocalValue(event.start_time, timezone), end_time: toDatetimeLocalValue(event.end_time, timezone), start_at: event.start_time, end_at: event.end_time }),
-      length: null, all_day: event.all_day, location: event.location || '', color: event.color, reminders: event.reminders || (reached ? [] : [0]),
+      length: null, all_day: event.all_day, location: event.location || '', color: event.color, reminders: event.reminders ?? [],
       attendee_emails: (event.attendees || []).map(attendee => attendee.email).join(', '), repeat: null,
     };
     // An opened event has its length too: the End follows a changed Start until the person types one.
@@ -233,8 +232,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     setRuleTouched(false);
     // A new event starts in the calendar the server marks as the default (Settings → General, else UniHub's choice).
     if (target) {
-      const calendar = target.kind === 'edit' && target.event.calendar_id ? calendarById.get(target.event.calendar_id) : undefined;
-      setForm(formFor(target, timezone, (target.kind === 'new' && target.calendarId) || defaultEventCalendar(calendars)?.id || '', defaultReminder === undefined ? 0 : defaultReminder, !!calendar && isReached(calendar), defaultLength ?? 60));
+      setForm(formFor(target, timezone, (target.kind === 'new' && target.calendarId) || defaultEventCalendar(calendars)?.id || '', defaultReminder === undefined ? 0 : defaultReminder, defaultLength ?? 60));
     }
   }
 
@@ -253,6 +251,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     return kept?.first === days.first && kept.last === days.last ? {} : allDayTimes(days, timezone);
   };
 
+  const reminders = form.reminders.slice(0, maxReminders);
   const payload = (scope?: RecurrenceScope): Partial<CalendarEvent> & { title: string } => ({
     calendar_id: form.calendar_id || undefined,
     title: form.title.trim(),
@@ -260,7 +259,8 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     ...times(),
     location: form.location || null,
     color: form.color,
-    reminders: form.reminders.slice(0, maxReminders),
+    // Reminders nobody changed are not sent: a calendar server's own, also those UniHub cannot show, stay as they are.
+    ...(editing && String(reminders) === String(editing.reminders ?? []) ? {} : { reminders }),
     ...(calendarById.get(form.calendar_id)?.owner_kind === 'group' ||
       (editing && form.attendee_emails === editing.attendees.map(person => person.email).join(', ')) ? {} : {
       attendees: form.attendee_emails.split(',').map(email => email.trim().toLowerCase()).filter(Boolean)

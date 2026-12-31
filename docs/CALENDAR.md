@@ -208,7 +208,7 @@ Important fields:
 | `calendar_events` | `is_todo_only` | Standalone ToDo item |
 | `calendar_events` | `all_day_zone` | The zone an all-day event's start and end are midnights in; NULL when not known or not all day |
 | `calendar_events` | `todo_status` | `done`, `changed`, `time_moved`, `cancelled`, `in_progress` (UniHub's own lists only), or null; `in_progress` counts as open |
-| `calendar_events` | `reminders` | JSON array of reminder offsets in minutes |
+| `calendar_events` | `reminders` | JSON array of reminder offsets in minutes; NULL or empty is none. The dialogs send them only when the person changed them, so a server's alarms UniHub cannot show stay |
 | `calendar_events` | `source_email_id`, `source_email_json` | The email a task or event was made from (0.20.0): the id (no foreign key) and a snapshot of its header, see [Tasks from email](#tasks-from-email) |
 | `calendar_event_external_refs` | `remote_object_id`, `recurrence_id` | Links each local occurrence to its server object; `recurrence_id` is UTC `YYYYMMDDTHHMMSSZ` |
 | `calendar_calendars` | `user_id`, `account_id`, `group_id` | The owner: a person with their local account; both NULL for a calendar no person owns, a group calendar when `group_id` is set (deleting the group sets it NULL, which makes it an organisation calendar) |

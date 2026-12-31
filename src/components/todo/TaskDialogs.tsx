@@ -173,7 +173,7 @@ export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
     setFormTask(task);
     if (task) setForm({
       title: task.title, description: task.description || '', all_day: task.all_day, location: task.location || '',
-      start_time: toDatetimeLocalValue(task.start_time, timezone), end_time: toDatetimeLocalValue(task.end_time, timezone), reminders: task.reminders || [0],
+      start_time: toDatetimeLocalValue(task.start_time, timezone), end_time: toDatetimeLocalValue(task.end_time, timezone), reminders: task.reminders ?? [],
       assignee: task.assignee ?? null,
     });
   }
@@ -184,7 +184,8 @@ export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
     if ((form.assignee?.id ?? null) !== (task.assignee?.id ?? null)) actions.assign.mutate({ id: task.id, person: form.assignee, share: form.assignee?.share });
     actions.update.mutate({ id: task.id, update: {
       title: form.title.trim(), description: form.description || null, all_day: form.all_day, location: form.location || null,
-      reminders: form.reminders,
+      // Unchanged ones are not sent (EventDialog.tsx).
+      ...(String(form.reminders) === String(task.reminders ?? []) ? {} : { reminders: form.reminders }),
       start_time: localDatetimeToIso(form.start_time, timezone), end_time: localDatetimeToIso(form.end_time, timezone),
     } }, { onSuccess: onClose });
   };
@@ -236,10 +237,8 @@ export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
                   <SelectTrigger className="flex-1" aria-label={t('Reminder {number}', { number: index + 1 })}><SelectValue /></SelectTrigger>
                   <SelectContent>{REMINDER_OPTIONS.map(option => <SelectItem key={option.value} value={String(option.value)}>{option.label}</SelectItem>)}</SelectContent>
                 </Select>
-                {form.reminders.length > 1 && (
-                  <Button type="button" variant="ghost" size="icon" aria-label={t('Remove reminder {number}', { number: index + 1 })}
-                    onClick={() => setForm(prev => ({ ...prev, reminders: prev.reminders.filter((_, at) => at !== index) }))}><X aria-hidden="true" /></Button>
-                )}
+                <Button type="button" variant="ghost" size="icon" aria-label={t('Remove reminder {number}', { number: index + 1 })}
+                  onClick={() => setForm(prev => ({ ...prev, reminders: prev.reminders.filter((_, at) => at !== index) }))}><X aria-hidden="true" /></Button>
               </div>
             ))}
             {form.reminders.length < 3 && (

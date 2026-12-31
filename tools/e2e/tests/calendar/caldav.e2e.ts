@@ -67,6 +67,13 @@ test('[0-11 23-20] a CalDAV event made in UniHub reaches the server and another 
   await expect(screen.getByText(title, { exact: true })).toHaveCount(0);
   await waitForEvent(screen, external);
   await expect(screen.getByText(external, { exact: true })).toHaveCount(1);
+  // It has no reminder. Changed in UniHub, it still has none, there and on the server.
+  await screen.getByText(external, { exact: true }).tap();
+  await expect(screen.getByRole('checkbox', 'At event time')).not.toBeChecked();
+  await dialog.getByLabel('Title', { exact: true }).fill(`${external} renamed`);
+  await dialog.getByRole('button', 'Save', { exact: true }).tap();
+  await expect(screen.getByRole('dialog')).toBeHidden();
+  expect((await waitForSummary(calendar, mailbox, `${external} renamed`)).ics).not.toContain('VALARM');
   // The server still has one object for the event made in UniHub.
   expect((await waitForSummary(calendar, mailbox, renamed)).href).toBe(stored.href);
 });

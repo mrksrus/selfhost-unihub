@@ -16,6 +16,10 @@ set, and notifications that went away unread. Updating is recommended.
   offline copy, and updates by itself when the connection is back. Until now,
   after more than half a minute, each page showed only "Could not check whether
   this page is on" until you pressed **Try again** or restarted UniHub.
+- Changing an event or a task that has no reminder no longer adds one "At event
+  time". On a calendar server the added reminder also rang on other phones and
+  in other programs; events changed that way keep it until you untick it. The
+  last reminder of a task can now be removed too.
 
 ## 0.50.7 Fixes
 
