@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { DragHandle, SortableList, draggingRowClass } from '@/components/ui/sortable-list';
 import { PolicyNote, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
+import { SETTING_WORDS } from '@/components/settings/setting-words';
 import { ADMIN_REASON } from '@/components/settings/setting-policy';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { usePolicies } from '@/hooks/use-policies';
@@ -17,16 +18,8 @@ import type { UserSettingValues } from '@/lib/settings-api';
 import { moduleLock, pageLock, policyLock } from '@/lib/policies-api';
 import { t, tc } from '@/i18n';
 
-const START_PAGES: { value: UserSettingValues['default_start_page']; label: string; path: string }[] = [
-  { value: 'mail', label: t('Mail'), path: '/mail' },
-  { value: 'calendar', label: t('Calendar'), path: '/calendar' },
-  { value: 'todo', label: t('ToDo'), path: '/todo' },
-  { value: 'contacts', label: t('Contacts'), path: '/contacts' },
-  { value: 'recordings', label: t('Recordings'), path: '/recordings' },
-  { value: 'music', label: t('Music'), path: '/music' },
-  { value: 'chat', label: t('Chat'), path: '/chat' },
-  { value: 'dashboard', label: t('Today'), path: '/dashboard' },
-];
+const WORDS = SETTING_WORDS.user.default_start_page;
+const START_PAGES = Object.entries(WORDS.values).map(([value, label]) => ({ value: value as UserSettingValues['default_start_page'], label, path: `/${value}` }));
 const pageId = (page: PagePreference) => page.id;
 const pageName = (page: PagePreference) => page.label;
 
@@ -54,7 +47,7 @@ export default function ModuleSettings() {
     <>
       {failure && <p role="alert" className="mb-4 text-sm text-destructive">{failure.message}</p>}
       <SettingsSection title={tc('settings', 'Start')}>
-        <SettingsRow label={t('Start page')} description={t('The page UniHub opens on. Saved with your account, so every device follows.')} htmlFor="start-page" lock={start.settings.default_start_page.locked ? ADMIN_REASON : undefined}>
+        <SettingsRow label={WORDS.label} description={t('The page UniHub opens on. Saved with your account, so every device follows.')} htmlFor="start-page" lock={start.settings.default_start_page.locked ? ADMIN_REASON : undefined}>
           <Select value={start.values.default_start_page} disabled={start.unavailable || start.settings.default_start_page.locked}
             onValueChange={value => start.change({ default_start_page: value as UserSettingValues['default_start_page'] })}>
             <SelectTrigger id="start-page" className="w-full sm:w-56"><SelectValue /></SelectTrigger>

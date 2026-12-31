@@ -12,6 +12,7 @@ import { directoryApi, directoryQueryKeys } from '@/lib/directory-api';
 import { usePolicies } from '@/hooks/use-policies';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SETTING_WORDS } from '@/components/settings/setting-words';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { RulesList } from '@/components/policies/PolicyNoticeDialog';
@@ -23,21 +24,16 @@ import type { UserSettingValues } from '@/lib/settings-api';
 import { t } from '@/i18n';
 
 const DEVICE_TIME_ZONE = '';
-// Each language by its own name, never translated.
-const LANGUAGES: { value: UserSettingValues['language']; label: string }[] = [
-  // i18n-skip: each language by its own name
-  { value: 'auto', label: t('Same as this device') }, { value: 'en', label: 'English' }, { value: 'de', label: 'Deutsch' },
-];
 
 /** Settings › Profile, "Language": saved at once; the page reloads in the new language once the server has it. */
 function LanguageRow() {
   const { values, change, unavailable } = useUserSettings();
   return (
-    <SettingsRow label={t('Language')} description={t('Pages, notifications and mails from UniHub.')} htmlFor="profile-language">
+    <SettingsRow label={SETTING_WORDS.user.language.label} description={t('Pages, notifications and mails from UniHub.')} htmlFor="profile-language">
       <Select value={values.language} disabled={unavailable} onValueChange={value => change({ language: value as UserSettingValues['language'] })}>
         <SelectTrigger id="profile-language" className="w-full sm:w-64"><SelectValue /></SelectTrigger>
         <SelectContent>
-          {LANGUAGES.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+          {Object.entries(SETTING_WORDS.user.language.values).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
         </SelectContent>
       </Select>
     </SettingsRow>

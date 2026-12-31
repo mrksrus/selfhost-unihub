@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch';
 import { LoadingState } from '@/components/ui/page-states';
 import { SettingsBlock, SettingsSection } from '@/components/settings/SettingsLayout';
 import { ADMIN_REASON } from '@/components/settings/setting-policy';
+import { SETTING_WORDS } from '@/components/settings/setting-words';
 import { t } from '@/i18n';
 
 // Settings › Mail › Signing and encryption (S/MIME): each account's certificates, the
@@ -109,7 +110,7 @@ function AccountSigning({ account, onAdd, onRemove, signByDefault, locked, unava
       {account.smime?.can_sign && (
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <Label htmlFor={id} className="text-sm font-normal">{t('Sign new messages by default')}</Label>
+            <Label htmlFor={id} className="text-sm font-normal">{SETTING_WORDS.mail_account.smime_sign.label}</Label>
             {locked && <p className="text-sm text-muted-foreground">{ADMIN_REASON}</p>}
           </div>
           <Switch id={id} checked={signByDefault} disabled={unavailable || locked} onCheckedChange={onSignByDefault} />

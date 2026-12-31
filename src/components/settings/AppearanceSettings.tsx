@@ -6,6 +6,7 @@ import { useUserSettings } from '@/hooks/use-settings';
 import { cn } from '@/lib/utils';
 import { ErrorState } from '@/components/ui/page-states';
 import { ColorSwatch } from '@/components/ui/color-swatch';
+import { SETTING_WORDS } from '@/components/settings/setting-words';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { useAccent } from '@/components/theme/use-accent';
 import { useLook } from '@/components/theme/use-look';
@@ -78,7 +79,7 @@ function AccentPicker({ value, onChange, disabled }: { value: AccentId; onChange
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme !== 'light';
   return (
-    <div role="radiogroup" aria-label={t('Accent colour')} className="flex flex-wrap gap-2 touch:gap-3">
+    <div role="radiogroup" aria-label={SETTING_WORDS.user.accent_color.label} className="flex flex-wrap gap-2 touch:gap-3">
       {ACCENTS.map(accent => (
         <ColorSwatch key={accent.id} label={accent.label} selected={accent.id === value} disabled={disabled} onClick={() => onChange(accent.id)}
           color={`hsl(${dark ? accent.dark : accent.light})`} foreground={`hsl(${accentForeground(accent.id, dark)})`} />
@@ -112,7 +113,7 @@ export default function AppearanceSettings() {
             <ErrorState title={t('Could not load your preferences')} error={error} onRetry={refetch} retrying={refetching} />
           </div>
         )}
-        <SettingsRow label={t('Accent colour')} description={t('Buttons, links, the selected page and the UniHub mark. Saved with your account, so every device follows.')}>
+        <SettingsRow label={SETTING_WORDS.user.accent_color.label} description={t('Buttons, links, the selected page and the UniHub mark. Saved with your account, so every device follows.')}>
           <AccentPicker value={preferences.accent_color} disabled={unavailable} onChange={id => change({ accent_color: id })} />
         </SettingsRow>
       </SettingsSection>

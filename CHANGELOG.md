@@ -8,7 +8,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## 0.50.7 Fixes
 
-The Android app no longer loses its full-screen call screens with every update.
+The Android app no longer loses its full-screen call screens with every update,
+and Your activity names settings in words.
 
 - Android: an update from inside the app leaves **Full-screen call screens** as
   you set them. Until now every update turned them off, and calls showed only
@@ -20,6 +21,9 @@ The Android app no longer loses its full-screen call screens with every update.
 - Android: after you confirm an update, UniHub closes while Android installs
   it, and you open it again yourself. If Android does not install the update,
   UniHub says so.
+- Your activity and Admin › Logs name a changed setting and its value as the
+  settings pages do: "App lock › Ask again: Every time UniHub opens" instead of
+  "app_lock_relock_after: 0".
 
 ## 0.50.6 Large messages
 

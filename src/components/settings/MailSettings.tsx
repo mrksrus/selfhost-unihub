@@ -26,33 +26,24 @@ import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { ADMIN_REASON } from '@/components/settings/setting-policy';
 import { FROM_ABOVE, settingsHref } from '@/components/settings/settings-sections';
+import { SETTING_WORDS } from '@/components/settings/setting-words';
 import { RichTextField } from '@/components/settings/RichTextField';
 import { SigningSection } from '@/components/settings/MailSmimeSettings';
-import { t, tc, tn } from '@/i18n';
+import { t } from '@/i18n';
 
 type ComposeFormat = UserSettingValues['compose_format'];
+const WORDS = SETTING_WORDS.user;
 
 // Every snooze time the registry allows, in its order; the snooze menu
 // (mail-times.ts) labels them, so Settings offers what the menu will say.
 const SNOOZE_CHOICES: SnoozeChoice[] = ['1h', '3h', 'tomorrow', '1d', '2d', 'next_week', '1w', '2w', '1mo'];
 const SNOOZE_OPTIONS = SNOOZE_CHOICES.map(value => ({ value, label: snoozeChoiceLabel(value) }));
 const ACCOUNT_NOTE = t('Saved with your account, so every device follows.');
-const READING_FORMATS: { value: UserSettingValues['reading_format']; label: string }[] = [
-  { value: 'theme', label: t('Match the app’s theme') },
-  { value: 'simplified', label: t('Simplified') },
-  { value: 'original', label: t('Original appearance') },
-  { value: 'auto', label: t('Decide per message') },
-];
-const REMOTE_IMAGES: { value: UserSettingValues['mail_remote_images']; label: string }[] = [
-  { value: 'except_trackers', label: t('Load, except trackers') },
-  { value: 'allowed', label: t('Load all') },
-  { value: 'blocked', label: t('Block') },
-];
 const PREVIEW_LINES = [0, 1, 2, 3, 4, 5];
-const COMPOSE_FEATURES: { key: 'compose_templates' | 'compose_scheduled_send' | 'compose_format_switch'; label: string; description: string }[] = [
-  { key: 'compose_templates', label: t('Templates'), description: t('Start a message or reply from a saved template.') },
-  { key: 'compose_scheduled_send', label: t('Send later'), description: t('Send a message at a chosen time.') },
-  { key: 'compose_format_switch', label: t('Format switch'), description: t('Change a message between formatted and plain text while writing.') },
+const COMPOSE_FEATURES: { key: 'compose_templates' | 'compose_scheduled_send' | 'compose_format_switch'; description: string }[] = [
+  { key: 'compose_templates', description: t('Start a message or reply from a saved template.') },
+  { key: 'compose_scheduled_send', description: t('Send a message at a chosen time.') },
+  { key: 'compose_format_switch', description: t('Change a message between formatted and plain text while writing.') },
 ];
 
 /** Makes UniHub the browser's email app, where the browser lets a website be one (not Safari). */
@@ -101,7 +92,7 @@ export default function MailSettings() {
           </div>
         )}
         {senders.length > 0 && (
-          <SettingsRow label={t('Send from')} description={t('For new messages written from All accounts. A reply comes from the account that received the message.')} htmlFor="send-from" lock={lock('default_mail_account_id')}>
+          <SettingsRow label={WORDS.default_mail_account_id.label} description={t('For new messages written from All accounts. A reply comes from the account that received the message.')} htmlFor="send-from" lock={lock('default_mail_account_id')}>
             <Select value={senders.some(account => account.id === values.default_mail_account_id) ? values.default_mail_account_id : 'first'} disabled={disabled('default_mail_account_id')}
               onValueChange={value => change({ default_mail_account_id: value === 'first' ? '' : value })}>
               <SelectTrigger id="send-from" className="w-full sm:w-80"><SelectValue /></SelectTrigger>
@@ -112,22 +103,20 @@ export default function MailSettings() {
             </Select>
           </SettingsRow>
         )}
-        <SettingsRow label={t('Format')} description={t('How new messages are written.')} htmlFor="compose-format" lock={lock('compose_format')}>
+        <SettingsRow label={WORDS.compose_format.label} description={t('How new messages are written.')} htmlFor="compose-format" lock={lock('compose_format')}>
           <Select value={values.compose_format} disabled={disabled('compose_format')} onValueChange={value => change({ compose_format: value as ComposeFormat })}>
             <SelectTrigger id="compose-format" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="rich">{t('Formatted')}</SelectItem>
-              <SelectItem value="plain">{t('Plain text')}</SelectItem>
+              {Object.entries(WORDS.compose_format.values).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
             </SelectContent>
           </Select>
         </SettingsRow>
-        <SettingsRow label={t('Email addresses')} description={t('When you click an email address.')} htmlFor="email-links" lock={lock('email_link_behavior')}>
+        <SettingsRow label={WORDS.email_link_behavior.label} description={t('When you click an email address.')} htmlFor="email-links" lock={lock('email_link_behavior')}>
           <Select value={values.email_link_behavior} disabled={disabled('email_link_behavior')}
             onValueChange={value => change({ email_link_behavior: value as UserSettingValues['email_link_behavior'] })}>
             <SelectTrigger id="email-links" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="internal">{t('Write in UniHub')}</SelectItem>
-              <SelectItem value="mailto">{t('Open the device mail app')}</SelectItem>
+              {Object.entries(WORDS.email_link_behavior.values).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
             </SelectContent>
           </Select>
         </SettingsRow>
@@ -137,11 +126,11 @@ export default function MailSettings() {
       <SettingsSection title={t('Optional compose features')} description={t('Each one changes the composer only while it is switched on here.')}>
         {COMPOSE_FEATURES.map(feature => (
           <Fragment key={feature.key}>
-            <SettingsRow label={feature.label} description={feature.description} htmlFor={feature.key} lock={lock(feature.key)}>
+            <SettingsRow label={WORDS[feature.key].label} description={feature.description} htmlFor={feature.key} lock={lock(feature.key)}>
               <Switch id={feature.key} checked={values[feature.key]} disabled={disabled(feature.key)} onCheckedChange={checked => change({ [feature.key]: checked })} />
             </SettingsRow>
             {feature.key === 'compose_scheduled_send' && (
-              <SettingsRow label={t('Send delay')} description={t('Send waits this long before the message goes out, so you can undo it. Until then it waits in Drafts. While Mail’s background work is off, Send sends at once.')} htmlFor="send-delay" lock={lock('compose_send_delay')}>
+              <SettingsRow label={WORDS.compose_send_delay.label} description={t('Send waits this long before the message goes out, so you can undo it. Until then it waits in Drafts. While Mail’s background work is off, Send sends at once.')} htmlFor="send-delay" lock={lock('compose_send_delay')}>
                 <Select value={String(values.compose_send_delay)} disabled={disabled('compose_send_delay')} onValueChange={value => change({ compose_send_delay: Number(value) })}>
                   <SelectTrigger id="send-delay" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -155,55 +144,53 @@ export default function MailSettings() {
       </SettingsSection>
 
       <SettingsSection title={t('Reading')}>
-        <SettingsRow label={t('Message appearance')} description={t('Match the app’s theme shows the reading view in dark and the original in light. A switch while reading stays for that message.')} htmlFor="reading-format" lock={lock('reading_format')}>
+        <SettingsRow label={WORDS.reading_format.label} description={t('Match the app’s theme shows the reading view in dark and the original in light. A switch while reading stays for that message.')} htmlFor="reading-format" lock={lock('reading_format')}>
           <Select value={values.reading_format} disabled={disabled('reading_format')} onValueChange={value => change({ reading_format: value as UserSettingValues['reading_format'] })}>
             <SelectTrigger id="reading-format" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {READING_FORMATS.map(format => <SelectItem key={format.value} value={format.value}>{format.label}</SelectItem>)}
+              {Object.entries(WORDS.reading_format.values).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
             </SelectContent>
           </Select>
         </SettingsRow>
-        <SettingsRow label={t('Mark messages as read')} description={t('When an unread message becomes read. Replying to all counts as a reply; forwarding does not.')} htmlFor="mail-mark-read" lock={lock('mail_mark_read')}>
+        <SettingsRow label={WORDS.mail_mark_read.label} description={t('When an unread message becomes read. Replying to all counts as a reply; forwarding does not.')} htmlFor="mail-mark-read" lock={lock('mail_mark_read')}>
           <Select value={values.mail_mark_read} disabled={disabled('mail_mark_read')} onValueChange={value => change({ mail_mark_read: value as UserSettingValues['mail_mark_read'] })}>
             <SelectTrigger id="mail-mark-read" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="open">{t('On open')}</SelectItem>
-              <SelectItem value="reply">{t('On reply')}</SelectItem>
-              <SelectItem value="manual">{t('Manual only')}</SelectItem>
+              {Object.entries(WORDS.mail_mark_read.values).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
             </SelectContent>
           </Select>
         </SettingsRow>
-        <SettingsRow label={t('Remote images')} description={t('UniHub fetches them for you, so their senders never see your address or device, but they can tell that a message was opened. Each message can still show or block them.')} htmlFor="remote-images" lock={lock('mail_remote_images')}>
+        <SettingsRow label={WORDS.mail_remote_images.label} description={t('UniHub fetches them for you, so their senders never see your address or device, but they can tell that a message was opened. Each message can still show or block them.')} htmlFor="remote-images" lock={lock('mail_remote_images')}>
           <Select value={values.mail_remote_images} disabled={disabled('mail_remote_images')} onValueChange={value => change({ mail_remote_images: value as UserSettingValues['mail_remote_images'] })}>
             <SelectTrigger id="remote-images" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {REMOTE_IMAGES.map(choice => <SelectItem key={choice.value} value={choice.value}>{choice.label}</SelectItem>)}
+              {Object.entries(WORDS.mail_remote_images.values).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
             </SelectContent>
           </Select>
         </SettingsRow>
-        <SettingsRow label={t('Conversations')} description={t('Group a message with its replies in the list.')} htmlFor="mail-threaded-view" lock={lock('mail_threaded_view')}>
+        <SettingsRow label={WORDS.mail_threaded_view.label} description={t('Group a message with its replies in the list.')} htmlFor="mail-threaded-view" lock={lock('mail_threaded_view')}>
           <Switch id="mail-threaded-view" checked={values.mail_threaded_view} disabled={disabled('mail_threaded_view')} onCheckedChange={checked => change({ mail_threaded_view: checked })} />
         </SettingsRow>
-        <SettingsRow label={t('Preview lines')} description={t('Lines of the message shown under its subject in the list.')} htmlFor="preview-lines" lock={lock('mail_preview_lines')}>
+        <SettingsRow label={WORDS.mail_preview_lines.label} description={t('Lines of the message shown under its subject in the list.')} htmlFor="preview-lines" lock={lock('mail_preview_lines')}>
           <Select value={String(values.mail_preview_lines)} disabled={disabled('mail_preview_lines')} onValueChange={value => change({ mail_preview_lines: Number(value) })}>
             <SelectTrigger id="preview-lines" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {PREVIEW_LINES.map(lines => <SelectItem key={lines} value={String(lines)}>{lines === 0 ? tc('preview lines', 'None') : tn('{count} line', '{count} lines', lines)}</SelectItem>)}
+              {PREVIEW_LINES.map(lines => <SelectItem key={lines} value={String(lines)}>{WORDS.mail_preview_lines.value(lines)}</SelectItem>)}
             </SelectContent>
           </Select>
         </SettingsRow>
       </SettingsSection>
 
       <SettingsSection title={t('Swipe')} description={t('Swipe a message in the list on a phone. {accountNote}', { accountNote: ACCOUNT_NOTE })}>
-        {([['mail_swipe_left', t('Swipe left')], ['mail_swipe_right', t('Swipe right')]] as const).map(([key, label]) => (
-          <SettingsRow key={key} label={label} htmlFor={key} lock={lock(key)}>
+        {(['mail_swipe_left', 'mail_swipe_right'] as const).map(key => (
+          <SettingsRow key={key} label={WORDS[key].label} htmlFor={key} lock={lock(key)}>
             <Select value={values[key]} disabled={disabled(key)} onValueChange={value => change({ [key]: value as UserSettingValues['mail_swipe_left'] })}>
               <SelectTrigger id={key} className="w-full sm:w-56"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="read">{t('Read or unread')}</SelectItem>
-                <SelectItem value="delete">{t('Delete')}</SelectItem>
+                <SelectItem value="read">{WORDS[key].values.read}</SelectItem>
+                <SelectItem value="delete">{WORDS[key].values.delete}</SelectItem>
                 {/* A stored Add task stays shown, as doing nothing, while Calendar and ToDo are off. */}
-                {(tasksOn || values[key] === 'task') && <SelectItem value="task" disabled={!tasksOn}>{tasksOn ? t('Add task') : t('Nothing while Calendar and ToDo are off')}</SelectItem>}
+                {(tasksOn || values[key] === 'task') && <SelectItem value="task" disabled={!tasksOn}>{tasksOn ? WORDS[key].values.task : t('Nothing while Calendar and ToDo are off')}</SelectItem>}
               </SelectContent>
             </Select>
           </SettingsRow>
@@ -211,17 +198,16 @@ export default function MailSettings() {
       </SettingsSection>
 
       <SettingsSection title={t('Snooze')}>
-        <SettingsRow label={t('Snoozed messages')} description={t('Either way the message comes back with a notification at its time.')} htmlFor="snoozed-messages" lock={lock('snoozed_messages')}>
+        <SettingsRow label={WORDS.snoozed_messages.label} description={t('Either way the message comes back with a notification at its time.')} htmlFor="snoozed-messages" lock={lock('snoozed_messages')}>
           <Select value={values.snoozed_messages} disabled={disabled('snoozed_messages')} onValueChange={value => change({ snoozed_messages: value as UserSettingValues['snoozed_messages'] })}>
             <SelectTrigger id="snoozed-messages" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="hide">{t('Hide until due')}</SelectItem>
-              <SelectItem value="keep">{t('Keep in the folder')}</SelectItem>
+              {Object.entries(WORDS.snoozed_messages.values).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
             </SelectContent>
           </Select>
         </SettingsRow>
         <SettingsRow label={t('Choices')} description={chosen.size === 0 ? t('Nothing is offered until a time is chosen.') : t('The times offered when you snooze a message.')} lock={lock('snooze_choices')} stack>
-          <div role="group" aria-label={t('Snooze choices')} className="grid w-full grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 touch:gap-y-4">
+          <div role="group" aria-label={WORDS.snooze_choices.label} className="grid w-full grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 touch:gap-y-4">
             {SNOOZE_OPTIONS.map(option => (
               <label key={option.value} className="flex min-h-6 cursor-pointer items-center gap-2 text-sm touch:min-h-11">
                 <Checkbox checked={chosen.has(option.value)} disabled={disabled('snooze_choices')} onCheckedChange={checked => toggleSnooze(option.value, checked === true)} />

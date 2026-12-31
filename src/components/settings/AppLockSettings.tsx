@@ -11,6 +11,7 @@ import { RadioRow } from '@/components/ui/radio';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
+import { SETTING_WORDS } from '@/components/settings/setting-words';
 import { ADMIN_REASON } from '@/components/settings/setting-policy';
 import { PinDialog } from '@/components/app-lock/PinDialog';
 import { UnlockDialog } from '@/components/app-lock/UnlockDialog';
@@ -25,6 +26,7 @@ import { t } from '@/i18n';
 // server's reason. Turning the lock on asks for the method once; turning it
 // off or weakening it asks for the unlock first.
 
+const WORDS = SETTING_WORDS.device;
 type LockChoice = 'off' | 'app' | 'modules';
 const choiceOf = (scope: readonly AppLockArea[]): LockChoice => scope.includes('app') ? 'app' : scope.length ? 'modules' : 'off';
 /** True when `next` protects less than `current`: off, fewer modules, or the whole app narrowed to modules. */
@@ -118,8 +120,8 @@ export default function AppLockSettings() {
   return (
     <>
       <SettingsSection title={t('App lock')} description={t('Applies to this device. UniHub asks for the lock before it shows what is locked; the choice is kept with this device on the server, which enforces what your administrator requires.')}>
-        <SettingsRow label={t('Lock')} stack lock={requiredReason}>
-          <div role="radiogroup" aria-label={t('Lock')} className="w-full">
+        <SettingsRow label={WORDS.app_lock_scope.label} stack lock={requiredReason}>
+          <div role="radiogroup" aria-label={WORDS.app_lock_scope.label} className="w-full">
             <RadioRow id={`${id}-off`} name={`${id}-lock`} label={t('Off')} checked={shownChoice === 'off'} disabled={busy || requiredScope.length > 0} onChange={() => chooseLock('off')} />
             <RadioRow id={`${id}-app`} name={`${id}-lock`} label={t('Whole app')} description={t('Everything, Today and Settings included.')} checked={shownChoice === 'app'} disabled={busy} onChange={() => chooseLock('app')} />
             <RadioRow id={`${id}-modules`} name={`${id}-lock`} label={t('Chosen modules')} checked={shownChoice === 'modules'} disabled={busy || requiredScope.includes('app')} onChange={() => chooseLock('modules')} />
@@ -157,7 +159,7 @@ export default function AppLockSettings() {
           )}
         </SettingsRow>
 
-        <SettingsRow label={t('Ask again')} htmlFor={`${id}-relock`} lock={maxReason}>
+        <SettingsRow label={WORDS.app_lock_relock_after.label} htmlFor={`${id}-relock`} lock={maxReason}>
           <Select value={relockSetting.value} disabled={busy || relockSetting.locked} onValueChange={value => change({ app_lock_relock_after: value as RelockAfter })}>
             <SelectTrigger id={`${id}-relock`} className="w-full sm:w-72"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -168,7 +170,7 @@ export default function AppLockSettings() {
           </Select>
         </SettingsRow>
 
-        <SettingsRow label={t('Also when the phone is locked')} htmlFor={`${id}-device-lock`} lock={lock.capabilities.deviceLockReason ?? undefined}
+        <SettingsRow label={WORDS.app_lock_on_device_lock.label} htmlFor={`${id}-device-lock`} lock={lock.capabilities.deviceLockReason ?? undefined}
           description={t('Lock as soon as the phone\'s screen locks, whatever the time above.')}>
           <Switch id={`${id}-device-lock`} checked={deviceLockSetting.value} disabled={busy || !lock.capabilities.deviceLockSignal || deviceLockSetting.locked}
             onCheckedChange={checked => change({ app_lock_on_device_lock: checked })} />
