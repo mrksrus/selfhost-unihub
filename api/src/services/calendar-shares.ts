@@ -151,7 +151,7 @@ async function peopleReaching(calendarId: string, executor: SqlExecutor = db): P
 
 /**
  * After a write to a calendar's events committed: everyone who reaches it
- * refetches, and those who asked to hear of others' changes are told, but
+ * refetches (whoever wrote too: their other devices), and those who asked to hear of others' changes are told, but
  * `notified`, who got a notice of their own about it.
  * Failures only lose the hint or the notice.
  */
@@ -165,7 +165,7 @@ async function afterEventWrite(userId: string, calendarId: string | null, change
         itemId: change.eventId, resource: { kind: 'calendar', id: calendarId },
         ...(change.action === 'ticked' || change.action === 'point' ? { details: { what: change.action === 'ticked' ? 'state' : 'point' } } : {}) });
     }
-    for (const person of await peopleReaching(calendarId)) if (person !== userId) publishCalendarChanged(person, null, 'local');
+    for (const person of await peopleReaching(calendarId)) publishCalendarChanged(person, null, 'local');
     const { enqueueCalendarChange } = require('./notifications') as typeof import('./notifications');
     await enqueueCalendarChange({ actorId: userId, calendarId, ...change });
   } catch (error) {

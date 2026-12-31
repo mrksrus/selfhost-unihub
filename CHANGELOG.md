@@ -22,6 +22,8 @@ set, and notifications that went away unread. Updating is recommended.
   last reminder of a task can now be removed too.
 - **Today** lists and counts unread mail of your inboxes only, as Mail does, no
   longer mail in Trash, Junk or other folders.
+- An open **Calendar** or **ToDo** page shows at once what you add or change on
+  another device, as it does for other people's changes.
 
 ## 0.50.7 Fixes
 

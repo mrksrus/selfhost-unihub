@@ -593,7 +593,7 @@ that way `403 CALENDAR_FORBIDDEN`. After a share, a group membership, a
 group calendar created, renamed, deleted or restored, a hand-over, an
 archive or a deactivation, the people concerned get the hint
 `calendar.shares` and their pages refetch; a write sends `calendar.changed`
-to everyone who reaches the calendar. A device's offline copy loses a
+to everyone who reaches the calendar, the writer's other devices included. A device's offline copy loses a
 calendar no longer shared at its next refresh, a widget at its next refresh.
 
 **Where shared calendars appear.** `GET /api/calendar/calendars` lists the
