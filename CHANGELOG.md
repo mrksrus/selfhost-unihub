@@ -16,6 +16,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   An address that still does not fit is cut at its end; the whole of it is in
   the list and in the control's tooltip. A cut entry of any other choice box
   starts at the left too, not in the middle.
+- The reading view and the dark reading view no longer start with the page
+  title of a formatted message or with text its sender hid, as the original
+  appearance never did. A message that holds nothing else still shows them.
 
 ## 0.50.7 Fixes
 

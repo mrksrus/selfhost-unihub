@@ -46,8 +46,8 @@ function opensOriginal(format: ReadingFormat, dark: boolean, bodyHtml: string) {
 
 interface TextPart { text: string; href?: string; anchor: Element | null }
 /** The reading view: a message's text, its links the only thing kept of its HTML. */
-function readableParts(html: string, composeLink: SafeEmailContentProps['composeLink']) {
-  const content = parseForText(html);
+function readableParts(html: string, composeLink: SafeEmailContentProps['composeLink'], all = false) {
+  const content = parseForText(html, all);
   const links = new Map<Element, string>();
   content.querySelectorAll('a[href]').forEach(node => {
     const link = node.getAttribute('href')!.trim(), href = messageLink(link, composeLink);
@@ -110,7 +110,12 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
     remoteImageUrl: ticket ? href => remoteImageAddress(ticket, href) : undefined,
   }), [bodyHtml, ticket, blockSuspectedTrackers, composeLink]);
   // Some senders put HTML into the text part, so the reading view reads the HTML part when there is one.
-  const readable = useMemo(() => bodyHtml ? readableParts(bodyHtml, composeLink) : [], [bodyHtml, composeLink]);
+  const readable = useMemo(() => {
+    if (!bodyHtml) return [];
+    const shown = readableParts(bodyHtml, composeLink);
+    // A message that is only its title or text its sender hid shows that rather than nothing.
+    return shown.length || bodyText?.trim() ? shown : readableParts(bodyHtml, composeLink, true);
+  }, [bodyHtml, bodyText, composeLink]);
   if (bodyHtml && !original) {
     return <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-row bg-muted p-3">
