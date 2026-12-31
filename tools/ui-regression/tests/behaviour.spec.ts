@@ -302,7 +302,7 @@ test.describe('a highlighted row keeps its quieter text readable', () => {
 test.describe('German texts keep their room', () => {
   test.use({ viewport: { width: 768, height: 1000 }, hasTouch: true, isMobile: true, locale: 'de-DE' });
 
-  test('the folded sidebar and Calendar\'s header at 768 px, an export and a calendar account at 360 px show their texts whole', async ({ page, open, settle }) => {
+  test('the folded sidebar and Calendar\'s header at 768 px, an export, a calendar account and the reading view\'s bar at 360 px show their texts whole', async ({ page, open, settle }) => {
     const cut = (selector: string) => page.locator(selector).evaluateAll(elements => elements.filter(element => element.scrollWidth > element.clientWidth + 1).map(element => element.textContent));
     await open('/calendar');
     await page.getByRole('radio', { name: 'Woche', exact: true }).click();
@@ -317,6 +317,14 @@ test.describe('German texts keep their room', () => {
     await open('/settings?section=export');
     await expect(page.getByText('E-Mail, Kontakte, Kalender und Aufgaben, Aufnahmen und Musik')).toBeVisible();
     expect(await cut('p')).toEqual([]);
+
+    // The reading view's bar: the way to the original appearance takes a line of its own instead of running over the edge.
+    await withSmime(page, 'unsigned');
+    await open('/mail');
+    await page.getByRole('button', { name: /^Grace Hopper/ }).click();
+    const original = page.getByRole('button', { name: 'Ursprüngliches Aussehen der E-Mail' });
+    await expect(original).toBeVisible();
+    expect(await original.evaluate(button => button.parentElement!.scrollWidth - button.parentElement!.clientWidth)).toBeLessThanOrEqual(1);
   });
 });
 

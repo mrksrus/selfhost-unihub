@@ -113,9 +113,10 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
   const readable = useMemo(() => bodyHtml ? readableParts(bodyHtml, composeLink) : [], [bodyHtml, composeLink]);
   if (bodyHtml && !original) {
     return <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 rounded-row bg-muted p-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-row bg-muted p-3">
         <span className="text-sm text-muted-foreground">{readingLabel}</span>
-        <Button type="button" size="sm" variant="outline" onClick={() => setOriginal(true)}>{t('Original email appearance')}</Button>
+        {/* On a line of its own where both do not fit, and on two where its words alone do not. */}
+        <Button type="button" size="sm" variant="outline" className="ml-auto h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-right touch:min-h-10" onClick={() => setOriginal(true)}>{t('Original email appearance')}</Button>
       </div>
       <div className="whitespace-pre-wrap break-words text-foreground">
         {readable.length ? readable.map((part, index) => part.href

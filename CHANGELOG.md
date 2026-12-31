@@ -6,6 +6,12 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.8 Fixes from the server test
+
+- Mail on a phone in German: **Ursprüngliches Aussehen der E-Mail** no longer
+  runs over the edge of the reading view's bar. Where the bar is too narrow
+  for both, the button takes a line of its own.
+
 ## 0.50.7 Fixes
 
 The Android app no longer loses its full-screen call screens with every update,
