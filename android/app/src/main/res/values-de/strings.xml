@@ -83,6 +83,7 @@
     <string name="update_refused_not_unihub">Der Download des Servers ist nicht diese UniHub-App, oder er ist mit einem anderen Schlüssel signiert. Er wurde gelöscht, und es wurde nichts installiert.</string>
     <string name="update_refused_older">Der Server bietet eine ältere UniHub-App an als diese. Es wurde nichts installiert.</string>
     <string name="update_refused_unreadable">Das heruntergeladene Update konnte nicht gelesen werden. Es wurde nichts installiert.</string>
+    <string name="update_refused_failed">Android hat das heruntergeladene Update nicht installiert. Diese App ist geblieben, wie sie war.</string>
     <string name="channel_connection_description">Wird angezeigt, solange UniHub seine Verbindung für Benachrichtigungen hält. Du kannst sie ausblenden.</string>
     <string name="connection_title">Verbunden mit %1$s</string>
     <string name="connection_text">Für Benachrichtigungen</string>

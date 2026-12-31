@@ -33,5 +33,6 @@ Gelöscht wird nur die Kopie in UniHub; die Kopie bei deinem E-Mail-Dienst bleib
 
 - **Endgültig löschen** fehlt: Eine angehakte E-Mail gehört zu einem Konto mit **Abgleich**, oder deine Administration erlaubt es nicht.
 - In **Gelöscht** fehlt eine ältere E-Mail: Tippe auf den Stift des Kontos. Ändere dort **Gelöscht und Spam: behalten aus den letzten**.
+- Eine gelöschte E-Mail liegt nicht in **Gelöscht**: Sieh im eigenen Ordner des Kontos für gelöschte E-Mails nach, zum Beispiel „Papierkorb“, wenn die Ordnerliste einen zeigt.
 
 Verwandt: [Eine E-Mail verschieben, archivieren oder löschen](help:mail-move-delete) · [Download oder Abgleich wählen](help:mail-download-or-sync) · [Etwas Gelöschtes zurückholen](help:account-bin)

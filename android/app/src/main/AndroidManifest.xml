@@ -20,8 +20,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- App updates (AppUpdate): the app opens Android's installer for the
-         update it downloaded; Android asks the person once to allow it. -->
+    <!-- App updates (AppUpdate): the app installs the update it downloaded;
+         Android asks the person once to allow it, and to confirm each update. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- The app lock (AppLock, BiometricAuth): the phone's fingerprint, face or
          screen lock through Android's own prompt. Granted at install, no question. -->
@@ -179,6 +179,10 @@
                 <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>
         </receiver>
+        <!-- Android's answers about the update, through the app's own PendingIntent. -->
+        <receiver
+            android:name=".AppUpdate$Result"
+            android:exported="false" />
         <receiver
             android:name=".NotificationService$Restart"
             android:exported="false">

@@ -18,6 +18,7 @@ import {
   isVirtualMailFolderName,
   registerCustomImapFoldersForUser,
   pickImapSyncFolders,
+  unmarkedTrashFolder,
 } from './mail-folders';
 
 interface EngineAccount extends MailAccountIdentity {
@@ -267,10 +268,14 @@ async function runDurableMailJob(job: ClaimedJob, signal: AbortSignal, report: J
       const moves = require('./mail-folder-move') as typeof import('./mail-folder-move');
       await moves.settleFolderRenames(connection, account, names);
       // So is one renamed in another mail program, by the folder or message by message.
-      const matched = await moves.followOutsideRenames(account, names, [...delimiters.values()].find(Boolean) ?? '', signal);
+      const delimiter = [...delimiters.values()].find(Boolean) ?? '';
+      const matched = await moves.followOutsideRenames(account, names, delimiter, signal);
       for (const planned of pickImapSyncFolders(names)) {
-        if (names.includes(planned.folderName) && !specialUses.has(planned.folderName)) specialUses.set(planned.folderName, planned.dbFolderName);
+        if (planned.dbFolderName !== 'trash' && names.includes(planned.folderName) && !specialUses.has(planned.folderName)) specialUses.set(planned.folderName, planned.dbFolderName);
       }
+      // A trash the server marks always wins over a name.
+      const trash = [...specialUses.values()].includes('trash') ? null : await unmarkedTrashFolder(account.id, names, delimiter);
+      if (trash && !specialUses.has(trash)) specialUses.set(trash, 'trash');
       await ensureDefaultMailFoldersForUser(account.user_id);
       const registered = await registerCustomImapFoldersForUser(account.user_id, account.id, names, db, specialUses, true);
       if (registered.length !== names.filter((name: string) => !isVirtualMailFolderName(name)).length)

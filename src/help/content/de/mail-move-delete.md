@@ -34,7 +34,8 @@ Für angehakte Zeilen zeigt die Leiste **Gelesen**, **Ungelesen**, **Stern setze
 
 ### So funktioniert es
 
-- Löschen ist in beiden Modi ein Verschieben nach Gelöscht; bei einem Konto im Abgleich-Modus ist das der Ordner Gelöscht des Servers. Hat der Server keinen, legt das erste Löschen ihn an (nicht bei Gmail).
+- Löschen ist in beiden Modi ein Verschieben nach Gelöscht; bei einem Konto im Abgleich-Modus ist das der Ordner Gelöscht des Servers. Kennzeichnet der Server keinen, nimmt UniHub einen Ordner mit einem üblichen Namen, etwa „Papierkorb“ oder „INBOX.Trash“. Gibt es keinen, legt das erste Löschen ihn an (nicht bei Gmail).
+- Hat UniHub diesen Ordner schon vorher als gewöhnlichen Ordner gezeigt, bleibt er einer. Gelöschte E-Mails kommen dann dorthin statt nach **Gelöscht**, und Nachrichten darin lassen sich nicht noch einmal löschen.
 - Bei einem Konto im Abgleich-Modus verschiebt UniHub eine Nachricht auch auf dem Server, sofern es den Zielordner dort gibt. Bei einem Konto im Download-Modus, einer lokalen Kopie und Legacy-E-Mails bleibt die Änderung in UniHub.
 - Ein Verschieben ändert die Liste sofort; die Annahme durch UniHub und die Bestätigung des Servers folgen. Verschieben braucht natives IMAP MOVE; einen Ersatz durch Kopieren und Löschen gibt es nicht.
 - **Rückgängig** wird 8 s lang angeboten und legt jede Nachricht dorthin zurück, wo sie war. Eine Nachricht, die aus Gelöscht heraus verschoben wurde, hat kein Rückgängig.

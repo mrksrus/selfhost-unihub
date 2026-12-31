@@ -1215,6 +1215,7 @@ export default {
   'This merge was already undone.': 'Diese Zusammenführung wurde bereits rückgängig gemacht.',
   'This message could have been changed on the way, so its remote images are not loaded.': 'Diese Nachricht könnte unterwegs geändert worden sein, deshalb werden ihre externen Bilder nicht geladen.',
   'This message id is taken': 'Diese Nachrichten-ID ist vergeben',
+  'This message is already in "{0}", the folder for deleted mail on its mail server. UniHub cannot delete it for good there.': 'Diese Nachricht ist schon in „{0}“, dem Ordner für gelöschte E-Mails auf ihrem E-Mail-Server. UniHub kann sie dort nicht endgültig löschen.',
   'This message is being sent now.': 'Diese Nachricht wird gerade gesendet.',
   'This message is not scheduled': 'Diese Nachricht ist nicht geplant',
   'This message is still being sent. Wait a moment, then check Sent.': 'Diese Nachricht wird noch gesendet. Warte einen Moment und sieh dann unter Gesendet nach.',

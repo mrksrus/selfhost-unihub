@@ -53,7 +53,7 @@ Mail › folder icon with a cog beside **Folders** (accessible name "Manage fold
 
 - A folder created in UniHub is created on that account's mail server, in Download mode too. Renaming, moving and deleting a folder also act on the server in both modes.
 - Folders that exist on the server are connected during sync. Gmail labels show as folders; folders under Gmail's "[Gmail]" level cannot be moved or renamed in UniHub.
-- The system folders (Inbox, Sent, Drafts, Archive, Trash and the others) are UniHub views. The server's special folders (Sent, Drafts, Trash, Junk, Archive, All Mail) are mapped onto them by the server's own markers.
+- The system folders (Inbox, Sent, Drafts, Archive, Trash and the others) are UniHub views. The server's special folders (Sent, Drafts, Trash, Junk, Archive, All Mail) are mapped onto them by the server's own markers, or by their usual names where the server sets none.
 - Deleting a folder that is only in UniHub moves its messages, and the sender rules filing into it, back to Inbox.
 - Deleting a folder on the mail server deletes the server copy and its messages. A message the server still has elsewhere, a draft or a local copy stays and is filed again. Subfolders have to be deleted first.
 - Pins belong to the mail account, at most 100, not offline. **Reset folders** unpins every folder of the account and touches no folder and no message.

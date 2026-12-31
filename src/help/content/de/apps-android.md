@@ -25,7 +25,7 @@ Die App braucht Android 10 oder neuer. Sie kommt von deinem UniHub, nicht aus ei
 
 **Die App aktualisieren**
 
-Öffne in der App **Einstellungen** › **Offline lesen**. Steht unter **App** der Eintrag **Auf … aktualisieren**, tippe darauf. Android fragt einmal, ob UniHub Apps installieren darf. Dann öffnet sich das Installationsprogramm von Android. Wenn nicht, tippe auf die Benachrichtigung **UniHub-Update heruntergeladen**.
+Öffne in der App **Einstellungen** › **Offline lesen**. Steht unter **App** der Eintrag **Auf … aktualisieren**, tippe darauf. Android fragt einmal, ob UniHub Apps installieren darf. Dann öffnet sich das Installationsprogramm von Android. Wenn nicht, tippe auf die Benachrichtigung **UniHub-Update heruntergeladen**. UniHub schließt sich, während Android das Update installiert; öffne es danach selbst wieder.
 
 ![In der Android-App die Zeile „App“ mit der installierten Version, „Auf 0.47.5 aktualisieren“ und „Server wechseln“.](img:apps-android-update)
 
@@ -63,7 +63,7 @@ Nichts einzurichten: Die App ist im Image des Servers enthalten, und Personen la
 ### Updates
 
 - Die Version der App folgt der des Servers. Hat der Server eine neuere App, zeigt Einstellungen › Offline lesen › App **Auf <Version> aktualisieren**; das lädt `/downloads/unihub.apk` herunter.
-- Die App öffnet dann selbst das Installationsprogramm von Android oder bietet es über ihre Benachrichtigung „UniHub-Update heruntergeladen“ an. Android fragt einmal, ob UniHub Apps installieren darf.
+- Die App öffnet dann selbst das Installationsprogramm von Android oder bietet es über ihre Benachrichtigung „UniHub-Update heruntergeladen“ an. Android fragt einmal, ob UniHub Apps installieren darf. UniHub schließt sich, während Android das Update installiert, und die Person öffnet es danach wieder.
 - Installiert wird nur eine Kopie, die mit dem Schlüssel der installierten App signiert und nicht älter ist. Alles andere wird gelöscht, und die App meldet, dass nichts installiert wurde.
 - Ein Image, das mit einem Wegwerfschlüssel gebaut wurde, kann deshalb keine Apps aktualisieren, die aus einem anderen Image stammen.
 

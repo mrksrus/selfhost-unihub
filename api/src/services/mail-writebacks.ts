@@ -34,7 +34,9 @@ interface EmailRow extends RowDataPacket {
 interface OperationRow extends RowDataPacket, ProviderOperation { dispatched: StoredFlag; is_current: StoredFlag }
 interface MutationOptions { idempotencyKey?: string | null; operationIds?: string[]; revisions?: number[]; jobIds?: Map<string, string[]>;
   /** What the Activity entry of a move adds (a rule's backfill names the rule). */
-  activity?: Pick<Activity, 'details'> }
+  activity?: Pick<Activity, 'details'>;
+  /** By account, the folder deleted mail goes to where the account has no Trash (ensureServerTrash). */
+  trash?: Map<string, string> }
 interface ReceiptResponse extends Record<string, unknown> {
   recovery_required?: boolean;
   operation_ids?: string[];
@@ -121,6 +123,7 @@ async function admitIntentJob(cx: SqlExecutor, userId: string, op: Pick<Operatio
     SET j.state='queued', j.due_at=UTC_TIMESTAMP() WHERE j.id=? AND j.user_id=? AND j.state='paused' AND a.paused_reason IS NULL`, [job.id, userId]);
   return job;
 }
+const isInTrash = (email: EmailRow, trash?: Map<string, string>) => email.folder === (trash?.get(email.mail_account_id) ?? 'trash');
 async function queueChanges(cx: SqlExecutor, userId: string, emails: EmailRow[], changes: Record<string, unknown>, options: MutationOptions = {}) {
   const accounts = new Set<string>(), operationIds = options.operationIds || [], revisions = options.revisions || [];
   const { local, damaged } = await unverifiable(cx, userId, emails);
@@ -137,10 +140,11 @@ async function queueChanges(cx: SqlExecutor, userId: string, emails: EmailRow[],
       }
       let target = action === 'move' ? String(value) : Number(Boolean(value)).toString(), targetFolder = null;
       if (action === 'move') {
+        targetFolder = (value === 'trash' && options.trash?.get(email.mail_account_id)) || String(value);
         const [mappings] = await cx.execute<RowDataPacket[]>(`SELECT b.remote_name, EXISTS(SELECT 1 FROM mail_remote_mailboxes m
             WHERE m.user_id=f.user_id AND m.mail_account_id=b.mail_account_id AND BINARY m.remote_name=BINARY b.remote_name AND m.state='missing') AS gone
           FROM mail_folder_remote_boxes b JOIN mail_folders f ON f.id=b.folder_id
-          WHERE f.user_id=? AND f.slug=? AND b.mail_account_id=?`, [userId, value as ExecuteValues, email.mail_account_id]);
+          WHERE f.user_id=? AND f.slug=? AND b.mail_account_id=?`, [userId, targetFolder, email.mail_account_id]);
         if (mappings.length !== 1) {
           const [[wanted]] = await cx.execute<RowDataPacket[]>(`SELECT a.email_address, f.display_name FROM mail_accounts a
             LEFT JOIN mail_folders f ON f.user_id=a.user_id AND f.slug=? WHERE a.id=? AND a.user_id=?`, [value as ExecuteValues, email.mail_account_id, userId]);
@@ -148,7 +152,12 @@ async function queueChanges(cx: SqlExecutor, userId: string, emails: EmailRow[],
         }
         // A move into a folder deleted on the server would only fail there.
         if (Number(mappings[0].gone)) throw fail('This folder no longer exists on the mail server.');
-        targetFolder = value as string; target = mappings[0].remote_name;
+        target = mappings[0].remote_name;
+        if (targetFolder !== value && email.folder === targetFolder) {
+          // Of several, the others still go there.
+          if (emails.some(other => !isInTrash(other, options.trash))) continue;
+          throw fail(msg`This message is already in "${target}", the folder for deleted mail on its mail server. UniHub cannot delete it for good there.`);
+        }
       }
       const [oldRows] = await cx.execute<OperationRow[]>(`SELECT * FROM mail_writebacks WHERE user_id=? AND mail_account_id=? AND email_id=? AND action=?
         ORDER BY intent_revision DESC,created_at DESC,id DESC LIMIT 1 FOR UPDATE`, [userId, email.mail_account_id, email.id, action]);
@@ -214,7 +223,7 @@ async function mutateMessages(userId: string, ids: string[], changes: Record<str
   const key = keyCheck(options?.idempotencyKey);
   const requestHash = canonicalRequest(ids, changes);
   if (!await isModuleEnabled(userId, 'mail')) throw fail('Mail module is disabled');
-  if (changes.move === 'trash') await ensureServerTrash(userId, ids);
+  const trash = changes.move === 'trash' ? await ensureServerTrash(userId, ids) : undefined;
   let accounts = new Set<string>(), jobIds = new Map<string, string[]>(), replayed = false;
   const response = await repository.withTransaction(async cx => {
     accounts = new Set<string>(); jobIds = new Map(); replayed = false;
@@ -230,8 +239,8 @@ async function mutateMessages(userId: string, ids: string[], changes: Record<str
     if (!await canRunModule(userId, 'mail', { executor: cx })) throw fail('Mail is paused');
     await validate(cx, emails);
     const operationIds: string[] = [], revisions: number[] = [];
-    accounts = await queueChanges(cx, userId, emails, changes, { idempotencyKey: key, operationIds, revisions, jobIds });
-    if (changes.move !== undefined) await recordMove(cx, userId, emails, String(changes.move), options.activity);
+    accounts = await queueChanges(cx, userId, emails, changes, { idempotencyKey: key, operationIds, revisions, jobIds, trash });
+    if (changes.move !== undefined) await recordMove(cx, userId, trash ? emails.filter(email => !isInTrash(email, trash)) : emails, String(changes.move), options.activity);
     const result = { message: accounts.size ? 'Provider changes queued' : 'Messages updated', sync_pending: accounts.size > 0,
       operation_ids: operationIds, accepted_revision: revisions.length ? Math.max(...revisions) : null };
     if (key) await repository.finishReceipt({ userId, clientKey: key, requestHash, response: result }, cx);

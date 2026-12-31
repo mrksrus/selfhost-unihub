@@ -20,25 +20,17 @@ import { ADMIN_REASON, allowedByFloor, policyReason } from '@/components/setting
 import { folderName } from '@/components/mail/mail-page-model';
 import { t } from '@/i18n';
 import { rich } from '@/i18n/rich';
+import { SETTING_WORDS, clockTime } from '@/components/settings/setting-words';
 import { settingsHref } from '@/components/settings/settings-sections';
 
 // What is announced, per mail account and per calendar (F6). The server
 // applies every choice here before a notification leaves it; the page only
 // reflects them.
 
-const MAIL_DETAIL: { value: MailAccountSettingValues['notify_detail']; label: string }[] = [
-  { value: 'full', label: t('Sender and subject') },
-  { value: 'sender', label: t('Sender only') },
-  { value: 'none', label: t('Nothing, just “New email”') },
-];
-const MAIL_DETAIL_ORDER = MAIL_DETAIL.map(option => option.value);
-const REMINDER_DETAIL: { value: UserSettingValues['reminder_notification_detail']; label: string }[] = [
-  { value: 'full', label: t('Title and time') },
-  { value: 'none', label: t('Nothing, just “Event reminder”') },
-];
-const REMINDER_DETAIL_ORDER = REMINDER_DETAIL.map(option => option.value);
-// Quiet hours are stored as minutes after midnight; the field shows HH:MM.
-const clockTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+const WORDS = SETTING_WORDS.mail_account;
+const REMINDER_WORDS = SETTING_WORDS.user.reminder_notification_detail;
+const MAIL_DETAIL_ORDER = ['full', 'sender', 'none'] as const satisfies readonly MailAccountSettingValues['notify_detail'][];
+const REMINDER_DETAIL_ORDER = ['full', 'none'] as const satisfies readonly UserSettingValues['reminder_notification_detail'][];
 const minutesOf = (time: string) => /^\d{2}:\d{2}$/.test(time) ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : null;
 const SERVER_NOTE = t('The server applies these choices before a notification leaves it.');
 const ACCOUNT_NOTE = t('Saved with your account, so every device follows.');
@@ -87,34 +79,33 @@ function AccountNotifications({ account, settings, unavailable, change }: {
     <div role="group" aria-labelledby={id('title')} className="m-1.5 rounded-row bg-muted/50 py-1.5">
       <h3 id={id('title')} className="px-3.5 pt-2 text-sm font-semibold">{account.email_address}</h3>
       {account.display_name && <p className="mt-0.5 px-3.5 text-sm text-muted-foreground">{account.display_name}</p>}
-      <SettingsRow label={t('Notifications')} description={t('New mail in this account.')} htmlFor={id('enabled')} lock={lock('notify_enabled')}>
+      <SettingsRow label={WORDS.notify_enabled.label} description={t('New mail in this account.')} htmlFor={id('enabled')} lock={lock('notify_enabled')}>
         <Switch id={id('enabled')} checked={values.notify_enabled} disabled={disabled('notify_enabled')} onCheckedChange={checked => change({ notify_enabled: checked })} />
       </SettingsRow>
       {/* Off hides the details, except those an administrator fixed: their reason stays in view. */}
       {(values.notify_enabled || [settings.notify_folder_mode, settings.notify_folders, settings.notify_detail].some(setting => policyReason<unknown>(setting))) && (
         <>
-          <SettingsRow label={t('Folders')} description={t('Which folders announce new mail.')} htmlFor={id('mode')} lock={lock('notify_folder_mode')}>
+          <SettingsRow label={WORDS.notify_folder_mode.label} description={t('Which folders announce new mail.')} htmlFor={id('mode')} lock={lock('notify_folder_mode')}>
             <Select value={values.notify_folder_mode} disabled={disabled('notify_folder_mode')} onValueChange={value => change({ notify_folder_mode: value as MailAccountSettingValues['notify_folder_mode'] })}>
               <SelectTrigger id={id('mode')} className="w-full sm:w-56"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="except">{t('All folders except')}</SelectItem>
-                <SelectItem value="only">{t('Only these folders')}</SelectItem>
+                {Object.entries(WORDS.notify_folder_mode.values).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
               </SelectContent>
             </Select>
           </SettingsRow>
           <FolderPicker account={account} mode={values.notify_folder_mode} refs={values.notify_folders} disabled={disabled('notify_folders')} lock={lock('notify_folders')}
             onChange={notify_folders => change({ notify_folders })} />
-          <SettingsRow label={t('What it shows')} description={t('The sender and subject, the sender, or only that mail arrived.')} htmlFor={id('detail')} lock={policyReason(settings.notify_detail)}>
+          <SettingsRow label={WORDS.notify_detail.label} description={t('The sender and subject, the sender, or only that mail arrived.')} htmlFor={id('detail')} lock={policyReason(settings.notify_detail)}>
             <Select value={values.notify_detail} disabled={disabled('notify_detail')} onValueChange={value => change({ notify_detail: value as MailAccountSettingValues['notify_detail'] })}>
               <SelectTrigger id={id('detail')} className="w-full sm:w-64"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {MAIL_DETAIL.map(option => (
-                  <SelectItem key={option.value} value={option.value} disabled={!allowedByFloor(settings.notify_detail, MAIL_DETAIL_ORDER, option.value)}>{option.label}</SelectItem>
+                {MAIL_DETAIL_ORDER.map(value => (
+                  <SelectItem key={value} value={value} disabled={!allowedByFloor(settings.notify_detail, MAIL_DETAIL_ORDER, value)}>{WORDS.notify_detail.values[value]}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </SettingsRow>
-          <SettingsRow label={t('Quiet hours')} description={t('No notifications from this account during these hours. The mail still arrives.')} htmlFor={id('quiet')} lock={lock('quiet_hours_enabled')}>
+          <SettingsRow label={WORDS.quiet_hours_enabled.label} description={t('No notifications from this account during these hours. The mail still arrives.')} htmlFor={id('quiet')} lock={lock('quiet_hours_enabled')}>
             <Switch id={id('quiet')} checked={values.quiet_hours_enabled} disabled={disabled('quiet_hours_enabled')} onCheckedChange={checked => change({ quiet_hours_enabled: checked })} />
           </SettingsRow>
           {values.quiet_hours_enabled && <QuietHours id={id} values={values} disabled={disabled('quiet_hours_start') || disabled('quiet_hours_end')} change={change} />}
@@ -129,8 +120,8 @@ function QuietHours({ id, values, disabled, change }: {
   id: (key: string) => string; values: MailAccountSettingValues; disabled: boolean; change: (patch: Partial<MailAccountSettingValues>) => void;
 }) {
   const timezone = useUserTimezone();
-  const field = (key: 'quiet_hours_start' | 'quiet_hours_end', label: string) => (
-    <Input id={id(key)} type="time" aria-label={label} className="w-32" value={clockTime(values[key])} disabled={disabled}
+  const field = (key: 'quiet_hours_start' | 'quiet_hours_end') => (
+    <Input id={id(key)} type="time" aria-label={WORDS[key].label} className="w-32" value={clockTime(values[key])} disabled={disabled}
       onChange={event => { const minutes = minutesOf(event.target.value); if (minutes !== null) change({ [key]: minutes }); }} />
   );
   return (
@@ -138,9 +129,9 @@ function QuietHours({ id, values, disabled, change }: {
       description={timezone
         ? t('In your time zone, {timezone}. An end before the start runs over midnight.', { timezone })
         : rich('The server keeps your quiet hours in its own time zone until you choose yours under <a>Profile</a>. An end before the start runs over midnight.', { a: text => <Link className={cn(ROW_LINK, 'underline')} to={settingsHref('account')}>{text}</Link> })}>
-      {field('quiet_hours_start', t('Quiet hours start'))}
+      {field('quiet_hours_start')}
       <span className="text-sm text-muted-foreground">{t('to')}</span>
-      {field('quiet_hours_end', t('Quiet hours end'))}
+      {field('quiet_hours_end')}
     </SettingsRow>
   );
 }
@@ -152,7 +143,7 @@ function FolderPicker({ account, mode, refs, disabled, lock, onChange }: {
 }) {
   const folders = useMailAccountFolders(account.id);
   const listed = (folders.data ?? []).filter(folder => folderRef(folder));
-  const label = mode === 'only' ? t('Announced folders') : t('Quiet folders');
+  const label = mode === 'only' ? WORDS.notify_folders.label : t('Quiet folders');
   if (folders.isLoading) return <SettingsBlock><LoadingState compact label={t('Loading folders…')} /></SettingsBlock>;
   if (folders.error) return <SettingsBlock><ErrorState title={t('Could not load the folders')} error={folders.error} onRetry={() => void folders.refetch()} retrying={folders.isFetching} /></SettingsBlock>;
   return (
@@ -176,13 +167,13 @@ function CalendarNotificationChoices() {
   const detail = settings.reminder_notification_detail;
   return (
     <SettingsSection title={t('Reminders')} description={t('Event and task reminders, and new items in shared calendars. {accountNote} {serverNote}', { accountNote: ACCOUNT_NOTE, serverNote: SERVER_NOTE })}>
-      <SettingsRow label={t('What a reminder shows')} description={t('The title and time, or only that a reminder is due.')} htmlFor="reminder-detail" lock={policyReason(detail)}>
+      <SettingsRow label={REMINDER_WORDS.label} description={t('The title and time, or only that a reminder is due.')} htmlFor="reminder-detail" lock={policyReason(detail)}>
         <Select value={values.reminder_notification_detail} disabled={unavailable || detail.locked}
           onValueChange={value => change({ reminder_notification_detail: value as UserSettingValues['reminder_notification_detail'] })}>
           <SelectTrigger id="reminder-detail" className="w-full sm:w-64"><SelectValue /></SelectTrigger>
           <SelectContent>
-            {REMINDER_DETAIL.map(option => (
-              <SelectItem key={option.value} value={option.value} disabled={!allowedByFloor(detail, REMINDER_DETAIL_ORDER, option.value)}>{option.label}</SelectItem>
+            {REMINDER_DETAIL_ORDER.map(value => (
+              <SelectItem key={value} value={value} disabled={!allowedByFloor(detail, REMINDER_DETAIL_ORDER, value)}>{REMINDER_WORDS.values[value]}</SelectItem>
             ))}
           </SelectContent>
         </Select>

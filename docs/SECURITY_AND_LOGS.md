@@ -242,7 +242,7 @@ entry with the count and the first 500 ids.
 | Every module with a bin | Binned, restored, deleted for good, the bin emptied or purged |
 | Chat | A message written (the chat's id, never the text), changed or deleted, a chat or group started, people added or removed, a call started |
 | Sharing | A calendar or address book shared, its level changed, unshared, with whom |
-| Settings | A save of a person's, mail account's, calendar's or device's settings, the modules, a signature, and the connection settings of mail and calendar accounts: one entry with the keys; from and to only for on/off, choice and number settings, never text, lists, passwords or tokens |
+| Settings | A save of a person's, mail account's, calendar's or device's settings, the modules, a signature, and the connection settings of mail and calendar accounts: one entry with the keys; from and to only for on/off, choice and number settings, never text, lists, passwords or tokens. The pages name a setting and its value as its settings page does (`src/components/settings/setting-words.ts`); a key they do not know shows as stored |
 | Your data | Everything of a module cleared (counts only), a restore from a backup started |
 
 Not noted: reads of any kind, and so read and unread marks and stars

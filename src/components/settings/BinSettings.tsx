@@ -7,6 +7,7 @@ import { BIN_RETENTIONS, binApi, binQueryOptions, invalidateBinQueries, type Bin
 import { userSettingsQueryKey, userSettingsQueryOptions } from '@/lib/settings-api';
 import { BIN_RETENTION_ORDER, allowedByFloor, retentionLock } from '@/components/settings/setting-policy';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SETTING_WORDS } from '@/components/settings/setting-words';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { BinView } from '@/components/bin/BinView';
 import { t } from '@/i18n';
@@ -41,7 +42,7 @@ export default function BinSettings() {
   return (
     <>
       <SettingsSection title={t('Bin')} description={t('Deleted contacts, events, tasks, recordings and calendars wait here before they are gone for good. Mail keeps its Trash folders.')}>
-        <SettingsRow label={t('Keep deleted items for')} htmlFor="bin-retention" lock={lock}
+        <SettingsRow label={SETTING_WORDS.user.bin_retention.label} htmlFor="bin-retention" lock={lock}
           description={t('A shorter time also shortens the wait of items already in the bin.')}>
           {retention === undefined ? <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin text-muted-foreground" /> : (
             <Select value={retention} onValueChange={value => save.mutate(value as BinRetention)} disabled={!!setting?.locked || save.isPending || isOffline}>

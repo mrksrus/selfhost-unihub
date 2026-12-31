@@ -12,15 +12,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { ADMIN_REASON, allowedByFloor, policyReason } from '@/components/settings/setting-policy';
+import { SETTING_WORDS } from '@/components/settings/setting-words';
 import { ChatPassphraseDialog } from '@/components/chat/ChatPassphrase';
 import { useChatSnapshot } from '@/components/chat/chat-state';
 import { t } from '@/i18n';
 
+const WORDS = SETTING_WORDS.user;
 // The server cannot read a chat message, so "full" shows what "sender" shows; it stays a stored value for accounts that have it.
-const DETAIL: { value: 'sender' | 'none'; label: string }[] = [
-  { value: 'sender', label: t('Who it is from') },
-  { value: 'none', label: t('Nothing, just “New message”') },
-];
+const DETAIL = ['sender', 'none'] as const;
 const DETAIL_ORDER = ['full', 'sender', 'none'] as const;
 
 // What the encryption protects, one entry per sentence so each is easy to change.
@@ -64,21 +63,21 @@ export default function ChatSettings() {
   return (
     <>
       <SettingsSection title={t('Chat')} description={t('Saved with your account, so every device follows.')}>
-        <SettingsRow label={t('Show when I have UniHub open')} htmlFor="chat-presence" lock={lock('chat_presence', 'chat.presence')}
+        <SettingsRow label={WORDS.chat_presence.label} htmlFor="chat-presence" lock={lock('chat_presence', 'chat.presence')}
           description={t('People you chat with see a dot at your name while UniHub is open. With this off, you do not see theirs either.')}>
           <Switch id="chat-presence" checked={values.chat_presence} disabled={unavailable || settings.chat_presence.locked} onCheckedChange={checked => change({ chat_presence: checked })} />
         </SettingsRow>
-        <SettingsRow label={t('Read receipts')} htmlFor="chat-receipts" lock={lock('chat_read_receipts', 'chat.read_receipts')}
+        <SettingsRow label={WORDS.chat_read_receipts.label} htmlFor="chat-receipts" lock={lock('chat_read_receipts', 'chat.read_receipts')}
           description={t('The other person sees when you have read their message. With this off, you do not see it for yours either.')}>
           <Switch id="chat-receipts" checked={values.chat_read_receipts} disabled={unavailable || settings.chat_read_receipts.locked} onCheckedChange={checked => change({ chat_read_receipts: checked })} />
         </SettingsRow>
-        <SettingsRow label={t('What a notification shows')} htmlFor="chat-detail" lock={detail.locked || DETAIL.some(option => !allowedByFloor(detail, DETAIL_ORDER, option.value)) ? policyReason(detail) : undefined}
+        <SettingsRow label={WORDS.chat_notification_detail.label} htmlFor="chat-detail" lock={detail.locked || DETAIL.some(value => !allowedByFloor(detail, DETAIL_ORDER, value)) ? policyReason(detail) : undefined}
           description={t('Who a message is from, or only that one arrived. Never its text: only your devices can read it.')}>
           <Select value={values.chat_notification_detail === 'none' ? 'none' : 'sender'} disabled={unavailable || detail.locked}
             onValueChange={value => change({ chat_notification_detail: value as UserSettingValues['chat_notification_detail'] })}>
             <SelectTrigger id="chat-detail" className="w-full sm:w-64"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {DETAIL.map(option => <SelectItem key={option.value} value={option.value} disabled={!allowedByFloor(detail, DETAIL_ORDER, option.value)}>{option.label}</SelectItem>)}
+              {DETAIL.map(value => <SelectItem key={value} value={value} disabled={!allowedByFloor(detail, DETAIL_ORDER, value)}>{WORDS.chat_notification_detail.values[value]}</SelectItem>)}
             </SelectContent>
           </Select>
         </SettingsRow>

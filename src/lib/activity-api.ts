@@ -6,6 +6,7 @@ import { unwrap } from '@/lib/api-error';
 import type { ActivityAction, ActivityEntry, ActivityListResponse, ActivityModule, ActivityResourceKind, ActivitySource } from '../../api/src/contracts/activity';
 import { t } from '@/i18n';
 import { connectionRef } from '@/lib/ai-access-api';
+import { settingWords } from '@/components/settings/setting-words';
 
 export type { ActivityEntry, ActivityListResponse, ActivityModule, ActivityResourceKind, ActivitySource } from '../../api/src/contracts/activity';
 
@@ -85,15 +86,17 @@ const WHAT: Record<string, string> = {
 const readable = (ref: string | null) => ref && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(ref) ? ref.replace(/^[a-z]/, letter => letter.toUpperCase()) : null;
 const shown = (value: unknown) => value === true ? t('on') : value === false ? t('off') : value === null || value === undefined ? t('not set') : String(value);
 
-/** What an entry says: "Moved 3 emails · from Inbox to Archive"; a settings entry names its keys and, for simple settings, the old and the new value. */
+/** What an entry says: "Moved 3 emails · from Inbox to Archive"; a settings entry names its settings as their page does and, for simple ones, the old and the new value. */
 export function activityWords(entry: ActivityEntry): string {
   const details = entry.details ?? {};
   if (entry.module === 'settings') {
     const keys = Array.isArray(details.keys) ? details.keys.map(String) : [];
     const values = (details.values && typeof details.values === 'object' ? details.values : {}) as Record<string, unknown>;
     const changes = keys.map(key => {
+      const words = settingWords(entry.item_type, key);
       const pair = values[key];
-      return Array.isArray(pair) ? t('{key}: {now} (was {before})', { key, now: shown(pair[1]), before: shown(pair[0]) }) : key;
+      const read = (value: unknown) => words.value(value) ?? shown(value);
+      return Array.isArray(pair) ? t('{key}: {now} (was {before})', { key: words.label, now: read(pair[1]), before: read(pair[0]) }) : words.label;
     });
     return [SETTING_SCOPES[entry.item_type] ?? t('Changed settings'), ...changes].join(' · ');
   }

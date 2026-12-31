@@ -25,7 +25,7 @@ The app needs Android 10 or newer. It comes from your UniHub, not from an app st
 
 **Update the app**
 
-In the app, open **Settings** › **Offline reading**. When **Update to …** shows under **App**, press it. Android asks once whether UniHub may install apps. Then Android's installer opens. If it does not, tap the notification **UniHub update downloaded**.
+In the app, open **Settings** › **Offline reading**. When **Update to …** shows under **App**, press it. Android asks once whether UniHub may install apps. Then Android's installer opens. If it does not, tap the notification **UniHub update downloaded**. UniHub closes while Android installs the update; open it again yourself.
 
 ![In the Android app, the App row with the installed version, Update to 0.47.5 and Change server.](img:apps-android-update)
 
@@ -63,7 +63,7 @@ Nothing to set up: the app is built into the server's image and people download 
 ### Updates
 
 - The app's version follows the server's. When the server carries a newer app, Settings › Offline reading › App shows **Update to <version>**, which downloads `/downloads/unihub.apk`.
-- The app then opens Android's installer itself, or offers it through its notification "UniHub update downloaded". Android asks once to allow UniHub to install apps.
+- The app then opens Android's installer itself, or offers it through its notification "UniHub update downloaded". Android asks once to allow UniHub to install apps. UniHub closes while Android installs the update, and the person opens it again.
 - Only a copy signed with the installed app's key, in a version no older, is installed. Anything else is deleted, and the app says that nothing was installed.
 - An image built with a throwaway key therefore cannot update apps that came from another image.
 

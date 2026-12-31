@@ -560,7 +560,7 @@ The sync service lists provider folders and selects common folder names:
 | `sent` | `Sent`, `Sent Items`, `Sent Mail`, Gmail sent folders |
 | `drafts` | `Drafts`, Gmail draft folders |
 | `archive` | `Archive`, `Archives`, Gmail all-mail folders |
-| `trash` | `Trash`, `Deleted Items`, `Deleted Messages`, Gmail trash folders |
+| `trash` | See [The Trash folder](#the-trash-folder) |
 
 If no inbox candidate is found, `INBOX` is still tried.
 
@@ -588,6 +588,28 @@ folder list by default. Their IDs, slugs, messages, routing rules and provider m
 are preserved. Selecting an account shows its new folders plus shared/system
 folders; All Accounts labels new folders with their account address. System views
 such as Inbox still combine accounts in All Accounts.
+
+### The Trash folder
+
+Which server folder is an account's Trash is decided when a sync first reads
+the folder:
+
+1. the folder the server marks `\Trash`;
+2. without a mark, one named `Trash`, `Deleted Items`, `Deleted Messages`,
+   `Deleted`, `Papierkorb`, `Gelöschte Elemente`, `Gelöschte Objekte`,
+   `Gelöschte Nachrichten` or `Gelöscht`, in any case, at the top or directly
+   under `INBOX`. Of two, the name earlier in this list counts, then the
+   shorter path. A folder inside another one never counts: it can be an old
+   account's or another person's;
+3. else none. The first delete on a Sync account makes `Trash`, beside the
+   other folders or under the prefix the server keeps them in (not on Gmail).
+
+A folder UniHub already shows as an ordinary folder is never turned into the
+Trash by its name: its mail would leave its view, and the shorter Trash
+window would remove older copies from UniHub. On a Sync account without a
+Trash, deleted mail goes to that folder and is shown there. A message already
+in it stays when it is deleted together with others, and is refused (409) when
+nothing else is selected. An established Trash stays the Trash.
 
 ### Pinned folders
 

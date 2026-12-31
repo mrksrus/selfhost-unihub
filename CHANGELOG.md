@@ -6,6 +6,30 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.7 Fixes
+
+The Android app no longer loses its full-screen call screens with every update,
+deleting mail uses the trash folder the mail server has, and Your activity names
+settings in words.
+
+- Android: an update from inside the app leaves **Full-screen call screens** as
+  you set them. Until now every update turned them off, and calls showed only
+  as a banner on the lock screen until you allowed them again. The update to
+  this version is still installed the old way and turns them off one last time:
+  allow them once more in Settings › Chat › **Calls on this phone**. Installing
+  the app from a file in the browser or the Files app still turns them off;
+  Android does that.
+- Android: after you confirm an update, UniHub closes while Android installs
+  it, and you open it again yourself. If Android does not install the update,
+  UniHub says so.
+- Your activity and Admin › Logs name a changed setting and its value as the
+  settings pages do: "App lock › Ask again: Every time UniHub opens" instead of
+  "app_lock_relock_after: 0".
+- Deleting mail of a Sync account uses the trash folder the server has, also
+  when the server does not mark it and calls it, for example, "Papierkorb" or
+  "INBOX.Trash". Until now UniHub made a second folder, or refused. A folder
+  UniHub has shown as an ordinary one stays one, and deleted mail goes there.
+
 ## 0.50.6 Large messages
 
 How UniHub makes the plain text of very large formatted messages, for the
