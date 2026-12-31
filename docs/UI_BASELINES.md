@@ -23,6 +23,8 @@ not evidence from a real device, the Android app, a container or production.
 | Fonts | `@fontsource/inter` 5.3.0 and `@fontsource/jetbrains-mono` 5.3.0 (latin), isolated fontconfig |
 | Rendering | device scale factor 1, `--font-render-hinting=none --disable-lcd-text --force-color-profile=srgb --disable-gpu --disable-skia-runtime-opts --num-raster-threads=1 --disable-partial-raster` |
 
+The browser is now Chromium 161 from `@playwright/test` 1.66.1; no picture changed with it.
+
 `tools/ui-regression/baselines/manifest.json` holds the authoritative copy:
 the render identity, a SHA-256 for every picture and one approval entry per
 update (date, reason, source commit and digest, Node version, CI flag). Machine
