@@ -238,10 +238,15 @@ async function mutateMessages(userId: string, ids: string[], changes: Record<str
       if (receipt.replayed) { replayed = true; return receiptResponse(receipt.response); }
     }
     const placeholders = ids.map(() => '?').join(',');
-    const [emails] = await cx.execute<EmailRow[]>(`SELECT emails.*,${pendingMoveSql} AS moving_to,a.sync_mode,a.is_active FROM emails
+    const [emails] = await cx.execute<EmailRow[]>(`SELECT emails.*,a.sync_mode,a.is_active FROM emails
       LEFT JOIN mail_accounts a ON a.id=emails.mail_account_id AND a.user_id=emails.user_id
       WHERE emails.id IN (${placeholders}) AND emails.user_id=? ORDER BY emails.id FOR UPDATE`, [...ids, userId]);
     if (emails.length !== ids.length) throw fail('Some selected emails are unavailable', 404);
+    // Read after the locks: a subquery in the locking read would open the snapshot before the later rows are locked.
+    if (trash?.size) {
+      const [moves] = await cx.execute<EmailRow[]>(`SELECT emails.id,${pendingMoveSql} AS moving_to FROM emails WHERE emails.id IN (${placeholders})`, ids);
+      for (const email of emails) email.moving_to = moves.find(move => move.id === email.id)?.moving_to;
+    }
     if (!await canRunModule(userId, 'mail', { executor: cx })) throw fail('Mail is paused');
     await validate(cx, emails);
     const operationIds: string[] = [], revisions: number[] = [];

@@ -651,6 +651,27 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
         await settle('inbox');
         assert.deepEqual(await sorted(accountId, arrived), [path, name], 'a rule into Trash files it there too');
       });
+
+      await trash.test('of several deleted together, one whose place a finishing move changes meanwhile keeps its new place', async () => {
+        const address = 'owner-trash-meanwhile@example.test', accountId = await account(users.owner, address);
+        imap.account(address, { INBOX: { uidvalidity: 1, uids: [5, 6], mail: 'meanwhile' }, Papierkorb: { uidvalidity: 41, uids: [5], mail: 'meanwhile', shift: 2 } });
+        await folder(users.owner, 'meanwhile', 'Papierkorb', [[accountId, 41]]);
+        await sync(accountId);
+        const ids = (await pool.query<RowDataPacket[]>("SELECT id FROM emails WHERE mail_account_id = ? AND remote_folder = 'INBOX' ORDER BY id", [accountId]))[0].map(row => row.id as string);
+        assert.equal(ids.length, 2);
+        const worker = await pool.getConnection();
+        try {
+          await worker.beginTransaction();
+          await worker.execute('SELECT id FROM emails WHERE id = ? FOR UPDATE', [ids[1]]);
+          const request = owner('POST', '/mail/emails/bulk-delete', { email_ids: ids });
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          await worker.execute('UPDATE mail_remote_occurrences SET uid = uid + 900 WHERE email_id = ?', [ids[1]]);
+          await worker.execute('UPDATE emails SET remote_uid = remote_uid + 900 WHERE id = ?', [ids[1]]);
+          await worker.commit();
+          await request;
+        } finally { worker.release(); }
+        assert.ok(Number((await pool.query<RowDataPacket[]>('SELECT remote_uid FROM emails WHERE id = ?', [ids[1]]))[0][0].remote_uid) > 900);
+      });
     } finally { hostPolicy.buildImapConnectionConfig = buildConfig; }
   });
 
