@@ -24,6 +24,8 @@ set, and notifications that went away unread. Updating is recommended.
   longer mail in Trash, Junk or other folders.
 - An open **Calendar** or **ToDo** page shows at once what you add or change on
   another device, as it does for other people's changes.
+- The Android call screen shows the caller's name at once, no longer after ten
+  seconds. While the app lock holds Chat, it stays hidden as before.
 - **Sort now** follows a rule into Trash also on mail accounts whose trash
   folder UniHub shows as an ordinary folder. A deleted message you took back
   there can be deleted again at once.

@@ -557,7 +557,8 @@ hold the call (a mobile call answered), the UniHub call ends: there is no
 hold. "Open chat" and "Open UniHub" on the call screen ask Android to unlock,
 then open the app there, which locks as always; the call screen and its call
 stay behind it, and the call's notification brings them back. While UniHub
-is locked, answering shows only the call, with the name hidden.
+is locked, answering shows only the call, with the name hidden. The call
+screen asks the app how the lock stands; without an answer the name stays hidden.
 
 **Permissions.** `MANAGE_OWN_CALLS` (the app's own calls in Telecom),
 `USE_FULL_SCREEN_INTENT` (the ring over the lock screen; without it Android

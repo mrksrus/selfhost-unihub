@@ -59,6 +59,7 @@ class CallActivity : Activity() {
             return
         }
         id = call.id
+        AppLock.attach(this, call.origin)
         CallService.toPage = listener
         // From a visible screen the service may take the microphone, which a headset's answer could not.
         if (call.active) CallService.foreground(this, call.id)
@@ -101,6 +102,7 @@ class CallActivity : Activity() {
         WebViewCompat.addWebMessageListener(web, WebBridge.NAME, setOf(origin)) { _, message, sourceOrigin, isMainFrame, reply ->
             if (!isMainFrame || !ServerAddress.sameOrigin(origin, sourceOrigin.toString())) return@addWebMessageListener
             val data = try { JSONObject(message.data ?: return@addWebMessageListener) } catch (_: org.json.JSONException) { return@addWebMessageListener }
+            if (data.optString("type") == "appLock") appLock(reply, data)
             if (data.optString("type") != "call") return@addWebMessageListener
             when (data.optString("action")) {
                 "route" -> CallService.of(id)?.route(data.optString("route"))
@@ -138,6 +140,26 @@ class CallActivity : Activity() {
         }
 
         web.loadUrl("$origin/call" + (call.serverId?.let { "?id=" + URLEncoder.encode(it, "UTF-8") } ?: ""))
+    }
+
+    /**
+     * How the app lock stands, which decides whether the page may name the caller. The call screen only says it:
+     * a configuration is the app's own to apply, and nothing here unlocks. Anything else is refused at once.
+     */
+    private fun appLock(reply: JavaScriptReplyProxy, data: JSONObject) {
+        val messageId = data.optString("id").takeIf { it.length in 1..64 } ?: return
+        val answer = when (data.optString("action")) {
+            "method" -> BiometricAuth(this).method()
+            // Also due when the app has not come back yet since it was left or the screen went off.
+            "state" -> AppLock.state(JSONObject()).put("due", !AppLock.mayHandOver(false))
+            "configure" -> JSONObject().put("capabilities", BiometricAuth.capabilities().put("calls", Calls.ringsWhileClosed(this)))
+            else -> null
+        }
+        try {
+            reply.postMessage((answer ?: JSONObject()).put("id", messageId).put("ok", answer != null).toString())
+        } catch (_: Exception) {
+            // The page is gone.
+        }
     }
 
     private fun pageReported(reply: JavaScriptReplyProxy, report: PageReport) {
