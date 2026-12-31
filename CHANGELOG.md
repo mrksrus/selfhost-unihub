@@ -35,6 +35,28 @@ set, and notifications that went away unread. Updating is recommended.
 - **Security › Events** names a change of the Activity log rule in words. A
   draft that was changed on another device no longer counts as an error in the
   app log.
+- Mail on a phone in German: **Ursprüngliches Aussehen der E-Mail** no longer
+  runs over the edge of the reading view's bar. Where the bar is too narrow
+  for both, the button takes a line of its own.
+- Settings › Mail and rules › **Send from** shows a long address on a line of
+  its own, from its start, under "First account" while no account is chosen.
+  An address that still does not fit is cut at its end; the whole of it is in
+  the list and in the control's tooltip. A cut entry of any other choice box
+  starts at the left too, not in the middle.
+- The reading view and the dark reading view no longer start with the page
+  title of a formatted message or with text its sender hid, as the original
+  appearance never did. A message that holds nothing else still shows them.
+- The preview line of a message without a text part, a newsletter for example,
+  no longer shows the addresses of its pictures, only their descriptions.
+  Mail that is already in UniHub keeps the line it has.
+- **Save this draft?** on a phone: the three buttons stand apart by the same
+  gap. The same holds for every other question with more than two buttons,
+  and the two buttons of the time picker and of **Save template** no longer
+  touch either.
+- A link or text shared into UniHub is kept like a shared file: the new email
+  is saved as a draft also when you change nothing, and closing it at once
+  asks **Save this draft?**. Until now it was dropped without a question when
+  you closed the email or shared something else.
 
 ## 0.50.7 Fixes
 

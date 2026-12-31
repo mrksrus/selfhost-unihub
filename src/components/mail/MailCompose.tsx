@@ -373,7 +373,7 @@ function SaveTemplateDialog({ open, onOpenChange, compose }: { open: boolean; on
           <Input id="template-name" value={name} autoFocus maxLength={80} aria-invalid={!!error} aria-describedby={error ? 'template-name-error' : undefined}
             onChange={event => { setName(event.target.value); setError(null); }} />
           {error && <p id="template-name-error" role="alert" className="text-sm text-destructive">{error}</p>}
-          <DialogFooter className="pt-2">
+          <DialogFooter className="gap-2 pt-2 sm:gap-0">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t('Cancel')}</Button>
             <Button type="submit" disabled={busy}>{busy && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Save template')}</Button>
           </DialogFooter>

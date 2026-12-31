@@ -228,6 +228,7 @@ export default {
   'Files up to {size} MB': 'Dateien bis {size}\u00a0MB',
   'Fingerprint or face': 'Fingerabdruck oder Gesicht',
   'Fingerprint, face or the phone\'s PIN': 'Fingerabdruck, Gesicht oder die PIN des Telefons',
+  'First account': 'Erstes Konto',
   'First account ({email_address})': 'Erstes Konto ({email_address})',
   'For each mail account. {accountNote} {serverNote}': 'Für jedes E-Mail-Konto. {accountNote} {serverNote}',
   'For new messages written from All accounts. A reply comes from the account that received the message.': 'Für neue Nachrichten, die unter Alle Konten geschrieben werden. Eine Antwort kommt von dem Konto, das die Nachricht erhalten hat.',

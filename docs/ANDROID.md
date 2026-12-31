@@ -172,7 +172,8 @@ signs in, as an email link does, and opens behind the app lock until it is
 unlocked. A share that arrives before the page has asked for the one before
 it, or within 10 seconds after, is added to it: both texts and all files
 come in together. Once its new email is sent or closed, nothing is added to
-it any more. It is offered once: when the page leaves `/share`, the app forgets
+it any more. What was shared counts as written, text like files: the new
+email is saved as a draft by itself, and closing it before that asks. It is offered once: when the page leaves `/share`, the app forgets
 it. A calendar or contact file left on its choice when the person signs out
 is offered to whoever signs in next on that phone. With Mail, Contacts or Calendar and ToDo turned off, or without a mail
 account for an email, the page says so and nothing is imported or written.
