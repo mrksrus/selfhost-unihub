@@ -70,8 +70,8 @@ android {
 
 dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
-    // FileProvider for "Open with…" and "Share" (FileActions); the version core-telecom already brings.
-    implementation("androidx.core:core:1.13.1")
+    // FileProvider for "Open with…" and "Share" (FileActions). Newer than 1.18 needs compileSdk 37.
+    implementation("androidx.core:core:1.18.0")
     // Calls through Android's call handling (CallService); it needs compileSdk 36.1.
     implementation("androidx.core:core-telecom:1.1.0")
     // The library's runtime dependency, which its API is written in.
