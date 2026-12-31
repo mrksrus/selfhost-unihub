@@ -124,7 +124,7 @@ export function CalendarPanel({ data, shownIds, onShow, layout, onStrips, onNewE
     <div className="flex min-h-0 flex-1 flex-col">
       <PanelHeader title={t('Calendar')} action={!(nested && newInHeader) && <Button size="sm" onClick={onNewEvent}><Plus aria-hidden="true" />{t('New event')}</Button>} />
       <div className="min-h-0 flex-1 overflow-y-auto pb-3">
-        {accountsQuery.error || calendarsQuery.error ? (
+        {accountsQuery.isLoadingError || calendarsQuery.isLoadingError ? (
           <div className="px-3"><ErrorState title={t('Could not load calendars')} error={calendarsQuery.error ?? accountsQuery.error}
             onRetry={() => { void accountsQuery.refetch(); void calendarsQuery.refetch(); }}
             retrying={accountsQuery.isFetching || calendarsQuery.isFetching} /></div>

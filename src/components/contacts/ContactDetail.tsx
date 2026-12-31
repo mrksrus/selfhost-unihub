@@ -113,7 +113,7 @@ function KeptProperties({ id, count, bookId }: { id: string; count: number; book
       </CollapsibleTrigger>
       <CollapsibleContent>
         {detail.isLoading ? <LoadingState compact label={t('Loading details…')} />
-          : detail.error ? <p className="px-2 py-2 text-sm text-destructive">{t('Could not load them: {message}', { message: detail.error.message })}</p>
+          : detail.isLoadingError ? <p className="px-2 py-2 text-sm text-destructive">{t('Could not load them: {message}', { message: detail.error.message })}</p>
           : (
             <dl className="px-2 py-1 font-mono text-xs">
               {properties.map((property, index) => (

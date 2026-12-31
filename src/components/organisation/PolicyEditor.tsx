@@ -409,7 +409,7 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
   };
 
   if (query.isLoading) return <LoadingState label={t('Loading policies…')} />;
-  if (query.error || !policies) return <ErrorState title={t('Could not load the policies')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
+  if (!policies) return <ErrorState title={t('Could not load the policies')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
 
   return (
     <>

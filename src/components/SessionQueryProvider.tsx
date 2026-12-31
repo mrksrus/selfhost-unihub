@@ -72,6 +72,20 @@ export function SessionQueryProvider({ children, liveUpdates = false, privateSes
     });
   }, [client]);
 
+  // The server answers again: what failed on the open page is asked anew, also what neither retries nor refetches by itself.
+  // At most every five seconds: a request that never gets an answer beside one that always fails would go round without a pause.
+  useEffect(() => {
+    let last = 0, timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = onAppEvent('unihub:server-back', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        last = Date.now();
+        void client.refetchQueries({ type: 'active', predicate: ({ state }) => state.status === 'error' }, { cancelRefetch: false });
+      }, Math.max(0, last + 5000 - Date.now()));
+    });
+    return () => { stop(); clearTimeout(timer); };
+  }, [client]);
+
   useEffect(() => () => {
     // Late answers of this session check the scope (src/lib/session-scope.ts).
     scope.ended = true;

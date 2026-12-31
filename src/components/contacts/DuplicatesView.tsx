@@ -59,7 +59,7 @@ export function DuplicatesView({ contacts, activeId, selectedIds, actions, onOpe
   for (const group of groups) counts[group.confidence] += 1;
 
   if (query.isLoading) return <LoadingState label={t('Looking for duplicates…')} />;
-  if (query.error) return <ErrorState title={t('Could not check for duplicates')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
+  if (query.isLoadingError) return <ErrorState title={t('Could not check for duplicates')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
   if (!groups.length) return <EmptyState icon={Copy} title={t('No duplicates found')} description={t('Contacts that share an email, a number or a name would be listed here.')} />;
 
   return (

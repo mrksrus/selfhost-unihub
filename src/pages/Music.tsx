@@ -7,7 +7,7 @@ import { formatDuration, formatRecordedAt } from '@/lib/recording-format';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
+import { EmptyState, ErrorState, LoadingState, RefreshFailed } from '@/components/ui/page-states';
 import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 import { PlayButton, RecordingPlayer } from '@/components/recordings/RecordingPlayer';
@@ -99,7 +99,7 @@ const Music = () => {
     setParams(next === 'chords' ? {} : { view: next }, { replace: true });
   };
   const list = view === 'chords' ? withChords : missingChords;
-  const error = musicQuery.error || missingChordsQuery.error;
+  const failed = [musicQuery, missingChordsQuery].find(query => query.isLoadingError);
 
   return (
     <PageShell>
@@ -116,8 +116,9 @@ const Music = () => {
         </div>
       </PageHeader>
       <PageBody width="reading">
+        <RefreshFailed query={view === 'chords' ? musicQuery : missingChordsQuery} />
         {musicQuery.isLoading || missingChordsQuery.isLoading ? <LoadingState label={t('Loading music…')} />
-          : error ? <ErrorState title={t('Could not load music')} error={error} onRetry={() => { void musicQuery.refetch(); void missingChordsQuery.refetch(); }} retrying={musicQuery.isFetching || missingChordsQuery.isFetching} />
+          : failed ? <ErrorState title={t('Could not load music')} error={failed.error} onRetry={() => { void musicQuery.refetch(); void missingChordsQuery.refetch(); }} retrying={musicQuery.isFetching || missingChordsQuery.isFetching} />
           : list.length === 0 ? (
             <EmptyState icon={Music2}
               title={musicRecordings.length === 0 ? t('No music yet') : view === 'chords' ? t('No chords written down yet') : t('Every song has chords')}

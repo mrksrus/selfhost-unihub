@@ -3,7 +3,12 @@ import { Loader2, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/page-states';
 import { replaceCodeCopies } from '@/lib/code-copies';
+import { isOnline } from '@/lib/platform';
 import { t } from '@/i18n';
+
+// What failed without a connection: usually the page's code, which React asks for only once and
+// fails with again on every later visit. With the connection back, a reload gets it.
+const missed = new WeakSet<Error>();
 
 /**
  * Around the open page only, so the navigation keeps working when a page
@@ -11,14 +16,23 @@ import { t } from '@/i18n';
  * past a damaged copy on the device).
  * `at` is the navigation the page belongs to: the next one is drawn again.
  */
-export class PageErrorBoundary extends Component<{ at: string; children: ReactNode }, { failed: boolean; reloading: boolean }> {
-  state = { failed: false, reloading: false };
+export class PageErrorBoundary extends Component<{ at: string; children: ReactNode }, { failed: boolean; offline: boolean; reloading: boolean }> {
+  state = { failed: false, offline: false, reloading: false };
 
-  static getDerivedStateFromError() { return { failed: true }; }
+  static getDerivedStateFromError(error: Error) {
+    if (!isOnline()) missed.add(error);
+    return { failed: true, offline: missed.has(error) };
+  }
+
+  componentDidMount() { window.addEventListener('online', this.recover); }
+  componentWillUnmount() { window.removeEventListener('online', this.recover); }
 
   componentDidUpdate(before: { at: string }, was: { failed: boolean }) {
     if (was.failed && before.at !== this.props.at) this.setState({ failed: false, reloading: false });
+    else this.recover();
   }
+
+  private recover = () => { if (this.state.failed && this.state.offline && !this.state.reloading && isOnline()) this.reload(); };
 
   reload = () => {
     this.setState({ reloading: true });

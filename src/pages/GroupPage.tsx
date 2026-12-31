@@ -80,7 +80,7 @@ const GroupPage = ({ admin = false }: { admin?: boolean }) => {
   const gone = hasCode(query.error, 'GROUP_NOT_FOUND');
   const body = query.isLoading ? <LoadingState label={t('Loading the group…')} />
     : gone ? <ErrorState title={t('No such group')} error={admin ? t('It may have been deleted.') : t('It was deleted, or you are no longer in it.')} />
-    : query.error || !query.data || !group ? <ErrorState title={t('Could not load the group')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+    : !query.data || !group ? <ErrorState title={t('Could not load the group')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
     : (
       <>
         <div className="mb-8 flex items-start justify-between gap-4">

@@ -83,7 +83,7 @@ function CopyLayoutDialog({ open, onClose, state }: Omit<Props, 'calendars'>) {
           <DialogDescription>{t('This device takes its strips and which calendars are ticked, as they are now. Your layout here is replaced; later changes there do not follow.')}</DialogDescription>
         </DialogHeader>
         {query.isPending ? <LoadingState compact label={t('Loading your devices…')} />
-          : query.error ? <ErrorState title={t('Could not load your devices')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+          : query.isLoadingError ? <ErrorState title={t('Could not load your devices')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
           : devices.length === 0 ? <p className="text-sm text-muted-foreground">{t('No other device has a layout yet.')}</p>
           : (
             <div role="radiogroup" aria-label={t('Devices')} className="max-h-[50vh] space-y-1 overflow-y-auto">

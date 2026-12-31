@@ -29,7 +29,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
+import { EmptyState, ErrorState, LoadingState, RefreshFailed } from '@/components/ui/page-states';
 import { SectionCard } from '@/components/ui/section-card';
 import { NarrowOnly, PageBody, PageHeader, PageShell, PanelGroup, PanelHeader, PanelItem } from '@/components/layout/PageShell';
 import { RecordingFields } from '@/components/recordings/RecordingFields';
@@ -421,9 +421,10 @@ const Recordings = () => {
           <p className="mb-6 text-sm text-muted-foreground">{t('This browser does not allow storing recordings on the device. Keep the app open until an upload finishes.')}</p>
         )}
 
+        {!binView && <RefreshFailed query={recordingsQuery} />}
         {binView ? <BinView module="recordings" />
           : recordingsQuery.isLoading ? <LoadingState label={t('Loading recordings…')} />
-          : recordingsQuery.error ? <ErrorState title={t('Could not load recordings')} error={recordingsQuery.error} onRetry={() => void recordingsQuery.refetch()} retrying={recordingsQuery.isFetching} />
+          : recordingsQuery.isLoadingError ? <ErrorState title={t('Could not load recordings')} error={recordingsQuery.error} onRetry={() => void recordingsQuery.refetch()} retrying={recordingsQuery.isFetching} />
           : recordings.length === 0 ? (
             <EmptyState icon={FileAudio} title={filtered ? t('No recordings match') : t('No recordings yet')}
               description={filtered ? t('Try another search, category or tag.') : t('Record with the microphone, or import an audio file.')}

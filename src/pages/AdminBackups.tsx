@@ -168,7 +168,7 @@ const AdminBackups = () => {
 
   const body = !allowed ? <p className="text-sm text-muted-foreground">{t('Only administrators can see this page.')}</p>
     : query.isLoading ? <LoadingState label={t('Loading the backups…')} />
-    : query.error || !status ? <ErrorState title={t('Could not load the backups')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+    : !status ? <ErrorState title={t('Could not load the backups')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
     : (
       <>
         {status.last_restore && !status.last_restore.ok && (

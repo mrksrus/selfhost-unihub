@@ -13,7 +13,7 @@ search: kein Internet, ohne Internet, kein Netz, kein Empfang, kein WLAN, Flugmo
 
 In der Zeile steht jetzt, wie viele E-Mails, Kontakte und Termine gespeichert sind und wann.
 
-Ohne Verbindung öffnet UniHub diese gespeicherte Kopie, auch wenn die Verbindung abbricht, während du es benutzt. Ein Banner zeigt, wann sie gespeichert wurde.
+Ohne Verbindung öffnet UniHub diese gespeicherte Kopie, auch wenn die Verbindung abbricht, während du es benutzt. Ein Banner zeigt, wann sie gespeichert wurde. Ohne Kopie bleibt auf dem Bildschirm, was du in UniHub offen hattest.
 
 In der Kopie sind deine neuesten 100 E-Mails (keine Entwürfe), alle deine Kontakte und alle deine Termine und Aufgaben. Ältere E-Mails, Dateien an E-Mails, Aufnahmen und der Chat sind nicht dabei.
 

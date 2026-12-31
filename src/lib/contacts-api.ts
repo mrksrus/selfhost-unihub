@@ -162,7 +162,6 @@ export const contactsQueryOptions = queryOptions({
   queryFn: ({ signal }) => fetchAllContacts(signal),
   staleTime: 5 * 60 * 1000,
   refetchOnWindowFocus: false,
-  refetchOnReconnect: false,
 });
 
 export const contactDetailQueryOptions = (id: string) => queryOptions({

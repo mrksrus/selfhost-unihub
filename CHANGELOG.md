@@ -6,6 +6,17 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.8 Fixes from the server test
+
+What a test on real servers, in the browser and in the Android app, found:
+pages that stayed on an error after a lost connection, reminders nobody had
+set, and notifications that went away unread. Updating is recommended.
+
+- After a lost connection every page keeps what it had, also without the
+  offline copy, and updates by itself when the connection is back. Until now,
+  after more than half a minute, each page showed only "Could not check whether
+  this page is on" until you pressed **Try again** or restarted UniHub.
+
 ## 0.50.7 Fixes
 
 The Android app no longer loses its full-screen call screens with every update,

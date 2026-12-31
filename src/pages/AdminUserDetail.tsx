@@ -254,7 +254,7 @@ const AdminUserDetail = () => {
   ].filter((line): line is string => !!line);
   const body = !admin ? <p className="text-sm text-muted-foreground">{t('Only administrators can see this page.')}</p>
     : usersQuery.isLoading ? <LoadingState label={t('Loading the account…')} />
-    : usersQuery.error ? <ErrorState title={t('Could not load the account')} error={usersQuery.error} onRetry={() => void usersQuery.refetch()} retrying={usersQuery.isFetching} />
+    : usersQuery.isLoadingError ? <ErrorState title={t('Could not load the account')} error={usersQuery.error} onRetry={() => void usersQuery.refetch()} retrying={usersQuery.isFetching} />
     : !person ? <ErrorState title={t('No such account')} error={t('The account may have been deleted.')} />
     : (
       <>
@@ -287,7 +287,7 @@ const AdminUserDetail = () => {
 
         <SettingsSection title={t('Mail accounts')} action={<Button size="sm" variant="outline" disabled={!!dataLock} onClick={() => openMailDialog(null)}><Plus aria-hidden="true" />{tc('section', 'Add mail account')}</Button>}>
           {accountsQuery.isLoading ? <SettingsBlock><LoadingState compact label={t('Loading accounts…')} /></SettingsBlock>
-            : accountsQuery.error ? <SettingsBlock><ErrorState title={t('Could not load the accounts')} error={accountsQuery.error} onRetry={() => void accountsQuery.refetch()} retrying={accountsQuery.isFetching} /></SettingsBlock>
+            : accountsQuery.isLoadingError ? <SettingsBlock><ErrorState title={t('Could not load the accounts')} error={accountsQuery.error} onRetry={() => void accountsQuery.refetch()} retrying={accountsQuery.isFetching} /></SettingsBlock>
             : accountsQuery.data!.mail_accounts.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('{name} has no mail accounts.', { name })}</p></SettingsBlock>
             : accountsQuery.data!.mail_accounts.map(account => (
               <SettingsRow key={account.id} label={account.display_name ? `${account.display_name} (${account.email_address})` : account.email_address} description={mailMeta(account)}>
@@ -332,7 +332,7 @@ const AdminUserDetail = () => {
 
         <SettingsSection title={t('Exports')} description={t('Exports {name} made of their data. Only they can download one; each is removed a few days after it is ready, on the day its row names.', { name })}>
           {exportsQuery.isLoading ? <SettingsBlock><LoadingState compact label={t('Loading exports…')} /></SettingsBlock>
-            : exportsQuery.error ? <SettingsBlock><ErrorState title={t('Could not load the exports')} error={exportsQuery.error} onRetry={() => void exportsQuery.refetch()} retrying={exportsQuery.isFetching} /></SettingsBlock>
+            : exportsQuery.isLoadingError ? <SettingsBlock><ErrorState title={t('Could not load the exports')} error={exportsQuery.error} onRetry={() => void exportsQuery.refetch()} retrying={exportsQuery.isFetching} /></SettingsBlock>
             : exportsQuery.data!.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('{name} has no exports on this server.', { name })}</p></SettingsBlock>
             : exportsQuery.data!.map(job => (
               <SettingsRow key={job.id} label={t('Export of {when}', { when: formatWhen(job.created_at) })}
@@ -350,7 +350,7 @@ const AdminUserDetail = () => {
             userId: id, title: t('Empty the bin of {name}?', { name }), description: olderItems ? t('Everything in it, also the older items not shown yet, is deleted for good and cannot be restored.') : tn('{count} item is deleted for good and cannot be restored.', '{count} items are deleted for good and cannot be restored.', binItems.length), action: t('Delete for good'), destructive: true,
             run: (password, generation) => emptyBin.mutate({ userId: id, generation, password }) })}>{t('Empty bin')}</Button>}>
           {binQuery.isLoading ? <SettingsBlock><LoadingState compact label={t('Loading the bin…')} /></SettingsBlock>
-            : binQuery.error && !binQuery.isFetchNextPageError ? <SettingsBlock><ErrorState title={t('Could not load the bin')} error={binQuery.error} onRetry={() => void binQuery.refetch()} retrying={binQuery.isFetching} /></SettingsBlock>
+            : binQuery.isLoadingError ? <SettingsBlock><ErrorState title={t('Could not load the bin')} error={binQuery.error} onRetry={() => void binQuery.refetch()} retrying={binQuery.isFetching} /></SettingsBlock>
             : binItems.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('The bin of {name} is empty.', { name })}</p></SettingsBlock>
             : <>
               {BIN_MODULES.filter(module => binCount(module.id) > 0).map(module => (

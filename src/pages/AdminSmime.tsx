@@ -366,7 +366,7 @@ const AdminSmime = () => {
       <PageBody>
         {!allowed ? <p className="text-sm text-muted-foreground">{t('Only administrators can see this page.')}</p>
           : query.isLoading ? <LoadingState label={t('Loading the certificates…')} />
-          : query.error || !query.data ? <ErrorState title={t('Could not load the certificates')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+          : !query.data ? <ErrorState title={t('Could not load the certificates')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
           : <Certificates key={user?.id} data={query.data} />}
       </PageBody>
     </SettingsShell>

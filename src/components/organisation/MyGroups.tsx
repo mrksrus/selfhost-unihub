@@ -14,7 +14,7 @@ export function MyGroups() {
   return (
     <SettingsSection title={t('Your groups')} description={t('An administrator puts people in groups; a group\'s rules apply to its members. You can add and remove members of a group you manage.')}>
       {query.isLoading ? <SettingsBlock><p role="status" className="text-sm text-muted-foreground">{t('Loading your groups…')}</p></SettingsBlock>
-        : query.error ? <SettingsBlock><ErrorState title={t('Could not load your groups')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>
+        : query.isLoadingError ? <SettingsBlock><ErrorState title={t('Could not load your groups')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>
         : !query.data?.length ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('You are in no group. The rules for everyone apply to you.')}</p></SettingsBlock>
         : (
           <ul aria-label={t('Your groups')}>

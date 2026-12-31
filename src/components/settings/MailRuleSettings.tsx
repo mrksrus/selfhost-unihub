@@ -104,7 +104,7 @@ export default function MailRuleSettings() {
 
   const ruleRows = () => {
     if (rules.isLoading) return <SettingsBlock><LoadingState compact label={t('Loading…')} /></SettingsBlock>;
-    if (rules.error) return <SettingsBlock><ErrorState title={t('Could not load the rules')} error={rules.error} onRetry={() => void rules.refetch()} retrying={rules.isFetching} /></SettingsBlock>;
+    if (rules.isLoadingError) return <SettingsBlock><ErrorState title={t('Could not load the rules')} error={rules.error} onRetry={() => void rules.refetch()} retrying={rules.isFetching} /></SettingsBlock>;
     if (!rules.data?.length) return <SettingsBlock><p className="text-sm text-muted-foreground">{t('No rules yet. Add one here, or from a sender below.')}</p></SettingsBlock>;
     // By sender; the rule for all accounts before those for one.
     return [...rules.data].sort((a, b) => a.match_value.localeCompare(b.match_value) || (a.account_email ?? '').localeCompare(b.account_email ?? '')).map(rule => (
@@ -118,7 +118,7 @@ export default function MailRuleSettings() {
     // Without the rules a row could not say whether its sender has one.
     if (candidates.isLoading || rules.isLoading) return <SettingsBlock><LoadingState compact label={t('Loading…')} /></SettingsBlock>;
 
-    if (candidates.error) return <SettingsBlock><ErrorState title={t('Could not load senders')} error={candidates.error} onRetry={() => void candidates.refetch()} retrying={candidates.isFetching} /></SettingsBlock>;
+    if (candidates.isLoadingError) return <SettingsBlock><ErrorState title={t('Could not load senders')} error={candidates.error} onRetry={() => void candidates.refetch()} retrying={candidates.isFetching} /></SettingsBlock>;
     const rows = kind === 'domains'
       ? (candidates.data?.domains ?? []).map(entry => ({ key: entry.domain, label: entry.domain, sub: null as string | null, type: 'domain' as const, value: entry.domain, ...entry }))
       : (candidates.data?.senders ?? []).map(entry => ({ key: entry.sender_email, label: entry.sender_name || entry.sender_email, sub: entry.sender_name ? entry.sender_email : null, type: 'email' as const, value: entry.sender_email, ...entry }));

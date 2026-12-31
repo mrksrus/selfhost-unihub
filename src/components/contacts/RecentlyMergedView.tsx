@@ -16,7 +16,7 @@ const formatDay = (iso: string) => {
 export function RecentlyMergedView({ actions }: { actions: ContactActions }) {
   const query = useQuery(mergesQueryOptions);
   if (query.isLoading) return <LoadingState label={t('Loading recent merges…')} />;
-  if (query.error) return <ErrorState title={t('Could not load recent merges')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
+  if (query.isLoadingError) return <ErrorState title={t('Could not load recent merges')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
   const merges = query.data ?? [];
   if (!merges.length) return <EmptyState icon={History} title={t('Nothing merged in the last 30 days')} description={t('A merge can be undone here until it expires.')} />;
   return (

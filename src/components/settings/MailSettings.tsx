@@ -283,7 +283,7 @@ function TemplatesSection({ defaultFormat }: { defaultFormat: ComposeFormat }) {
 
   const list = () => {
     if (templates.isLoading) return <SettingsBlock><LoadingState compact label={t('Loading templates…')} /></SettingsBlock>;
-    if (templates.error) return <SettingsBlock><ErrorState title={t('Could not load templates')} error={templates.error} onRetry={() => void templates.refetch()} retrying={templates.isFetching} /></SettingsBlock>;
+    if (templates.isLoadingError) return <SettingsBlock><ErrorState title={t('Could not load templates')} error={templates.error} onRetry={() => void templates.refetch()} retrying={templates.isFetching} /></SettingsBlock>;
     const rows = templates.data ?? [];
     if (rows.length === 0) return <SettingsBlock><p className="text-sm text-muted-foreground">{t('No templates yet. Add one to start messages from it.')}</p></SettingsBlock>;
     return rows.map(template => (
