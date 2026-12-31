@@ -26,6 +26,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   gap. The same holds for every other question with more than two buttons,
   and the two buttons of the time picker and of **Save template** no longer
   touch either.
+- A link or text shared into UniHub is kept like a shared file: the new email
+  is saved as a draft also when you change nothing, and closing it at once
+  asks **Save this draft?**. Until now it was dropped without a question when
+  you closed the email or shared something else.
 
 ## 0.50.7 Fixes
 

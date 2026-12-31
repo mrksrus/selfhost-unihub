@@ -333,6 +333,15 @@ describe('compose format', () => {
     expect(screen.getByLabelText('Subject')).toHaveValue('My own');
   });
 
+  it('a shared link that nobody touched is still asked about when its message is closed, and carries the signature', async () => {
+    handShared({ title: '', text: 'https://example.org/page', files: [], refused: [] });
+    window.history.replaceState({}, '', '/mail?action=compose&shared=1');
+    wrap();
+    await waitFor(() => expect(document.getElementById('compose-body')).toHaveTextContent(/https:\/\/example\.org\/page.*Alex Example/));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(await screen.findByRole('alertdialog', { name: 'Save this draft?' })).toBeInTheDocument();
+  });
+
   it('a compose link waiting for slow settings does not replace a message started meanwhile', async () => {
     let answerSettings!: () => void;
     const settingsAnswered = new Promise<void>(resolve => { answerSettings = resolve; });
