@@ -19,6 +19,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - The reading view and the dark reading view no longer start with the page
   title of a formatted message or with text its sender hid, as the original
   appearance never did. A message that holds nothing else still shows them.
+- The preview line of a message without a text part, a newsletter for example,
+  no longer shows the addresses of its pictures, only their descriptions.
+  Mail that is already in UniHub keeps the line it has.
 
 ## 0.50.7 Fixes
 

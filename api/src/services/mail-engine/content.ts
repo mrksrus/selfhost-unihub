@@ -91,9 +91,9 @@ async function parseMessage(raw: Buffer) {
     // mailparser begins every line with the signs of each quotation and list around it, so the text can grow to quotations times lines.
     const count = (tag: RegExp) => String(parsed.html).match(tag)?.length ?? 0;
     if (parsed.html.length > MAX_PARSER_TEXT_CHARS || count(/<(?:blockquote|[uo]l)/gi) * (count(/</g) + parsed.html.length / 20) > 300_000) parsed.text = textOf(parsed.html, (require('he') as { decode(text: string): string }).decode);
-    // The HTML alone goes through it again, without the addresses of its own pictures and with its table cells kept apart.
+    // The HTML alone goes through it again, without the addresses of its pictures (their descriptions stay) and with its table cells kept apart.
     else if (noText) {
-      const html = markCells(parsed.html.replace(/\bcid:[^'"\s>]*/gi, '')).replace(/<tr(?=[\s>])/gi, '<br>$&');
+      const html = markCells(parsed.html.replace(/<img\s[^<>]*>/gi, picture => picture.replace(/\ssrc\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)/i, ' '))).replace(/<tr(?=[\s>])/gi, '<br>$&');
       parsed.text = cellBars((await parse(Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${html}`), 2 * MAX_PARSER_TEXT_CHARS)).text ?? '').replace(/\n{3,}/g, '\n\n').trim();
     }
     else parsed = await parse(raw, MAX_PARSER_TEXT_CHARS);
