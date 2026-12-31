@@ -92,7 +92,7 @@ function DirectorySettings() {
     <SettingsSection className="mt-10" title={t('Company directory')} description={t('What colleagues see about you in the Company address book, beside your name and email. Everyone with an account on this server can read it.')}>
       {isOffline ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('The directory entry needs a connection.')}</p></SettingsBlock>
         : mine.data ? <DirectoryEntryForm id="directory" entry={mine.data} pending={save.isPending} saveLabel={t('Save directory entry')} onSave={input => save.mutate(input)} />
-        : mine.error ? <SettingsBlock><ErrorState title={t('Could not load your directory entry')} error={mine.error} onRetry={() => void mine.refetch()} retrying={mine.isFetching} /></SettingsBlock>
+        : mine.isLoadingError ? <SettingsBlock><ErrorState title={t('Could not load your directory entry')} error={mine.error} onRetry={() => void mine.refetch()} retrying={mine.isFetching} /></SettingsBlock>
         : <SettingsBlock><LoadingState compact label={t('Loading your directory entry…')} /></SettingsBlock>}
     </SettingsSection>
   );

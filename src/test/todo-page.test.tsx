@@ -3,6 +3,8 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TodoPage from '@/pages/TodoPage';
+import { EditTaskDialog } from '@/components/todo/TaskDialogs';
+import type { TaskActions } from '@/hooks/use-task-actions';
 import { api } from '@/lib/api';
 import type { CalendarEvent } from '@/lib/calendar-api';
 
@@ -50,6 +52,17 @@ describe('ToDo', () => {
     expect(within(screen.getByRole('region', { name: 'Later' })).getByText('Order printer ink')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'No date' })).getByText('Plan holiday')).toBeInTheDocument();
     expect(screen.queryByText('Filed taxes')).not.toBeInTheDocument();
+  });
+
+  it('edits a task without a reminder as one: none shown, none sent', async () => {
+    const plain = task('Water', { reminders: null });
+    const update = vi.fn();
+    render(<EditTaskDialog task={plain} onClose={() => {}} actions={{ update: { mutate: update, isPending: false } } as unknown as TaskActions} timezone="UTC" />);
+    expect(screen.queryByRole('combobox', { name: 'Reminder 1' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Water the plants' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(update.mock.calls[0][0].update).toMatchObject({ title: 'Water the plants' });
+    expect(update.mock.calls[0][0].update).not.toHaveProperty('reminders');
   });
 
   it('opens a view from the panel and from the address, with reopen for done tasks', async () => {

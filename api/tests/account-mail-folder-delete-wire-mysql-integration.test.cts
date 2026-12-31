@@ -588,25 +588,34 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
       JOIN mail_remote_mailboxes m ON m.mail_account_id = b.mail_account_id AND BINARY m.remote_name = BINARY b.remote_name WHERE b.mail_account_id = ? AND b.remote_name = ?`, [accountId, name]))[0].map(row => ({ ...row }))[0];
     const inboxMail = async (accountId: string) => (await pool.query<RowDataPacket[]>("SELECT id FROM emails WHERE mail_account_id = ? AND remote_folder = 'INBOX'", [accountId]))[0][0].id as string;
     // Where the server is asked to move a deleted message, and the folder it is then shown in.
-    const deleted = async (id: string) => { await owner('POST', '/mail/emails/bulk-delete', { email_ids: [id] });
-      return Object.values({ ...(await pool.query<RowDataPacket[]>("SELECT target_value, target_folder FROM mail_writebacks WHERE email_id = ? AND action = 'move' AND is_current = TRUE", [id]))[0][0] }); };
-    const cases: { name: string; boxes: string[]; to: string; delimiter?: string; prefix?: string; marked?: string; makes?: boolean }[] = [
+    const deleted = async (id: string) => { await owner('POST', '/mail/emails/bulk-delete', { email_ids: [id] }); return asked(id); };
+    const asked = async (id: string) => Object.values({ ...(await pool.query<RowDataPacket[]>("SELECT target_value, target_folder FROM mail_writebacks WHERE email_id = ? AND action = 'move' AND is_current = TRUE", [id]))[0][0] });
+    // Settings' Sort now with a rule into Trash.
+    const sorted = async (accountId: string, id: string) => {
+      await pool.execute("UPDATE emails SET from_address = 'news@sender.example' WHERE id = ?", [id]);
+      await owner('POST', '/mail/sender-rules', { match_type: 'email', match_value: 'news@sender.example', target_folder: 'trash', mail_account_id: accountId });
+      const { applied, skipped } = await owner('POST', '/mail/sender-rules/backfill', { account_id: accountId, mode: 'apply' });
+      assert.deepEqual({ applied, skipped }, { applied: 1, skipped: 0 });
+      return asked(id);
+    };
+    const cases: { name: string; boxes: string[]; to: string; delimiter?: string; prefix?: string; marked?: string; makes?: boolean; rule?: boolean }[] = [
       { name: 'papierkorb', boxes: ['Papierkorb', 'Projects'], to: 'Papierkorb' },
       { name: 'inbox-level', boxes: ['INBOX.Sent', 'INBOX.Trash'], delimiter: '.', prefix: 'INBOX.', to: 'INBOX.Trash' },
       { name: 'upper', boxes: ['INBOX/DELETED ITEMS'], to: 'INBOX/DELETED ITEMS' },
       { name: 'two', boxes: ['Papierkorb', 'Deleted Items'], to: 'Deleted Items' },
       { name: 'marked', boxes: ['Trash', 'Removed'], marked: 'Removed', to: 'Removed' },
       { name: 'inside', boxes: ['Colleague/Trash', 'Papierkorb 2019'], to: 'Trash', makes: true },
+      { name: 'rule', boxes: ['Projects'], to: 'Trash', makes: true, rule: true },
       { name: 'inbox-only', boxes: [], delimiter: '.', prefix: 'INBOX.', to: 'INBOX.Trash', makes: true },
     ];
     try {
-      for (const { name, boxes, to, delimiter = '/', prefix, marked, makes = false } of cases) await trash.test(name, async () => {
+      for (const { name, boxes, to, delimiter = '/', prefix, marked, makes = false, rule = false } of cases) await trash.test(name, async () => {
         const address = `owner-trash-${name}@example.test`, accountId = await account(users.owner, address);
         const server = imap.account(address, { INBOX: { uidvalidity: 1, uids: [5], mail: name }, ...Object.fromEntries(boxes.map((path, index) => [path, { uidvalidity: 10 + index }])) });
         Object.assign(server, { delimiter, prefix });
         if (marked) server.list = ['INBOX', ...boxes].map(path => `* LIST (${path === marked ? '\\Trash' : '\\HasNoChildren'}) "${delimiter}" "${path}"\r\n`).join('');
         await sync(accountId);
-        assert.deepEqual(await deleted(await inboxMail(accountId)), [to, 'trash']);
+        assert.deepEqual(rule ? await sorted(accountId, await inboxMail(accountId)) : await deleted(await inboxMail(accountId)), [to, 'trash']);
         assert.deepEqual([...server.boxes.keys()], ['INBOX', ...boxes, ...(makes ? [to] : [])], makes ? 'made there' : 'no second folder');
         await sync(accountId);
         assert.equal((await box(accountId, to)).slug, 'trash', 'and it stays the Trash of the account');
@@ -630,6 +639,38 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
         const refused = await owner('POST', '/mail/emails/bulk-delete', { email_ids: known.mail }, 409);
         assert.match(refused.error, new RegExp(`already in "${path}"`));
         assert.equal(await mailExists(known.mail), 1);
+
+        const settle = async (shownIn: string) => {
+          await pool.execute("UPDATE mail_writebacks SET state = 'confirmed', status = 'done' WHERE email_id = ? AND action = 'move'", [arrived]);
+          await pool.execute('UPDATE emails SET folder = ? WHERE id = ?', [shownIn, arrived]);
+        };
+        await settle(name);
+        await owner('POST', '/mail/emails/bulk-move', { email_ids: [arrived], folder: 'inbox' });
+        await owner('POST', '/mail/emails/bulk-delete', { email_ids: [arrived, known.mail[0]] });
+        assert.deepEqual(await asked(arrived), [path, name], 'deleted again while its Undo is under way');
+        await settle('inbox');
+        assert.deepEqual(await sorted(accountId, arrived), [path, name], 'a rule into Trash files it there too');
+      });
+
+      await trash.test('of several deleted together, one whose place a finishing move changes meanwhile keeps its new place', async () => {
+        const address = 'owner-trash-meanwhile@example.test', accountId = await account(users.owner, address);
+        imap.account(address, { INBOX: { uidvalidity: 1, uids: [5, 6], mail: 'meanwhile' }, Papierkorb: { uidvalidity: 41, uids: [5], mail: 'meanwhile', shift: 2 } });
+        await folder(users.owner, 'meanwhile', 'Papierkorb', [[accountId, 41]]);
+        await sync(accountId);
+        const ids = (await pool.query<RowDataPacket[]>("SELECT id FROM emails WHERE mail_account_id = ? AND remote_folder = 'INBOX' ORDER BY id", [accountId]))[0].map(row => row.id as string);
+        assert.equal(ids.length, 2);
+        const worker = await pool.getConnection();
+        try {
+          await worker.beginTransaction();
+          await worker.execute('SELECT id FROM emails WHERE id = ? FOR UPDATE', [ids[1]]);
+          const request = owner('POST', '/mail/emails/bulk-delete', { email_ids: ids });
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          await worker.execute('UPDATE mail_remote_occurrences SET uid = uid + 900 WHERE email_id = ?', [ids[1]]);
+          await worker.execute('UPDATE emails SET remote_uid = remote_uid + 900 WHERE id = ?', [ids[1]]);
+          await worker.commit();
+          await request;
+        } finally { worker.release(); }
+        assert.ok(Number((await pool.query<RowDataPacket[]>('SELECT remote_uid FROM emails WHERE id = ?', [ids[1]]))[0][0].remote_uid) > 900);
       });
     } finally { hostPolicy.buildImapConnectionConfig = buildConfig; }
   });

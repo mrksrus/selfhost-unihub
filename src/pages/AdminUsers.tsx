@@ -43,7 +43,7 @@ const AdminUsers = () => {
   const { toast } = useToast();
   const [filter, setFilter] = useState(ALL);
   const [adding, setAdding] = useState(false);
-  const { data, isLoading, error, refetch, isFetching } = usePeople();
+  const { data, isLoading, isLoadingError, error, refetch, isFetching } = usePeople();
   const actions = usePersonActions({ people: data });
   const people = data ?? [];
 
@@ -55,7 +55,7 @@ const AdminUsers = () => {
   const shown = people.filter(person => active === ALL || (active === NO_GROUP ? person.groups.length === 0 : person.groups.some(group => group.id === active)));
 
   const list = isLoading ? <LoadingState label={t('Loading people…')} />
-    : error ? <ErrorState title={t('Could not load people')} error={error} onRetry={() => void refetch()} retrying={isFetching} />
+    : isLoadingError ? <ErrorState title={t('Could not load people')} error={error} onRetry={() => void refetch()} retrying={isFetching} />
     : (
       <>
         {groups.length > 0 && (

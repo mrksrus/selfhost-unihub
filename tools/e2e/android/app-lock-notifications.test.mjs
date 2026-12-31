@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   PACKAGE, adb, bridgeMessage, enrollFingerprint, openApp, resetAppLock, setDevicePin, shownNotifications, sleep, stackSession, tapNative,
-  touch, touchFinger, waitForUnlockPrompt,
+  screenNodes, touch, touchFinger, waitForUnlockPrompt,
 } from '../support/android.mjs';
 
 const sdk = Number(adb('shell', 'getprop', 'ro.build.version.sdk').trim());
@@ -94,6 +94,59 @@ test('[29-05] with Mail locked, a new mail shows its sender and subject; the tap
     await touchFinger(1);
     await page.getByText(subject).first().waitFor({ timeout: 60_000 });
   } finally {
+    await bridgeMessage(page, 'notifications', 'disable').catch(() => {});
+    await device.close();
+  }
+});
+
+test('several notifications fold into one line: a tap on it opens UniHub and clears none; the line goes with the last of them', { timeout: 900_000 }, async () => {
+  await resetAppLock();
+  const { device, page } = await openApp();
+  try {
+    const enabled = await bridgeMessage(page, 'notifications', 'enable', {}, { timeoutMs: 120_000 });
+    assert.equal(enabled.ok, true, JSON.stringify(enabled));
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
+    await sleep(3000);
+    await deliver(`Folded ${Date.now().toString(36)}`);
+    await waitForNotification(n => n.title === 'New Email');
+    const sent = await (await stackSession())('POST', '/api/notifications/test', { endpoint: enabled.state.endpoint });
+    assert.equal(sent.status, 200, JSON.stringify(sent.data));
+    const test = 'UniHub notifications are working';
+    await waitForNotification(n => n.title === test);
+
+    const titles = () => shownNotifications().map(n => n.title).filter(title => !/^Connected to/.test(title)).sort();
+    const left = async expected => {
+      for (let i = 0; i < 20 && titles().join() !== expected.join(); i++) await sleep(1000);
+      assert.deepEqual(titles(), expected);
+    };
+    // Android folds them once the newest has alerted; a folded line's title has an id of its own.
+    const line = async (title, folded) => {
+      for (let i = 0; i < 30; i++) {
+        adb('shell', 'cmd', 'statusbar', 'expand-notifications');
+        await sleep(2000);
+        const nodes = screenNodes(), node = nodes.find(n => n.text === title && n.id.endsWith('/notification_title') === folded);
+        if (node) return { node, nodes };
+        adb('shell', 'cmd', 'statusbar', 'collapse');
+        await sleep(2000);
+      }
+      throw new Error(`"${title}" is not ${folded ? 'folded' : 'unfolded'} in the shade`);
+    };
+    const tap = ({ x, y }) => adb('shell', 'input', 'tap', `${x}`, `${y}`);
+
+    tap((await line('New Email', true)).node);
+    await sleep(3000);
+    await left(['New Email', 'UniHub', test]);
+
+    // Unfolded, each opens its own and takes only itself away.
+    const { node, nodes } = await line('New Email', true);
+    tap(nodes.filter(n => n.id.endsWith('/expand_button')).sort((a, b) => Math.abs(a.y - node.y) - Math.abs(b.y - node.y))[0]);
+    tap((await line('New Email', false)).node);
+    await page.waitForURL(url => url.pathname === '/mail', { timeout: 60_000 });
+    await left(['UniHub', test]);
+    tap((await line(test, false)).node);
+    await left([]);
+  } finally {
+    adb('shell', 'cmd', 'statusbar', 'collapse');
     await bridgeMessage(page, 'notifications', 'disable').catch(() => {});
     await device.close();
   }

@@ -46,6 +46,7 @@ Kopfzeile von E-Mail, rechts außen: Der Kreispfeil gleicht im Ruhezustand alle 
 ### Was Schaltfläche und Fenster zeigen
 
 - Tooltip: „E-Mails abgleichen“, „Abgleich läuft“ oder „E-Mail-Abgleich wird angefordert“, danach, was zutrifft: „<n> Änderungen warten“, „<n> Änderungen brauchen Aufmerksamkeit“, „Abgleich fehlgeschlagen“, „Stand nicht verfügbar“, „Abgleich im Hintergrund pausiert“.
+- Der Kreispfeil sieht während eines Abgleichs gleich aus; das Fenster zeigt, was der Abgleich tut.
 - Zahl: die wartenden Änderungen. Gelber Punkt: Aufmerksamkeit, Fehler oder unbekannter Stand. Zwei kleine Striche: Abgleich im Hintergrund pausiert.
 - Läuft: „Eingereiht · <Phase> · <x von y>“, „Abgleich läuft · <Phase> · <x von y>“, nach **Abbrechen** mit „Abbruch am nächsten sicheren Punkt“.
 - Steht: „Wartet · <Grund>“ (Standard „Anbieter oder Zugangsdaten nötig“), „Abgleich fehlgeschlagen · <Fehler>“ (Standard „Konto prüfen und erneut versuchen“), „Ordner nicht verschoben · <Grund>“, „Abgleich abgebrochen · letzter Abgleich <vor …>“.

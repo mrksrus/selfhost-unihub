@@ -96,7 +96,7 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
           <section aria-label={t('Shared with')}>
             <h3 className="text-sm font-medium">{t('Shared with')}</h3>
             {shares.isLoading ? <LoadingState compact label={t('Loading…')} />
-              : shares.error ? <ErrorState title={WORDS[noun].loadFailed} error={shares.error} onRetry={() => void shares.refetch()} retrying={shares.isFetching} />
+              : shares.error && !shares.data ? <ErrorState title={WORDS[noun].loadFailed} error={shares.error} onRetry={() => void shares.refetch()} retrying={shares.isFetching} />
               : shares.data?.length === 0 ? <p className="py-2 text-sm text-muted-foreground">{t('Nobody yet.')}</p>
               : (
                 <ul className="mt-1">

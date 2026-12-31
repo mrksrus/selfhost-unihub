@@ -204,7 +204,7 @@ export default function AiAccessSettings() {
               </Button>
             </div>
           ) : address.isLoading ? <p className="text-sm text-muted-foreground">{t('Loading the address…')}</p>
-            : address.error ? <ErrorState title={t('Could not load the address')} error={address.error} onRetry={() => void address.refetch()} retrying={address.isFetching} />
+            : address.isLoadingError ? <ErrorState title={t('Could not load the address')} error={address.error} onRetry={() => void address.refetch()} retrying={address.isFetching} />
             : <p className="text-sm text-muted-foreground">{t('AI access is off on this server right now.')}</p>}
           <p role="status" className="text-sm text-destructive empty:hidden">{copied === false ? t('Could not copy. Select the address and copy it by hand.') : ''}</p>
           {user?.two_factor_enabled === false && (

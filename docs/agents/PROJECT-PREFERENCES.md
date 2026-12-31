@@ -502,6 +502,10 @@ Try again. While the live connection is up, Mail does not ask the server again
 on opening; changes arrive as events. The maintainer, and a friend using
 UniHub, read the line that showed on nearly every Mail open as "mail is slow".
 
+Since 2026-12-31 (maintainer) the sync button in Mail does not turn either while
+a sync runs: something nearly always syncs. The panel behind its small arrow
+keeps every detail.
+
 #### P-72 Settings in groups, Admin beside it
 
 Accepted 2026-12-02, changed 2026-12-05 (maintainer, for 0.40.0). Built in

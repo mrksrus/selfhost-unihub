@@ -48,7 +48,7 @@ const AdminAddressBooks = () => {
               <p className="max-w-prose text-sm text-muted-foreground">{t('Every shared address book on this server, also those not shared with you. A book belongs to the organisation: it stays when its creator leaves, and you manage each of them from its page.')}</p>
             </div>
             {books.isLoading ? <LoadingState label={t('Loading the books…')} />
-              : books.error ? <ErrorState title={t('Could not load the books')} error={books.error} onRetry={() => void books.refetch()} retrying={books.isFetching} />
+              : books.isLoadingError ? <ErrorState title={t('Could not load the books')} error={books.error} onRetry={() => void books.refetch()} retrying={books.isFetching} />
               : (
                 <>
                   {live.length === 0 ? <EmptyState icon={BookUser} title={t('No shared books yet')} description={t('Anyone can make one in Contacts, under Shared, and share it with people or groups.')} />

@@ -119,7 +119,7 @@ export function PersonDirectory({ person }: { person: Person }) {
     <SettingsSection title={t('Company directory')} description={t('What colleagues see about {name} in the Company address book, beside the name and email. They fill it in themselves under Settings › Profile; a correction here is recorded in the security log.', { name })}>
       {!person.is_active ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('{name} is not listed while the account is inactive. The entry is kept.', { name })}</p></SettingsBlock>
         : entry.data ? <DirectoryEntryForm id={`directory-${person.id}`} entry={entry.data} pending={correct.isPending} saveLabel={t('Save correction')} onSave={input => correct.mutate(input)} />
-        : entry.error ? <SettingsBlock><ErrorState title={t('Could not load the directory entry')} error={entry.error} onRetry={() => void entry.refetch()} retrying={entry.isFetching} /></SettingsBlock>
+        : entry.isLoadingError ? <SettingsBlock><ErrorState title={t('Could not load the directory entry')} error={entry.error} onRetry={() => void entry.refetch()} retrying={entry.isFetching} /></SettingsBlock>
         : <SettingsBlock><LoadingState compact label={t('Loading the directory entry…')} /></SettingsBlock>}
     </SettingsSection>
   );
@@ -200,7 +200,7 @@ export function PersonDevices({ person }: { person: Person }) {
       action={manage && <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" disabled={devices.length === 0}
         onClick={() => setEnding({ userId: person.id, deviceId: null, label: t('every device') })}>{t('Sign out all')}</Button>}>
       {query.isLoading ? <SettingsBlock><LoadingState compact label={t('Loading devices…')} /></SettingsBlock>
-        : query.error ? <SettingsBlock><ErrorState title={t('Could not load the devices')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>
+        : query.isLoadingError ? <SettingsBlock><ErrorState title={t('Could not load the devices')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>
         : devices.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('{name} is not signed in anywhere.', { name })}</p></SettingsBlock>
         : devices.map(device => {
           const Icon = DEVICE_KIND_ICONS[device.kind] ?? Globe;
@@ -257,7 +257,7 @@ export function PersonAiConnections({ person }: { person: Person }) {
   return (
     <SettingsSection title={t('AI connections')} description={t('The AI apps {name} let into their UniHub. Revoking one deletes nothing: the app loses its access at once, and {name} can connect it again.', { name })}>
       {query.isLoading ? <SettingsBlock><LoadingState compact label={t('Loading the connections…')} /></SettingsBlock>
-        : query.error ? <SettingsBlock><ErrorState title={t('Could not load the connections')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>
+        : query.isLoadingError ? <SettingsBlock><ErrorState title={t('Could not load the connections')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>
         : !query.data?.length ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('{name} has connected no AI app.', { name })}</p></SettingsBlock>
         : query.data.map(connection => (
           <SettingsRow key={connection.id} label={connectionLabel(connection)} description={connectionFacts(connection)}>

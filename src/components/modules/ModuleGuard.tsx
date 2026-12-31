@@ -20,12 +20,13 @@ import { t, tc } from '@/i18n';
  * for the person to switch.
  */
 export default function ModuleGuard({ id, page, children }: { id: ModuleId; page?: PageId; children: ReactNode }) {
-  const { modules, pages, isPending, error, isEnabled, refetch, isFetching } = useModules();
+  const { modules, pages, isPending, isLoadingError, error, isEnabled, refetch, isFetching } = useModules();
   const { policies } = usePolicies();
   const lock = useAppLock();
   // Only until the modules are first known, which is while UniHub starts.
   if (isPending || lock.status === 'checking') return <StartingScreen />;
-  if (error) return (
+  // A re-check that failed leaves the last answer in force.
+  if (isLoadingError) return (
     <div className="p-6">
       <ErrorState title={t('Could not check whether this page is on')} error={error} onRetry={() => void refetch()} retrying={isFetching} />
     </div>

@@ -241,7 +241,7 @@ object AppUpdate {
         val prefs = prefs(context)
         val folder = prefs.getString(KEY_READY, null) ?: return
         prefs.edit().remove(KEY_READY).apply()
-        context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_TAG, 0)
+        AppNotifications.remove(context, NOTIFICATION_TAG)
         val file = File(File(updateDir(context), folder), FILE)
         worker.execute { if (file.isFile) install(app, file) }
     }
@@ -261,7 +261,7 @@ object AppUpdate {
         notify(context, context.getString(R.string.update_ready_title), context.getString(R.string.update_ready_text))
 
     private fun notify(context: Context, title: String, text: String) {
-        val app = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val app = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_TAG, NOTIFICATION_TAG)
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.channel_app_update), NotificationManager.IMPORTANCE_DEFAULT))
         val notification = android.app.Notification.Builder(context, CHANNEL)
@@ -270,11 +270,12 @@ object AppUpdate {
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(android.app.Notification.BigTextStyle().bigText(text))
-            .setContentIntent(PendingIntent.getActivity(context, 0, app, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .setContentIntent(PendingIntent.getActivity(context, 1, app, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .setAutoCancel(true)
+            .setGroup(AppNotifications.GROUP)
             .build()
         try {
-            manager.notify(NOTIFICATION_TAG, 0, notification)
+            AppNotifications.post(context, NOTIFICATION_TAG, notification)
         } catch (_: SecurityException) {
             // Notifications are not allowed: a checked update opens when the app is next opened.
         }

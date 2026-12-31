@@ -207,21 +207,22 @@ class Engine implements ChatEngine {
         if (data === 'flush' && this.leading) void this.flush().catch(() => undefined);
       };
       const later = (id: string | null = null) => void this.sync(id).catch(() => undefined);
+      const again = () => { if (this.problem?.state === 'failed') this.restart(); else later(); };
       this.stops.push(
-        onAppEvent('unihub:chat-changed', later),
+        // Without a chat's id the stream is back after a break: what failed in it starts again, as on 'online'.
+        onAppEvent('unihub:chat-changed', id => { if (id === null) again(); else later(id); }),
         // A device that joined elsewhere (a proof, an approval) starts again from a failed start.
-        onAppEvent('unihub:chat-device', () => { if (this.problem?.state === 'failed') this.restart(); else later(); }),
+        onAppEvent('unihub:chat-device', again),
         onAppEvent('unihub:chat-presence', ({ user_id, online }) => {
           this.server = this.server.map(item => item.kind === 'direct' && item.peer.user_id === user_id && item.peer.online !== null ? { ...item, peer: { ...item.peer, online } } : item);
           for (const [id, list] of this.memberLists) this.setMembers(id, list.map(member => member.user_id === user_id && member.online !== null ? { ...member, online } : member));
           this.changed(null);
         }),
       );
-      const onOnline = () => { if (this.problem?.state === 'failed') this.restart(); else later(); };
       const onVisible = () => { if (document.visibilityState === 'visible') later(); };
-      window.addEventListener('online', onOnline);
+      window.addEventListener('online', again);
       document.addEventListener('visibilitychange', onVisible);
-      this.stops.push(() => window.removeEventListener('online', onOnline), () => document.removeEventListener('visibilitychange', onVisible));
+      this.stops.push(() => window.removeEventListener('online', again), () => document.removeEventListener('visibilitychange', onVisible));
       later();
       // The tab that holds the lock runs the device; another takes over when it closes.
       if (!navigator.locks) { void this.lead(); return; }

@@ -137,7 +137,7 @@ export default function FirstRun() {
                   <p className="text-sm text-muted-foreground">{t('A backup file brings its own owner account, people and rules. Restore only a file you trust.')}</p>
                 </div>
                 {status.isLoading ? <LoadingState compact label={t('Looking for backups…')} />
-                  : status.error ? <ErrorState title={t('Could not look for backups')} error={status.error} onRetry={() => void status.refetch()} retrying={status.isFetching} />
+                  : status.isLoadingError ? <ErrorState title={t('Could not look for backups')} error={status.error} onRetry={() => void status.refetch()} retrying={status.isFetching} />
                   : candidates.length === 0 ? <div className="space-y-2 text-sm text-muted-foreground">
                     <p>{t('No backup in {folder}. Copy a .uhib file there, readable by uid 10001, and reload.', { folder })}</p>
                     <Button variant="outline" size="sm" disabled={status.isFetching} onClick={() => void status.refetch()}><RotateCcw aria-hidden="true" />{t('Reload')}</Button>

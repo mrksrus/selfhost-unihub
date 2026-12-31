@@ -289,17 +289,20 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     setComposeMode('new');
     setBodyFormat(defaultFormat);
     // A body from the link is the start of the message, above the signature.
-    partsRef.current = linkBody ? { intro: { html: null, text: linkBody } } : {};
+    const parts: BodyParts = linkBody ? { intro: { html: null, text: linkBody } } : {};
+    partsRef.current = parts;
     setComposeForm({
       ...EMPTY_COMPOSE_FORM,
       to: linkRecipients(params.get('to')),
       cc: linkRecipients(params.get('cc')),
       bcc: linkRecipients(params.get('bcc')),
       subject: (shared ? sharedSubject : params.get('subject')) || '',
-      body: linkBody ? (defaultFormat === 'plain' ? linkBody : plainTextToHtml(linkBody)) : '',
+      body: shared ? startingBody(fromAccountId, defaultFormat, parts) : linkBody ? (defaultFormat === 'plain' ? linkBody : plainTextToHtml(linkBody)) : '',
     });
     setComposeReturnTo(returnTo);
     setIsComposeOpen(true);
+    // What was shared counts as written, a text like a file: the draft is saved, and closing the message asks.
+    if (shared) markChanged();
     if (shared?.files.length) addComposeFiles(shared.files);
     window.history.replaceState({}, '', window.location.pathname);
     // Once per page: the link is read when the format is known, with the attachments of that render.

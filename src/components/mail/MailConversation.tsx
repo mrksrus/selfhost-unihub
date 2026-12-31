@@ -105,7 +105,7 @@ function CollapsedMessage({ row, expanded, onToggle, openFolder, timezone, reque
       </button>
       {expanded && (
         <div className="px-3 pb-4 pt-1">
-          {detail.isError ? <p className="text-sm text-destructive">{detail.error instanceof Error ? detail.error.message : t('Could not load the message')}</p>
+          {detail.isLoadingError ? <p className="text-sm text-destructive">{detail.error instanceof Error ? detail.error.message : t('Could not load the message')}</p>
             : detail.data ? <MailMessageView email={detail.data} timezone={timezone} compact />
             : <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />{t('Loading message…')}</p>}
         </div>

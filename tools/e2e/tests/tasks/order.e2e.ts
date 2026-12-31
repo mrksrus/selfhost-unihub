@@ -98,6 +98,17 @@ test('[27-01 27-03] a task dragged by its handle keeps its place after a reload 
     const other = await signIn('admin', { userAgent: 'UniHub e2e other device' });
     ok(await other('PUT', `/api/calendar/events/${tasks[1].id}/position`, { after: null, before: tasks[2].id }), 'place from another device');
     await expect.poll(() => shownOrder(screen, prefix), { timeout: 30_000 }).toEqual([`${prefix} 2`, `${prefix} 3`, `${prefix} 1`]);
+
+    // It adds a task and renames one while this page has text typed into a third: the list follows, the dialog stays.
+    await row(screen, `${prefix} 1`).getByRole('button', `More actions for ${prefix} 1`).tap();
+    await screen.getByRole('menuitem', 'Edit', { exact: true }).tap();
+    const notes = screen.getByRole('dialog', 'Edit task').getByLabel('Notes', { exact: true });
+    await notes.fill('Still being typed');
+    ok(await other('PUT', `/api/calendar/events/${tasks[1].id}`, { title: `${prefix} elsewhere` }), 'rename from another device');
+    tasks.push(ok(await other<{ event: Task }>('POST', '/api/calendar/events', { title: `${prefix} added`, is_todo_only: true, reminders: null }), 'add from another device').event);
+    await expect(screen.getByText(`${prefix} elsewhere`, { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(screen.getByText(`${prefix} added`, { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(notes).toHaveValue('Still being typed');
   } finally {
     await removeAll(browser, tasks);
   }

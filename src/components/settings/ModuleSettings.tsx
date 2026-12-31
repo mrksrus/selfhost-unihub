@@ -24,7 +24,7 @@ const pageId = (page: PagePreference) => page.id;
 const pageName = (page: PagePreference) => page.label;
 
 export default function ModuleSettings() {
-  const { modules, pages, canAccess, isPending, error, refetch, isFetching } = useModules();
+  const { modules, pages, canAccess, isPending, isLoadingError, error, refetch, isFetching } = useModules();
   const start = useUserSettings();
   const update = useUpdateModule();
   const updatePage = useUpdatePage();
@@ -41,7 +41,7 @@ export default function ModuleSettings() {
   const failure = update.error || updatePage.error || reorder.error;
 
   if (isPending) return <LoadingState compact label={t('Loading modules…')} />;
-  if (error) return <ErrorState title={t('Could not load modules')} error={error} onRetry={() => void refetch()} retrying={isFetching} />;
+  if (isLoadingError) return <ErrorState title={t('Could not load modules')} error={error} onRetry={() => void refetch()} retrying={isFetching} />;
 
   return (
     <>

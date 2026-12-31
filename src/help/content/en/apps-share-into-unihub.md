@@ -12,7 +12,7 @@ This works in the Android app, and in the web app you installed from Chrome or a
 1. In the other app, tap the share button and choose **UniHub**.
 2. Finish in UniHub:
 
-- Text, links, photos and other files: a new email opens with the text in it and the files attached. Nothing is sent until you press **Send**.
+- Text, links, photos and other files: a new email opens with the text in it and the files attached. Nothing is sent until you press **Send**. UniHub saves it as a draft, also when you change nothing; closing it at once asks **Save this draft?**.
 - One calendar file: **Add to Calendar** puts the events into a new calendar of their own. To send the file instead, choose **Attach to a new email**.
 - One contact file: choose **Add to Contacts** or **Attach to a new email**. You see what the file holds before anything is saved.
 

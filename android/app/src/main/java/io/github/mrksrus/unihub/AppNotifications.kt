@@ -45,6 +45,10 @@ object AppNotifications {
     private const val CHANNEL_CALLS_MISSED = "calls-missed"
     private const val CHANNEL_ACCOUNT = "account"
 
+    /** UniHub's own group: Android's stand-in for several loose notifications clears them all, unread, once its folded line is tapped. */
+    const val GROUP = "unihub"
+    private const val SUMMARY_ID = 3
+
     /** The device this phone registered on a server, for one user. */
     class Device(val user: String, val id: String, val endpoint: String, val keys: PushCrypto.Keys)
 
@@ -323,6 +327,7 @@ object AppNotifications {
             .setAction(MainActivity.ACTION_OPEN_NOTIFICATION)
             .putExtra(MainActivity.EXTRA_ORIGIN, origin)
             .putExtra(MainActivity.EXTRA_PATH, path)
+            .putExtra(MainActivity.EXTRA_TAG, tag)
             .setData(Uri.parse("unihub-notification://$eventId"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val pending = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -349,6 +354,7 @@ object AppNotifications {
             .setStyle(android.app.Notification.BigTextStyle().bigText(text))
             .setContentIntent(pending)
             .setAutoCancel(true)
+            .setGroup(GROUP)
             // Each new chat message alerts, though it replaces the conversation's last one.
             .setOnlyAlertOnce(channel != CHANNEL_CHAT)
             .setVisibility(android.app.Notification.VISIBILITY_PRIVATE)
@@ -361,11 +367,38 @@ object AppNotifications {
             })
             .build()
         try {
-            context.getSystemService(NotificationManager::class.java).notify(tag, 0, notification)
+            post(context, tag, notification)
         } catch (_: SecurityException) {
             // Notifications are not allowed (Android 13+ permission withdrawn): nothing to show.
         }
         return true
+    }
+
+    private fun others(manager: NotificationManager, tag: String) =
+        manager.activeNotifications.any { it.tag != null && it.tag != tag && it.notification.group == GROUP }
+
+    /** Shows a notification of the group; from the second one on also the group's own line, which opens UniHub and clears nothing. */
+    fun post(context: Context, tag: String, notification: android.app.Notification) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.notify(tag, 0, notification)
+        if (!others(manager, tag)) return
+        val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        manager.notify(SUMMARY_ID, android.app.Notification.Builder(context, notification.channelId)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(context.getColor(R.color.accent))
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE))
+            .setGroup(GROUP)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(android.app.Notification.GROUP_ALERT_CHILDREN)
+            .build())
+    }
+
+    /** Removes one notification of the group, and the group's own line with the last one: Android leaves it behind after a tap. */
+    fun remove(context: Context, tag: String) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.cancel(tag, 0)
+        if (!others(manager, tag)) manager.cancel(SUMMARY_ID)
     }
 
     // Only paths on the server, as the service worker allows (workers/sw-custom.ts).

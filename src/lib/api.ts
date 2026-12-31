@@ -123,6 +123,8 @@ class ApiClient {
   private sessionRetryAt = 0;
   // Counts API answers, so a slower failed request cannot bring offline mode back.
   private apiAnswers = 0;
+  // The last request got no answer at all.
+  private unreachable = false;
 
   constructor(baseUrl: string = API_URL) {
     this.baseUrl = baseUrl;
@@ -221,6 +223,7 @@ class ApiClient {
       if (reachedApi(response.status)) {
         this.apiAnswers++;
         if (isOfflineMode()) this.leaveOfflineMode();
+        if (this.unreachable) { this.unreachable = false; emitAppEvent('unihub:server-back'); }
       }
       if (response.status === 304) return { status: 304 };
 
@@ -268,6 +271,7 @@ class ApiClient {
       return { data: data as T, ...tag ? { etag: tag } : {} };
     } catch (error) {
       if (options.signal?.aborted) throw error;
+      this.unreachable = true;
       if (method === 'GET' && !sessionCheck) {
         const cached = await readOfflineResponse<T>(endpoint, () => this.apiAnswers === answersBefore);
         if (cached) return cached;

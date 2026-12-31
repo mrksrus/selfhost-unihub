@@ -1,5 +1,7 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
+import { writeUpload } from '../support/contacts.ts';
+import { runId } from '../support/env.ts';
 
 type Page = {
   addInitScript: (script: () => void) => Promise<void>;
@@ -89,4 +91,20 @@ test('[B-42] a refused microphone returns Record to its idle state', { session: 
   await record.tap();
   await expect(screen.getByRole('button', 'Starting recording', { exact: true })).toBeDisabled();
   expect(await asks(page), 'microphone requests').toBe(2);
+});
+
+test('an imported file keeps the length its player showed', { session: 'admin', timeout: 120_000 }, async ({ app, screen, browser }) => {
+  // Three seconds of silence, 8 kHz mono, 16 bit.
+  const wav = Buffer.alloc(44 + 48_000);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + 48_000, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16_000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(48_000, 40);
+  const title = `length-${runId()}`;
+  await app.open('/recordings');
+  await (browser as unknown as { locator: (css: string) => { setInputFiles: (files: string[]) => Promise<void> } }).locator('input[type=file][accept*="audio"]')
+    .setInputFiles([writeUpload(`${title}.wav`, wav)]);
+  await expect.poll(() => (browser as unknown as Page).evaluate(() => document.querySelector('audio')?.duration)).toBe(3);
+  await screen.getByRole('button', 'Save recording', { exact: true }).tap();
+  // The notice of the finished upload is a list item with the title too.
+  const row = screen.getByRole('listitem').filter({ hasText: title }).filter({ hasText: 'imported' });
+  await expect(row).toContainText('0:03');
 });

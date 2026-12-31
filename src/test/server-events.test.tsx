@@ -1,5 +1,5 @@
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { api } from '@/lib/api';
@@ -169,6 +169,21 @@ describe('live status stream', () => {
     expect(screen.getByText('live')).toBeInTheDocument();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['mail-sync-jobs'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['mail-writebacks'] });
+  });
+
+  it('asks again for what failed on the open page once the stream is there, also a query that neither retries nor refetches by itself', async () => {
+    const queryFn = vi.fn().mockRejectedValueOnce(new Error('no connection')).mockResolvedValue('answer');
+    function Page() {
+      const { data, isLoadingError } = useQuery({ queryKey: ['page'], queryFn, retry: false, refetchOnReconnect: false });
+      return <p>{isLoadingError ? 'failed' : data}</p>;
+    }
+    render(<SessionQueryProvider liveUpdates><Page /></SessionQueryProvider>);
+    await tick();
+    expect(screen.getByText('failed')).toBeInTheDocument();
+    await emit('ready');
+    await tick();
+    expect(screen.getByText('answer')).toBeInTheDocument();
+    expect(queryFn).toHaveBeenCalledTimes(2);
   });
 
   it('never reconnects a stream the server ended for a signed-out session', async () => {

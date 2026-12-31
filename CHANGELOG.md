@@ -6,6 +6,63 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.8 Fixes from the server test
+
+What a test on real servers, in the browser and in the Android app, found:
+pages that stayed on an error after a lost connection, reminders nobody had
+set, and notifications that went away unread. Updating is recommended.
+
+- After a lost connection every page keeps what it had, also without the
+  offline copy, and updates by itself when the connection is back. Until now,
+  after more than half a minute, each page showed only "Could not check whether
+  this page is on" until you pressed **Try again** or restarted UniHub.
+- Changing an event or a task that has no reminder no longer adds one "At event
+  time". On a calendar server the added reminder also rang on other phones and
+  in other programs; events changed that way keep it until you untick it. The
+  last reminder of a task can now be removed too.
+- **Today** lists and counts unread mail of your inboxes only, as Mail does, no
+  longer mail in Trash, Junk or other folders.
+- An open **Calendar** or **ToDo** page shows at once what you add or change on
+  another device, as it does for other people's changes.
+- In the Android app, a tap on the folded group of UniHub's notifications opens
+  UniHub and leaves the unread ones; until now it cleared them all.
+- The Android call screen shows the caller's name at once, no longer after ten
+  seconds. While the app lock holds Chat, it stays hidden as before.
+- **Sort now** follows a rule into Trash also on mail accounts whose trash
+  folder UniHub shows as an ordinary folder. A deleted message you took back
+  there can be deleted again at once.
+- An imported recording shows its length.
+- **Security › Events** names a change of the Activity log rule in words. A
+  draft that was changed on another device no longer counts as an error in the
+  app log.
+- Mail on a phone in German: **Ursprüngliches Aussehen der E-Mail** no longer
+  runs over the edge of the reading view's bar. Where the bar is too narrow
+  for both, the button takes a line of its own.
+- Settings › Mail and rules › **Send from** shows a long address on a line of
+  its own, from its start, under "First account" while no account is chosen.
+  An address that still does not fit is cut at its end; the whole of it is in
+  the list and in the control's tooltip. A cut entry of any other choice box
+  starts at the left too, not in the middle.
+- The reading view and the dark reading view no longer start with the page
+  title of a formatted message or with text its sender hid, as the original
+  appearance never did. A message that holds nothing else still shows them.
+- The preview line of a message without a text part, a newsletter for example,
+  no longer shows the addresses of its pictures, only their descriptions.
+  Mail that is already in UniHub keeps the line it has.
+- **Save this draft?** on a phone: the three buttons stand apart by the same
+  gap. The same holds for every other question with more than two buttons,
+  and the two buttons of the time picker and of **Save template** no longer
+  touch either.
+- A link or text shared into UniHub is kept like a shared file: the new email
+  is saved as a draft also when you change nothing, and closing it at once
+  asks **Save this draft?**. Until now it was dropped without a question when
+  you closed the email or shared something else.
+- The sync button in Mail no longer turns into a turning circle while mail
+  syncs, which looked as if the page was still loading. What a sync is doing is
+  in **Sync details**, behind the small arrow, as before.
+- The Android app and the tools that build UniHub use newer versions of their
+  libraries; nothing you see changes.
+
 ## 0.50.7 Fixes
 
 The Android app no longer loses its full-screen call screens with every update,

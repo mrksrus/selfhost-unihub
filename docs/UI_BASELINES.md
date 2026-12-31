@@ -18,7 +18,7 @@ not evidence from a real device, the Android app, a container or production.
 | Identity | Value |
 | --- | --- |
 | Source | `04db73b446ad11688a56bbedcafda9e24df7cac8`, frontend input digest `0b1c4374…` |
-| Browser | Chromium headless shell 156.0.8078.4 (revision 1248) from `@playwright/test` 1.64.0 |
+| Browser | Chromium headless shell 161.0.8219.4 from `@playwright/test` 1.66.1 (the first pictures: 156.0.8078.4 from 1.64.0; no picture changed with the update) |
 | Platform | linux-x64 |
 | Fonts | `@fontsource/inter` 5.3.0 and `@fontsource/jetbrains-mono` 5.3.0 (latin), isolated fontconfig |
 | Rendering | device scale factor 1, `--font-render-hinting=none --disable-lcd-text --force-color-profile=srgb --disable-gpu --disable-skia-runtime-opts --num-raster-threads=1 --disable-partial-raster` |

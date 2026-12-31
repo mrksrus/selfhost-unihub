@@ -16,6 +16,8 @@ updates:
     ignore:
       # Tailwind 4 changes the look of most screens and its upgrade tool drops the app lock's blur: a project of its own.
       - { dependency-name: tailwindcss, update-types: ["version-update:semver-major"] }
+      # Version 6 has the same glyphs, without the .woff files the interface check reads; the app and the check move together.
+      - { dependency-name: "@fontsource/*", update-types: ["version-update:semver-major"] }
   - package-ecosystem: npm
     directory: /api
     schedule: { interval: weekly }
@@ -26,6 +28,9 @@ updates:
   - package-ecosystem: npm
     directory: /tools/ui-regression
     schedule: { interval: monthly }
+    ignore:
+      # As above: together with the app.
+      - { dependency-name: "@fontsource/*", update-types: ["version-update:semver-major"] }
   - package-ecosystem: docker
     directory: /
     schedule: { interval: monthly }

@@ -56,7 +56,7 @@ const AdminCalendars = () => {
               <Button onClick={() => actions.open({ action: 'new', groupId: null, groups: groups.data ?? [] })}><Plus aria-hidden="true" />{t('New calendar')}</Button>
             </div>
             {calendars.isLoading ? <LoadingState label={t('Loading the calendars…')} />
-              : calendars.error ? <ErrorState title={t('Could not load the calendars')} error={calendars.error} onRetry={() => void calendars.refetch()} retrying={calendars.isFetching} />
+              : calendars.isLoadingError ? <ErrorState title={t('Could not load the calendars')} error={calendars.error} onRetry={() => void calendars.refetch()} retrying={calendars.isFetching} />
               : (
                 <>
                   {shared.length === 0 ? <EmptyState icon={CalendarDays} title={t('No organisation or group calendars yet')} description={t('Make one for everyone, or for a group whose members plan together.')} />

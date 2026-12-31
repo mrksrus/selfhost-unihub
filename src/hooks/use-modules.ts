@@ -24,12 +24,8 @@ export function seedModules(client: QueryClient, answer: ModulesResponse) {
 export function useModules() {
   const { user } = useAuth();
   const client = useQueryClient();
-  // networkMode 'always': offline, the lookup still runs and api.get answers it
-  // from the saved copy (transport failures only). A query paused for the
-  // offline browser would never settle and hold the start screen that pages
-  // show until it does (ModuleGuard, StartRedirect).
   // staleTime: a page mounted after the layout (Chat) reuses the layout's answer; this device's changes set it at once.
-  const query = useQuery({ queryKey: ['modules'], enabled: !!user, retry: false, networkMode: 'always', staleTime: 30_000,
+  const query = useQuery({ queryKey: ['modules'], enabled: !!user, retry: false, staleTime: 30_000,
     queryFn: async ({ signal }) => {
       const response = await api.get<ModulesResponse>('/modules', { signal });
       if (response.error || !response.data?.modules) throw new Error(response.error || t('Module preferences unavailable.'));

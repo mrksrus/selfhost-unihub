@@ -194,7 +194,7 @@ const AiConnect = () => {
         {!user ? <ErrorState title={t('UniHub\'s server is not answering')} error={t('It may be restarting or busy. Your request is kept.')} onRetry={() => void retrySession()} retrying={loading} />
           : refused ? <Refused error={refused} />
           : request.data ? <ConnectForm request={request.data} search={search} />
-          : request.error ? <ErrorState title={t('Could not check the request')} error={request.error} onRetry={() => void request.refetch()} retrying={request.isFetching} />
+          : request.isLoadingError ? <ErrorState title={t('Could not check the request')} error={request.error} onRetry={() => void request.refetch()} retrying={request.isFetching} />
           : <LoadingState label={t('Checking the request…')} className="items-start py-0 text-left" />}
       </div>
     </main>

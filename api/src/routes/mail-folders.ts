@@ -71,8 +71,8 @@ async function applySenderRuleMoves(userId: string, updates: Move[], originals: 
   for (const item of updates) {
     const original = originals.get(item.email_id)!;
     const remote = original.sync_mode === 'sync' && filingAccountId(original) === original.mail_account_id;
-    // A Sync message can only move to a folder that exists on its own server.
-    if (remote && !(links.get(item.next_folder) || []).includes(original.mail_account_id)) { totals.skipped++; continue; }
+    // A Sync message can only move to a folder that exists on its own server; for Trash the move itself finds or makes one.
+    if (remote && item.next_folder !== 'trash' && !(links.get(item.next_folder) || []).includes(original.mail_account_id)) { totals.skipped++; continue; }
     if (!byFolder.has(item.next_folder)) byFolder.set(item.next_folder, []);
     byFolder.get(item.next_folder)!.push(item.email_id);
   }

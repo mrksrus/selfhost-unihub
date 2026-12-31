@@ -29,7 +29,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
+import { EmptyState, ErrorState, LoadingState, RefreshFailed } from '@/components/ui/page-states';
 import { SectionCard } from '@/components/ui/section-card';
 import { NarrowOnly, PageBody, PageHeader, PageShell, PanelGroup, PanelHeader, PanelItem } from '@/components/layout/PageShell';
 import { RecordingFields } from '@/components/recordings/RecordingFields';
@@ -57,6 +57,7 @@ const Recordings = () => {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingPlayerRef = useRef<HTMLAudioElement>(null);
   const [pendingAudio, setPendingAudio] = useState<PendingAudio | null>(null);
   const [pendingAudioUrl, setPendingAudioUrl] = useState<string | null>(null);
   const [details, setDetails] = useState<RecordingDetailsForm>(emptyRecordingDetails);
@@ -137,12 +138,14 @@ const Recordings = () => {
       const chordsError = chordsLengthError(details);
       if (chordsError) throw new Error(chordsError);
       const fields = recordingDetailsPayload(details);
+      // An imported file's length is the one its player read; a file that does not say has none.
+      const length = audio.durationSeconds ?? pendingPlayerRef.current?.duration;
       const jobDetails: RecordingUploadJob['details'] = {
         ...fields,
         title: fields.title || filenameWithoutExtension(audio.filename),
         original_filename: audio.filename,
         content_type: audio.contentType || audio.blob.type || 'audio/webm',
-        duration_seconds: audio.durationSeconds,
+        duration_seconds: Number.isFinite(length) ? length! : null,
         source: audio.source,
       };
       const id = audio.jobId ?? crypto.randomUUID();
@@ -391,7 +394,7 @@ const Recordings = () => {
         {pendingAudio && (
           <section aria-labelledby="new-recording-heading" className="mb-4 space-y-4 rounded-card bg-card p-4">
             <h2 id="new-recording-heading" className="text-base font-semibold">{pendingAudio.source === 'recorded' ? t('Save the recording') : t('Save the imported audio')}</h2>
-            {pendingAudioUrl && <audio controls className="w-full" src={pendingAudioUrl} />}
+            {pendingAudioUrl && <audio ref={pendingPlayerRef} controls preload="metadata" className="w-full" src={pendingAudioUrl} />}
             <RecordingFields id="recording" value={details} onChange={setDetails} />
             {uploadProgress !== null && <Progress value={uploadProgress} />}
             <div className="flex flex-wrap justify-end gap-2">
@@ -421,9 +424,10 @@ const Recordings = () => {
           <p className="mb-6 text-sm text-muted-foreground">{t('This browser does not allow storing recordings on the device. Keep the app open until an upload finishes.')}</p>
         )}
 
+        {!binView && <RefreshFailed query={recordingsQuery} />}
         {binView ? <BinView module="recordings" />
           : recordingsQuery.isLoading ? <LoadingState label={t('Loading recordings…')} />
-          : recordingsQuery.error ? <ErrorState title={t('Could not load recordings')} error={recordingsQuery.error} onRetry={() => void recordingsQuery.refetch()} retrying={recordingsQuery.isFetching} />
+          : recordingsQuery.isLoadingError ? <ErrorState title={t('Could not load recordings')} error={recordingsQuery.error} onRetry={() => void recordingsQuery.refetch()} retrying={recordingsQuery.isFetching} />
           : recordings.length === 0 ? (
             <EmptyState icon={FileAudio} title={filtered ? t('No recordings match') : t('No recordings yet')}
               description={filtered ? t('Try another search, category or tag.') : t('Record with the microphone, or import an audio file.')}

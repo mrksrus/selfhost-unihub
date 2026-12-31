@@ -98,7 +98,7 @@ there is no outside identity service and no pasted token.
 
 | Step | |
 | --- | --- |
-| Discovery | `/api/mcp` answers 401 with `WWW-Authenticate: Bearer resource_metadata=…`; `/.well-known/oauth-protected-resource` (also `…/api/mcp`, RFC 9728) and `/.well-known/oauth-authorization-server` (RFC 8414). All of them answer 404 while AI access is off. |
+| Discovery | `/api/mcp` answers 401 with `WWW-Authenticate: Bearer resource_metadata=…`; `/.well-known/oauth-protected-resource` (also `…/api/mcp`, RFC 9728) and `/.well-known/oauth-authorization-server` (RFC 8414). While AI access is off, the `/.well-known/` addresses, registration and the token address answer 404, and `/api/mcp` answers 401 with a bare `WWW-Authenticate: Bearer`. |
 | Registration | Dynamic client registration only (RFC 7591) at `/api/ai/oauth/register`: a public client with one to five redirect addresses, https or http on a loopback address. Its name is kept without control and direction characters, at most 100 characters. A client that only offers a Client ID Metadata Document, possibly Claude Code, may not connect. |
 | Authorisation | The authorisation code flow with PKCE S256 and the `resource` parameter; the answer carries `state` and `iss`. A code lasts 60 seconds and works once; used again, the connection it made is revoked, also when the first use was still being saved. |
 | Tokens | `/api/ai/oauth/token` (form-encoded): an opaque access token for one hour and a refresh token that rotates with each use. The previous refresh token works for 60 seconds more (a lost answer); used later, the connection is revoked. `/api/ai/oauth/revoke` (RFC 7009) ends the connection. UniHub stores only hashes. |

@@ -145,7 +145,7 @@ function FolderPicker({ account, mode, refs, disabled, lock, onChange }: {
   const listed = (folders.data ?? []).filter(folder => folderRef(folder));
   const label = mode === 'only' ? WORDS.notify_folders.label : t('Quiet folders');
   if (folders.isLoading) return <SettingsBlock><LoadingState compact label={t('Loading folders…')} /></SettingsBlock>;
-  if (folders.error) return <SettingsBlock><ErrorState title={t('Could not load the folders')} error={folders.error} onRetry={() => void folders.refetch()} retrying={folders.isFetching} /></SettingsBlock>;
+  if (folders.isLoadingError) return <SettingsBlock><ErrorState title={t('Could not load the folders')} error={folders.error} onRetry={() => void folders.refetch()} retrying={folders.isFetching} /></SettingsBlock>;
   return (
     <SettingsRow label={label} description={mode === 'only' ? t('New mail in a ticked folder is announced.') : t('New mail in a ticked folder is not announced.')} lock={lock} stack>
       <div role="group" aria-label={label} className="grid w-full grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 touch:gap-y-4">

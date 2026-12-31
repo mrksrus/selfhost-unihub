@@ -12,7 +12,7 @@ Das geht in der Android-App und in der Web-App, die du aus Chrome oder einem äh
 1. Tippe in der anderen App auf das Teilen-Symbol und wähle **UniHub**.
 2. Mache in UniHub weiter:
 
-- Text, Links, Fotos und andere Dateien: Eine neue E-Mail öffnet sich mit dem Text darin und den Dateien im Anhang. Nichts wird gesendet, bis du auf **Senden** tippst.
+- Text, Links, Fotos und andere Dateien: Eine neue E-Mail öffnet sich mit dem Text darin und den Dateien im Anhang. Nichts wird gesendet, bis du auf **Senden** tippst. UniHub speichert sie als Entwurf, auch wenn du nichts änderst; schließt du sie sofort, fragt UniHub **Diesen Entwurf speichern?**.
 - Eine Kalenderdatei: Mit **Zum Kalender hinzufügen** kommen die Termine in einen eigenen neuen Kalender. Willst du die Datei stattdessen verschicken, wähle **An neue E-Mail anhängen**.
 - Eine Kontaktdatei: Wähle **Zu Kontakten hinzufügen** oder **An neue E-Mail anhängen**. Du siehst, was die Datei enthält, bevor etwas gespeichert wird.
 

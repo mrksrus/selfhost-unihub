@@ -110,6 +110,9 @@ test('an HTML message with a file or a picture and no text part gets its text fr
   const text = async (raw: Buffer) => (await parseMessage(raw)).text;
   const html = '<style>p{color:red}</style><p>Grüße Alex, the invoice for <b>March</b> is attached.</p><img alt="Logo" src="cid:logo@example.test">';
   for (const kind of ['mixed', 'related']) assert.match(String(await text(message(kind, html))), /^Grüße Alex, the invoice for March is attached\.\s+Logo$/);
+  // A picture's address is no text; its description and a link's address are.
+  assert.match(String(await text(message('mixed', `${html}<IMG SRC='https://example.org/banner.png' alt="Banner"><img src=https://example.org/dot.png><a href="https://example.org/more">Read more</a>`))),
+    /attached\.\s+Logo\s*Banner\s*Read more \[https:\/\/example\.org\/more\]$/);
   const started = Date.now();
   assert.equal(await text(message('mixed', '<td>cell</td>'.repeat(MAX_HTML_TO_TEXT_CHARS / 10))) || '', '');
   assert.ok(Date.now() - started < 5000, 'a bounded parse');

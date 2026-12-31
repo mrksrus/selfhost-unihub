@@ -149,7 +149,8 @@ export function useUserSettings() {
     values: settingValues(settings),
     /** True until the saved settings are known; controls are disabled meanwhile. */
     unavailable: !query.data,
-    error: query.error,
+    // A failed refresh of settings already known changes nothing here.
+    error: query.isLoadingError ? query.error : null,
     refetch: () => void query.refetch(),
     refetching: query.isFetching,
     change: (patch: Partial<UserSettingValues>) => mutation.mutate({ target, patch }),
@@ -171,7 +172,7 @@ export function useMailAccountSettings(enabled = true) {
   return {
     accounts: query.data ?? {} as Record<string, MailAccountSettings>,
     unavailable: !query.data,
-    error: query.error,
+    error: query.isLoadingError ? query.error : null,
     refetch: () => void query.refetch(),
     refetching: query.isFetching,
     change: (accountId: string, patch: Partial<MailAccountSettingValues>) => mutation.mutate({ target: scopedTarget(mailAccountSettingsQueryKey, accountId), patch }),
@@ -185,7 +186,7 @@ export function useCalendarSettings(enabled = true) {
   return {
     calendars: query.data ?? {} as Record<string, CalendarSettings>,
     unavailable: !query.data,
-    error: query.error,
+    error: query.isLoadingError ? query.error : null,
     refetch: () => void query.refetch(),
     refetching: query.isFetching,
     change: (calendarId: string, patch: Partial<CalendarSettingValues>) => mutation.mutate({ target: scopedTarget(calendarSettingsQueryKey, calendarId), patch }),

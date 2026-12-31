@@ -50,7 +50,7 @@ const AdminGroups = () => {
               {newGroup}
             </div>
             {groups.isLoading ? <LoadingState label={t('Loading groups…')} />
-              : groups.error ? <ErrorState title={t('Could not load groups')} error={groups.error} onRetry={() => void groups.refetch()} retrying={groups.isFetching} />
+              : groups.isLoadingError ? <ErrorState title={t('Could not load groups')} error={groups.error} onRetry={() => void groups.refetch()} retrying={groups.isFetching} />
               : (
                 <>
                   <ul aria-label={t('Groups')} className="rounded-card bg-card p-1.5">

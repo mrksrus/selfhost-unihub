@@ -11,6 +11,7 @@ import { WAITING, UNRESOLVED, UNPROVEN, ACTIVE, CANCELLABLE, MOVE_RECHECK, sqlSt
   dispatchedMove, canRetry, canCancel, canAcceptServerState, operationReason } from './mail-engine/operation-states';
 import { sqlList } from './mail-engine/job-kinds';
 import { ensureServerTrash } from './mail-folders';
+import { pendingMoveSql } from './mail-folder-view';
 import { recordActivity } from './activity';
 import type { Activity } from './activity';
 import { publishMailChanged, publishMailOperation } from './realtime';
@@ -21,6 +22,7 @@ interface EmailRow extends RowDataPacket {
   id: string;
   mail_account_id: string;
   folder: string;
+  moving_to?: string | null;
   filing_account_id: string | null;
   sync_mode: string;
   is_active: StoredFlag;
@@ -123,7 +125,11 @@ async function admitIntentJob(cx: SqlExecutor, userId: string, op: Pick<Operatio
     SET j.state='queued', j.due_at=UTC_TIMESTAMP() WHERE j.id=? AND j.user_id=? AND j.state='paused' AND a.paused_reason IS NULL`, [job.id, userId]);
   return job;
 }
-const isInTrash = (email: EmailRow, trash?: Map<string, string>) => email.folder === (trash?.get(email.mail_account_id) ?? 'trash');
+// A message on its way out of there (an Undo the server has not confirmed) is not in it.
+const isInTrash = (email: EmailRow, trash?: Map<string, string>) => {
+  const folder = trash?.get(email.mail_account_id) ?? 'trash';
+  return email.folder === folder && (email.moving_to ?? folder) === folder;
+};
 async function queueChanges(cx: SqlExecutor, userId: string, emails: EmailRow[], changes: Record<string, unknown>, options: MutationOptions = {}) {
   const accounts = new Set<string>(), operationIds = options.operationIds || [], revisions = options.revisions || [];
   const { local, damaged } = await unverifiable(cx, userId, emails);
@@ -153,7 +159,7 @@ async function queueChanges(cx: SqlExecutor, userId: string, emails: EmailRow[],
         // A move into a folder deleted on the server would only fail there.
         if (Number(mappings[0].gone)) throw fail('This folder no longer exists on the mail server.');
         target = mappings[0].remote_name;
-        if (targetFolder !== value && email.folder === targetFolder) {
+        if (targetFolder !== value && isInTrash(email, options.trash)) {
           // Of several, the others still go there.
           if (emails.some(other => !isInTrash(other, options.trash))) continue;
           throw fail(msg`This message is already in "${target}", the folder for deleted mail on its mail server. UniHub cannot delete it for good there.`);
@@ -232,10 +238,15 @@ async function mutateMessages(userId: string, ids: string[], changes: Record<str
       if (receipt.replayed) { replayed = true; return receiptResponse(receipt.response); }
     }
     const placeholders = ids.map(() => '?').join(',');
-    const [emails] = await cx.execute<EmailRow[]>(`SELECT e.*,a.sync_mode,a.is_active FROM emails e
-      LEFT JOIN mail_accounts a ON a.id=e.mail_account_id AND a.user_id=e.user_id
-      WHERE e.id IN (${placeholders}) AND e.user_id=? ORDER BY e.id FOR UPDATE`, [...ids, userId]);
+    const [emails] = await cx.execute<EmailRow[]>(`SELECT emails.*,a.sync_mode,a.is_active FROM emails
+      LEFT JOIN mail_accounts a ON a.id=emails.mail_account_id AND a.user_id=emails.user_id
+      WHERE emails.id IN (${placeholders}) AND emails.user_id=? ORDER BY emails.id FOR UPDATE`, [...ids, userId]);
     if (emails.length !== ids.length) throw fail('Some selected emails are unavailable', 404);
+    // Read after the locks: a subquery in the locking read would open the snapshot before the later rows are locked.
+    if (trash?.size) {
+      const [moves] = await cx.execute<EmailRow[]>(`SELECT emails.id,${pendingMoveSql} AS moving_to FROM emails WHERE emails.id IN (${placeholders})`, ids);
+      for (const email of emails) email.moving_to = moves.find(move => move.id === email.id)?.moving_to;
+    }
     if (!await canRunModule(userId, 'mail', { executor: cx })) throw fail('Mail is paused');
     await validate(cx, emails);
     const operationIds: string[] = [], revisions: number[] = [];

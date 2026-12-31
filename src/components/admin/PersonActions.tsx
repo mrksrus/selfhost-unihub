@@ -171,7 +171,7 @@ export function usePersonActions({ people = [], onDeleted }: { people?: readonly
       <PasswordConfirmDialog open={!!dialog} onClose={() => setDialog(null)} title={shown?.title ?? ''} description={shown?.description ?? ''} actionLabel={shown?.action ?? ''}
         target={person && dialog?.action !== 'transfer' ? personTarget(person) : undefined} destructive={shown?.destructive} pending={run.isPending} confirmDisabled={incomplete}
         onConfirm={password => { if (dialog) run.mutate({ ...dialog, password, newPassword, heir, mail, handOvers: leaving ? handOvers : [] }); }}>
-        {!!leaving && leavingQuery.isError ? <ErrorState title={t('Could not load the calendars and address books they share')} error={leavingQuery.error} onRetry={() => void leavingQuery.refetch()} retrying={leavingQuery.isFetching} />
+        {!!leaving && leavingQuery.isLoadingError ? <ErrorState title={t('Could not load the calendars and address books they share')} error={leavingQuery.error} onRetry={() => void leavingQuery.refetch()} retrying={leavingQuery.isFetching} />
           : !!leaving && leavingQuery.isLoading && <LoadingState label={t('Loading the calendars and address books they share…')} compact />}
         {!!leaving && managedBooks.length > 0 && (
           <div className="text-sm" data-testid="managed-books">

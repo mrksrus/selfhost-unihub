@@ -158,7 +158,7 @@ function MailPeekPanel({ emailId, docked }: { emailId: string; docked: boolean }
             <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6', phone && writing && !mailLocked && 'hidden')}>
               {mailLocked ? <LockedNotice area="mail" centered description={t('Unlock to read the email here.')} />
                 : query.isPending ? <LoadingState label={t('Loading email…')} compact />
-                : query.error ? <ErrorState title={t('Could not load the email')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+                : query.isLoadingError ? <ErrorState title={t('Could not load the email')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
                   : email && <MailMessageView email={email} timezone={timezone} compact />}
             </div>
             {writing && !mailLocked && <MailInlineCompose compose={compose} fill={phone} />}

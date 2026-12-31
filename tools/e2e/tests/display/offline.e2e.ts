@@ -87,3 +87,40 @@ test('without a saved copy a page opened offline says that it cannot be loaded, 
     await browser.close();
   }
 });
+
+// Longer than an answer counts as fresh (30 s), so every check a page makes before it shows is due again and fails.
+test('without a saved copy the pages keep what they had through a long cut, and go on by themselves afterwards; a module switched off meanwhile closes', { timeout: 300_000 }, async ({ browser: fixture }) => {
+  await onlyOn(fixture, 'desktop');
+  const api = await signIn('alex');
+  const { browser, page } = await openBrowser();
+  const pages = ['Today', 'Mail', 'Calendar', 'Contacts', 'Music', 'Chat', 'ToDo'];
+  const failure = page.getByText(/^(Could not check whether this page is on|Something went wrong on this page)$/);
+  let task: string | undefined;
+  try {
+    for (const name of pages) { await goTo(page, name); await page.waitForTimeout(1_000); }
+    await sees(page, 'Water the plants');
+    await page.context().setOffline(true);
+    await page.waitForTimeout(40_000);
+    for (const name of pages) {
+      await goTo(page, name);
+      await page.waitForTimeout(1_500);
+      expect(await failure.count(), `${name} offline`).toBe(0);
+    }
+    await sees(page, 'Water the plants');
+    await goTo(page, 'Recordings');
+    await sees(page, 'Could not load recordings');
+
+    const title = `Back ${runId()}`;
+    task = ok(await api<{ event: { id: string } }>('POST', '/api/calendar/events', { title, is_todo_only: true, reminders: null }), 'a new task').event.id;
+    ok(await api('PUT', '/api/modules', { modules: { contacts: { enabled: false } } }), 'Contacts off');
+    await page.context().setOffline(false);
+    await page.getByText('Could not load recordings').waitFor({ state: 'hidden', timeout: 30_000 });
+    await goTo(page, 'ToDo');
+    await sees(page, title);
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Contacts/ }).waitFor({ state: 'hidden', timeout: 30_000 });
+  } finally {
+    await browser.close();
+    ok(await api('PUT', '/api/modules', { modules: { contacts: { enabled: true } } }), 'Contacts on');
+    if (task) await api('DELETE', `/api/calendar/events/${task}`);
+  }
+});

@@ -45,7 +45,7 @@ test('HTTP flag acceptance commits while a provider lock is held, without waitin
     transactions++;
     return { beginTransaction: async () => {}, commit: async () => { committed++; }, rollback: async () => {}, release: () => {},
       execute: async (sql: string, args: FixtureValue) => {
-        if (sql.includes('FROM emails e')) return [[{ id: 'e', user_id: 'owner', mail_account_id: 'busy', sync_mode: 'download' }]];
+        if (sql.includes('FROM emails')) return [[{ id: 'e', user_id: 'owner', mail_account_id: 'busy', sync_mode: 'download' }]];
         // The module and restore checks inside the transaction use its connection.
         if (sql.includes('FROM user_settings')) return [[]];
         if (sql.includes('UPDATE emails')) return [{ affectedRows: 1 }];
@@ -68,7 +68,7 @@ test('bulk selection remains atomic across accounts when one id is unavailable',
     assert.fail(`Unexpected query ${sql}`);
   }, getConnection: async () => ({ beginTransaction: async () => {}, commit: async () => {}, rollback: async () => { rolledBack = true; }, release: () => {},
     execute: async (sql: string) => {
-      if (sql.includes('FROM emails e')) return [[{ id: 'one', mail_account_id: 'a', sync_mode: 'download' }]];
+      if (sql.includes('FROM emails')) return [[{ id: 'one', mail_account_id: 'a', sync_mode: 'download' }]];
       writes++; return [{ affectedRows: 1 }];
     } }) });
   await assert.rejects(mutateMessages('owner', ['one', 'two'], { read: 0 }), { status: 404 });

@@ -129,7 +129,7 @@ function DestinationDialog({ ask, titles, pending, onClose, onChoose, returnFocu
         <div className="space-y-2">
           <label htmlFor={id} className="text-sm font-medium">{ask?.kind === 'list' ? t('List') : t('Calendar')}</label>
           {calendars.isLoading ? <LoadingState compact label={t('Loading your calendars…')} />
-            : calendars.error ? <ErrorState title={t('Could not load your calendars')} error={calendars.error} onRetry={() => void calendars.refetch()} retrying={calendars.isFetching} />
+            : calendars.isLoadingError ? <ErrorState title={t('Could not load your calendars')} error={calendars.error} onRetry={() => void calendars.refetch()} retrying={calendars.isFetching} />
             : <ListChooser id={id} calendars={calendars.data ?? []} value={chosen} onChange={setChosen} unavailable={unavailable} placeholder={ask?.kind === 'list' ? t('Choose a list') : t('Choose a calendar')} disabled={pending} />}
         </div>
         <DialogFooter className="gap-2 sm:gap-0">
@@ -206,7 +206,7 @@ export function BinView({ module, showSettingsLink = true, book, calendar, searc
   if (isOffline) return <EmptyState icon={CloudOff} title={t('The bin needs a connection')} description={t('Deleted items are kept on the server, not in the offline copy.')} />;
   if (query.isLoading) return <LoadingState label={t('Loading the bin…')} />;
   // An older page that failed leaves the loaded pages in place (its row says so below).
-  if (query.error && !query.isFetchNextPageError) return <ErrorState title={t('Could not load the bin')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
+  if (query.isLoadingError) return <ErrorState title={t('Could not load the bin')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
   const binItems = items ?? [];
   const retention = query.data!.pages[0].retention;
   const groups = groupBinItems(binItems).filter(group => group.some(item => item.title.toLowerCase().includes(wanted)));

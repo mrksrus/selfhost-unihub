@@ -154,7 +154,7 @@ test('accepted changes nudge the durable scheduler as foreground work; the due s
     remote_uid: 4, remote_uidvalidity: 9, is_read: 0 };
   const cx = { beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release() {},
     execute: async (sql: string) => {
-      if (sql.includes('FROM emails e')) return [[email]];
+      if (sql.includes('FROM emails')) return [[email]];
       if (sql.includes('SELECT * FROM mail_writebacks')) return [[]];
       if (sql.includes('FROM mail_remote_occurrences')) return [[]];
       return [{ affectedRows: 1 }];

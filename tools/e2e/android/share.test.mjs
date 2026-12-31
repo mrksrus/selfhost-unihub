@@ -98,6 +98,8 @@ test('a share whose new email was closed does not come back with the next one', 
     const page = await composer(opened).getByText(`Unwanted ${run}`).waitFor({ timeout: 60_000 }).then(() => opened, () =>
       pageShows(device, 'the composer did not show the shared text', current => composer(current).getByText(`Unwanted ${run}`).waitFor({ timeout: 10_000 })));
     await composer(page).getByRole('button', { name: 'Close' }).click();
+    // What was shared counts as written: closing asks, unless the draft was saved by itself meanwhile.
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click({ timeout: 5_000 }).catch(() => {});
     await composer(page).waitFor({ state: 'hidden', timeout: 30_000 });
     share(`Wanted ${run}`);
     await pageShows(device, 'the composer did not show the next share', async current => {

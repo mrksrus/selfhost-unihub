@@ -105,7 +105,7 @@ const Dashboard = () => {
     queryKey: mailQueryKeys.dashboardUnread,
     enabled: isEnabled('mail') && showMail && !mailLocked,
     queryFn: async ({ signal }) => {
-      const response = await api.get<{ emails: EmailSummary[]; pagination?: { total: number } }>('/mail/emails?limit=5&offset=0&is_read=false&include_count=true', { signal });
+      const response = await api.get<{ emails: EmailSummary[]; pagination?: { total: number } }>('/mail/emails?folder=inbox&limit=5&offset=0&is_read=false&include_count=true', { signal });
       if (response.error) throw new Error(response.error);
       return { emails: response.data?.emails || [], total: response.data?.pagination?.total ?? response.data?.emails?.length ?? 0 };
     },
@@ -159,7 +159,7 @@ const Dashboard = () => {
                 <Section title={tc('today', 'Schedule')} link={{ to: '/calendar', label: t('Calendar') }}>
                   {calendarLocked ? <LockedNotice area="calendar" description={t('Unlock to see today\'s events here.')} />
                     : todayEventsQuery.isLoading ? <LoadingState compact label={t('Loading today\'s events…')} />
-                    : todayEventsQuery.error ? <ErrorState title={t('Could not load today\'s events')} error={todayEventsQuery.error} onRetry={() => void todayEventsQuery.refetch()} retrying={todayEventsQuery.isFetching} />
+                    : todayEventsQuery.isLoadingError ? <ErrorState title={t('Could not load today\'s events')} error={todayEventsQuery.error} onRetry={() => void todayEventsQuery.refetch()} retrying={todayEventsQuery.isFetching} />
                     : <>
                       {todayEvents.length === 0 && <Note>{t('Nothing scheduled today.')}</Note>}
                       {todayEvents.map(event => (
@@ -182,7 +182,7 @@ const Dashboard = () => {
                 <Section title={t('Tasks')} link={{ to: '/todo', label: t('All tasks') }}>
                   {calendarLocked ? <LockedNotice area="calendar" description={t('Unlock to see open tasks here.')} />
                     : taskEventsQuery.isLoading ? <LoadingState compact label={t('Loading tasks…')} />
-                    : taskEventsQuery.error ? <ErrorState title={t('Could not load tasks')} error={taskEventsQuery.error} onRetry={() => void taskEventsQuery.refetch()} retrying={taskEventsQuery.isFetching} />
+                    : taskEventsQuery.isLoadingError ? <ErrorState title={t('Could not load tasks')} error={taskEventsQuery.error} onRetry={() => void taskEventsQuery.refetch()} retrying={taskEventsQuery.isFetching} />
                     : shownTasks.length === 0 ? <p className="px-3 py-2.5 text-sm text-muted-foreground">{t('No open tasks.')}</p>
                     : <ul>
                       {shownTasks.map(task => {
@@ -210,7 +210,7 @@ const Dashboard = () => {
                 <Section title={t('Unread mail')} link={{ to: '/mail', label: t('Inbox') }}>
                   {mailLocked ? <LockedNotice area="mail" description={t('Unlock to see unread mail here.')} />
                     : unreadEmailsQuery.isLoading ? <LoadingState compact label={t('Loading unread mail…')} />
-                    : unreadEmailsQuery.error ? <ErrorState title={t('Could not load unread mail')} error={unreadEmailsQuery.error} onRetry={() => void unreadEmailsQuery.refetch()} retrying={unreadEmailsQuery.isFetching} />
+                    : unreadEmailsQuery.isLoadingError ? <ErrorState title={t('Could not load unread mail')} error={unreadEmailsQuery.error} onRetry={() => void unreadEmailsQuery.refetch()} retrying={unreadEmailsQuery.isFetching} />
                     : !unread?.emails.length ? <p className="px-3 py-2.5 text-sm text-muted-foreground">{t('Inbox is caught up.')}</p>
                     : <ul>
                       {unread.emails.map(email => (

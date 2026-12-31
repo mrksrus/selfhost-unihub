@@ -127,7 +127,7 @@ export function SecurityChecks() {
   });
 
   if (summary.isLoading) return <LoadingState label={t('Loading the checks…')} />;
-  if (summary.error || !summary.data) return <ErrorState title={t('Could not load the checks')} error={summary.error ?? t('The server did not answer.')} onRetry={() => void summary.refetch()} retrying={summary.isFetching} />;
+  if (!summary.data) return <ErrorState title={t('Could not load the checks')} error={summary.error ?? t('The server did not answer.')} onRetry={() => void summary.refetch()} retrying={summary.isFetching} />;
   const { settings, proxies } = summary.data;
   const fixed = !edits || save.isPending;
 

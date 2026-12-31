@@ -27,6 +27,8 @@ export interface AppEvents {
   'unihub:retry-session': undefined;
   /** Offline reading mode was switched on or off in this tab. */
   'unihub:offline-mode': undefined;
+  /** The server answers again after a request got no answer, or the live stream (re)connected. */
+  'unihub:server-back': undefined;
   /** The saved offline copy on this device changed. */
   'unihub:offline-data': undefined;
   /** The service worker forwarded notification data (e.g. a pushed mail summary). */

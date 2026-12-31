@@ -47,6 +47,15 @@ describe('Dark email reading', () => {
     expect(container.querySelector('.whitespace-pre-wrap')!.textContent).toBe('Nights 12\nNights | Price\n3 | 240 €\n(https://shop.example/) | 4 | 310 €\nOlder message\nKind regards\nSam');
   });
 
+  it('leaves out the page title and what the sender hid, unless the message is nothing else', () => {
+    const letter = '<html><head><title>Hidden title</title></head><body><div style="display:none;max-height:0">Preview line</div><span hidden>Also hidden</span><p style="opacity:0">Unseen</p><p style="visibility:hidden">Nor this<b style="visibility:hidden">, nor that</b></p><p>Offer for the lamps</p><div style="visibility:hidden"><p style="visibility:visible">Until Friday</p></div></body></html>';
+    const { container, rerender } = render(<SafeEmailContent emailId="a" bodyHtml={letter} bodyText={null} />);
+    const shown = () => container.querySelector('.whitespace-pre-wrap')!.textContent;
+    expect(shown()).toBe('Offer for the lamps\nUntil Friday');
+    rerender(<SafeEmailContent emailId="b" bodyHtml={'<title>Your receipt</title><div style="display: none">Paid on 3 May</div><img src="cid:receipt">'} bodyText={null} />);
+    expect(shown()).toBe('Your receipt\nPaid on 3 May');
+  });
+
   it('keeps a link\'s address in the reading view', () => {
     render(<SafeEmailContent emailId="a" bodyHtml={'<p><a href="https://example.com/reset">Reset password</a></p>'} bodyText="Reset: https://example.com/reset" />);
     expect(screen.getByRole('link', { name: 'Reset password (https://example.com/reset)' })).toHaveAttribute('href', 'https://example.com/reset');

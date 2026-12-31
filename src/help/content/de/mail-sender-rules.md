@@ -43,7 +43,7 @@ Einstellungen › E-Mail und Regeln › Regeln › **Absenderregeln** › **Rege
 - **Deine Regeln** zeigt jede Regel der Person. **Regel hinzufügen…** nimmt jede Adresse und jede Domain; **Häufige Domains** und **Häufige Absender** schlagen die je 20 häufigsten vor.
 - Eine Regel je Absender oder Domain und Konto: Eine zweite wird abgelehnt. Zwei, die es schon vorher gab, bleiben, und jede lässt sich löschen.
 - **Für** beschränkt eine Regel auf ein Konto oder lässt sie bei **Alle Konten**. Eine Regel, die nicht **Aktiv** ist, wird ignoriert. Eine Regel, deren Ordner das Konto der Nachricht nicht annimmt, wird übersprungen.
-- Bei einem Konto im Abgleich-Modus reiht **Jetzt sortieren** für jeden Treffer ein Verschieben auf dem Server ein. Eine Nachricht, deren Ordner nicht auf dem Server dieses Kontos liegt, bleibt und zählt als übersprungen.
+- Bei einem Konto im Abgleich-Modus reiht **Jetzt sortieren** für jeden Treffer ein Verschieben auf dem Server ein. Eine Nachricht, deren Ordner nicht auf dem Server dieses Kontos liegt, bleibt und zählt als übersprungen. Eine Regel nach **Gelöscht** nutzt wie **Löschen** den Ordner, den der Server selbst für gelöschte E-Mails hat.
 - Wird ein Ordner gelöscht, zeigen seine Regeln wieder auf den Posteingang.
 
 ### Welche Regel gewinnt

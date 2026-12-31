@@ -252,6 +252,8 @@ test('a browser calls the locked phone: it rings, is answered on the call screen
   const ring = seconds(called);
   await until(() => topActivity() === 'CallActivity', 'the call screen over the lock screen', 30_000, 250);
   const page = await callPage();
+  // No app lock, which the app says at once: the page would wait ten seconds for a missing answer.
+  await page.getByText(deskName).first().waitFor({ timeout: 6_000 });
   await answerSlowDialogs();
   await page.getByRole('button', { name: 'Answer', exact: true }).click();
   const answered = Date.now();

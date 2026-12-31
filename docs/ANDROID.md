@@ -172,7 +172,8 @@ signs in, as an email link does, and opens behind the app lock until it is
 unlocked. A share that arrives before the page has asked for the one before
 it, or within 10 seconds after, is added to it: both texts and all files
 come in together. Once its new email is sent or closed, nothing is added to
-it any more. It is offered once: when the page leaves `/share`, the app forgets
+it any more. What was shared counts as written, text like files: the new
+email is saved as a draft by itself, and closing it before that asks. It is offered once: when the page leaves `/share`, the app forgets
 it. A calendar or contact file left on its choice when the person signs out
 is offered to whoever signs in next on that phone. With Mail, Contacts or Calendar and ToDo turned off, or without a mail
 account for an email, the page says so and nothing is imported or written.
@@ -442,6 +443,10 @@ connection to it, and no Google, Apple or other push service sees anything.
   unsaved text stay; a page that guards unsaved work (a running recording,
   an unsaved backup key) first asks whether to leave it. Otherwise the app
   loads the page's address, as before. A widget's tap takes the same way.
+- **Several at once** form UniHub's own group, so Android does not make one,
+  whose tap would clear them all. A tap on the folded group opens UniHub and
+  clears nothing; unfolded, each opens its page and clears itself. The group's
+  line goes with the last of them.
 - **Session.** The connection uses the app's WebView session cookie, like
   [contacts](#contacts-on-the-phone), and its requests keep that session in use,
   so the app stays signed in while notifications are on, up to the longest
@@ -557,7 +562,8 @@ hold the call (a mobile call answered), the UniHub call ends: there is no
 hold. "Open chat" and "Open UniHub" on the call screen ask Android to unlock,
 then open the app there, which locks as always; the call screen and its call
 stay behind it, and the call's notification brings them back. While UniHub
-is locked, answering shows only the call, with the name hidden.
+is locked, answering shows only the call, with the name hidden. The call
+screen asks the app how the lock stands; without an answer the name stays hidden.
 
 **Permissions.** `MANAGE_OWN_CALLS` (the app's own calls in Telecom),
 `USE_FULL_SCREEN_INTENT` (the ring over the lock screen; without it Android

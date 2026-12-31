@@ -85,7 +85,7 @@ export function WhenDialog({ open, onOpenChange, title, description, choices = [
             aria-invalid={!!error} aria-describedby={error ? 'when-picker-error' : undefined}
             onChange={event => { setValue(event.target.value); setError(null); }} />
           {error && <p id="when-picker-error" role="alert" className="text-sm text-destructive">{error}</p>}
-          <DialogFooter className="pt-2">
+          <DialogFooter className="gap-2 pt-2 sm:gap-0">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t('Cancel')}</Button>
             <Button type="submit">{confirmLabel}</Button>
           </DialogFooter>

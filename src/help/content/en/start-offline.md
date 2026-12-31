@@ -13,7 +13,7 @@ search: no internet, no signal, no network, no Wi-Fi, airplane mode, aeroplane m
 
 The row now says how many emails, contacts and events are saved, and when.
 
-Without a connection, UniHub opens this saved copy, also when the connection drops while you use it. A banner shows when it was saved.
+Without a connection, UniHub opens this saved copy, also when the connection drops while you use it. A banner shows when it was saved. Without a copy, what you had open in UniHub stays on the screen.
 
 In the copy are your latest 100 emails (no drafts), all your contacts, and all your events and tasks. Older emails, files attached to emails, recordings and Chat are not in it.
 

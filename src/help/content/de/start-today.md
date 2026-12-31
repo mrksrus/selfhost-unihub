@@ -14,7 +14,7 @@ Unter dem Datum zählt ein Satz die Termine von heute, deine überfälligen Aufg
 - **Tagesplan**: die Termine von heute. Tippe auf einen, um ihn im Kalender zu öffnen.
 - **Nächste Tage**: bis zu 5 Termine der nächsten 7 Tage.
 - **Aufgaben**: bis zu 6 offene Aufgaben, die überfälligen zuerst. Tippe auf den Kreis einer Aufgabe: einmal für **In Arbeit**, noch einmal für **Erledigt**. Startest du eine freie Aufgabe deiner Gruppe, gehört sie dir. Ein Tipp auf den Titel öffnet Aufgaben.
-- **Ungelesene E-Mails**: deine 5 neuesten ungelesenen E-Mails.
+- **Ungelesene E-Mails**: die 5 neuesten ungelesenen E-Mails in den Posteingängen aller deiner Konten.
 
 Die Links **Kalender**, **Alle Aufgaben** und **Posteingang** öffnen die ganze Seite.
 
