@@ -158,7 +158,9 @@ const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
     ],
   },
 ];
-const labelOf = (key: RowKey) => GROUPS.flatMap(group => group.rows).find(row => row.key === key)?.label ?? key;
+// A rule set on another page (Security › Logs), which the security log names all the same.
+const ELSEWHERE: Partial<Record<RowKey, string>> = { 'logs.activity': t('Activity log') };
+const labelOf = (key: RowKey) => GROUPS.flatMap(group => group.rows).find(row => row.key === key)?.label ?? ELSEWHERE[key] ?? key;
 
 const days = (count: number) => tn('{count} day', '{count} days', count);
 const minutes = (count: number) => tn('{count} minute', '{count} minutes', count);
@@ -188,6 +190,7 @@ const VALUE_LABELS_BY_KEY: Partial<Record<RowKey, Record<string, string>>> = {
   'chat.reach': { own_groups: t('People in their own groups'), organisation: t('Anyone in the organisation') },
   'calendar.reach': { own_groups: t('People in their own groups'), organisation: t('Anyone in the organisation') },
   'contacts.directory': { own_groups: t('Own groups'), organisation: t('Whole organisation') },
+  'logs.activity': ON_OFF,
   'ai.access': ON_OFF,
   'ai.admin': ON_OFF,
   'ai.level': AI_LEVEL_LABELS,

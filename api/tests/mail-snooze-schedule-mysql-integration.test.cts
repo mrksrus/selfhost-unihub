@@ -464,8 +464,11 @@ test('a save written on an older version of the draft changes nothing, and a fir
   // Two windows opened it. The second adds a file; the first, saving its text and files after that, changes nothing.
   const theirs = await save(id, { subject: 'Plan', existing_attachment_ids: [known.attachments[0].id], attachments: [file('two.txt')], draft_version: known.draft_version });
   assert.deepEqual([theirs.status, holds(theirs.draft)], [200, ['Plan', 'One', ['one.txt', 'two.txt']]]);
+  const logged = t.mock.method(console, 'error', () => {});
   const older = await save(id, { subject: 'Plan B', existing_attachment_ids: [known.attachments[0].id], attachments: [], draft_version: known.draft_version });
   assert.deepEqual([older.status, older.code], [409, 'DRAFT_CHANGED']);
+  assert.equal(logged.mock.callCount(), 0, 'the refusal is expected: no error in the app log');
+  logged.mock.restore();
   assert.deepEqual(holds(await detail(id)), ['Plan', 'One', ['one.txt', 'two.txt']]);
   assert.equal((await fs.readdir(path.join(root, ownerId))).length, 2, 'the files on disk are the draft\'s two');
 

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { auditActionLabel } from '@/lib/admin-api';
+import { POLICY_KEYS } from '@/lib/policies-api';
 import { policyWords } from '@/components/organisation/PolicyEditor';
 
 describe('the security log\'s words', () => {
@@ -22,5 +23,11 @@ describe('the security log\'s words', () => {
     expect(changed('mail,contacts')).toBe('Changed a policy: App lock required to Mail, Contacts');
     expect(auditActionLabel({ action: 'admin.policy_changed', details: { key: 'ai.outgoing', from: 'notice', to: 'drafts' } }, policyWords))
       .toBe('Changed a policy: May AI assistants send mail and invitations? to Let assistants save drafts but not send.');
+  });
+
+  it('every rule an administrator can change has a name, also one set on another page', () => {
+    // It has one value, so no entry about it exists.
+    expect(POLICY_KEYS.filter(key => key !== 'accounts.admin_manage' && policyWords(key, null).key === key)).toEqual([]);
+    expect(auditActionLabel({ action: 'admin.policy_changed', details: { key: 'logs.activity', from: 'off', to: 'on' } }, policyWords)).toBe('Changed a policy: Activity log to On');
   });
 });

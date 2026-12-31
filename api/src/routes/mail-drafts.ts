@@ -50,6 +50,12 @@ const FIRST_SAVE = crypto.createHash('sha256').update('first save of a draft').d
 const RECIPIENT_FIELDS = ['to', 'cc', 'bcc'] as const;
 const MAX_RECIPIENT_FIELD_LENGTH = 10000;
 
+/** A refusal, such as a draft changed on another device, is the caller's to read; only a failure of the server is logged. */
+function draftError(error: unknown, answer: ReturnType<typeof routeError>) {
+  if (answer.status >= 500) console.error('Draft error:', error);
+  return answer;
+}
+
 function recipientFieldError(body: Input | undefined) {
   for (const field of RECIPIENT_FIELDS) {
     const value = body?.[field];
@@ -173,8 +179,7 @@ const routes = {
     } catch (error) {
       // The answer to the first save was lost: this one goes to the same draft, as its window's next save. It knows no version to name.
       if (earlier.draft_id) return routes['PUT /api/mail/drafts/:id'](Object.create(req, { params: { value: { id: earlier.draft_id } } }), userId, { ...body, draft_version: undefined });
-      console.error('Create draft error:', error);
-      return routeError(error, 'Failed to save draft');
+      return draftError(error, routeError(error, 'Failed to save draft'));
     }
   },
 
@@ -259,8 +264,7 @@ const routes = {
 
       return { draft: await loadDraftEmail(userId, draftId), uploaded: uploadedAttachments(body?.attachments, taken?.uploaded ?? ids) };
     } catch (error) {
-      console.error('Update draft error:', error);
-      return routeError(error, 'Failed to update draft');
+      return draftError(error, routeError(error, 'Failed to update draft'));
     }
   },
 
@@ -275,8 +279,7 @@ const routes = {
       if (!('error' in result)) (require('../services/realtime') as typeof import('../services/realtime')).publishMailChanged(userId, null, 'local');
       return result;
     } catch (error) {
-      console.error('Delete draft error:', error);
-      return routeError(error, 'Failed to delete draft');
+      return draftError(error, routeError(error, 'Failed to delete draft'));
     }
   },
 

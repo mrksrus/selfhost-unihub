@@ -24,6 +24,13 @@ set, and notifications that went away unread. Updating is recommended.
   longer mail in Trash, Junk or other folders.
 - An open **Calendar** or **ToDo** page shows at once what you add or change on
   another device, as it does for other people's changes.
+- **Sort now** follows a rule into Trash also on mail accounts whose trash
+  folder UniHub shows as an ordinary folder. A deleted message you took back
+  there can be deleted again at once.
+- An imported recording shows its length.
+- **Security › Events** names a change of the Activity log rule in words. A
+  draft that was changed on another device no longer counts as an error in the
+  app log.
 
 ## 0.50.7 Fixes
 

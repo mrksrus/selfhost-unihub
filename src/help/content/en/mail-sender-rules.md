@@ -43,7 +43,7 @@ Settings › Mail and rules › Rules › **Sender rules** › **Open rules** op
 - **Your rules** lists every rule of the person. **Add rule…** takes any address or domain; **Frequent domains** and **Frequent senders** suggest the 20 most frequent of each.
 - One rule per sender or domain and account: a second one is refused. Two that were made before this was so stay, and either can be deleted.
 - **For** limits a rule to one account or leaves it at **All accounts**. A rule that is not **Active** is ignored. A rule whose folder does not accept the message's account is skipped.
-- On a Sync account **Sort now** queues a server move for each match. A message whose folder is not on that account's server stays and counts as skipped.
+- On a Sync account **Sort now** queues a server move for each match. A message whose folder is not on that account's server stays and counts as skipped. A rule into Trash uses the server's own folder for deleted mail, as **Delete** does.
 - Deleting a folder points its rules back to Inbox.
 
 ### Which rule wins
