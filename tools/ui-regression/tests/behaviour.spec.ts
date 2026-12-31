@@ -302,7 +302,7 @@ test.describe('a highlighted row keeps its quieter text readable', () => {
 test.describe('German texts keep their room', () => {
   test.use({ viewport: { width: 768, height: 1000 }, hasTouch: true, isMobile: true, locale: 'de-DE' });
 
-  test('the folded sidebar and Calendar\'s header at 768 px, an export, a calendar account and the reading view\'s bar at 360 px show their texts whole', async ({ page, open, settle }) => {
+  test('the folded sidebar and Calendar\'s header at 768 px, an export, a calendar account, the reading view\'s bar and a long Send from address at 360 px show their texts whole', async ({ page, open, settle, api }) => {
     const cut = (selector: string) => page.locator(selector).evaluateAll(elements => elements.filter(element => element.scrollWidth > element.clientWidth + 1).map(element => element.textContent));
     await open('/calendar');
     await page.getByRole('radio', { name: 'Woche', exact: true }).click();
@@ -317,6 +317,21 @@ test.describe('German texts keep their room', () => {
     await open('/settings?section=export');
     await expect(page.getByText('E-Mail, Kontakte, Kalender und Aufgaben, Aufnahmen und Musik')).toBeVisible();
     expect(await cut('p')).toEqual([]);
+
+    // Send from with no account chosen: the first account's address has a line of its own in the control, from its start, and is whole in the control's title.
+    const address = 'katherine.johnson-example@accounting-office.example.com';
+    const answer = (path: string) => api.handle(new URL(`http://loopback/api${path}`), 'GET', null).body as Record<string, any>;
+    const notChosen = (path: string) => ({ ...answer(path).settings, default_mail_account_id: { ...answer(path).settings.default_mail_account_id, value: '' } });
+    startWith(page, { settings: notChosen('/start') });
+    await page.route(url => url.pathname === '/api/settings/values', route => route.fulfill({ json: { settings: notChosen('/settings/values') } }));
+    await page.route(url => url.pathname === '/api/mail/accounts', route => route.fulfill({ json: { accounts: answer('/mail/accounts').accounts.map((account: object, index: number) => index ? account : { ...account, email_address: address }) } }));
+    await open('/settings?section=mail');
+    const sendFrom = page.locator('#send-from');
+    await expect(sendFrom).toHaveAttribute('title', address);
+    await expect(sendFrom).toContainText('Erstes Konto');
+    const control = (await sendFrom.boundingBox())!, line = (await sendFrom.getByText(address, { exact: true }).boundingBox())!;
+    expect(line.x - control.x).toBeLessThan(20);
+    expect(line.x + line.width).toBeLessThan(control.x + control.width);
 
     // The reading view's bar: the way to the original appearance takes a line of its own instead of running over the edge.
     await withSmime(page, 'unsigned');

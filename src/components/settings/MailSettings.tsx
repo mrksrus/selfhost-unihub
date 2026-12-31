@@ -74,6 +74,7 @@ export default function MailSettings() {
   const accountsQuery = useMailAccounts();
   const tasksOn = useModules().isEnabled('calendar');
   const senders = activeSenders(accountsQuery.data);
+  const sendFromChosen = senders.find(account => account.id === values.default_mail_account_id), sendFrom = sendFromChosen ?? senders[0];
   const lock = (key: keyof UserSettingValues) => settings[key].locked ? ADMIN_REASON : undefined;
   const disabled = (key: keyof UserSettingValues) => unavailable || settings[key].locked;
   const chosen = new Set<string>(values.snooze_choices);
@@ -93,9 +94,15 @@ export default function MailSettings() {
         )}
         {senders.length > 0 && (
           <SettingsRow label={WORDS.default_mail_account_id.label} description={t('For new messages written from All accounts. A reply comes from the account that received the message.')} htmlFor="send-from" lock={lock('default_mail_account_id')}>
-            <Select value={senders.some(account => account.id === values.default_mail_account_id) ? values.default_mail_account_id : 'first'} disabled={disabled('default_mail_account_id')}
+            <Select value={sendFromChosen?.id ?? 'first'} disabled={disabled('default_mail_account_id')}
               onValueChange={value => change({ default_mail_account_id: value === 'first' ? '' : value })}>
-              <SelectTrigger id="send-from" className="w-full sm:w-80"><SelectValue /></SelectTrigger>
+              {/* The address has a line of its own and is cut at its end; the whole of it is the control's title and stands in the list. */}
+              <SelectTrigger id="send-from" title={sendFrom.email_address} className="h-auto min-h-10 w-full touch:min-h-11 sm:w-80 [&>span]:line-clamp-none [&>span]:flex-1 [&>span]:[contain:inline-size]">
+                <SelectValue>
+                  {!sendFromChosen && <span className="block text-xs text-muted-foreground">{t('First account')}</span>}
+                  <span className="block truncate">{sendFrom.email_address}</span>
+                </SelectValue>
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="first">{t('First account ({email_address})', { email_address: senders[0].email_address })}</SelectItem>
                 {senders.map(account => <SelectItem key={account.id} value={account.id}>{account.email_address}</SelectItem>)}

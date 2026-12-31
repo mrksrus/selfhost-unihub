@@ -807,12 +807,12 @@
       "bytes": 144149
     },
     "contact-editor-phone-dark.png": {
-      "sha256": "767a9abf19fbc71844913204ead16fe479d47d29f35ad8d2ac3cbb2a8e910c71",
-      "bytes": 53725
+      "sha256": "ccd09f33361a5fee3e90270a757f730baf94b883b50ce0d8587ba6ea56f7f7fc",
+      "bytes": 53733
     },
     "contact-editor-phone-light.png": {
-      "sha256": "00eb8b9e25ef441c5e695bc17a43136d0d98fbd9d182195997b48852021a38d4",
-      "bytes": 54364
+      "sha256": "d762f2597dc595aa84b4b4e382ebb33d5687a6ef188f44632d728b1d6c03774a",
+      "bytes": 54359
     },
     "contact-editor-wide-dark.png": {
       "sha256": "4960c656328a7af9e90963b34b2497a795c39e05c1e10f1c771a43755501acfc",
@@ -7624,6 +7624,46 @@
         "calendar-work-week-wide-light.png",
         "lock-required-phone-dark.png",
         "lock-required-phone-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-31T13:03:18.403Z",
+      "reason": "Contact editor on a phone: a select value that is cut (Short…) starts at the left like the values beside it, not in the middle. Follows from the Send from fix in the shared select.",
+      "source": {
+        "commit": "713ff637eddd1278b6200e76fb91f86505d6738b",
+        "branch": "b/0.50.8-looks",
+        "dirty": true,
+        "digest": "d57c17708a35ae3afb5bc321cc1875dd7c729f79a544d6d21e554a9151617b40"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "contact-editor-phone-dark.png",
+        "contact-editor-phone-light.png"
       ],
       "removed": []
     }

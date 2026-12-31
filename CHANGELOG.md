@@ -11,6 +11,11 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - Mail on a phone in German: **Ursprüngliches Aussehen der E-Mail** no longer
   runs over the edge of the reading view's bar. Where the bar is too narrow
   for both, the button takes a line of its own.
+- Settings › Mail and rules › **Send from** shows a long address on a line of
+  its own, from its start, under "First account" while no account is chosen.
+  An address that still does not fit is cut at its end; the whole of it is in
+  the list and in the control's tooltip. A cut entry of any other choice box
+  starts at the left too, not in the middle.
 
 ## 0.50.7 Fixes
 
