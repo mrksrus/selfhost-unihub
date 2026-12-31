@@ -442,6 +442,10 @@ connection to it, and no Google, Apple or other push service sees anything.
   unsaved text stay; a page that guards unsaved work (a running recording,
   an unsaved backup key) first asks whether to leave it. Otherwise the app
   loads the page's address, as before. A widget's tap takes the same way.
+- **Several at once** form UniHub's own group, so Android does not make one,
+  whose tap would clear them all. A tap on the folded group opens UniHub and
+  clears nothing; unfolded, each opens its page and clears itself. The group's
+  line goes with the last of them.
 - **Session.** The connection uses the app's WebView session cookie, like
   [contacts](#contacts-on-the-phone), and its requests keep that session in use,
   so the app stays signed in while notifications are on, up to the longest

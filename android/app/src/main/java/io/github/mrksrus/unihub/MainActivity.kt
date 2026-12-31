@@ -122,6 +122,7 @@ class MainActivity : Activity() {
         val saved = ServerAddress.saved(this)
         AppLock.attach(this, saved)
         applyLockWindow()
+        if (savedInstanceState == null) intent?.getStringExtra(EXTRA_TAG)?.let { AppNotifications.remove(this, it) }
         if (saved != null) PageTheme.saved(this)?.let { (dark, background) -> applyTheme(dark, background) }
         shared = if (savedInstanceState == null) Share.from(intent, FileActions.authority(this)) else Share.restore(savedInstanceState)
         joinable = shared
@@ -137,6 +138,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        intent.getStringExtra(EXTRA_TAG)?.let { AppNotifications.remove(this, it) }
         connectRequest(intent)?.takeIf { it != origin }?.let(::askConnect)
         if (intent.action == ACTION_SHOW_CONTACTS) contactsFromSettings(intent)
         val server = origin
@@ -1314,6 +1316,8 @@ class MainActivity : Activity() {
         const val ACTION_OPEN_NOTIFICATION = "io.github.mrksrus.unihub.OPEN_NOTIFICATION"
         const val EXTRA_ORIGIN = "origin"
         const val EXTRA_PATH = "path"
+        /** The tapped notification's tag (AppNotifications.remove). */
+        const val EXTRA_TAG = "tag"
         private const val REQUEST_FILE = 1
         private const val REQUEST_MICROPHONE = 2
         private const val REQUEST_CONTACTS = 3

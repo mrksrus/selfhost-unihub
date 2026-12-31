@@ -49,6 +49,7 @@ Jede Person schaltet Benachrichtigungen pro Gerät ein: Einstellungen › Benach
 - Die Auswahl für E-Mails und Erinnerungen ist mit dem Konto gespeichert. Die Registrierung eines Geräts gehört zu seiner Sitzung und endet mit ihr. Meldet sich dieselbe Person wieder an, sind die Benachrichtigungen wieder eingeschaltet, außer sie wurden dort ausgeschaltet.
 - Ruhezeiten: ein Schalter je E-Mail-Konto unter **Neue E-Mails**, standardmäßig aus. **Zeitraum** steht zunächst auf 22:00 bis 07:00 und gilt in der Zeitzone der Person (in der des Servers, bis sie unter Einstellungen › Profil eine wählt). Ein Ende vor dem Beginn reicht über Mitternacht. Zurückgehalten werden nur die E-Mail-Benachrichtigungen dieses Kontos; die E-Mails kommen trotzdem an.
 - Zeiten: neue E-Mails im Posteingang binnen Sekunden bis etwa 30 s, andere Ordner binnen etwa 5 Minuten, Erinnerungen werden alle 30 s geprüft.
+- Android fasst mehrere Benachrichtigungen in einer Zeile zusammen. Tippt man auf die Zeile, öffnet sich UniHub und sie bleiben; aufgeklappt öffnet jede ihre eigene Seite.
 
 ### Warum eine nicht ankommt
 

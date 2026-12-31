@@ -49,6 +49,7 @@ Each person turns notifications on per device: Settings › Notifications › **
 - The choices for mail and reminders are saved with the account. A device's subscription belongs to its session and ends with it. Signing in again as the same person turns notifications back on, unless they were turned off there.
 - Quiet hours: a switch per mail account under **New mail**, off by default. **From and until** is preset to 22:00 to 07:00 and counts in the person's time zone (the server's until they choose one under Settings › Profile). An end before the start runs over midnight. Only that account's mail notifications are held back; the mail still arrives.
 - Timing: new Inbox mail within seconds to about 30 s, other folders within about 5 minutes, reminders checked every 30 s.
+- Android folds several notifications into one line. A tap on the line opens UniHub and keeps them; unfolded, each opens its own page.
 
 ### Why one does not arrive
 
