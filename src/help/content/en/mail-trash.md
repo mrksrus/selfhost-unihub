@@ -33,5 +33,6 @@ Only UniHub's copy is deleted; the copy at your email service is not changed. Fo
 
 - No **Delete for good**: a ticked email belongs to an account on **Sync**, or your administrator does not allow it.
 - An older email is missing from **Trash**: press the account's pencil and change **Trash & spam: keep the last**.
+- A deleted email is not in **Trash**: look in the account's own folder for deleted mail, for example "Papierkorb", if the folder list shows one.
 
 Related: [Move, archive or delete an email](help:mail-move-delete) · [Choose Download or Sync](help:mail-download-or-sync) · [Get back something you deleted](help:account-bin)

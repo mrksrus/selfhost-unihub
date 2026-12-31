@@ -47,12 +47,15 @@ const SYSTEM_MAIL_FOLDER_SET = new Set(MAIL_FOLDER_DEFINITIONS.map(folder => fol
 const MAIL_SENDER_RULE_MATCH_TYPES = new Set(['domain', 'email']);
 const MAIL_FOLDER_SLUG_MAX_LENGTH = 64;
 
+// What common mail programs and providers call the trash, in English and German, for a server that marks none. Of two, the earlier name counts.
+const TRASH_NAMES = ['Trash', 'Deleted Items', 'Deleted Messages', 'Deleted', 'Papierkorb', 'Gelöschte Elemente', 'Gelöschte Objekte', 'Gelöschte Nachrichten', 'Gelöscht'];
+
 const MAIL_SYNC_FOLDER_CANDIDATES = [
   { slug: 'inbox', names: ['INBOX'] },
   { slug: 'sent', names: ['Sent', 'Sent Items', 'Sent Mail', '[Gmail]/Sent Mail', '[Google Mail]/Sent Mail'] },
   { slug: 'drafts', names: ['Drafts', '[Gmail]/Drafts', '[Google Mail]/Drafts'] },
   { slug: 'archive', names: ['Archive', 'Archives', '[Gmail]/All Mail', '[Google Mail]/All Mail'] },
-  { slug: 'trash', names: ['Trash', 'Deleted Items', 'Deleted Messages', '[Gmail]/Trash', '[Google Mail]/Trash'] },
+  { slug: 'trash', names: [...TRASH_NAMES, '[Gmail]/Trash', '[Google Mail]/Trash'] },
 ];
 
 function normalizeMailFolderSlug(value: unknown) {
@@ -304,6 +307,25 @@ async function loadMailFolderTree(userId: string, connection: Pick<SqlExecutor, 
   return { places, parents, sites, boxes };
 }
 
+// The trash by its name, at the top or directly under INBOX: one inside another folder can be an old or somebody else's.
+function trashByName(remoteNames: readonly string[], delimiter: string) {
+  const root = `INBOX${delimiter}`, known = TRASH_NAMES.map(name => name.toLowerCase());
+  const rank = (name: string) => known.indexOf((delimiter && name.slice(0, root.length).toUpperCase() === root ? name.slice(root.length) : name).normalize('NFC').toLowerCase());
+  return remoteNames.filter(name => rank(name) >= 0).sort((a, b) => rank(a) - rank(b) || a.length - b.length || (a < b ? -1 : 1))[0];
+}
+
+/**
+ * The folder of an account that a sync may take for its Trash although the server marks none. Not one UniHub already
+ * shows as an ordinary folder: its mail would change its view and fall under the shorter Trash window (ensureServerTrash).
+ */
+async function unmarkedTrashFolder(accountId: string, remoteNames: readonly string[], delimiter: string, connection: SqlExecutor = db) {
+  const name = trashByName(remoteNames, delimiter) ?? pickImapSyncFolders(remoteNames).find(folder => folder.dbFolderName === 'trash')?.folderName;
+  if (!name) return null;
+  const [known] = await connection.execute<RowDataPacket[]>(`SELECT f.slug, b.remote_name FROM mail_folder_remote_boxes b JOIN mail_folders f ON f.id = b.folder_id
+    WHERE b.mail_account_id = ? AND (f.slug = 'trash' OR b.remote_name = ?)`, [accountId, name]);
+  return known.every(row => row.slug === 'trash' && row.remote_name === name) ? name : null;
+}
+
 function isProviderManagedImapFolder(folderName: unknown) {
   return String(folderName || '').trim().startsWith('[');
 }
@@ -437,13 +459,14 @@ function pickImapSyncFolders(availableFolders: readonly string[] | null | undefi
   return picked;
 }
 
-// Resolves with { created } (false when the server reports it already exists).
+// Resolves with { created } (false when the server reports it already exists) and the path: a server that keeps
+// every folder under a prefix makes it there.
 async function createImapBox(connection: ProtocolConnection, folderName: string) {
   if (typeof connection?.mailboxCreate !== 'function') {
     throw new Error('The configured IMAP client does not support remote folder creation.');
   }
   const result = await runGuardedImap(connection, () => connection.mailboxCreate(folderName));
-  return { created: result?.created !== false };
+  return { created: result?.created !== false, path: result?.path || folderName };
 }
 
 // folderName is the whole server path. delimiter: the one the path was built with (a parent, or the level all
@@ -472,13 +495,13 @@ async function createRemoteMailFolderForUserAccounts(userId: string, folderName:
       } else {
         // Refused because another request has made it since the list was read: the folder is there.
         const imap = connection;
-        const { created } = await createImapBox(imap, displayName).catch(async error => {
-          if ((await listAvailableImapFolders(imap)).includes(displayName)) return { created: false };
+        const { created, path } = await createImapBox(imap, displayName).catch(async error => {
+          if ((await listAvailableImapFolders(imap)).includes(displayName)) return { created: false, path: displayName };
           throw error;
         });
         // Read now, so the new folder can be deleted before a sync has read it; null leaves that to the sync.
-        const generation = created ? await mailboxGeneration(connection, displayName).catch(() => null) : null;
-        results.push({ accountId: account.id, remoteName: displayName, status: created ? 'created' : 'existing', generation });
+        const generation = created ? await mailboxGeneration(connection, path).catch(() => null) : null;
+        results.push({ accountId: account.id, remoteName: path, status: created ? 'created' : 'existing', generation });
       }
     } catch (error) {
       results.push({ accountId: account.id, remoteName: displayName, status: 'failed', retryable: true, error: (error as Error).message || String(error) });
@@ -510,8 +533,10 @@ async function persistRemoteMailFolderBoxes(userId: string, folderId: string, re
 }
 
 /**
- * Before messages go to Trash: makes the folder on the mail server of a Sync account that has none. Gmail is left out,
- * where it would be a label. A server that refuses leaves it missing, and the move then names it.
+ * Before messages go to Trash: finds or makes the folder on the mail server of a Sync account that has no Trash here.
+ * One UniHub shows as an ordinary folder, which the server marks or whose name says it, takes the deleted mail and stays
+ * as it is: its slug is returned by account. Else the folder is made; a server that refuses leaves it missing, and the
+ * move then names it. Gmail is left out, where it would be a label.
  */
 async function ensureServerTrash(userId: string, emailIds: readonly string[]) {
   const [accounts] = await db.execute<(RowDataPacket & { id: string; trash_id: string })[]>(`SELECT DISTINCT a.id, f.id AS trash_id FROM emails e
@@ -522,12 +547,21 @@ async function ensureServerTrash(userId: string, emailIds: readonly string[]) {
       AND NOT EXISTS (SELECT 1 FROM mail_folder_remote_boxes b WHERE b.folder_id = f.id AND b.mail_account_id = a.id
         AND NOT EXISTS (SELECT 1 FROM mail_remote_mailboxes m WHERE m.user_id = f.user_id AND m.mail_account_id = b.mail_account_id
           AND BINARY m.remote_name = BINARY b.remote_name AND m.state = 'missing'))`, [userId, ...emailIds]);
+  const ordinary = new Map<string, string>();
   for (const account of accounts) {
     if (await isGmailAccount(db, userId, account.id)) continue;
+    const [boxes] = await db.execute<RowDataPacket[]>(`SELECT f.slug, m.remote_name, m.delimiter, m.special_use FROM mail_folder_remote_boxes b
+      JOIN mail_folders f ON f.id = b.folder_id AND f.user_id = ? AND f.slug <> 'trash'
+      JOIN mail_remote_mailboxes m ON m.user_id = f.user_id AND m.mail_account_id = b.mail_account_id AND BINARY m.remote_name = BINARY b.remote_name AND m.state = 'active'
+      WHERE b.mail_account_id = ? ORDER BY m.remote_name`, [userId, account.id]);
+    const named = trashByName(boxes.map(box => box.remote_name), boxes.find(box => box.delimiter)?.delimiter || '');
+    const known = boxes.find(box => box.special_use === 'trash') ?? boxes.find(box => box.remote_name === named);
+    if (known) { ordinary.set(account.id, known.slug); continue; }
     const site = (await loadMailFolderTree(userId)).sites.get(account.id);
     const remote = await createRemoteMailFolderForUserAccounts(userId, `${site?.root ?? ''}Trash`, account.id, site?.root ? site.delimiter : undefined);
     await persistRemoteMailFolderBoxes(userId, account.trash_id, remote, db);
   }
+  return ordinary;
 }
 
 export {
@@ -556,6 +590,7 @@ export {
   isVirtualMailFolderName,
   registerCustomImapFoldersForUser,
   pickImapSyncFolders,
+  unmarkedTrashFolder,
   createImapBox,
   createRemoteMailFolderForUserAccounts,
   persistRemoteMailFolderBoxes,

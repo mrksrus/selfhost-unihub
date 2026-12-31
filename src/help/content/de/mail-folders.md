@@ -53,7 +53,7 @@ E-Mail › Ordnersymbol mit Zahnrad neben **Ordner** (zugänglicher Name „Ordn
 
 - Ein in UniHub erstellter Ordner wird auf dem E-Mail-Server dieses Kontos angelegt, auch im Download-Modus. Auch Umbenennen, Verschieben und Löschen eines Ordners wirken in beiden Modi auf den Server.
 - Ordner, die es auf dem Server gibt, werden beim Abgleich verbunden. Gmail-Labels erscheinen als Ordner; Ordner unterhalb von Gmails Ebene „[Gmail]“ lassen sich in UniHub weder verschieben noch umbenennen.
-- Die Systemordner (Posteingang, Gesendet, Entwürfe, Archiv, Gelöscht und die übrigen) sind Ansichten von UniHub. Die besonderen Ordner des Servers (Gesendet, Entwürfe, Gelöscht, Spam, Archiv, Alle Nachrichten) werden ihnen über die Kennzeichen des Servers zugeordnet.
+- Die Systemordner (Posteingang, Gesendet, Entwürfe, Archiv, Gelöscht und die übrigen) sind Ansichten von UniHub. Die besonderen Ordner des Servers (Gesendet, Entwürfe, Gelöscht, Spam, Archiv, Alle Nachrichten) werden ihnen über die Kennzeichen des Servers zugeordnet, ohne Kennzeichen über ihre üblichen Namen.
 - Wird ein Ordner gelöscht, den es nur in UniHub gibt, kommen seine Nachrichten zurück in den Posteingang, und die Absenderregeln, die dorthin sortieren, zeigen auf den Posteingang.
 - Wird ein Ordner auf dem E-Mail-Server gelöscht, gehen die Kopie auf dem Server und ihre Nachrichten mit. Eine Nachricht, die der Server noch an anderer Stelle hat, ein Entwurf oder eine lokale Kopie bleibt und wird neu einsortiert. Unterordner müssen zuerst gelöscht werden.
 - Angeheftete Ordner gehören zum E-Mail-Konto, höchstens 100, nicht offline. **Zurücksetzen** löst alle Ordner des Kontos und rührt keinen Ordner und keine Nachricht an.

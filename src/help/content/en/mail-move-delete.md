@@ -34,7 +34,8 @@ Ticked rows get the toolbar buttons **Read**, **Unread**, **Star**, **Move** and
 
 ### How it works
 
-- Delete is a move to Trash in both modes; on a Sync account that is the server's Trash. Where the server has none, the first delete creates it (not on Gmail).
+- Delete is a move to Trash in both modes; on a Sync account that is the server's Trash. If the server marks none, UniHub takes a folder with a usual name, such as "Papierkorb" or "INBOX.Trash". Where there is none, the first delete creates it (not on Gmail).
+- If UniHub has shown that folder as an ordinary one before, it stays one. Deleted mail then goes there, not to **Trash**, and messages in it cannot be deleted again.
 - A message moved into a folder moves on the server for a Sync account, if the folder exists there. For a Download account, a local copy and Legacy mail the move stays in UniHub.
 - A move changes the list at once; UniHub's acceptance and the server's confirmation come afterwards. Moves need native IMAP MOVE; there is no copy-and-delete fallback.
 - **Undo** is offered for 8 s and moves each message back to where it was. A message moved out of Trash has no Undo.

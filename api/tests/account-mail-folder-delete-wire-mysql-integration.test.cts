@@ -25,9 +25,10 @@ interface Box { uidvalidity: number; mailboxId?: string; uids?: number[]; mail?:
 // delimiter: the hierarchy delimiter the server lists ("/" unless set).
 // renameReply: a tagged answer, 'DROP' to rename and close the connection, 'LOST' to close it without renaming.
 // refuseLogin: every LOGIN is refused (the server cannot be reached).
+// prefix: the server keeps every folder under it, says so (NAMESPACE) and refuses another name.
 // noCode: a missing mailbox is answered "does not exist" without the NONEXISTENT code.
 interface Login { boxes: Map<string, Box>; objectId: boolean; deleteReply?: (name: string) => string | null; list?: string; statusItems?: (name: string) => string | null; delimiter?: string;
-  renameReply?: (from: string, to: string) => string | null; refuseLogin?: boolean; noCode?: boolean }
+  renameReply?: (from: string, to: string) => string | null; refuseLogin?: boolean; noCode?: boolean; prefix?: string }
 
 // One IMAP server for every test account, keyed by login. It records every
 // command per login; a command it does not expect fails the test.
@@ -61,7 +62,7 @@ async function folderServer() {
           commands.push(`${login || '-'} ${cmd}`);
           const ok = (text = 'done') => send(`${tag} OK ${text}\r\n`);
           // OBJECTID is advertised once logged in, for a login that has it.
-          const capabilities = () => `IMAP4rev1${state?.objectId ? ' OBJECTID' : ''}`;
+          const capabilities = () => `IMAP4rev1${state?.objectId ? ' OBJECTID' : ''}${state?.prefix ? ' NAMESPACE' : ''}`;
           if (cmd === 'CAPABILITY') { send(`* CAPABILITY ${capabilities()}\r\n`); ok(); return; }
           if (cmd.startsWith('LOGIN ')) {
             login = mailbox(cmd.slice(6))[0];
@@ -73,6 +74,7 @@ async function folderServer() {
           if (cmd === 'LOGOUT') { send('* BYE bye\r\n'); ok(); return; }
           if (cmd === 'NOOP') { ok(); return; } // a parked session's check before the next job reuses it
           if (!state) throw new Error(`${cmd} before LOGIN`);
+          if (cmd === 'NAMESPACE' && state.prefix) { send(`* NAMESPACE (("${state.prefix}" "${state.delimiter ?? '/'}")) NIL NIL\r\n`); ok(); return; }
           // ImapFlow's question for the hierarchy delimiter after login: no namespace prefix.
           if (cmd === 'LIST "" ""') { send(`* LIST (\\Noselect) "${state.delimiter ?? '/'}" ""\r\n`); ok(); return; }
           if (cmd.startsWith('LIST ') || cmd.startsWith('LSUB ')) {
@@ -118,6 +120,7 @@ async function folderServer() {
           if (cmd.startsWith('CREATE ')) {
             const [name] = mailbox(cmd.slice(7));
             if (state.boxes.has(name)) { send(`${tag} NO [ALREADYEXISTS] Mailbox exists\r\n`); return; }
+            if (state.prefix && !name.startsWith(state.prefix)) { send(`${tag} NO Invalid mailbox name\r\n`); return; }
             state.boxes.set(name, { uidvalidity: 4000 + state.boxes.size }); ok(); return;
           }
           if (cmd.startsWith('SUBSCRIBE ')) { ok(); return; }
@@ -564,6 +567,68 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
     assert.equal(await mailExists(twice.mail), 1);
     for (const login of ['owner-status@example.test', 'owner-twice@example.test'])
       assert.ok(!imap.sent(login).some(command => command.startsWith('DELETE')), `no DELETE to ${login}`);
+  });
+
+  await t.test('Delete on a Sync account uses the trash folder the server has: the marked one, else one by its name; else UniHub makes Trash', async trash => {
+    const hostPolicy = runtime('services/mail-host-policy'), buildConfig = hostPolicy.buildImapConnectionConfig;
+    hostPolicy.buildImapConnectionConfig = async (account: FixtureValue) => ({ imap: { host: '127.0.0.1', port: imap.port, user: account.email_address,
+      password: 'fixture', tls: false, keepalive: false, connTimeout: 2000, authTimeout: 2000, socketTimeout: 3000 } });
+    const jobs = runtime('services/mail-durable-jobs'), engine = runtime('services/mail-engine/runtime');
+    await jobs.durableScheduler.stop();
+    // A sync's folder discovery and the scans it queues.
+    const sync = async (accountId: string) => {
+      await engine.enqueueJob({ userId: users.owner, accountId, kind: 'sync' }, pool);
+      for (const kind of ['sync', 'recent']) for (let claimed; (claimed = await engine.claimDueJob({ workerId: 'trash-worker', accountId, kinds: [kind] }, pool));) {
+        const result = await jobs.runDurableMailJob(claimed, new AbortController().signal, async () => {});
+        assert.equal(result?.success, true, JSON.stringify(result));
+        await engine.completeJob({ jobId: claimed.id, accountId, workerId: 'trash-worker', generation: Number(claimed.worker_generation) }, pool);
+      }
+    };
+    const box = async (accountId: string, name: string) => (await pool.query<RowDataPacket[]>(`SELECT f.slug, m.special_use FROM mail_folder_remote_boxes b JOIN mail_folders f ON f.id = b.folder_id
+      JOIN mail_remote_mailboxes m ON m.mail_account_id = b.mail_account_id AND BINARY m.remote_name = BINARY b.remote_name WHERE b.mail_account_id = ? AND b.remote_name = ?`, [accountId, name]))[0].map(row => ({ ...row }))[0];
+    const inboxMail = async (accountId: string) => (await pool.query<RowDataPacket[]>("SELECT id FROM emails WHERE mail_account_id = ? AND remote_folder = 'INBOX'", [accountId]))[0][0].id as string;
+    // Where the server is asked to move a deleted message, and the folder it is then shown in.
+    const deleted = async (id: string) => { await owner('POST', '/mail/emails/bulk-delete', { email_ids: [id] });
+      return Object.values({ ...(await pool.query<RowDataPacket[]>("SELECT target_value, target_folder FROM mail_writebacks WHERE email_id = ? AND action = 'move' AND is_current = TRUE", [id]))[0][0] }); };
+    const cases: { name: string; boxes: string[]; to: string; delimiter?: string; prefix?: string; marked?: string; makes?: boolean }[] = [
+      { name: 'papierkorb', boxes: ['Papierkorb', 'Projects'], to: 'Papierkorb' },
+      { name: 'inbox-level', boxes: ['INBOX.Sent', 'INBOX.Trash'], delimiter: '.', prefix: 'INBOX.', to: 'INBOX.Trash' },
+      { name: 'upper', boxes: ['INBOX/DELETED ITEMS'], to: 'INBOX/DELETED ITEMS' },
+      { name: 'two', boxes: ['Papierkorb', 'Deleted Items'], to: 'Deleted Items' },
+      { name: 'marked', boxes: ['Trash', 'Removed'], marked: 'Removed', to: 'Removed' },
+      { name: 'inside', boxes: ['Colleague/Trash', 'Papierkorb 2019'], to: 'Trash', makes: true },
+      { name: 'inbox-only', boxes: [], delimiter: '.', prefix: 'INBOX.', to: 'INBOX.Trash', makes: true },
+    ];
+    try {
+      for (const { name, boxes, to, delimiter = '/', prefix, marked, makes = false } of cases) await trash.test(name, async () => {
+        const address = `owner-trash-${name}@example.test`, accountId = await account(users.owner, address);
+        const server = imap.account(address, { INBOX: { uidvalidity: 1, uids: [5], mail: name }, ...Object.fromEntries(boxes.map((path, index) => [path, { uidvalidity: 10 + index }])) });
+        Object.assign(server, { delimiter, prefix });
+        if (marked) server.list = ['INBOX', ...boxes].map(path => `* LIST (${path === marked ? '\\Trash' : '\\HasNoChildren'}) "${delimiter}" "${path}"\r\n`).join('');
+        await sync(accountId);
+        assert.deepEqual(await deleted(await inboxMail(accountId)), [to, 'trash']);
+        assert.deepEqual([...server.boxes.keys()], ['INBOX', ...boxes, ...(makes ? [to] : [])], makes ? 'made there' : 'no second folder');
+        await sync(accountId);
+        assert.equal((await box(accountId, to)).slug, 'trash', 'and it stays the Trash of the account');
+        if (marked) assert.deepEqual(await box(accountId, 'Trash'), { slug: 'trash_2', special_use: null }, 'the unmarked one is an ordinary folder');
+      });
+
+      // Accounts UniHub synced before it knew the name: the person has had it as an ordinary folder.
+      for (const [name, path, delimiter] of [['known', 'Papierkorb', '/'], ['known-inbox', 'INBOX.Trash', '.']]) await trash.test(`${path} already synced as an ordinary folder stays one, and deleted mail goes there`, async () => {
+        const address = `owner-trash-${name}@example.test`, accountId = await account(users.owner, address);
+        const server = imap.account(address, { INBOX: { uidvalidity: 1, uids: [5], mail: name }, [path]: { uidvalidity: 41, uids: [5], mail: name, shift: 1 } });
+        server.delimiter = delimiter;
+        const known = await folder(users.owner, name, path, [[accountId, 41]]);
+        await pool.execute("UPDATE emails SET received_at = '2020-01-01 00:00:00' WHERE id = ?", [known.mail[0]]);
+        await sync(accountId);
+        assert.deepEqual(await box(accountId, path), { slug: name, special_use: null }, 'no role, so neither the Trash window nor another view');
+        assert.deepEqual(await deleted(await inboxMail(accountId)), [path, name]);
+        assert.deepEqual([...server.boxes.keys()], ['INBOX', path], 'no second folder');
+        const refused = await owner('POST', '/mail/emails/bulk-delete', { email_ids: known.mail }, 409);
+        assert.match(refused.error, new RegExp(`already in "${path}"`));
+        assert.equal(await mailExists(known.mail), 1);
+      });
+    } finally { hostPolicy.buildImapConnectionConfig = buildConfig; }
   });
 
   await t.test('a sync that reads a new MAILBOXID under the same UIDVALIDITY keeps the old folder\'s Download mail when the new one is deleted', async () => {
