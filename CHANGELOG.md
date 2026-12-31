@@ -20,6 +20,8 @@ set, and notifications that went away unread. Updating is recommended.
   time". On a calendar server the added reminder also rang on other phones and
   in other programs; events changed that way keep it until you untick it. The
   last reminder of a task can now be removed too.
+- **Today** lists and counts unread mail of your inboxes only, as Mail does, no
+  longer mail in Trash, Junk or other folders.
 
 ## 0.50.7 Fixes
 

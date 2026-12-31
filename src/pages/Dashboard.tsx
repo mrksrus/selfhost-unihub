@@ -105,7 +105,7 @@ const Dashboard = () => {
     queryKey: mailQueryKeys.dashboardUnread,
     enabled: isEnabled('mail') && showMail && !mailLocked,
     queryFn: async ({ signal }) => {
-      const response = await api.get<{ emails: EmailSummary[]; pagination?: { total: number } }>('/mail/emails?limit=5&offset=0&is_read=false&include_count=true', { signal });
+      const response = await api.get<{ emails: EmailSummary[]; pagination?: { total: number } }>('/mail/emails?folder=inbox&limit=5&offset=0&is_read=false&include_count=true', { signal });
       if (response.error) throw new Error(response.error);
       return { emails: response.data?.emails || [], total: response.data?.pagination?.total ?? response.data?.emails?.length ?? 0 };
     },

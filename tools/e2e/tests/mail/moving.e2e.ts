@@ -1,7 +1,7 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { outside, runId } from '../support/env.ts';
-import { addMailAccount, emailsWithSubject, setSettings } from '../support/api.ts';
+import { addMailAccount, emailsWithSubject, ok, setSettings, signIn } from '../support/api.ts';
 import { createProviderFolder, createProviderMailbox, providerFolder, sendMail, waitForImap, waitForProviderFlag } from '../support/mail.ts';
 import { boxCentre, centreOf, mouseDrag, onlyOn, swipeRow, waitForRow } from '../support/ui.ts';
 
@@ -67,6 +67,11 @@ test('on a phone a ticked message moves through the "Move to" sheet, found by th
   await expect(screen.getByText(`Moved to ${folder}`, { exact: true })).toBeVisible();
   await expect(row).toBeHidden();
   expect(await waitForImap(mailbox, subject, () => true, { folder, timeout: 90_000 }), 'at the mail server, in the folder').not.toBeNull();
+  // Still unread, but no longer in an inbox: Today, which shows the newest first, leaves it out and counts as Mail does.
+  const { unreadByFolder } = ok(await (await signIn('alex'))<{ unreadByFolder: { inbox: number } }>('GET', '/api/mail/unread-counts'), 'unread counts');
+  await app.open('/dashboard');
+  await expect(screen.getByText(new RegExp(`\\b${unreadByFolder.inbox} unread emails?\\.$`))).toBeVisible();
+  await expect(screen.getByText(subject)).toHaveCount(0);
 });
 
 // A swipe on a message's row on a phone acts at once from a third of the

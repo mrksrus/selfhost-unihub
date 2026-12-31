@@ -14,7 +14,7 @@ Under the date, one sentence counts today's appointments, your overdue tasks and
 - **Schedule**: today's events. Tap one to open it in Calendar.
 - **Next days**: up to 5 events of the next 7 days.
 - **Tasks**: up to 6 open tasks, the overdue ones first. Press a task's circle once for **In progress** and again for **Done**. Starting a free task of your group makes it yours. Tap its title to open ToDo.
-- **Unread mail**: your 5 newest unread emails.
+- **Unread mail**: the 5 newest unread emails in the inboxes of all your accounts.
 
 The links **Calendar**, **All tasks** and **Inbox** open the full page.
 
