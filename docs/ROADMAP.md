@@ -160,10 +160,13 @@ These items are not planned. Each one can come after 1.0, or never.
   across people
 - Calendars in the phone's own calendar app
 - Contact sync with Microsoft, Google, Exchange and CardDAV servers
-- Meetings at the provider from UniHub: inviting attendees, a Teams or Meet
-  link, and Accept, Tentative or Decline for invitations received (#373)
-- Sharing a Microsoft 365, Google or Exchange calendar from UniHub, written
-  to the provider's own permissions (#372)
+- Meetings at the provider, what is still missing: answering an invitation
+  from the email itself, repeating and all-day meetings, changing or
+  cancelling a meeting after it was sent, Exchange on-premises, and ordinary
+  (iCalendar) invitations with other mail accounts (#373)
+- Sharing at the provider, what is still missing: calendars other than the
+  primary one, seeing, changing and ending shares, adding a Microsoft 365 or
+  Google calendar somebody shared with you, and Exchange on-premises (#372)
 - Sign in with Apple for iCloud Mail, Calendar and Contacts (waits on Apple)
 - Sharing voice recordings and handing them to a transcription service, with
   an optional local transcription behind an administrator's switch
