@@ -104,6 +104,7 @@ test('an imported file keeps the length its player showed', { session: 'admin', 
     .setInputFiles([writeUpload(`${title}.wav`, wav)]);
   await expect.poll(() => (browser as unknown as Page).evaluate(() => document.querySelector('audio')?.duration)).toBe(3);
   await screen.getByRole('button', 'Save recording', { exact: true }).tap();
-  const row = screen.getByRole('listitem').filter({ hasText: title });
+  // The notice of the finished upload is a list item with the title too.
+  const row = screen.getByRole('listitem').filter({ hasText: title }).filter({ hasText: 'imported' });
   await expect(row).toContainText('0:03');
 });
