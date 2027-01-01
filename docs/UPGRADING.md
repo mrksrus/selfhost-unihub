@@ -5,6 +5,13 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.50.10 Long messages
+
+No database upgrade and nothing to do. What changed is in the
+[changelog](../CHANGELOG.md#05010-long-messages). The Android app window is now
+0.50.10 back to 0.50.7; the 0.50.6 app leaves it. The minimum app stays 0.39.2
+([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.50.9 Certificate words
 
 No database upgrade and nothing to do. What changed is in the
