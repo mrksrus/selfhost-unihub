@@ -13,7 +13,6 @@ Maintainer's rules of 2026-11-15 ([P-42](PROJECT-PREFERENCES.md#p-42-small-parts
 - **Scope.** Review the changed behaviour and its callers. Do not audit the rest of the application unless the brief asks for an audit.
 - **Round one is deep.** Walk the changed user flows end to end. Check each accepted "only X may Y" rule in every place that can act: routes, workers, notifications, live streams, offline copies. Run the new tests and the focused database tests yourself. Give the verdict on a candidate whose CI is green. "Ready" with a blocker open is "not ready".
 - **Round two is narrow.** Read only the fix diff and its callers. For each fix, ask whether it added a state, counter, lock, wrapper or option, and whether a smaller fix or a revert would do.
-- **Two rounds at most** per pull request or separately reviewed part, then the finisher (`babysit` skill). Test tooling, CI changes and documentation get one round.
 - **A review fix stays small.** It does the least that removes its finding and adds no table, migration, queue, lock layer, route, state or option unless the integration owner decides nothing smaller works.
 - **Verdict.** End with "Ready" or "Not ready" for the commit, the blockers with file and line, then the notes.
 
