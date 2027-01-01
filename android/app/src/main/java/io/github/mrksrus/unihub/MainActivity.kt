@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -31,6 +32,7 @@ import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -56,6 +58,7 @@ class MainActivity : Activity() {
     private var root: FrameLayout? = null
     private var webView: WebView? = null
     private var errorView: View? = null
+    private val certificateCheck = Handler(Looper.getMainLooper())
     private var bridge: WebBridge? = null
     // The page's file input while Android's picker is open, bound to the session.
     private val filePick = PickedFiles.Pick<Array<Uri>>(FileActions.session)
@@ -295,6 +298,10 @@ class MainActivity : Activity() {
                             error.setText(R.string.connect_unreachable)
                             error.visibility = View.VISIBLE
                         }
+                        ServerAddress.Check.Certificate -> {
+                            error.setText(R.string.connect_certificate)
+                            error.visibility = View.VISIBLE
+                        }
                         ServerAddress.Check.Incompatible -> {
                             error.setText(R.string.connect_incompatible)
                             error.visibility = View.VISIBLE
@@ -428,6 +435,8 @@ class MainActivity : Activity() {
 
             // Also after signing in, which changes the page without loading one.
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                // The page went on behind the certificate's error screen: the server answers it again.
+                if (errorView?.tag != null) hideError()
                 ContactsSync.pageShown(this@MainActivity, url)
                 val chat = ServerAddress.sameOrigin(server, url) && Uri.parse(url).path?.lowercase().let { it == "/chat" || it?.startsWith("/chat/") == true }
                 if (chat != inChat) {
@@ -474,6 +483,14 @@ class MainActivity : Activity() {
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) showError(server)
+            }
+
+            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+                handler.cancel()
+                if (!ServerAddress.sameOrigin(server, error.url)) return
+                val words = CertificateProblem.words(error)
+                certificateCheck.removeCallbacksAndMessages(null)
+                certificateCheck.postDelayed({ certificateRefused(view, server, words) }, CERTIFICATE_CHECK_MS)
             }
 
             // Unhandled, a renderer that crashed or was reclaimed (a large
@@ -540,6 +557,7 @@ class MainActivity : Activity() {
         screenGeneration++
         connectChecking = null
         contactsRecheck.removeCallbacksAndMessages(null)
+        certificateCheck.removeCallbacksAndMessages(null)
         contactsOfferPending = false
         filePick.cancel()
         webView?.let {
@@ -556,19 +574,52 @@ class MainActivity : Activity() {
         origin = null
     }
 
-    private fun showError(server: String) {
+    /**
+     * The page comes from the service worker while its requests fail, and cannot know why. One that
+     * shows a signed-in person their copy on this phone stays; any other gives way to the error screen.
+     */
+    private fun certificateRefused(web: WebView, server: String, words: Int) {
+        // Still starting: it may yet open the copy.
+        if (web.progress < 100) {
+            certificateCheck.postDelayed({ certificateRefused(web, server, words) }, CERTIFICATE_CHECK_MS)
+            return
+        }
+        web.evaluateJavascript("typeof window.UniHubOpen==='function'") { signedIn ->
+            if (web !== webView) return@evaluateJavascript
+            if (signedIn == "true") {
+                // Signed in only after the screen came: a slow start, or the server answers again.
+                if (errorView?.tag != null) hideError()
+                return@evaluateJavascript
+            }
+            showError(server, words)
+            certificateCheck.removeCallbacksAndMessages(null)
+            certificateCheck.postDelayed({ certificateRefused(web, server, words) }, CERTIFICATE_CHECK_MS)
+        }
+    }
+
+    /** `certificate`: what is wrong with the server's certificate (CertificateProblem). */
+    private fun showError(server: String, certificate: Int? = null) {
         val frame = root ?: return
         if (errorView != null) return
         val view = layoutInflater.inflate(R.layout.view_error, frame, false)
-        view.findViewById<TextView>(R.id.error_title).text = getString(R.string.error_title, ServerAddress.host(server))
-        view.findViewById<Button>(R.id.error_retry).setOnClickListener { webView?.reload() }
+        view.findViewById<TextView>(R.id.error_title).text = getString(if (certificate != null) R.string.certificate_title else R.string.error_title, ServerAddress.host(server))
+        certificate?.let { view.findViewById<TextView>(R.id.error_body).setText(it) }
+        view.tag = certificate
+        view.findViewById<Button>(R.id.error_retry).setOnClickListener {
+            // A first load refused for its certificate left no page to reload.
+            webView?.let { if (ServerAddress.sameOrigin(server, it.url)) it.reload() else it.loadUrl(server + (compose ?: "")) }
+        }
         view.findViewById<Button>(R.id.error_change).setOnClickListener { changeServer() }
         frame.addView(view)
+        // The page goes on behind it: nothing there is read out or tapped.
+        webView?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         errorView = view
     }
 
     private fun hideError() {
+        certificateCheck.removeCallbacksAndMessages(null)
         errorView?.let { root?.removeView(it) }
+        webView?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         errorView = null
     }
 
@@ -1345,6 +1396,7 @@ class MainActivity : Activity() {
         // The cover's own Unlock button, for a page that does not take over (it failed to load).
         private const val COVER_BUTTON_DELAY_MS = 3_000L
         private const val BACK_ANSWER_MS = 1_000L
+        private const val CERTIFICATE_CHECK_MS = 1_000L
         private const val BACK_SCRIPT = "(function(){var back=window.UniHubBack;return typeof back==='function'?back()===true:null})()"
     }
 }

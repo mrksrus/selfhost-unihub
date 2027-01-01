@@ -6,6 +6,9 @@ import android.net.Uri
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 /** The UniHub server this app opens, kept as an origin: scheme, host and port. */
 object ServerAddress {
@@ -71,6 +74,8 @@ object ServerAddress {
         data object Ok : Check
         data object NotUniHub : Check
         data object Unreachable : Check
+        /** The address answers with a certificate Android refuses. */
+        data object Certificate : Check
         /** The server speaks another handshake version than this app. */
         data object Incompatible : Check
         /** The server no longer serves an app as old as this one (its minApp). */
@@ -113,6 +118,8 @@ object ServerAddress {
             }
         } catch (_: org.json.JSONException) {
             Check.NotUniHub
+        } catch (error: SSLException) {
+            if (error is SSLPeerUnverifiedException || error.cause is CertificateException) Check.Certificate else Check.Unreachable
         } catch (_: Exception) {
             Check.Unreachable
         }

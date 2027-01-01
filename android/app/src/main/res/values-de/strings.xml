@@ -9,6 +9,7 @@
     <string name="connect_invalid">Gib eine Adresse wie hub.example.com ein. Sie muss HTTPS verwenden.</string>
     <string name="connect_not_unihub">Unter dieser Adresse hat kein UniHub-Server geantwortet.</string>
     <string name="connect_unreachable">Diese Adresse ist nicht erreichbar. Prüfe sie und deine Verbindung.</string>
+    <string name="connect_certificate">Das Zertifikat dieser Adresse ist nicht gültig: Es ist abgelaufen, nicht vertrauenswürdig oder für eine andere Adresse.</string>
     <string name="connect_incompatible">Dieser UniHub-Server braucht eine andere Version der App. Installiere die App von der Download-Seite des Servers.</string>
     <string name="connect_app_too_old">Diese App ist zu alt für diesen Server. Installiere die aktuelle App von %1$s.</string>
     <string name="connect_confirm_title">Mit %1$s verbinden?</string>
@@ -19,6 +20,11 @@
     <string name="cancel">Abbrechen</string>
     <string name="error_title">%1$s ist nicht erreichbar</string>
     <string name="error_body">Prüfe deine Verbindung. Wenn der Server umgezogen ist, ändere die Adresse.</string>
+    <string name="certificate_title">Das Zertifikat von %1$s ist nicht gültig</string>
+    <string name="certificate_expired">Es ist abgelaufen, deshalb verbindet sich die App nicht. Ein Administrator muss es erneuern.</string>
+    <string name="certificate_not_yet_valid">Es ist noch nicht gültig, deshalb verbindet sich die App nicht. Prüfe Datum und Uhrzeit dieses Telefons.</string>
+    <string name="certificate_untrusted">Dieses Telefon vertraut ihm nicht, deshalb verbindet sich die App nicht. Hat dieses WLAN eine eigene Anmeldeseite, melde dich zuerst dort an. Sonst muss ein Administrator es ersetzen.</string>
+    <string name="certificate_other_address">Es gilt für eine andere Adresse, deshalb verbindet sich die App nicht. Prüfe die Adresse oder frage einen Administrator.</string>
     <string name="retry">Erneut versuchen</string>
     <string name="change_server">Server wechseln</string>
     <string name="download_started">%1$s wird heruntergeladen</string>

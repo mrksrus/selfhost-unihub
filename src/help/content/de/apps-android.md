@@ -37,6 +37,7 @@ Tippe in einer anderen App oder im Browser auf eine E-Mail-Adresse. Fragt Androi
 
 - Kein **App holen** bei **Android-App**: Das Android des Telefons ist älter als 10, und die App läuft darauf nicht. Fehlt **Android-App** ganz, bietet dein UniHub keine an.
 - Die App erreicht UniHub nicht: Tippe auf **Erneut versuchen**, oder auf **Server wechseln**, um eine andere Adresse einzugeben.
+- „Das Zertifikat von … ist nicht gültig“: Die Zeile darunter sagt, warum. In einem WLAN mit eigener Anmeldeseite melde dich zuerst dort an. Sonst sag deinem Administrator Bescheid und tippe danach auf **Erneut versuchen**.
 - E-Mail-Adressen öffnen eine andere App: Öffne die Einstellungen von Android › Apps › diese App › Standardmäßig öffnen und lösche dort ihre Standardeinstellung. Wähle dann UniHub mit **Immer**.
 
 Verwandt: [Deine UniHub-Kontakte auf dem Android-Telefon sehen](help:contacts-phone) · [Anrufe auf deinem Android-Telefon bekommen](help:calls-android) · [Etwas aus einer anderen App mit UniHub teilen](help:apps-share-into-unihub)
@@ -59,6 +60,7 @@ Nichts einzurichten: Die App ist im Image des Servers enthalten, und Personen la
 - Die Adresse muss HTTPS sein und wird gegen `GET /api/version` geprüft.
 - Die App hat eine eigene Sitzung: 21 Tage ab der letzten Verwendung.
 - Ist der Server nicht erreichbar, bietet die App **Erneut versuchen** und **Server wechseln** an.
+- „Das Zertifikat von … ist nicht gültig“: Es ist abgelaufen, noch nicht gültig, für Android nicht vertrauenswürdig oder für eine andere Adresse. Die App verbindet sich dann nie. Erneuere oder ersetze es an deinem Reverse-Proxy.
 
 ### Updates
 

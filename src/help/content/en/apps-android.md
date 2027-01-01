@@ -37,6 +37,7 @@ Press an email address in another app or in the browser. When Android asks which
 
 - No **Get the app** beside **Android app**: the phone's Android is older than 10, and the app does not run on it. If **Android app** is missing altogether, your UniHub offers none.
 - The app cannot reach UniHub: press **Retry**, or **Change server** to enter another address.
+- "The certificate of … is not valid": the line below says why. In a Wi-Fi with a sign-in page of its own, sign in there first. Otherwise tell your administrator, then press **Retry**.
 - Email addresses open another app: open Android's settings › Apps › that app › Open by default, and clear its default. Then choose UniHub with **Always**.
 
 Related: [See your UniHub contacts on your Android phone](help:contacts-phone) · [Get calls on your Android phone](help:calls-android) · [Share something from another app into UniHub](help:apps-share-into-unihub)
@@ -59,6 +60,7 @@ Nothing to set up: the app is built into the server's image and people download 
 - The address must be HTTPS and is checked against `GET /api/version`.
 - The app has a session of its own: 21 days from last use.
 - When the server cannot be reached, the app offers **Retry** and **Change server**.
+- "The certificate of … is not valid": it has expired, is not valid yet, is not trusted by Android, or is for another address. The app never connects past it. Renew or replace it at your reverse proxy.
 
 ### Updates
 
