@@ -1,3 +1,5 @@
+import { unwrap } from '@/lib/html-text';
+
 export interface EmailPrivacyOptions {
   allowRemoteImages: boolean;
   blockSuspectedTrackers: boolean;
@@ -141,7 +143,7 @@ export function prepareEmailHtml(html: string, options: EmailPrivacyOptions) {
       continue;
     }
     if (!allowedTags.has(element.localName)) {
-      element.replaceWith(...element.childNodes);
+      unwrap(element);
       continue;
     }
     const style = safeInlineStyle(element as HTMLElement);

@@ -6,6 +6,12 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.50.10 Long messages
+
+- A message of unusual length opens again in the dark reading view, in its
+  original appearance and when you reply to it. It could show "Something went
+  wrong on this page" instead.
+
 ## 0.50.9 Certificate words
 
 The Android app now says when a certificate is the reason it cannot reach the

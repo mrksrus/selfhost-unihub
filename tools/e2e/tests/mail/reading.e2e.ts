@@ -155,6 +155,21 @@ test('remote images load through UniHub, a 1 x 1 pixel is not loaded, and Block 
   }
 });
 
+// A message with very many lines opens in the dark reading view and in its original appearance.
+test('a message of very many lines opens in either reading format', { session: 'blair' }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop');
+  const subject = `Long ${runId()}`;
+  const lines = 'line<br>'.repeat(120_000);
+  await sendMail({ from: `Sam Sender <${outside.sam}>`, to: [people.blair.mailbox], subject,
+    html: `<p>Start of ${subject}.</p><table><tr><td><div>${lines}</div></td></tr></table><x-wrap>${lines}</x-wrap>` });
+  await app.open('/mail');
+  await openMessage(screen, subject, people.blair.mailbox);
+  await expect(screen.getByText(new RegExp(`Start of ${subject}\\.`)).first()).toBeVisible({ timeout: 30_000 });
+  await screen.getByRole('button', 'Original email appearance').tap();
+  await expect.poll(() => browser.evaluate(() => document.querySelector('iframe[title^="email-"]')?.getAttribute('srcdoc')?.includes('line<br>line') ?? false),
+    { message: 'the original appearance holds the lines', timeout: 30_000 }).toBe(true);
+});
+
 // B-35: a Download account takes read and star from the provider once, at import.
 // After that what the person set in UniHub stays, also when another mail program
 // changes the message at the provider and a later sweep (here the history sweep

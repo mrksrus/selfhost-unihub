@@ -34,6 +34,12 @@ export function parseForText(html: string, all = false) {
  * Puts what separates blocks and table cells on a screen into the text: line ends, block marks (`lineBreaks`) and " | "
  * between the cells of a row, so the numbers of two cells ("3", "240 €") never read as one. Before `<br>` becomes a line end.
  */
+/** Puts an element's children in its place, one by one: spread as arguments, a long message's lines overflow the stack. */
+export function unwrap(element: Element) {
+  while (element.firstChild) element.before(element.firstChild);
+  element.remove();
+}
+
 export function separateBlocks(content: DocumentFragment) {
   const blocks = `${LINES}, ${OTHER_BLOCKS}`;
   // Between rows and cells the source holds only its own layout.
@@ -43,7 +49,7 @@ export function separateBlocks(content: DocumentFragment) {
     for (const cell of [...row.children].reverse()) {
       if (!cell.textContent?.trim()) { textsOf(cell).forEach(text => { text.data = ''; }); continue; }
       // A cell that is one paragraph (every cell of a table from Word) stands in its row's line.
-      for (let only = cell.firstElementChild; only?.matches('p, div') && only.textContent?.trim() === cell.textContent?.trim(); only = cell.firstElementChild) only.replaceWith(...only.childNodes);
+      for (let only = cell.firstElementChild; only?.matches('p, div') && only.textContent?.trim() === cell.textContent?.trim(); only = cell.firstElementChild) unwrap(only);
       const inLine = !cell.querySelector(blocks);
       if (inLine) {
         const texts = textsOf(cell);
