@@ -3,9 +3,8 @@
 UniHub is AI-written and maintained by **[mrksrus](https://github.com/mrksrus)**,
 a non-developer without formal software-development qualifications. Prior coding
 experience was a tic-tac-toe game and a webpage about 15 years ago. Development,
-maintenance and security/function reviews are done with Anthropic's Claude models:
-Claude Opus 5.5 for development and independent reviews, Claude Fable 5.2 for
-frontend and design. Earlier releases were written with OpenAI/GPT models, which
+maintenance and security/function reviews are done with Anthropic's Claude models.
+Earlier releases were written with OpenAI/GPT models, which
 are no longer used. AI review and automated tests are
 not an independent professional security audit.
 

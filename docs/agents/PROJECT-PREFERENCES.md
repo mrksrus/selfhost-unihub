@@ -1289,8 +1289,7 @@ of 0.28.0's production code existed only because of review rounds.
 - A review finding blocks only with a shown, reachable trigger in the
   changed code that loses or exposes data, opens a security hole, breaks a
   user flow or fails a required check. Older defects never block; they go to
-  the maintainer as a list. A pull request or part gets two review rounds at
-  most (round one deep, round two the fix only), then the finisher.
+  the maintainer as a list. The first review is deep, a re-review reads the fix.
 - A review fix adds no table, migration, queue, lock layer, route, state or
   option.
 - Each behaviour is proven at one test layer: server rules by a
@@ -1298,7 +1297,7 @@ of 0.28.0's production code existed only because of review rounds.
   test. Tests and documents scale with the change, and a behaviour is
   described once.
 - Test tooling, CI changes and documentation ship in a pull request of their
-  own, with one review round.
+  own.
 - The declarations and tests that [Building toward 1.0](building-toward-1.0.md)
   requires of new work (a table's declarations, a destructive route's policy
   key, the access service, the three-person test) and the version's scope
