@@ -9,6 +9,7 @@
     <string name="connect_invalid">Enter an address like hub.example.com. It must use HTTPS.</string>
     <string name="connect_not_unihub">No UniHub server answered at this address.</string>
     <string name="connect_unreachable">Could not reach this address. Check it and your connection.</string>
+    <string name="connect_certificate">The certificate at this address is not valid: it has expired, is not trusted, or is for another address.</string>
     <string name="connect_incompatible">This UniHub server needs a different version of the app. Install the app from the server\'s download page.</string>
     <string name="connect_app_too_old">This app is too old for this server. Install the current app from %1$s.</string>
     <string name="connect_confirm_title">Connect to %1$s?</string>
@@ -19,6 +20,11 @@
     <string name="cancel">Cancel</string>
     <string name="error_title">Cannot reach %1$s</string>
     <string name="error_body">Check your connection. If the server moved, change the address.</string>
+    <string name="certificate_title">The certificate of %1$s is not valid</string>
+    <string name="certificate_expired">It has expired, so the app does not connect. An administrator has to renew it.</string>
+    <string name="certificate_not_yet_valid">It is not valid yet, so the app does not connect. Check the date and time of this phone.</string>
+    <string name="certificate_untrusted">This phone does not trust it, so the app does not connect. If this Wi-Fi has a sign-in page of its own, sign in there first. Otherwise an administrator has to replace it.</string>
+    <string name="certificate_other_address">It is for another address, so the app does not connect. Check the address, or ask an administrator.</string>
     <string name="retry">Retry</string>
     <string name="change_server">Change server</string>
     <string name="download_started">Downloading %1$s</string>

@@ -57,7 +57,10 @@ its own connection to the server (no push service; see
   session lifetime an administrator set
   ([Sign-in policies](AUTH_ADMIN_SETTINGS.md#sign-in-policies)).
 - If the server cannot be reached, the app offers **Retry** and **Change
-  server**. Inside the app, Settings → Offline reading → App shows the app version,
+  server**. The app never connects past a certificate Android refuses: the
+  same screen then says that it has expired, is not valid yet, is not trusted
+  or is for another address. Where the offline copy is open, it stays open.
+  Inside the app, Settings → Offline reading → App shows the app version,
   the server, an update when the server carries a newer app, and **Change
   server**.
 
