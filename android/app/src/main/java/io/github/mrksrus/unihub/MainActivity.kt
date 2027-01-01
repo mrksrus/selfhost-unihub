@@ -585,7 +585,15 @@ class MainActivity : Activity() {
             return
         }
         web.evaluateJavascript("typeof window.UniHubOpen==='function'") { signedIn ->
-            if (signedIn != "true" && web === webView) showError(server, words)
+            if (web !== webView) return@evaluateJavascript
+            if (signedIn == "true") {
+                // Signed in only after the screen came: a slow start, or the server answers again.
+                if (errorView?.tag != null) hideError()
+                return@evaluateJavascript
+            }
+            showError(server, words)
+            certificateCheck.removeCallbacksAndMessages(null)
+            certificateCheck.postDelayed({ certificateRefused(web, server, words) }, CERTIFICATE_CHECK_MS)
         }
     }
 
