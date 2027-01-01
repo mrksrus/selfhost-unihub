@@ -6,7 +6,10 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## 0.50.9 Fixes
+## 0.50.9 Certificate words
+
+The Android app now says when a certificate is the reason it cannot reach the
+server.
 
 - The Android app says when the server's certificate has expired, is not valid
   yet, is not trusted or is for another address. Until now it said "UniHub's
