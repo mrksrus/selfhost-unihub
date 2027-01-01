@@ -1289,8 +1289,14 @@ of 0.28.0's production code existed only because of review rounds.
 - A review finding blocks only with a shown, reachable trigger in the
   changed code that loses or exposes data, opens a security hole, breaks a
   user flow or fails a required check. Older defects never block; they go to
-  the maintainer as a list. A pull request or part gets two review rounds at
-  most (round one deep, round two the fix only), then the finisher.
+  the maintainer as a list. A pull request or part gets two review rounds
+  (round one deep, round two the fix only). If the second is not ready, a
+  Fable judge decides: done, one more narrow round followed by another
+  judge, or a rework from scratch (maintainer, 2027-01-01; it replaced the
+  finisher that finished the pull request itself).
+- Every blocker in a review carries a short fix suggestion. The worker still
+  finds the smallest change that removes the finding and works well, which
+  may differ from the suggestion (maintainer, 2027-01-01).
 - A review fix adds no table, migration, queue, lock layer, route, state or
   option.
 - Each behaviour is proven at one test layer: server rules by a
