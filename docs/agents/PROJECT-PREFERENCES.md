@@ -1289,7 +1289,7 @@ of 0.28.0's production code existed only because of review rounds.
 - A review finding blocks only with a shown, reachable trigger in the
   changed code that loses or exposes data, opens a security hole, breaks a
   user flow or fails a required check. Older defects never block; they go to
-  the maintainer as a list. Round one is deep, a re-review reads the fix.
+  the maintainer as a list. The first review is deep, a re-review reads the fix.
 - A review fix adds no table, migration, queue, lock layer, route, state or
   option.
 - Each behaviour is proven at one test layer: server rules by a
